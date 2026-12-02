@@ -134,9 +134,11 @@ export default function InterviewPrepPage() {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Interview Prep</h1>
-          <p className="text-sm text-muted-foreground">
+        <div className="space-y-1">
+          <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">
+            Interview Prep
+          </h1>
+          <p className="text-sm leading-relaxed text-muted-foreground md:text-base">
             Rehearse behavioral, technical, and system design prompts
             {workspaceDraft.role || settings.targetRole
               ? ` for ${workspaceDraft.role || settings.targetRole}`
@@ -144,14 +146,14 @@ export default function InterviewPrepPage() {
             .
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2.5">
           <Button
             variant="outline"
             nativeButton={false}
-            render={<Link href="/" />}
+            render={<Link href="/jobs" />}
           >
             <FileText />
-            Open Main Studio
+            Open Find Jobs
           </Button>
           <Button
             variant="outline"
@@ -179,27 +181,26 @@ export default function InterviewPrepPage() {
           <TabsTrigger value="system-design">System Design</TabsTrigger>
         </TabsList>
 
-        <TabsContent value={category} className="mt-4">
+        <TabsContent value={category} className="mt-5">
           <div className="grid gap-6 lg:grid-cols-5">
-            <div className="flex flex-col gap-3 lg:col-span-2">
+            <div className="flex flex-col gap-3.5 p-1 lg:col-span-2">
               {filtered.map((q) => {
                 const isSelected = q.id === activeQuestion.id;
                 const isDone = completedIds.includes(q.id);
                 return (
                   <Card
                     key={q.id}
-                    size="sm"
-                    className={
+                    className={`cursor-pointer [--card-spacing:--spacing(5)] transition-all ${
                       isSelected
-                        ? "cursor-pointer ring-2 ring-primary"
-                        : "cursor-pointer hover:bg-accent/40"
-                    }
+                        ? "ring-2 ring-primary bg-accent/25 shadow-sm"
+                        : "hover:bg-accent/40"
+                    }`}
                     onClick={() => {
                       setSelectedId(q.id);
                       setSavedNotice(false);
                     }}
                   >
-                    <CardHeader>
+                    <CardHeader className="gap-2.5">
                       <div className="flex items-center justify-between gap-2">
                         <Badge
                           variant={
@@ -209,12 +210,12 @@ export default function InterviewPrepPage() {
                           {q.difficulty}
                         </Badge>
                         {isDone && (
-                          <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-600 dark:text-emerald-400">
+                          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-600 dark:text-emerald-400">
                             <CheckCircle2 className="size-3.5" /> Practiced
                           </span>
                         )}
                       </div>
-                      <CardTitle className="mt-1 text-sm font-medium leading-snug">
+                      <CardTitle className="text-base font-medium leading-relaxed">
                         {q.prompt}
                       </CardTitle>
                     </CardHeader>
@@ -223,10 +224,12 @@ export default function InterviewPrepPage() {
               })}
             </div>
 
-            <Card className="lg:col-span-3">
-              <CardHeader>
-                <CardTitle>Practice Scratchpad</CardTitle>
-                <CardDescription>{activeQuestion.prompt}</CardDescription>
+            <Card className="[--card-spacing:--spacing(6)] lg:col-span-3">
+              <CardHeader className="gap-2">
+                <CardTitle className="text-lg">Practice Scratchpad</CardTitle>
+                <CardDescription className="text-sm leading-relaxed text-foreground/85">
+                  {activeQuestion.prompt}
+                </CardDescription>
                 <CardAction>
                   <Button
                     size="sm"
@@ -239,9 +242,9 @@ export default function InterviewPrepPage() {
                 </CardAction>
               </CardHeader>
 
-              <CardContent className="flex flex-col gap-4">
+              <CardContent className="flex flex-col gap-5">
                 {showHint && (
-                  <div className="rounded-lg border bg-muted/50 p-3 text-xs text-muted-foreground">
+                  <div className="rounded-xl border bg-muted/40 p-4 text-sm leading-relaxed text-muted-foreground">
                     <span className="font-semibold text-foreground">
                       Framework Tip:{" "}
                     </span>
@@ -249,21 +252,27 @@ export default function InterviewPrepPage() {
                   </div>
                 )}
 
-                <div className="space-y-1.5">
-                  <Label htmlFor="prep-company">Target Company</Label>
+                <div className="space-y-2">
+                  <Label htmlFor="prep-company" className="text-sm font-medium">
+                    Target Company
+                  </Label>
                   <Input
                     id="prep-company"
+                    className="h-10 text-sm"
                     value={company}
                     onChange={(e) => setCompany(e.target.value)}
                     placeholder="e.g. Linear, Vercel, Stripe"
                   />
                 </div>
 
-                <div className="space-y-1.5">
-                  <Label htmlFor="prep-answer">Your Structured Answer</Label>
+                <div className="space-y-2">
+                  <Label htmlFor="prep-answer" className="text-sm font-medium">
+                    Your Structured Answer
+                  </Label>
                   <Textarea
                     id="prep-answer"
-                    rows={8}
+                    rows={9}
+                    className="text-sm leading-relaxed"
                     value={answer}
                     onChange={(e) => {
                       setAnswer(e.target.value);
@@ -274,8 +283,8 @@ export default function InterviewPrepPage() {
                 </div>
               </CardContent>
 
-              <CardFooter className="justify-between">
-                <span className="text-xs text-muted-foreground">
+              <CardFooter className="flex-wrap justify-between gap-3">
+                <span className="text-sm text-muted-foreground">
                   {answer.trim().split(/\s+/).filter(Boolean).length} words
                 </span>
                 <Button onClick={handleSaveSession} disabled={!answer.trim()}>

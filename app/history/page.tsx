@@ -90,42 +90,44 @@ export default function HistoryPage() {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">History</h1>
-          <p className="text-sm text-muted-foreground">
+        <div className="space-y-1">
+          <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">
+            History
+          </h1>
+          <p className="text-sm leading-relaxed text-muted-foreground md:text-base">
             Browse past fit/chat runs and inspect ingested documents ({health.status === "online" ? "synced with backend" : "local workspace"}).
           </p>
         </div>
-        <Button nativeButton={false} render={<Link href="/jobs" />}>
+        <Button size="default" nativeButton={false} render={<Link href="/jobs" />}>
           <Sparkles />
           New Run in Find Jobs
         </Button>
       </div>
 
-      <div className="flex flex-col justify-between gap-3 md:flex-row md:items-center">
+      <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
         <Tabs
           value={tab}
           onValueChange={(v) => setTab(v as "runs" | "documents")}
         >
           <TabsList>
             <TabsTrigger value="runs">
-              <HistoryIcon className="size-3.5" />
+              <HistoryIcon className="size-4" />
               Past Runs ({history.length})
             </TabsTrigger>
             <TabsTrigger value="documents">
-              <FileText className="size-3.5" />
+              <FileText className="size-4" />
               Ingested Documents ({documents.length})
             </TabsTrigger>
           </TabsList>
         </Tabs>
 
-        <div className="relative w-full md:w-72">
-          <Search className="pointer-events-none absolute top-2.5 left-2.5 size-4 text-muted-foreground" />
+        <div className="relative w-full md:w-80">
+          <Search className="pointer-events-none absolute top-3 left-3 size-4 text-muted-foreground" />
           <Input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search runs or filenames..."
-            className="pl-8"
+            className="h-10 pl-9 text-sm"
           />
         </div>
       </div>
@@ -133,46 +135,47 @@ export default function HistoryPage() {
       <Tabs value={tab}>
         <TabsContent value="runs">
           {filteredRuns.length === 0 ? (
-            <Card>
-              <CardContent className="flex flex-col items-center justify-center gap-3 py-12 text-center">
-                <p className="text-sm text-muted-foreground">
+            <Card className="border-dashed [--card-spacing:--spacing(6)]">
+              <CardContent className="flex flex-col items-center justify-center gap-4 py-14 text-center">
+                <p className="text-base font-medium text-muted-foreground">
                   No fit/chat runs found.
                 </p>
-                <Button nativeButton={false} render={<Link href="/jobs" />}>
+                <Button size="default" nativeButton={false} render={<Link href="/jobs" />}>
                   Run First Analysis
                 </Button>
               </CardContent>
             </Card>
           ) : (
             <div className="grid gap-6 lg:grid-cols-12">
-              <div className="flex flex-col gap-3 lg:col-span-5">
+              <div className="flex flex-col gap-3.5 p-1 lg:col-span-5">
                 {filteredRuns.map((run) => {
                   const isSelected = selectedRun?.id === run.id;
                   return (
                     <Card
                       key={run.id}
-                      size="sm"
-                      className={
+                      className={`cursor-pointer [--card-spacing:--spacing(5)] transition-all ${
                         isSelected
-                          ? "cursor-pointer ring-2 ring-primary"
-                          : "cursor-pointer hover:bg-accent/40"
-                      }
+                          ? "ring-2 ring-primary bg-accent/25 shadow-sm"
+                          : "hover:bg-accent/40"
+                      }`}
                       onClick={() => setSelectedRunId(run.id)}
                     >
-                      <CardHeader>
+                      <CardHeader className="gap-2">
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex items-center gap-1.5">
+                          <div className="flex flex-wrap items-center gap-2">
                             <Badge variant="secondary">{run.company}</Badge>
                             <Badge variant="outline">
                               {run.result.fit_verdict}
                             </Badge>
                           </div>
-                          <span className="font-mono text-[11px] text-muted-foreground">
+                          <span className="font-mono text-xs text-muted-foreground">
                             {run.provider}
                           </span>
                         </div>
-                        <CardTitle className="mt-1 text-sm">{run.role}</CardTitle>
-                        <CardDescription className="line-clamp-2 text-xs">
+                        <CardTitle className="mt-1 text-base font-semibold leading-snug">
+                          {run.role}
+                        </CardTitle>
+                        <CardDescription className="line-clamp-2 text-sm leading-relaxed">
                           {run.result.fit_reasoning}
                         </CardDescription>
                       </CardHeader>
@@ -182,8 +185,8 @@ export default function HistoryPage() {
               </div>
 
               {selectedRun && (
-                <Card className="lg:col-span-7">
-                  <CardHeader>
+                <Card className="[--card-spacing:--spacing(6)] lg:col-span-7">
+                  <CardHeader className="gap-2">
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge variant="secondary">{selectedRun.company}</Badge>
                       <Badge>{selectedRun.result.fit_verdict}</Badge>
@@ -203,8 +206,10 @@ export default function HistoryPage() {
                         </Badge>
                       )}
                     </div>
-                    <CardTitle className="mt-1">{selectedRun.role}</CardTitle>
-                    <CardDescription>
+                    <CardTitle className="mt-1 text-xl">
+                      {selectedRun.role}
+                    </CardTitle>
+                    <CardDescription className="text-sm">
                       Run saved{" "}
                       {new Date(selectedRun.created_at).toLocaleString()}
                     </CardDescription>
@@ -220,24 +225,28 @@ export default function HistoryPage() {
                     </CardAction>
                   </CardHeader>
 
-                  <CardContent className="space-y-4">
-                    <div className="rounded-xl border bg-muted/30 p-3 text-xs leading-relaxed">
-                      <span className="font-semibold">Fit Reasoning: </span>
-                      {selectedRun.result.fit_reasoning}
+                  <CardContent className="space-y-5">
+                    <div className="rounded-xl border bg-muted/30 p-4 text-sm leading-relaxed">
+                      <span className="font-semibold text-foreground">
+                        Fit Reasoning:{" "}
+                      </span>
+                      <span className="text-muted-foreground">
+                        {selectedRun.result.fit_reasoning}
+                      </span>
                     </div>
 
-                    <div className="space-y-1.5">
-                      <div className="text-xs font-medium text-muted-foreground">
+                    <div className="space-y-2">
+                      <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                         Tailored Resume Snapshot
                       </div>
-                      <pre className="max-h-60 overflow-auto rounded-xl border bg-muted/40 p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap">
+                      <pre className="max-h-72 overflow-auto rounded-xl border bg-muted/40 p-5 font-mono text-sm leading-relaxed whitespace-pre-wrap">
                         {selectedRun.result.tailored_resume}
                       </pre>
                     </div>
                   </CardContent>
 
-                  <CardFooter className="justify-between">
-                    <span className="text-xs text-muted-foreground">
+                  <CardFooter className="flex-wrap justify-between gap-3">
+                    <span className="text-sm text-muted-foreground">
                       {selectedRun.messages.length} thread messages
                     </span>
                     <Button onClick={() => handleOpenInMain(selectedRun)}>
@@ -253,38 +262,37 @@ export default function HistoryPage() {
 
         <TabsContent value="documents">
           {filteredDocs.length === 0 ? (
-            <Card>
-              <CardContent className="py-12 text-center text-sm text-muted-foreground">
+            <Card className="border-dashed [--card-spacing:--spacing(6)]">
+              <CardContent className="py-14 text-center text-base text-muted-foreground">
                 No ingested documents match your search.
               </CardContent>
             </Card>
           ) : (
             <div className="grid gap-6 lg:grid-cols-12">
-              <div className="flex flex-col gap-3 lg:col-span-5">
+              <div className="flex flex-col gap-3.5 p-1 lg:col-span-5">
                 {filteredDocs.map((doc) => {
                   const isSelected = selectedDoc?.id === doc.id;
                   return (
                     <Card
                       key={doc.id}
-                      size="sm"
-                      className={
+                      className={`cursor-pointer [--card-spacing:--spacing(5)] transition-all ${
                         isSelected
-                          ? "cursor-pointer ring-2 ring-primary"
-                          : "cursor-pointer hover:bg-accent/40"
-                      }
+                          ? "ring-2 ring-primary bg-accent/25 shadow-sm"
+                          : "hover:bg-accent/40"
+                      }`}
                       onClick={() => setSelectedDocId(doc.id)}
                     >
-                      <CardHeader>
+                      <CardHeader className="gap-2">
                         <div className="flex items-center justify-between gap-2">
                           <Badge variant="outline">{doc.mime_type}</Badge>
-                          <span className="text-xs text-muted-foreground">
+                          <span className="text-xs font-medium text-muted-foreground">
                             {(doc.size_bytes / 1024).toFixed(1)} KB
                           </span>
                         </div>
-                        <CardTitle className="mt-1 text-sm">
+                        <CardTitle className="mt-1 text-base font-semibold leading-snug">
                           {doc.filename}
                         </CardTitle>
-                        <CardDescription className="text-xs">
+                        <CardDescription className="text-sm">
                           Ingested{" "}
                           {new Date(doc.created_at).toLocaleDateString()}
                         </CardDescription>
@@ -295,10 +303,12 @@ export default function HistoryPage() {
               </div>
 
               {selectedDoc && (
-                <Card className="lg:col-span-7">
-                  <CardHeader>
-                    <CardTitle>{selectedDoc.filename}</CardTitle>
-                    <CardDescription>
+                <Card className="[--card-spacing:--spacing(6)] lg:col-span-7">
+                  <CardHeader className="gap-1.5">
+                    <CardTitle className="text-xl">
+                      {selectedDoc.filename}
+                    </CardTitle>
+                    <CardDescription className="text-sm">
                       {selectedDoc.mime_type} ·{" "}
                       {(selectedDoc.size_bytes / 1024).toFixed(1)} KB
                       {selectedDoc.provider_used
@@ -307,7 +317,7 @@ export default function HistoryPage() {
                     </CardDescription>
                   </CardHeader>
                   <CardContent>
-                    <pre className="max-h-80 overflow-auto rounded-xl border bg-muted/40 p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap">
+                    <pre className="max-h-96 overflow-auto rounded-xl border bg-muted/40 p-5 font-mono text-sm leading-relaxed whitespace-pre-wrap">
                       {selectedDoc.extracted_text}
                     </pre>
                   </CardContent>

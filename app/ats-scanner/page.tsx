@@ -116,13 +116,16 @@ export default function AtsScannerPage() {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">ATS Scanner</h1>
-          <p className="text-sm text-muted-foreground">
-            Compare your resume against any job description, log results to History, and jump straight to Main.
+        <div className="space-y-1">
+          <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">
+            ATS Scanner
+          </h1>
+          <p className="text-sm leading-relaxed text-muted-foreground md:text-base">
+            Compare your resume against any job description, log results to History, and jump straight to Resume Builder or Find Jobs.
           </p>
         </div>
         <Button
+          size="default"
           onClick={() => {
             setWorkspaceDraft((prev) => ({
               ...prev,
@@ -131,37 +134,43 @@ export default function AtsScannerPage() {
               resumeText,
               jobDescription: jdText,
             }));
-            router.push("/");
+            router.push("/resume-builder");
           }}
         >
           <FileText />
-          Tailor in Main Studio
+          Tailor in Resume Builder
         </Button>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
-          <CardHeader>
-            <CardTitle>Resume &amp; Job Description</CardTitle>
-            <CardDescription>
+        <Card className="[--card-spacing:--spacing(6)] lg:col-span-2">
+          <CardHeader className="gap-1.5">
+            <CardTitle className="text-lg">Resume &amp; Job Description</CardTitle>
+            <CardDescription className="text-sm leading-relaxed">
               Paste both texts below and run an instant keyword alignment check.
             </CardDescription>
           </CardHeader>
-          <CardContent className="flex flex-col gap-4">
+          <CardContent className="flex flex-col gap-5">
             <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="ats-role">Role</Label>
+              <div className="space-y-2">
+                <Label htmlFor="ats-role" className="text-sm font-medium">
+                  Role
+                </Label>
                 <Input
                   id="ats-role"
+                  className="h-10 text-sm"
                   value={role}
                   onChange={(e) => setRole(e.target.value)}
                   placeholder="e.g. Product Engineer"
                 />
               </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="ats-company">Company</Label>
+              <div className="space-y-2">
+                <Label htmlFor="ats-company" className="text-sm font-medium">
+                  Company
+                </Label>
                 <Input
                   id="ats-company"
+                  className="h-10 text-sm"
                   value={company}
                   onChange={(e) => setCompany(e.target.value)}
                   placeholder="e.g. Acme Corp"
@@ -169,12 +178,14 @@ export default function AtsScannerPage() {
               </div>
             </div>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="ats-resume">Resume Content</Label>
+            <div className="space-y-2">
+              <Label htmlFor="ats-resume" className="text-sm font-medium">
+                Resume Content
+              </Label>
               <Textarea
                 id="ats-resume"
-                rows={6}
-                className="font-mono text-xs"
+                rows={7}
+                className="font-mono text-sm leading-relaxed"
                 value={resumeText}
                 onChange={(e) => {
                   setResumeText(e.target.value);
@@ -184,12 +195,14 @@ export default function AtsScannerPage() {
               />
             </div>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="ats-jd">Job Description</Label>
+            <div className="space-y-2">
+              <Label htmlFor="ats-jd" className="text-sm font-medium">
+                Job Description
+              </Label>
               <Textarea
                 id="ats-jd"
-                rows={5}
-                className="text-xs"
+                rows={6}
+                className="text-sm leading-relaxed"
                 value={jdText}
                 onChange={(e) => {
                   setJdText(e.target.value);
@@ -201,6 +214,7 @@ export default function AtsScannerPage() {
           </CardContent>
           <CardFooter className="justify-end">
             <Button
+              size="default"
               onClick={handleScan}
               disabled={!resumeText.trim() || !jdText.trim()}
             >
@@ -210,14 +224,16 @@ export default function AtsScannerPage() {
           </CardFooter>
         </Card>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Alignment Score</CardTitle>
-            <CardDescription>Keyword coverage breakdown</CardDescription>
+        <Card className="[--card-spacing:--spacing(6)]">
+          <CardHeader className="gap-1.5">
+            <CardTitle className="text-lg">Alignment Score</CardTitle>
+            <CardDescription className="text-sm">
+              Keyword coverage breakdown
+            </CardDescription>
           </CardHeader>
-          <CardContent className="flex flex-col gap-5">
+          <CardContent className="flex flex-col gap-6">
             {!result ? (
-              <div className="rounded-xl border border-dashed p-5 text-center text-xs text-muted-foreground">
+              <div className="rounded-xl border border-dashed p-6 text-center text-sm leading-relaxed text-muted-foreground">
                 Paste your resume and a job description, then click{" "}
                 <span className="font-medium text-foreground">
                   Run ATS Scan &amp; Save
@@ -226,20 +242,30 @@ export default function AtsScannerPage() {
               </div>
             ) : (
               <>
-                <div className="flex items-baseline gap-2">
-                  <span className="text-4xl font-bold tabular-nums">
-                    {result.score}%
-                  </span>
-                  <Badge variant={result.score >= 75 ? "default" : "secondary"}>
-                    {result.score >= 75 ? "Strong Fit" : "Needs Tailoring"}
-                  </Badge>
+                <div className="space-y-3 rounded-xl border bg-muted/20 p-5">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="text-4xl font-bold tabular-nums">
+                      {result.score}%
+                    </span>
+                    <Badge variant={result.score >= 75 ? "default" : "secondary"}>
+                      {result.score >= 75 ? "Strong Fit" : "Needs Tailoring"}
+                    </Badge>
+                  </div>
+                  <div className="h-2.5 w-full overflow-hidden rounded-full bg-muted">
+                    <div
+                      className={`h-full rounded-full transition-all duration-700 ${
+                        result.score >= 75 ? "bg-emerald-500" : "bg-amber-500"
+                      }`}
+                      style={{ width: `${result.score}%` }}
+                    />
+                  </div>
                 </div>
 
-                <div className="space-y-2">
-                  <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                <div className="space-y-3">
+                  <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                     Matched Keywords ({result.matched.length})
                   </div>
-                  <div className="flex flex-wrap gap-1.5">
+                  <div className="flex flex-wrap gap-2">
                     {result.matched.map((kw) => (
                       <Badge key={kw} variant="secondary">
                         <CheckCircle2 className="text-emerald-600 dark:text-emerald-400" />
@@ -249,16 +275,16 @@ export default function AtsScannerPage() {
                   </div>
                 </div>
 
-                <div className="space-y-2">
-                  <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                <div className="space-y-3">
+                  <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                     Missing Keywords ({result.missing.length})
                   </div>
                   {result.missing.length === 0 ? (
-                    <p className="text-xs text-muted-foreground">
+                    <p className="text-sm text-muted-foreground">
                       All detected keywords are covered!
                     </p>
                   ) : (
-                    <div className="flex flex-wrap gap-1.5">
+                    <div className="flex flex-wrap gap-2">
                       {result.missing.map((kw) => (
                         <Badge key={kw} variant="outline">
                           <XCircle className="text-destructive" />
