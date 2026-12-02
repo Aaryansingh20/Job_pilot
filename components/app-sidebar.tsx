@@ -1,0 +1,219 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import {
+  BadgeDollarSign,
+  BriefcaseBusiness,
+  Compass,
+  FileText,
+  History,
+  MessageSquareQuote,
+  ScanSearch,
+  Settings,
+  Sparkles,
+} from "lucide-react";
+
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarMenu,
+  SidebarMenuBadge,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarRail,
+  SidebarSeparator,
+} from "@/components/ui/sidebar";
+import { useJobPilot } from "@/lib/job-pilot-store";
+import { NAV_ITEMS, type NavItem } from "@/lib/navigation";
+
+function NavIcon({ iconName }: { iconName: NavItem["iconName"] }) {
+  switch (iconName) {
+    case "sparkles":
+      return <Sparkles />;
+    case "file-text":
+      return <FileText />;
+    case "briefcase":
+      return <BriefcaseBusiness />;
+    case "history":
+      return <History />;
+    case "settings":
+      return <Settings />;
+    case "message-square-quote":
+      return <MessageSquareQuote />;
+    case "scan-search":
+      return <ScanSearch />;
+    case "badge-dollar-sign":
+      return <BadgeDollarSign />;
+  }
+}
+
+function getInitials(name: string) {
+  return name
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? "")
+    .join("");
+}
+
+export function AppSidebar() {
+  const pathname = usePathname();
+  const { settings, history, appliedJobs, health, workspaceDraft } =
+    useJobPilot();
+
+  const workspaceItems = NAV_ITEMS.filter((item) => item.group === "workspace");
+  const toolItems = NAV_ITEMS.filter((item) => item.group === "tools");
+
+  const isRouteActive = (href: string) => {
+    if (href === "/") {
+      return pathname === "/" || pathname === "/main";
+    }
+    if (href === "/resume-builder" && pathname === "/generator") {
+      return true;
+    }
+    if (href === "/applied" && pathname === "/job-tracker") {
+      return true;
+    }
+    return pathname === href || pathname.startsWith(`${href}/`);
+  };
+
+  const getBadgeCount = (href: string) => {
+    if (href === "/applied") return appliedJobs.length;
+    if (href === "/history") return history.length;
+    return null;
+  };
+
+  return (
+    <Sidebar variant="inset" collapsible="icon">
+      <SidebarHeader>
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              size="lg"
+              tooltip="Job Pilot Workspace"
+              render={<Link href="/" />}
+            >
+              <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-primary/70 text-primary-foreground shadow-sm">
+                <Compass className="size-4" />
+              </div>
+              <div className="grid flex-1 text-left text-sm leading-tight">
+                <span className="truncate font-semibold tracking-tight">
+                  Job Pilot
+                </span>
+                <span className="truncate text-xs text-muted-foreground">
+                  AI Career Platform
+                </span>
+              </div>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
+
+        <div className="px-2 pt-1 group-data-[collapsible=icon]:hidden">
+          <div className="flex items-center justify-between gap-2 rounded-lg border bg-background/70 px-2.5 py-1.5 text-xs">
+            <span className="flex items-center gap-1.5 font-medium capitalize">
+              <span
+                className={
+                  health.status === "online"
+                    ? "size-2 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.7)]"
+                    : "size-2 rounded-full bg-emerald-500"
+                }
+              />
+              {workspaceDraft.provider}
+            </span>
+            <span className="truncate font-mono text-[10px] text-muted-foreground">
+              {workspaceDraft.geminiModel}
+            </span>
+          </div>
+        </div>
+      </SidebarHeader>
+
+      <SidebarSeparator />
+
+      <SidebarContent>
+        <SidebarGroup>
+          <SidebarGroupLabel>Workspace</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              {workspaceItems.map((item) => {
+                const badgeCount = getBadgeCount(item.href);
+                return (
+                  <SidebarMenuItem key={item.href}>
+                    <SidebarMenuButton
+                      render={<Link href={item.href} />}
+                      isActive={isRouteActive(item.href)}
+                      tooltip={item.title}
+                    >
+                      <NavIcon iconName={item.iconName} />
+                      <span>{item.title}</span>
+                    </SidebarMenuButton>
+                    {badgeCount !== null && badgeCount > 0 && (
+                      <SidebarMenuBadge>{badgeCount}</SidebarMenuBadge>
+                    )}
+                  </SidebarMenuItem>
+                );
+              })}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+
+        <SidebarGroup>
+          <SidebarGroupLabel>Career Tools</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              {toolItems.map((item) => (
+                <SidebarMenuItem key={item.href}>
+                  <SidebarMenuButton
+                    render={<Link href={item.href} />}
+                    isActive={isRouteActive(item.href)}
+                    tooltip={item.title}
+                  >
+                    <NavIcon iconName={item.iconName} />
+                    <span>{item.title}</span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              ))}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+      </SidebarContent>
+
+      <SidebarSeparator />
+
+      <SidebarFooter>
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              size="lg"
+              tooltip={`${settings.name || "Your Profile"} · Settings`}
+              render={<Link href="/settings" />}
+              isActive={isRouteActive("/settings")}
+            >
+              <Avatar size="sm" className="rounded-lg">
+                <AvatarFallback className="rounded-lg">
+                  {getInitials(settings.name) || "JP"}
+                </AvatarFallback>
+              </Avatar>
+              <div className="grid flex-1 text-left text-sm leading-tight">
+                <span className="truncate font-medium">
+                  {settings.name || "Your Profile"}
+                </span>
+                <span className="truncate text-xs text-muted-foreground">
+                  {settings.targetRole || "Set target role"}
+                </span>
+              </div>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarFooter>
+
+      <SidebarRail />
+    </Sidebar>
+  );
+}

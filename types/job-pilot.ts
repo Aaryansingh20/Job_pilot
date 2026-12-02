@@ -1,0 +1,127 @@
+import type { AccentColorId, ThemeMode } from "@/lib/themes";
+
+export type ProviderId = "gemini" | "groq";
+
+export type ProviderInfo = {
+  id: ProviderId;
+  name: string;
+  model: string;
+  available: boolean;
+};
+
+export type StoredDocument = {
+  id: string;
+  filename: string;
+  mime_type: string;
+  size_bytes: number;
+  extracted_text: string;
+  provider_used?: string | null;
+  created_at: string;
+};
+
+export type ChatMessage = {
+  role: "user" | "assistant";
+  content: string;
+  timestamp?: string;
+};
+
+export type FitVerdict = "Strong Fit" | "Good Fit" | "Partial Fit" | "Low Fit";
+
+export type JobListing = {
+  id: string;
+  title: string;
+  company: string;
+  companyInitials: string;
+  accentColor: string;
+  location: string;
+  workMode: "Remote" | "Hybrid" | "On-site";
+  employmentType: string;
+  experienceLevel: string;
+  team: string;
+  salaryRange: string;
+  postedAgo: string;
+  source: "LinkedIn" | "Greenhouse" | "Lever" | "Wellfound" | "Ashby";
+  tags: string[];
+  summary: string;
+  highlights: { label: string; value: string }[];
+  responsibilities: string[];
+  requirements: string[];
+  benefits: string[];
+  fullDescription: string;
+};
+
+export type ChatRequest = {
+  provider: ProviderId;
+  resume_text: string;
+  job_description: string;
+  messages: ChatMessage[];
+};
+
+export type ChatResponse = {
+  provider_used: string;
+  reply: string;
+  fit_verdict: FitVerdict;
+  fit_reasoning: string;
+  resume_quality_score?: number;
+  job_match_score?: number;
+  resume_feedback?: string[];
+  extracted_resume_text?: string;
+  matched_skills: string[];
+  missing_skills: string[];
+  tailored_resume: string;
+  cover_letter: string;
+};
+
+export type ApplicationStatus = "Applied" | "Interview" | "Offer" | "Rejected";
+
+export type AppliedJob = {
+  id: string;
+  role: string;
+  company: string;
+  location?: string;
+  salary_range?: string;
+  status: ApplicationStatus;
+  fit_verdict: FitVerdict;
+  resume_quality_score?: number;
+  job_match_score?: number;
+  matched_skills: string[];
+  missing_skills: string[];
+  tailored_resume: string;
+  cover_letter: string;
+  job_description: string;
+  saved_at: string;
+  updated_at: string;
+};
+
+export type RunHistoryEntry = {
+  id: string;
+  role: string;
+  company: string;
+  provider: ProviderId;
+  gemini_model?: string;
+  resume_text: string;
+  job_description: string;
+  messages: ChatMessage[];
+  result: ChatResponse;
+  created_at: string;
+};
+
+export type JobPilotSettings = {
+  name: string;
+  email: string;
+  targetRole: string;
+  defaultProvider: ProviderId;
+  defaultModel: string;
+  defaultGeminiModel: string;
+  apiBaseUrl: string;
+  defaultResumeText: string;
+  darkMode: boolean;
+  themeMode: ThemeMode;
+  accentColor: AccentColorId;
+  demoModeFallback: boolean;
+};
+
+export type BackendHealth = {
+  status: "online" | "demo" | "checking";
+  message: string;
+};
