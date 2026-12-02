@@ -7,13 +7,19 @@ import {
   ArrowLeft,
   BookmarkCheck,
   Check,
+  CheckCircle2,
   Copy,
   Download,
+  Eye,
   FileCheck2,
   FileText,
+  LayoutTemplate,
   Loader2,
+  Printer,
+  ShieldCheck,
   Sparkles,
   Upload,
+  XCircle,
 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -36,12 +42,20 @@ import {
   getProviderConfig,
 } from "@/lib/ai-providers";
 import { useJobPilot } from "@/lib/job-pilot-store";
+import {
+  getResumeTemplateById,
+  RESUME_TEMPLATES,
+  type ResumeTemplate,
+  type ResumeTemplateId,
+} from "@/lib/resume-templates";
 import type { FitVerdict, ProviderId } from "@/types/job-pilot";
 
 const TONES = ["Confident", "Concise", "Technical", "Executive"] as const;
 
 type BuilderResult = {
   model_used: string;
+  template_id?: string;
+  template_name?: string;
   extracted_resume_text?: string;
   resume_quality_score: number;
   job_match_score: number;
@@ -52,6 +66,271 @@ type BuilderResult = {
   cover_letter: string;
   improvement_tips: string[];
 };
+
+function scoreColor(score: number) {
+  if (score >= 80) return "text-emerald-600 dark:text-emerald-400";
+  if (score >= 60) return "text-sky-600 dark:text-sky-400";
+  if (score >= 40) return "text-amber-600 dark:text-amber-400";
+  return "text-rose-600 dark:text-rose-400";
+}
+
+function barColor(score: number) {
+  if (score >= 80) return "bg-emerald-500";
+  if (score >= 60) return "bg-sky-500";
+  if (score >= 40) return "bg-amber-500";
+  return "bg-rose-500";
+}
+
+function verdictClasses(verdict: FitVerdict) {
+  switch (verdict) {
+    case "Strong Fit":
+      return "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300";
+    case "Good Fit":
+      return "border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300";
+    case "Partial Fit":
+      return "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300";
+    case "Low Fit":
+      return "border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300";
+  }
+}
+
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function isSectionHeading(line: string): boolean {
+  const trimmed = line.trim();
+  if (!trimmed || trimmed.length > 56) return false;
+  if (/^[•\-*]/.test(trimmed)) return false;
+  if (trimmed.includes("@") || trimmed.includes("http")) return false;
+  const alphaOnly = trimmed.replace(/[^A-Za-z]/g, "");
+  if (alphaOnly.length < 3) return false;
+  return trimmed === trimmed.toUpperCase() && !trimmed.endsWith(".");
+}
+
+function formatResumeTextToAtsHtml(
+  content: string,
+  docKind: "resume" | "cover",
+  title: string,
+  template: ResumeTemplate
+): string {
+  const fontStack =
+    template.printFontFamily === "serif"
+      ? '"Georgia", "Times New Roman", Times, serif'
+      : '"Inter", "Segoe UI", -apple-system, BlinkMacSystemFont, Arial, sans-serif';
+
+  const lines = content.replace(/\r\n/g, "\n").split("\n");
+  const blocks: string[] = [];
+  let inList = false;
+
+  const closeList = () => {
+    if (inList) {
+      blocks.push("</ul>");
+      inList = false;
+    }
+  };
+
+  if (docKind === "cover") {
+    for (const rawLine of lines) {
+      const trimmed = rawLine.trim();
+      if (!trimmed) {
+        blocks.push('<div class="spacer"></div>');
+      } else {
+        blocks.push(`<p class="cover-p">${escapeHtml(trimmed)}</p>`);
+      }
+    }
+  } else {
+    let headerLineCount = 0;
+    let passedFirstSection = false;
+
+    for (const rawLine of lines) {
+      const trimmed = rawLine.trim();
+      if (!trimmed) {
+        closeList();
+        continue;
+      }
+
+      if (isSectionHeading(trimmed) && headerLineCount > 0) {
+        closeList();
+        passedFirstSection = true;
+        blocks.push(`<h2>${escapeHtml(trimmed)}</h2>`);
+        continue;
+      }
+
+      if (!passedFirstSection && headerLineCount < 3) {
+        closeList();
+        if (headerLineCount === 0) {
+          blocks.push(`<h1 class="candidate-name">${escapeHtml(trimmed)}</h1>`);
+        } else {
+          blocks.push(`<p class="contact-line">${escapeHtml(trimmed)}</p>`);
+        }
+        headerLineCount += 1;
+        continue;
+      }
+
+      if (/^[•\-*]\s+/.test(trimmed)) {
+        if (!inList) {
+          blocks.push("<ul>");
+          inList = true;
+        }
+        const bulletBody = trimmed.replace(/^[•\-*]\s+/, "");
+        blocks.push(`<li>${escapeHtml(bulletBody)}</li>`);
+      } else {
+        closeList();
+        const looksLikeRoleLine =
+          trimmed.includes("|") ||
+          /\b(19|20)\d{2}\b/.test(trimmed) ||
+          /Present/i.test(trimmed);
+        blocks.push(
+          `<p class="${looksLikeRoleLine ? "role-line" : "body-line"}">${escapeHtml(trimmed)}</p>`
+        );
+      }
+    }
+    closeList();
+  }
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>${escapeHtml(title)}</title>
+  <style>
+    @page {
+      size: letter;
+      margin: 0.55in 0.65in;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      padding: 0;
+      background: #f3f4f6;
+      color: #111827;
+      font-family: ${fontStack};
+      font-size: 10.5pt;
+      line-height: 1.42;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 20px;
+      background: #111827;
+      color: #f9fafb;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 13px;
+    }
+    .toolbar button {
+      border: 0;
+      border-radius: 6px;
+      padding: 7px 14px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      background: #3b82f6;
+      color: #ffffff;
+    }
+    .sheet {
+      max-width: 8.5in;
+      margin: 20px auto;
+      background: #ffffff;
+      padding: 0.55in 0.65in;
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.08);
+    }
+    h1.candidate-name {
+      margin: 0 0 4px 0;
+      font-size: 18pt;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      color: #0f172a;
+    }
+    p.contact-line {
+      margin: 0 0 3px 0;
+      font-size: 9.5pt;
+      color: #374151;
+    }
+    h2 {
+      margin: 13px 0 6px 0;
+      padding-bottom: 3px;
+      border-bottom: 1.25px solid #1f2937;
+      font-size: 10.5pt;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #0f172a;
+      page-break-after: avoid;
+    }
+    p.role-line {
+      margin: 8px 0 3px 0;
+      font-weight: 600;
+      color: #111827;
+      page-break-after: avoid;
+    }
+    p.body-line {
+      margin: 3px 0 5px 0;
+      color: #1f2937;
+    }
+    p.cover-p {
+      margin: 0 0 10px 0;
+      font-size: 10.5pt;
+      line-height: 1.55;
+      color: #1f2937;
+    }
+    .spacer {
+      height: 6px;
+    }
+    ul {
+      margin: 3px 0 7px 0;
+      padding-left: 18px;
+    }
+    li {
+      margin: 2.5px 0;
+      color: #1f2937;
+    }
+    @media print {
+      body {
+        background: #ffffff;
+      }
+      .toolbar {
+        display: none !important;
+      }
+      .sheet {
+        margin: 0;
+        padding: 0;
+        box-shadow: none;
+        max-width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <span>ATS Single-Column Sheet · ${escapeHtml(template.name)} (${escapeHtml(template.atsScore)})</span>
+    <button onclick="window.print()">Print / Save as PDF</button>
+  </div>
+  <main class="sheet">
+    ${blocks.join("\n    ")}
+  </main>
+  <script>
+    window.addEventListener("load", function () {
+      setTimeout(function () { window.print(); }, 220);
+    });
+  </script>
+</body>
+</html>`;
+}
 
 export default function ResumeBuilderPage() {
   const {
@@ -64,6 +343,10 @@ export default function ResumeBuilderPage() {
     addRunToHistory,
     saveToApplied,
   } = useJobPilot();
+
+  const [selectedTemplateId, setSelectedTemplateId] =
+    React.useState<ResumeTemplateId>("classic-ats");
+  const [showTemplatePreview, setShowTemplatePreview] = React.useState(false);
 
   const [buildMode, setBuildMode] = React.useState<"old-resume" | "scratch">(
     "old-resume"
@@ -110,6 +393,7 @@ export default function ResumeBuilderPage() {
 
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   const activeProviderConfig = getProviderConfig(provider);
+  const selectedTemplate = getResumeTemplateById(selectedTemplateId);
 
   const handleBuild = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -141,6 +425,9 @@ export default function ResumeBuilderPage() {
         formData.append("jobDescription", jobDescription);
         formData.append("tone", tone);
         formData.append("upgradeNotes", upgradeNotes);
+        formData.append("templateId", selectedTemplate.id);
+        formData.append("templateRules", selectedTemplate.formattingRules);
+        formData.append("templateGuidance", selectedTemplate.formattingRules);
         if (oldResumeFile) {
           formData.append("file", oldResumeFile);
         }
@@ -163,6 +450,9 @@ export default function ResumeBuilderPage() {
             company,
             jobDescription,
             tone,
+            templateId: selectedTemplate.id,
+            templateRules: selectedTemplate.formattingRules,
+            templateGuidance: selectedTemplate.formattingRules,
             candidate: {
               fullName,
               email,
@@ -219,21 +509,21 @@ export default function ResumeBuilderPage() {
             role: "user",
             content:
               buildMode === "old-resume"
-                ? `Rebuilt new resume from old resume for ${jobTitle || "target role"}`
-                : `Created job-specific resume and cover letter for ${jobTitle || "target role"}`,
+                ? `Rebuilt new resume (${selectedTemplate.name}) from old resume for ${jobTitle || "target role"}`
+                : `Created job-specific resume (${selectedTemplate.name}) and cover letter for ${jobTitle || "target role"}`,
             timestamp: "Just now",
           },
           {
             role: "assistant",
-            content: `Generated tailored resume (${data.resume_quality_score}/100 quality, ${data.job_match_score}/100 job match) and matching cover letter.`,
+            content: `Generated tailored resume (${data.resume_quality_score}/100 quality, ${data.job_match_score}/100 job match) using ${selectedTemplate.name}.`,
             timestamp: "Just now",
           },
         ],
         result: {
           provider_used: data.model_used,
-          reply: `Generated tailored resume (${data.resume_quality_score}/100 quality) and cover letter.`,
+          reply: `Generated tailored ${selectedTemplate.name} resume (${data.resume_quality_score}/100 quality) and cover letter.`,
           fit_verdict: data.fit_verdict,
-          fit_reasoning: `Resume Quality: ${data.resume_quality_score}/100 · Job Match: ${data.job_match_score}/100.`,
+          fit_reasoning: `Template: ${selectedTemplate.name} · Resume Quality: ${data.resume_quality_score}/100 · Job Match: ${data.job_match_score}/100.`,
           resume_quality_score: data.resume_quality_score,
           job_match_score: data.job_match_score,
           matched_skills: data.matched_skills || [],
@@ -267,6 +557,52 @@ export default function ResumeBuilderPage() {
     URL.revokeObjectURL(url);
   };
 
+  const handlePrintAtsPdf = (docKind: "resume" | "cover", content: string) => {
+    const docTitle = `${
+      docKind === "resume" ? "ATS-Resume" : "Cover-Letter"
+    }-${(company || jobTitle || "JobPilot").replace(/\s+/g, "-")}`;
+    const html = formatResumeTextToAtsHtml(
+      content,
+      docKind,
+      docTitle,
+      selectedTemplate
+    );
+
+    const printWin = window.open(
+      "",
+      "_blank",
+      "width=900,height=1100"
+    );
+    if (printWin) {
+      printWin.document.open();
+      printWin.document.write(html);
+      printWin.document.close();
+      return;
+    }
+
+    // Fallback via hidden iframe if popup blockers prevent window.open
+    const iframe = document.createElement("iframe");
+    iframe.style.position = "fixed";
+    iframe.style.right = "0";
+    iframe.style.bottom = "0";
+    iframe.style.width = "0";
+    iframe.style.height = "0";
+    iframe.style.border = "0";
+    document.body.appendChild(iframe);
+
+    const frameDoc = iframe.contentWindow?.document;
+    if (frameDoc) {
+      frameDoc.open();
+      frameDoc.write(html);
+      frameDoc.close();
+      setTimeout(() => {
+        iframe.contentWindow?.focus();
+        iframe.contentWindow?.print();
+        setTimeout(() => iframe.remove(), 1500);
+      }, 300);
+    }
+  };
+
   const handleSaveToApplied = () => {
     if (!result) return;
     saveToApplied({
@@ -293,7 +629,11 @@ export default function ResumeBuilderPage() {
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="secondary" className="gap-1">
-              <FileText className="size-3" /> Job-Specific Resume Studio
+              <FileText className="size-3" /> ATS Resume Studio
+            </Badge>
+            <Badge className="gap-1 border-emerald-500/30 bg-emerald-500/15 text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300">
+              <ShieldCheck className="size-3" />
+              {selectedTemplate.name} ({selectedTemplate.atsScore})
             </Badge>
             {(jobTitle || company) && (
               <Badge variant="outline">
@@ -302,18 +642,122 @@ export default function ResumeBuilderPage() {
             )}
           </div>
           <h1 className="text-2xl font-semibold tracking-tight">
-            Create Resume &amp; Cover Letter
+            Create ATS Resume &amp; Cover Letter
           </h1>
           <p className="text-sm text-muted-foreground">
-            Upgrade your old resume PDF/text for this job, or build a brand-new resume from scratch.
+            Pick a high-score ATS template, build from an old resume or scratch, score directly against the job description, and print an ATS-clean PDF.
           </p>
         </div>
 
-        <Button variant="outline" nativeButton={false} render={<Link href="/" />}>
+        <Button
+          variant="outline"
+          nativeButton={false}
+          render={<Link href="/jobs" />}
+        >
           <ArrowLeft />
           Back to Jobs
         </Button>
       </div>
+
+      {/* Visual ATS-Friendly Template Gallery */}
+      <Card>
+        <CardHeader>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                <LayoutTemplate className="size-4 text-primary" />
+                <CardTitle>Choose an ATS-Friendly Resume Template</CardTitle>
+              </div>
+              <CardDescription>
+                Single-column structures calibrated for Workday, Greenhouse, Lever, and Taleo parsers.
+              </CardDescription>
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => setShowTemplatePreview((v) => !v)}
+            >
+              <Eye />
+              {showTemplatePreview ? "Hide Skeleton Preview" : "Preview Selected Layout"}
+            </Button>
+          </div>
+        </CardHeader>
+
+        <CardContent className="space-y-4">
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+            {RESUME_TEMPLATES.map((tpl) => {
+              const isSelected = tpl.id === selectedTemplateId;
+              return (
+                <button
+                  key={tpl.id}
+                  type="button"
+                  onClick={() => setSelectedTemplateId(tpl.id)}
+                  className={`group flex flex-col justify-between gap-3 rounded-xl border p-4 text-left transition-all duration-200 ${
+                    isSelected
+                      ? "border-primary bg-primary/5 ring-2 ring-primary/40 shadow-sm"
+                      : "bg-card hover:border-primary/40 hover:bg-muted/30"
+                  }`}
+                >
+                  <div className="space-y-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-semibold text-foreground">
+                          {tpl.name}
+                        </span>
+                        {isSelected && (
+                          <CheckCircle2 className="size-4 shrink-0 text-primary" />
+                        )}
+                      </div>
+                      <Badge className="shrink-0 border-emerald-500/30 bg-emerald-500/15 font-mono text-[11px] text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300">
+                        ATS {tpl.atsScore}
+                      </Badge>
+                    </div>
+                    <div className="text-[11px] font-medium text-primary">
+                      Best for: {tpl.bestFor}
+                    </div>
+                    <p className="text-xs leading-relaxed text-muted-foreground">
+                      {tpl.summary}
+                    </p>
+                  </div>
+
+                  <div className="space-y-1.5 border-t pt-2.5">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                      Section Order
+                    </div>
+                    <div className="flex flex-wrap gap-1">
+                      {tpl.sectionOrder.map((sec, i) => (
+                        <span
+                          key={sec}
+                          className="rounded-md border bg-muted/40 px-1.5 py-0.5 text-[10px] text-foreground/85"
+                        >
+                          {i + 1}. {sec}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          {showTemplatePreview && (
+            <div className="rounded-xl border bg-muted/25 p-4 animate-in fade-in duration-300">
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-semibold">
+                  {selectedTemplate.name} — Single-Column ATS Skeleton
+                </span>
+                <Badge variant="outline" className="text-[11px]">
+                  Print Font: {selectedTemplate.printFontFamily === "serif" ? "Classic Serif" : "Clean Sans-Serif"}
+                </Badge>
+              </div>
+              <pre className="overflow-x-auto rounded-lg border bg-background p-3.5 font-mono text-[11px] leading-relaxed text-muted-foreground">
+                {selectedTemplate.previewSkeleton.join("\n")}
+              </pre>
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       {errorMsg && (
         <div className="flex items-center justify-between gap-2 rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-xs text-destructive">
@@ -333,7 +777,11 @@ export default function ResumeBuilderPage() {
             <CardHeader>
               <CardTitle>Resume Builder Mode</CardTitle>
               <CardDescription>
-                Start from an existing resume or enter your details from scratch.
+                Building with{" "}
+                <span className="font-medium text-foreground">
+                  {selectedTemplate.name}
+                </span>{" "}
+                ({selectedTemplate.atsScore} ATS score).
               </CardDescription>
             </CardHeader>
 
@@ -472,7 +920,7 @@ export default function ResumeBuilderPage() {
                           Upload your old resume PDF (or image / TXT / MD)
                         </div>
                         <p className="text-xs text-muted-foreground">
-                          We&apos;ll extract and rebuild it into a modern, tailored resume + cover letter
+                          We&apos;ll extract and rebuild it into the {selectedTemplate.name} ATS template + cover letter
                         </p>
                       </>
                     )}
@@ -640,7 +1088,7 @@ export default function ResumeBuilderPage() {
                   className="text-xs"
                   value={jobDescription}
                   onChange={(e) => setJobDescription(e.target.value)}
-                  placeholder="Target job description (pre-filled when launched from a job card)..."
+                  placeholder="Paste target job description here to score your new resume directly against it..."
                 />
               </div>
             </CardContent>
@@ -654,11 +1102,11 @@ export default function ResumeBuilderPage() {
                 )}
                 {isBuilding
                   ? buildMode === "old-resume"
-                    ? "Rebuilding Resume..."
-                    : "Building Resume..."
+                    ? "Rebuilding ATS Resume..."
+                    : "Building ATS Resume..."
                   : buildMode === "old-resume"
-                    ? "Rebuild Resume & Cover Letter"
-                    : "Generate Resume & Cover Letter"}
+                    ? "Rebuild & Score ATS Resume"
+                    : "Generate & Score ATS Resume"}
               </Button>
             </CardFooter>
           </form>
@@ -668,15 +1116,23 @@ export default function ResumeBuilderPage() {
           <CardHeader>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <CardTitle>Generated Resume &amp; Cover Letter</CardTitle>
+                <CardTitle>Generated ATS Resume &amp; Cover Letter</CardTitle>
                 <CardDescription>
-                  Tailored to {jobTitle || "your target role"} with quality &amp; match scores.
+                  Formatted to {result?.template_name || selectedTemplate.name} and scored against {jobTitle || "your target role"}.
                 </CardDescription>
               </div>
               {result && (
-                <Badge variant="outline" className="font-mono text-xs">
-                  {result.model_used}
-                </Badge>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <Badge
+                    variant="outline"
+                    className={`text-xs ${verdictClasses(result.fit_verdict)}`}
+                  >
+                    {result.fit_verdict}
+                  </Badge>
+                  <Badge variant="outline" className="font-mono text-xs">
+                    {result.model_used}
+                  </Badge>
+                </div>
               )}
             </div>
           </CardHeader>
@@ -687,38 +1143,103 @@ export default function ResumeBuilderPage() {
                 <Sparkles className="size-7 text-muted-foreground" />
                 <div className="space-y-1 px-4">
                   <p className="text-sm font-medium">
-                    Ready to build your application
+                    Ready to build your ATS application
                   </p>
                   <p className="max-w-sm text-xs text-muted-foreground">
-                    Upload your old resume or fill in your details from scratch, then click generate for a tailored Resume &amp; Cover Letter.
+                    Select one of the 6 ATS templates above, upload your old resume or enter details from scratch, and generate a scored Resume &amp; Cover Letter.
                   </p>
                 </div>
               </div>
             ) : (
               <>
+                {/* Dual Score Gauges */}
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="rounded-xl border p-3.5">
-                    <div className="text-xs text-muted-foreground">
-                      Resume Quality
+                  <div className="space-y-2 rounded-xl border p-3.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs text-muted-foreground">
+                        Resume Quality Score
+                      </span>
+                      <span
+                        className={`text-2xl font-bold tabular-nums ${scoreColor(result.resume_quality_score)}`}
+                      >
+                        {result.resume_quality_score}/100
+                      </span>
                     </div>
-                    <div className="mt-1 text-2xl font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
-                      {result.resume_quality_score}/100
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+                      <div
+                        className={`h-full rounded-full transition-all duration-700 ease-out ${barColor(result.resume_quality_score)}`}
+                        style={{ width: `${result.resume_quality_score}%` }}
+                      />
                     </div>
                   </div>
-                  <div className="rounded-xl border p-3.5">
-                    <div className="text-xs text-muted-foreground">
-                      Job Match Score
+
+                  <div className="space-y-2 rounded-xl border p-3.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs text-muted-foreground">
+                        Job Description Match
+                      </span>
+                      <span
+                        className={`text-2xl font-bold tabular-nums ${scoreColor(result.job_match_score)}`}
+                      >
+                        {result.job_match_score}/100
+                      </span>
                     </div>
-                    <div className="mt-1 text-2xl font-bold tabular-nums text-sky-600 dark:text-sky-400">
-                      {result.job_match_score}/100
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+                      <div
+                        className={`h-full rounded-full transition-all duration-700 ease-out ${barColor(result.job_match_score)}`}
+                        style={{ width: `${result.job_match_score}%` }}
+                      />
                     </div>
+                  </div>
+                </div>
+
+                {/* Matched & Missing Skills Breakdown */}
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="space-y-2 rounded-xl border p-3">
+                    <div className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                      Matched Skills ({result.matched_skills.length})
+                    </div>
+                    {result.matched_skills.length === 0 ? (
+                      <p className="text-xs text-muted-foreground">
+                        Add a target job description to score keyword coverage.
+                      </p>
+                    ) : (
+                      <div className="flex flex-wrap gap-1.5">
+                        {result.matched_skills.map((skill) => (
+                          <Badge key={skill} variant="secondary">
+                            <CheckCircle2 className="text-emerald-600 dark:text-emerald-400" />
+                            {skill}
+                          </Badge>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="space-y-2 rounded-xl border p-3">
+                    <div className="text-xs font-semibold text-amber-700 dark:text-amber-400">
+                      Missing Skills ({result.missing_skills.length})
+                    </div>
+                    {result.missing_skills.length === 0 ? (
+                      <p className="text-xs text-muted-foreground">
+                        No missing JD skills detected.
+                      </p>
+                    ) : (
+                      <div className="flex flex-wrap gap-1.5">
+                        {result.missing_skills.map((skill) => (
+                          <Badge key={skill} variant="outline">
+                            <XCircle className="text-rose-500" />
+                            {skill}
+                          </Badge>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 </div>
 
                 {result.improvement_tips.length > 0 && (
                   <div className="rounded-xl border bg-muted/25 p-3.5 text-xs text-muted-foreground">
                     <div className="mb-1 font-semibold text-foreground">
-                      Suggestions
+                      ATS &amp; Tailoring Suggestions
                     </div>
                     <ul className="space-y-1">
                       {result.improvement_tips.map((tip, idx) => (
@@ -738,7 +1259,7 @@ export default function ResumeBuilderPage() {
                       <TabsTrigger value="cover">Cover Letter</TabsTrigger>
                     </TabsList>
 
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2">
                       <Button
                         size="sm"
                         variant="outline"
@@ -767,7 +1288,21 @@ export default function ResumeBuilderPage() {
                         }
                       >
                         <Download />
-                        Export
+                        Export .txt
+                      </Button>
+                      <Button
+                        size="sm"
+                        onClick={() =>
+                          handlePrintAtsPdf(
+                            activeTab,
+                            activeTab === "resume"
+                              ? result.tailored_resume
+                              : result.cover_letter
+                          )
+                        }
+                      >
+                        <Printer />
+                        Download / Print ATS PDF
                       </Button>
                     </div>
                   </div>

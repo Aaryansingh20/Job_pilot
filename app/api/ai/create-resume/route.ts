@@ -9,6 +9,7 @@ import {
   checkAndConsumeRateLimit,
   getClientIdentifier,
 } from "@/lib/rate-limit";
+import { getResumeTemplateById } from "@/lib/resume-templates";
 import type { FitVerdict, ProviderId } from "@/types/job-pilot";
 
 type CreateResumePayload = {
@@ -52,6 +53,8 @@ export async function POST(request: Request) {
     let tone = "Confident";
     let oldResumeText = "";
     let upgradeNotes = "";
+    let templateId = "classic-ats";
+    let templateGuidance = "";
     let file: File | null = null;
     let candidate: {
       fullName?: string;
@@ -76,6 +79,10 @@ export async function POST(request: Request) {
       tone = String(form.get("tone") || "Confident");
       oldResumeText = clampInputText(String(form.get("oldResumeText") || ""));
       upgradeNotes = String(form.get("upgradeNotes") || "").slice(0, 600);
+      templateId = String(form.get("templateId") || "classic-ats");
+      templateGuidance = String(
+        form.get("templateGuidance") || form.get("templateRules") || ""
+      ).slice(0, 2000);
       const uploaded = form.get("file");
       if (uploaded instanceof File && uploaded.size > 0) {
         file = uploaded;
@@ -95,6 +102,9 @@ export async function POST(request: Request) {
         tone?: string;
         oldResumeText?: string;
         upgradeNotes?: string;
+        templateId?: string;
+        templateRules?: string;
+        templateGuidance?: string;
         candidate?: typeof candidate;
       };
       provider = body.provider === "groq" ? "groq" : "gemini";
@@ -106,6 +116,12 @@ export async function POST(request: Request) {
       tone = body.tone || "Confident";
       oldResumeText = clampInputText(body.oldResumeText || "");
       upgradeNotes = (body.upgradeNotes || "").slice(0, 600);
+      templateId = body.templateId || "classic-ats";
+      templateGuidance = (
+        body.templateGuidance ||
+        body.templateRules ||
+        ""
+      ).slice(0, 2000);
       candidate = body.candidate || {};
     }
 
@@ -142,10 +158,21 @@ export async function POST(request: Request) {
       );
     }
 
+    const template = getResumeTemplateById(templateId);
+    const resolvedRules = templateGuidance.trim() || template.formattingRules;
+
+    const templateBlock = `ATS TEMPLATE SPECIFICATION:
+- Template Name: ${template.name} (${template.id}, benchmark ATS parseability: ${template.atsScore})
+- Best For: ${template.bestFor}
+- Required Section Order: ${template.sectionOrder.join(" -> ")}
+- Formatting & ATS Rules:
+${resolvedRules}
+- Output plain text ONLY inside "tailored_resume" (no Markdown code fences, no Markdown tables, no emojis, no ASCII art boxes). Use ALL CAPS section headers on their own line and clean "• " bullets so ATS parsers and single-column PDF printouts read every line cleanly.`;
+
     const prompt =
       mode === "old-resume"
-        ? `You are Job Pilot's Resume & Cover Letter Rebuilder.
-Rebuild, modernize, and tailor the user's OLD RESUME for the target job below. Keep EVERY fact, employer, date, degree, and metric strictly grounded in the source resume—NEVER invent fake experience.
+        ? `You are Job Pilot's ATS Resume & Cover Letter Rebuilder.
+Rebuild, modernize, and tailor the user's OLD RESUME for the target job below using the selected ATS template. Keep EVERY fact, employer, date, degree, and metric strictly grounded in the source resume—NEVER invent fake experience.
 
 TARGET JOB:
 - Role: ${jobTitle || "Target Role"}
@@ -154,10 +181,14 @@ TARGET JOB:
 - Job Description:
 ${jobDescription || "General role alignment"}
 
+${templateBlock}
+
 USER REBUILD PREFERENCES:
-${upgradeNotes.trim() || "Modernize structure, sharpen impact bullets, improve ATS readability, and tailor to the target role."}
+${upgradeNotes.trim() || "Modernize structure, sharpen impact bullets, maximize ATS keyword clarity, and tailor to the target role."}
 
 ${oldResumeText ? `OLD RESUME TEXT:\n${oldResumeText}` : "Use the attached old resume document above."}
+
+Score the rebuilt tailored resume honestly for overall ATS quality ("resume_quality_score") and directly against the target Job Description ("job_match_score", "matched_skills", "missing_skills", "fit_verdict").
 
 Return ONLY valid JSON matching this schema:
 {
@@ -167,12 +198,12 @@ Return ONLY valid JSON matching this schema:
   "fit_verdict": "Strong Fit" | "Good Fit" | "Partial Fit" | "Low Fit",
   "matched_skills": ["Skills matching the JD"],
   "missing_skills": ["JD skills not present in source resume"],
-  "tailored_resume": "Complete rebuilt, ATS-ready plain-text resume tailored to this role",
+  "tailored_resume": "Complete rebuilt, ATS-ready plain-text resume following the template specification above",
   "cover_letter": "Complete tailored cover letter for this specific job and company",
   "improvement_tips": ["2-4 concise notes on what was improved and any remaining gaps"]
 }`
-        : `You are Job Pilot's Resume & Cover Letter Builder.
-Create an ATS-friendly, job-specific resume AND matching cover letter strictly grounded in the candidate's facts below. Never invent degrees, employers, dates, or fake metrics.
+        : `You are Job Pilot's ATS Resume & Cover Letter Builder.
+Create an ATS-friendly, job-specific resume AND matching cover letter following the selected ATS template and strictly grounded in the candidate's facts below. Never invent degrees, employers, dates, or fake metrics.
 
 TARGET JOB:
 - Role: ${jobTitle || "Target Role"}
@@ -180,6 +211,8 @@ TARGET JOB:
 - Tone: ${tone}
 - Job Description:
 ${jobDescription || "General role alignment"}
+
+${templateBlock}
 
 CANDIDATE PROFILE:
 - Name: ${candidate.fullName}
@@ -195,6 +228,8 @@ ${clampInputText(candidate.projects || "")}
 - Education:
 ${clampInputText(candidate.education || "")}
 
+Score the generated resume honestly for overall ATS quality ("resume_quality_score") and directly against the target Job Description ("job_match_score", "matched_skills", "missing_skills", "fit_verdict").
+
 Return ONLY valid JSON matching this schema:
 {
   "resume_quality_score": 0-100 integer,
@@ -202,7 +237,7 @@ Return ONLY valid JSON matching this schema:
   "fit_verdict": "Strong Fit" | "Good Fit" | "Partial Fit" | "Low Fit",
   "matched_skills": ["Skills matching the JD"],
   "missing_skills": ["JD skills not present in candidate background"],
-  "tailored_resume": "Complete formatted plain-text resume ready to copy or export",
+  "tailored_resume": "Complete formatted plain-text resume following the template specification above",
   "cover_letter": "Complete tailored cover letter for this specific job and company",
   "improvement_tips": ["2-4 brief suggestions to strengthen the application further"]
 }`;
@@ -222,6 +257,8 @@ Return ONLY valid JSON matching this schema:
     return NextResponse.json(
       {
         model_used: modelUsed,
+        template_id: template.id,
+        template_name: template.name,
         extracted_resume_text:
           parsed.extracted_resume_text || oldResumeText || "",
         resume_quality_score: clamp(parsed.resume_quality_score),

@@ -16,16 +16,16 @@ export type NavItem = {
 
 export const NAV_ITEMS: NavItem[] = [
   {
-    title: "Main",
-    href: "/",
-    description: "Search jobs, upload PDF resume, score fit & tailor",
+    title: "Find Jobs",
+    href: "/jobs",
+    description: "Search live jobs, upload PDF resume, score fit & tailor",
     iconName: "sparkles",
     group: "workspace",
   },
   {
     title: "Resume Builder",
     href: "/resume-builder",
-    description: "Create a job-specific resume & cover letter from scratch",
+    description: "Create a job-specific ATS resume & cover letter",
     iconName: "file-text",
     group: "workspace",
   },
@@ -46,7 +46,7 @@ export const NAV_ITEMS: NavItem[] = [
   {
     title: "Settings",
     href: "/settings",
-    description: "Configure Gemini model, API key & base resume",
+    description: "Configure Gemini/Groq model, theme & base resume",
     iconName: "settings",
     group: "workspace",
   },
@@ -74,7 +74,7 @@ export const NAV_ITEMS: NavItem[] = [
 ];
 
 export function getNavItemByPath(pathname: string): NavItem {
-  if (pathname === "/main") {
+  if (pathname === "/main" || pathname === "/jobs" || pathname.startsWith("/jobs/")) {
     return NAV_ITEMS[0];
   }
   if (pathname === "/generator") {
@@ -84,8 +84,8 @@ export function getNavItemByPath(pathname: string): NavItem {
     return NAV_ITEMS[2];
   }
   return (
-    NAV_ITEMS.find((item) =>
-      item.href === "/" ? pathname === "/" : pathname.startsWith(item.href)
+    NAV_ITEMS.find(
+      (item) => pathname === item.href || pathname.startsWith(`${item.href}/`)
     ) ?? NAV_ITEMS[0]
   );
 }

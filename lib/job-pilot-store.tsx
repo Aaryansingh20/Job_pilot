@@ -7,6 +7,18 @@ import {
   fetchDocuments,
   fetchProviders,
 } from "@/lib/api";
+import {
+  authLogin,
+  authLogout,
+  authMe,
+  authSignup,
+  BackendHttpError,
+  deleteAppliedOnBackend,
+  deleteHistoryOnBackend,
+  syncAppliedToBackend,
+  syncHistoryToBackend,
+  updateAppliedStatusOnBackend,
+} from "@/lib/backend-client";
 import { DEFAULT_GEMINI_MODEL } from "@/lib/gemini-models";
 import { DEFAULT_SETTINGS, storage } from "@/lib/storage";
 import { buildThemeCssVariables } from "@/lib/themes";
@@ -22,6 +34,7 @@ import type {
   ProviderInfo,
   RunHistoryEntry,
   StoredDocument,
+  UserAccount,
 } from "@/types/job-pilot";
 
 export type MainWorkspaceDraft = {
@@ -34,6 +47,54 @@ export type MainWorkspaceDraft = {
   messages: ChatMessage[];
   result: ChatResponse | null;
 };
+
+export type AuthActionResult = {
+  ok: boolean;
+  error?: string;
+  mode: "backend" | "demo";
+};
+
+export type SignupInput = {
+  name: string;
+  email: string;
+  password: string;
+  targetRole?: string;
+};
+
+type DemoAccountRecord = {
+  user: UserAccount;
+  password: string;
+};
+
+const AUTH_STORAGE_KEYS = {
+  token: "job_pilot_auth_token_v1",
+  user: "job_pilot_auth_user_v1",
+  demoAccounts: "job_pilot_demo_accounts_v1",
+} as const;
+
+function readAuthStorage<T>(key: string, fallback: T): T {
+  if (typeof window === "undefined") return fallback;
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return fallback;
+    return JSON.parse(raw) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+function writeAuthStorage<T>(key: string, value: T | null): void {
+  if (typeof window === "undefined") return;
+  try {
+    if (value === null) {
+      window.localStorage.removeItem(key);
+    } else {
+      window.localStorage.setItem(key, JSON.stringify(value));
+    }
+  } catch {
+    // Ignore storage quota issues in private browsing
+  }
+}
 
 type JobPilotContextValue = {
   settings: JobPilotSettings;
@@ -57,6 +118,11 @@ type JobPilotContextValue = {
   workspaceDraft: MainWorkspaceDraft;
   setWorkspaceDraft: React.Dispatch<React.SetStateAction<MainWorkspaceDraft>>;
   loadRunIntoWorkspace: (run: RunHistoryEntry) => void;
+  user: UserAccount | null;
+  authToken: string | null;
+  login: (email: string, password: string) => Promise<AuthActionResult>;
+  signup: (input: SignupInput) => Promise<AuthActionResult>;
+  logout: () => Promise<void>;
 };
 
 const JobPilotContext = React.createContext<JobPilotContextValue | null>(null);
@@ -87,6 +153,8 @@ export function JobPilotProvider({ children }: { children: React.ReactNode }) {
   const [selectedJob, setSelectedJob] = React.useState<JobListing | null>(null);
   const [workspaceDraft, setWorkspaceDraft] =
     React.useState<MainWorkspaceDraft>(INITIAL_DRAFT);
+  const [user, setUser] = React.useState<UserAccount | null>(null);
+  const [authToken, setAuthToken] = React.useState<string | null>(null);
 
   const refreshHealth = React.useCallback(
     async (baseUrl?: string) => {
@@ -120,12 +188,24 @@ export function JobPilotProvider({ children }: { children: React.ReactNode }) {
       const savedHistory = storage.getHistory();
       const savedApplied = storage.getApplied();
       const savedDocs = storage.getLocalDocs();
+      const savedToken = readAuthStorage<string | null>(
+        AUTH_STORAGE_KEYS.token,
+        null
+      );
+      const savedUser = readAuthStorage<UserAccount | null>(
+        AUTH_STORAGE_KEYS.user,
+        null
+      );
       if (cancelled) return;
 
       setSettings(savedSettings);
       setHistory(savedHistory);
       setAppliedJobs(savedApplied);
       setDocuments(savedDocs);
+      if (savedToken && savedUser) {
+        setAuthToken(savedToken);
+        setUser(savedUser);
+      }
       setWorkspaceDraft((prev) => ({
         ...prev,
         provider: savedSettings.defaultProvider,
@@ -150,6 +230,21 @@ export function JobPilotProvider({ children }: { children: React.ReactNode }) {
         if (!cancelled) {
           setProviders(liveProviders);
           setDocuments(docRes.docs);
+        }
+
+        if (savedToken && !savedToken.startsWith("demo-")) {
+          const meRes = await authMe(savedSettings.apiBaseUrl, savedToken);
+          if (!cancelled) {
+            if (meRes.unauthorized) {
+              setAuthToken(null);
+              setUser(null);
+              writeAuthStorage(AUTH_STORAGE_KEYS.token, null);
+              writeAuthStorage(AUTH_STORAGE_KEYS.user, null);
+            } else if (meRes.user) {
+              setUser(meRes.user);
+              writeAuthStorage(AUTH_STORAGE_KEYS.user, meRes.user);
+            }
+          }
         }
       } else {
         setHealth({
@@ -200,6 +295,154 @@ export function JobPilotProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
+  const persistSession = React.useCallback(
+    (nextToken: string, nextUser: UserAccount) => {
+      setAuthToken(nextToken);
+      setUser(nextUser);
+      writeAuthStorage(AUTH_STORAGE_KEYS.token, nextToken);
+      writeAuthStorage(AUTH_STORAGE_KEYS.user, nextUser);
+      updateSettings({
+        name: nextUser.name || settings.name,
+        email: nextUser.email || settings.email,
+        targetRole: nextUser.target_role ?? settings.targetRole,
+      });
+    },
+    [settings.email, settings.name, settings.targetRole, updateSettings]
+  );
+
+  const login = React.useCallback(
+    async (emailInput: string, password: string): Promise<AuthActionResult> => {
+      const email = emailInput.trim().toLowerCase();
+      if (!email || !password) {
+        return {
+          ok: false,
+          error: "Email and password are required.",
+          mode: "demo",
+        };
+      }
+
+      try {
+        const res = await authLogin(settings.apiBaseUrl, { email, password });
+        if (res) {
+          persistSession(res.token, res.user);
+          return { ok: true, mode: "backend" };
+        }
+      } catch (err) {
+        if (err instanceof BackendHttpError) {
+          return { ok: false, error: err.message, mode: "backend" };
+        }
+      }
+
+      // Graceful offline localStorage fallback
+      const accounts = readAuthStorage<Record<string, DemoAccountRecord>>(
+        AUTH_STORAGE_KEYS.demoAccounts,
+        {}
+      );
+      const existing = accounts[email];
+      if (existing) {
+        if (existing.password !== password) {
+          return {
+            ok: false,
+            error: "Incorrect password for this account.",
+            mode: "demo",
+          };
+        }
+        const token = `demo-token-${Date.now()}`;
+        persistSession(token, existing.user);
+        return { ok: true, mode: "demo" };
+      }
+
+      const derivedName =
+        settings.name.trim() ||
+        email
+          .split("@")[0]
+          .replace(/[._-]+/g, " ")
+          .replace(/\b\w/g, (c) => c.toUpperCase());
+
+      const demoUser: UserAccount = {
+        id: `demo-${Date.now()}`,
+        name: derivedName,
+        email,
+        target_role: settings.targetRole || undefined,
+        created_at: new Date().toISOString(),
+      };
+      accounts[email] = { user: demoUser, password };
+      writeAuthStorage(AUTH_STORAGE_KEYS.demoAccounts, accounts);
+      persistSession(`demo-token-${Date.now()}`, demoUser);
+      return { ok: true, mode: "demo" };
+    },
+    [persistSession, settings.apiBaseUrl, settings.name, settings.targetRole]
+  );
+
+  const signup = React.useCallback(
+    async (input: SignupInput): Promise<AuthActionResult> => {
+      const name = input.name.trim();
+      const email = input.email.trim().toLowerCase();
+      const targetRole = input.targetRole?.trim() || undefined;
+      if (!name || !email || input.password.length < 6) {
+        return {
+          ok: false,
+          error: "Name, valid email, and a password of 6+ characters are required.",
+          mode: "demo",
+        };
+      }
+
+      try {
+        const res = await authSignup(settings.apiBaseUrl, {
+          name,
+          email,
+          password: input.password,
+          target_role: targetRole,
+        });
+        if (res) {
+          persistSession(res.token, res.user);
+          return { ok: true, mode: "backend" };
+        }
+      } catch (err) {
+        if (err instanceof BackendHttpError) {
+          return { ok: false, error: err.message, mode: "backend" };
+        }
+      }
+
+      // Graceful offline localStorage fallback
+      const accounts = readAuthStorage<Record<string, DemoAccountRecord>>(
+        AUTH_STORAGE_KEYS.demoAccounts,
+        {}
+      );
+      if (accounts[email]) {
+        return {
+          ok: false,
+          error: "An account with this email already exists. Please sign in.",
+          mode: "demo",
+        };
+      }
+
+      const demoUser: UserAccount = {
+        id: `demo-${Date.now()}`,
+        name,
+        email,
+        target_role: targetRole,
+        created_at: new Date().toISOString(),
+      };
+      accounts[email] = { user: demoUser, password: input.password };
+      writeAuthStorage(AUTH_STORAGE_KEYS.demoAccounts, accounts);
+      persistSession(`demo-token-${Date.now()}`, demoUser);
+      return { ok: true, mode: "demo" };
+    },
+    [persistSession, settings.apiBaseUrl]
+  );
+
+  const logout = React.useCallback(async () => {
+    const tokenToRevoke = authToken;
+    setAuthToken(null);
+    setUser(null);
+    writeAuthStorage(AUTH_STORAGE_KEYS.token, null);
+    writeAuthStorage(AUTH_STORAGE_KEYS.user, null);
+    if (tokenToRevoke && !tokenToRevoke.startsWith("demo-")) {
+      await authLogout(settings.apiBaseUrl, tokenToRevoke);
+    }
+  }, [authToken, settings.apiBaseUrl]);
+
   const addDocument = React.useCallback((doc: StoredDocument) => {
     setDocuments((prev) => {
       const next = [doc, ...prev];
@@ -220,18 +463,23 @@ export function JobPilotProvider({ children }: { children: React.ReactNode }) {
         storage.saveHistory(next);
         return next;
       });
+      void syncHistoryToBackend(settings.apiBaseUrl, authToken, created);
       return created;
     },
-    []
+    [authToken, settings.apiBaseUrl]
   );
 
-  const deleteHistoryEntry = React.useCallback((id: string) => {
-    setHistory((prev) => {
-      const next = prev.filter((item) => item.id !== id);
-      storage.saveHistory(next);
-      return next;
-    });
-  }, []);
+  const deleteHistoryEntry = React.useCallback(
+    (id: string) => {
+      setHistory((prev) => {
+        const next = prev.filter((item) => item.id !== id);
+        storage.saveHistory(next);
+        return next;
+      });
+      void deleteHistoryOnBackend(settings.apiBaseUrl, authToken, id);
+    },
+    [authToken, settings.apiBaseUrl]
+  );
 
   const saveToApplied = React.useCallback(
     (job: Omit<AppliedJob, "id" | "saved_at" | "updated_at">) => {
@@ -247,8 +495,9 @@ export function JobPilotProvider({ children }: { children: React.ReactNode }) {
         storage.saveApplied(next);
         return next;
       });
+      void syncAppliedToBackend(settings.apiBaseUrl, authToken, created);
     },
-    []
+    [authToken, settings.apiBaseUrl]
   );
 
   const updateAppliedStatus = React.useCallback(
@@ -261,17 +510,27 @@ export function JobPilotProvider({ children }: { children: React.ReactNode }) {
         storage.saveApplied(next);
         return next;
       });
+      void updateAppliedStatusOnBackend(
+        settings.apiBaseUrl,
+        authToken,
+        id,
+        status
+      );
     },
-    []
+    [authToken, settings.apiBaseUrl]
   );
 
-  const deleteAppliedJob = React.useCallback((id: string) => {
-    setAppliedJobs((prev) => {
-      const next = prev.filter((job) => job.id !== id);
-      storage.saveApplied(next);
-      return next;
-    });
-  }, []);
+  const deleteAppliedJob = React.useCallback(
+    (id: string) => {
+      setAppliedJobs((prev) => {
+        const next = prev.filter((job) => job.id !== id);
+        storage.saveApplied(next);
+        return next;
+      });
+      void deleteAppliedOnBackend(settings.apiBaseUrl, authToken, id);
+    },
+    [authToken, settings.apiBaseUrl]
+  );
 
   const loadRunIntoWorkspace = React.useCallback((run: RunHistoryEntry) => {
     setWorkspaceDraft((prev) => ({
@@ -308,6 +567,11 @@ export function JobPilotProvider({ children }: { children: React.ReactNode }) {
       workspaceDraft,
       setWorkspaceDraft,
       loadRunIntoWorkspace,
+      user,
+      authToken,
+      login,
+      signup,
+      logout,
     }),
     [
       settings,
@@ -327,6 +591,11 @@ export function JobPilotProvider({ children }: { children: React.ReactNode }) {
       selectedJob,
       workspaceDraft,
       loadRunIntoWorkspace,
+      user,
+      authToken,
+      login,
+      signup,
+      logout,
     ]
   );
 

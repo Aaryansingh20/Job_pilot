@@ -27,6 +27,29 @@ export type ChatMessage = {
 
 export type FitVerdict = "Strong Fit" | "Good Fit" | "Partial Fit" | "Low Fit";
 
+export type ResumeTemplateId =
+  | "classic-ats"
+  | "modern-tech"
+  | "executive-impact"
+  | "graduate-ats"
+  | "product-hybrid"
+  | "academic-cv";
+
+export type UserAccount = {
+  id: string;
+  name: string;
+  email: string;
+  target_role?: string;
+  created_at: string;
+};
+
+export type PlatformStats = {
+  total_users: number;
+  total_jobs_cached: number;
+  total_applied: number;
+  total_runs: number;
+};
+
 export type JobListing = {
   id: string;
   title: string;
@@ -40,7 +63,8 @@ export type JobListing = {
   team: string;
   salaryRange: string;
   postedAgo: string;
-  source: "LinkedIn" | "Greenhouse" | "Lever" | "Wellfound" | "Ashby";
+  source: string;
+  sourceUrl?: string;
   tags: string[];
   summary: string;
   highlights: { label: string; value: string }[];
@@ -80,6 +104,7 @@ export type AppliedJob = {
   company: string;
   location?: string;
   salary_range?: string;
+  source_url?: string;
   status: ApplicationStatus;
   fit_verdict: FitVerdict;
   resume_quality_score?: number;
