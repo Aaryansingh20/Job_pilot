@@ -82,8 +82,8 @@ export default function SettingsPage() {
             Choose between Gemini &amp; Groq free-tier models, customize your theme colors, and save your default resume.
           </p>
         </div>
-        <Button variant="outline" nativeButton={false} render={<Link href="/" />}>
-          Back to Main
+        <Button variant="outline" nativeButton={false} render={<Link href="/jobs" />}>
+          Back to Find Jobs
         </Button>
       </div>
 
@@ -213,7 +213,7 @@ export default function SettingsPage() {
                   className="font-mono text-xs leading-relaxed"
                   value={defaultResumeText}
                   onChange={(e) => setDefaultResumeText(e.target.value)}
-                  placeholder="Paste your default resume text here to pre-fill Main..."
+                  placeholder="Paste your default resume text here to pre-fill Find Jobs..."
                 />
               </div>
             </CardContent>
