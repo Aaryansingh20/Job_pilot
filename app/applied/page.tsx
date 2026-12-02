@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import {
   Check,
   Copy,
+  ExternalLink,
   MessageSquareQuote,
   Plus,
   Search,
@@ -49,6 +50,20 @@ function statusBadgeVariant(status: ApplicationStatus) {
   }
 }
 
+function getSafeExternalUrl(rawUrl?: string | null): string | null {
+  if (!rawUrl) return null;
+  const trimmed = rawUrl.trim();
+  return /^https?:\/\//i.test(trimmed) ? trimmed : null;
+}
+
+function getDomainLabel(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return "original posting";
+  }
+}
+
 export default function AppliedPage() {
   const router = useRouter();
   const {
@@ -79,6 +94,8 @@ export default function AppliedPage() {
   const selectedJob: AppliedJob | undefined =
     filtered.find((j) => j.id === selectedId) ?? filtered[0];
 
+  const selectedSourceUrl = getSafeExternalUrl(selectedJob?.source_url);
+
   const handleCopy = async (text: string) => {
     await navigator.clipboard.writeText(text);
     setCopied(true);
@@ -99,34 +116,40 @@ export default function AppliedPage() {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Applied To</h1>
-          <p className="text-sm text-muted-foreground">
-            Track submitted applications, update interview stages, and inspect saved tailored documents.
+        <div className="space-y-1">
+          <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">
+            Applied To
+          </h1>
+          <p className="text-sm leading-relaxed text-muted-foreground md:text-base">
+            Track submitted applications, verify original job postings, update interview stages, and inspect saved tailored documents.
           </p>
         </div>
-        <Button nativeButton={false} render={<Link href="/jobs" />}>
+        <Button size="default" nativeButton={false} render={<Link href="/jobs" />}>
           <Plus />
           Tailor &amp; Add Role
         </Button>
       </div>
 
       {/* Pipeline Summary */}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {STATUSES.map((status) => {
           const count = appliedJobs.filter((j) => j.status === status).length;
           return (
-            <Card key={status} size="sm">
-              <CardHeader>
-                <CardDescription>{status}</CardDescription>
-                <CardTitle className="text-2xl tabular-nums">{count}</CardTitle>
+            <Card key={status} className="[--card-spacing:--spacing(5)]">
+              <CardHeader className="gap-1.5">
+                <CardDescription className="text-sm font-medium">
+                  {status}
+                </CardDescription>
+                <CardTitle className="text-3xl font-bold tabular-nums">
+                  {count}
+                </CardTitle>
               </CardHeader>
             </Card>
           );
         })}
       </div>
 
-      <div className="flex flex-col justify-between gap-3 md:flex-row md:items-center">
+      <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
         <Tabs
           value={filter}
           onValueChange={(value) =>
@@ -143,54 +166,54 @@ export default function AppliedPage() {
           </TabsList>
         </Tabs>
 
-        <div className="relative w-full md:w-72">
-          <Search className="pointer-events-none absolute top-2.5 left-2.5 size-4 text-muted-foreground" />
+        <div className="relative w-full md:w-80">
+          <Search className="pointer-events-none absolute top-3 left-3 size-4 text-muted-foreground" />
           <Input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Filter by role or company..."
-            className="pl-8"
+            className="h-10 pl-9 text-sm"
           />
         </div>
       </div>
 
       {filtered.length === 0 ? (
-        <Card className="border-dashed">
-          <CardContent className="flex flex-col items-center justify-center gap-3 py-12 text-center">
-            <p className="text-sm font-medium">
+        <Card className="border-dashed [--card-spacing:--spacing(6)]">
+          <CardContent className="flex flex-col items-center justify-center gap-4 py-14 text-center">
+            <p className="text-base font-medium">
               {appliedJobs.length === 0
                 ? "No applications saved yet"
                 : "No saved applications match your current filter"}
             </p>
-            <p className="max-w-md text-xs text-muted-foreground">
+            <p className="max-w-md text-sm leading-relaxed text-muted-foreground">
               {appliedJobs.length === 0
                 ? "Run a fit check in Find Jobs and click “Save to Applied To” to track your role status, tailored resume, and cover letter here."
                 : "Try clearing your search or switching status tabs."}
             </p>
-            <Button nativeButton={false} render={<Link href="/jobs" />}>
+            <Button size="default" nativeButton={false} render={<Link href="/jobs" />}>
               Analyze a Role in Find Jobs
             </Button>
           </CardContent>
         </Card>
       ) : (
         <div className="grid gap-6 lg:grid-cols-12">
-          <div className="flex flex-col gap-3 lg:col-span-5">
+          <div className="flex flex-col gap-3.5 p-1 lg:col-span-5">
             {filtered.map((job) => {
               const isSelected = selectedJob?.id === job.id;
+              const itemSourceUrl = getSafeExternalUrl(job.source_url);
               return (
                 <Card
                   key={job.id}
-                  size="sm"
-                  className={
+                  className={`cursor-pointer [--card-spacing:--spacing(5)] transition-all ${
                     isSelected
-                      ? "cursor-pointer ring-2 ring-primary"
-                      : "cursor-pointer hover:bg-accent/40"
-                  }
+                      ? "ring-2 ring-primary bg-accent/25 shadow-sm"
+                      : "hover:bg-accent/40"
+                  }`}
                   onClick={() => setSelectedId(job.id)}
                 >
-                  <CardHeader>
+                  <CardHeader className="gap-2">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex flex-wrap items-center gap-2">
                         <Badge variant="secondary">{job.company}</Badge>
                         <Badge variant={statusBadgeVariant(job.status)}>
                           {job.status}
@@ -198,12 +221,28 @@ export default function AppliedPage() {
                       </div>
                       <Badge variant="outline">{job.fit_verdict}</Badge>
                     </div>
-                    <CardTitle className="mt-1 text-sm">{job.role}</CardTitle>
-                    <CardDescription className="text-xs">
+                    <CardTitle className="mt-1 text-base font-semibold leading-snug">
+                      {job.role}
+                    </CardTitle>
+                    <CardDescription className="text-sm leading-relaxed">
                       {job.location ? `${job.location} · ` : ""}
                       {job.matched_skills.length} matched skills · Updated{" "}
                       {new Date(job.updated_at).toLocaleDateString()}
                     </CardDescription>
+                    {itemSourceUrl && (
+                      <div className="pt-1">
+                        <a
+                          href={itemSourceUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={(e) => e.stopPropagation()}
+                          className="inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline"
+                        >
+                          <ExternalLink className="size-3.5" />
+                          View posting on {getDomainLabel(itemSourceUrl)}
+                        </a>
+                      </div>
+                    )}
                   </CardHeader>
                 </Card>
               );
@@ -211,8 +250,8 @@ export default function AppliedPage() {
           </div>
 
           {selectedJob && (
-            <Card className="lg:col-span-7">
-              <CardHeader>
+            <Card className="[--card-spacing:--spacing(6)] lg:col-span-7">
+              <CardHeader className="gap-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge variant="secondary">{selectedJob.company}</Badge>
                   <Badge variant={statusBadgeVariant(selectedJob.status)}>
@@ -230,10 +269,15 @@ export default function AppliedPage() {
                     </Badge>
                   )}
                 </div>
-                <CardTitle className="mt-1">{selectedJob.role}</CardTitle>
-                <CardDescription>
+                <CardTitle className="mt-1 text-xl">
+                  {selectedJob.role}
+                </CardTitle>
+                <CardDescription className="text-sm">
                   Saved {new Date(selectedJob.saved_at).toLocaleDateString()}
-                  {selectedJob.salary_range ? ` · ${selectedJob.salary_range}` : ""}
+                  {selectedJob.location ? ` · ${selectedJob.location}` : ""}
+                  {selectedJob.salary_range
+                    ? ` · ${selectedJob.salary_range}`
+                    : ""}
                 </CardDescription>
                 <CardAction>
                   <Button
@@ -247,12 +291,41 @@ export default function AppliedPage() {
                 </CardAction>
               </CardHeader>
 
-              <CardContent className="flex flex-col gap-5">
-                <div className="space-y-2">
-                  <div className="text-xs font-medium text-muted-foreground">
+              <CardContent className="flex flex-col gap-6">
+                {selectedSourceUrl && (
+                  <div className="flex flex-col justify-between gap-3 rounded-xl border border-primary/25 bg-primary/5 p-4 sm:flex-row sm:items-center">
+                    <div className="space-y-0.5">
+                      <div className="text-sm font-semibold text-foreground">
+                        Original Job Posting
+                      </div>
+                      <p className="text-sm text-muted-foreground">
+                        Source link on {getDomainLabel(selectedSourceUrl)}
+                      </p>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="shrink-0 gap-1.5 border-primary/40 bg-background text-primary hover:bg-primary/10"
+                      nativeButton={false}
+                      render={
+                        <a
+                          href={selectedSourceUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        />
+                      }
+                    >
+                      <ExternalLink className="size-4" />
+                      Verify Original Posting ↗
+                    </Button>
+                  </div>
+                )}
+
+                <div className="space-y-2.5">
+                  <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                     Update Application Status
                   </div>
-                  <div className="flex flex-wrap gap-1.5">
+                  <div className="flex flex-wrap gap-2">
                     {STATUSES.map((status) => (
                       <Button
                         key={status}
@@ -272,7 +345,7 @@ export default function AppliedPage() {
                   value={docTab}
                   onValueChange={(v) => setDocTab(v as "resume" | "cover")}
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
                     <TabsList>
                       <TabsTrigger value="resume">Saved Resume</TabsTrigger>
                       <TabsTrigger value="cover">Saved Cover Letter</TabsTrigger>
@@ -293,21 +366,21 @@ export default function AppliedPage() {
                     </Button>
                   </div>
 
-                  <TabsContent value="resume" className="mt-3">
-                    <pre className="max-h-72 overflow-auto rounded-xl border bg-muted/40 p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap">
+                  <TabsContent value="resume" className="mt-4">
+                    <pre className="max-h-80 overflow-auto rounded-xl border bg-muted/40 p-5 font-mono text-sm leading-relaxed whitespace-pre-wrap">
                       {selectedJob.tailored_resume}
                     </pre>
                   </TabsContent>
 
-                  <TabsContent value="cover" className="mt-3">
-                    <pre className="max-h-72 overflow-auto rounded-xl border bg-muted/40 p-4 text-xs leading-relaxed whitespace-pre-wrap">
+                  <TabsContent value="cover" className="mt-4">
+                    <pre className="max-h-80 overflow-auto rounded-xl border bg-muted/40 p-5 text-sm leading-relaxed whitespace-pre-wrap">
                       {selectedJob.cover_letter}
                     </pre>
                   </TabsContent>
                 </Tabs>
               </CardContent>
 
-              <CardFooter className="flex-wrap justify-between gap-2">
+              <CardFooter className="flex-wrap justify-between gap-3">
                 <Button
                   size="sm"
                   variant="outline"

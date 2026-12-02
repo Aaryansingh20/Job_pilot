@@ -1,14 +1,34 @@
-export type ResumeTemplateId =
-  | "classic-ats"
-  | "modern-tech"
-  | "executive-impact"
-  | "graduate-ats"
-  | "product-hybrid"
-  | "academic-cv";
+import type { ResumeTemplateId as BaseResumeTemplateId } from "@/types/job-pilot";
+
+export type ExtendedResumeTemplateId =
+  | BaseResumeTemplateId
+  | "faang-single-column"
+  | "startup-founding"
+  | "data-ml-specialist"
+  | "remote-async";
+
+export type ResumeTemplateId = ExtendedResumeTemplateId;
+
+export type ResumeTemplateCategory =
+  | "Universal & Big Tech"
+  | "Engineering & Data"
+  | "Leadership & Startup"
+  | "Product & Growth"
+  | "Early Career & Research";
+
+export const RESUME_TEMPLATE_CATEGORIES: ("All" | ResumeTemplateCategory)[] = [
+  "All",
+  "Universal & Big Tech",
+  "Engineering & Data",
+  "Leadership & Startup",
+  "Product & Growth",
+  "Early Career & Research",
+];
 
 export type ResumeTemplate = {
   id: ResumeTemplateId;
   name: string;
+  category: ResumeTemplateCategory;
   atsScore: string;
   atsNumericScore: number;
   bestFor: string;
@@ -22,7 +42,8 @@ export type ResumeTemplate = {
 export const RESUME_TEMPLATES: ResumeTemplate[] = [
   {
     id: "classic-ats",
-    name: "Classic ATS Standard",
+    name: "Classic Chronological ATS",
+    category: "Universal & Big Tech",
     atsScore: "99/100",
     atsNumericScore: 99,
     bestFor: "Corporate, Enterprise, Finance & Fortune 500",
@@ -36,7 +57,7 @@ export const RESUME_TEMPLATES: ResumeTemplate[] = [
       "Education",
       "Certifications",
     ],
-    formattingRules: `Use the Classic ATS Standard single-column structure:
+    formattingRules: `Use the Classic Chronological ATS single-column structure:
 1. Line 1: FULL NAME in uppercase. Line 2: City, State/Country | Phone | Email | LinkedIn/Portfolio (separated by " | ").
 2. Use exact uppercase section headers on their own line: PROFESSIONAL SUMMARY, CORE COMPETENCIES, PROFESSIONAL EXPERIENCE, EDUCATION, CERTIFICATIONS (omit empty optional sections).
 3. Under PROFESSIONAL EXPERIENCE, format each role as: "Job Title | Company | Location | Start – End" followed by 3–5 bullet points starting with "• " and strong past-tense action verbs + quantified outcomes.
@@ -57,11 +78,49 @@ export const RESUME_TEMPLATES: ResumeTemplate[] = [
     printFontFamily: "serif",
   },
   {
+    id: "faang-single-column",
+    name: "FAANG Single-Column",
+    category: "Universal & Big Tech",
+    atsScore: "99/100",
+    atsNumericScore: 99,
+    bestFor: "Big Tech, Staff/Senior SWE, High-Scale Infrastructure",
+    summary:
+      "High-density, zero-fluff single-column format modeled after top-tier tech recruiter preferences with crisp XYZ impact bullets.",
+    sectionOrder: [
+      "Header & Profiles",
+      "Experience",
+      "Technical Skills",
+      "Selected Architecture & Projects",
+      "Education",
+    ],
+    formattingRules: `Use the FAANG Single-Column ATS format:
+1. Header: FULL NAME on line 1, Email | Phone | City | GitHub | LinkedIn on line 2 (no summary paragraph needed unless specifically helpful; keep top-of-page tight).
+2. EXPERIENCE: Reverse-chronological "Role | Company | Location | Dates" with 3–5 high-signal "• " bullets formatted using Google's XYZ pattern (Accomplished X as measured by Y by doing Z).
+3. TECHNICAL SKILLS: Clean grouped plain-text lines ("Languages: ...", "Systems & Cloud: ...", "Frameworks: ...").
+4. SELECTED ARCHITECTURE & PROJECTS: 2–3 concise bullets detailing scale, throughput, or open-source work.
+5. EDUCATION: Degree, University, Graduation Year. Strictly single-column plain text, no tables or icons.`,
+    previewSkeleton: [
+      "DEVON KAPOOR",
+      "Seattle, WA | devon@tech.dev | github.com/dkapoor | linkedin.com/in/dkapoor",
+      "EXPERIENCE",
+      "Senior Software Engineer | CloudScale | 2022 – Present",
+      "• Cut p99 query latency by 52% (410ms to 195ms) by redesigning sharded cache invalidation in Go.",
+      "• Led migration of 18 microservices to Kubernetes, saving $420K/yr in compute spend.",
+      "TECHNICAL SKILLS",
+      "Languages: Go, TypeScript, Rust, Python, SQL",
+      "Systems & Cloud: Kubernetes, Kafka, PostgreSQL, Terraform, AWS",
+      "EDUCATION",
+      "B.S. Computer Science — University of Washington",
+    ],
+    printFontFamily: "sans",
+  },
+  {
     id: "modern-tech",
-    name: "Modern Tech & Engineering",
-    atsScore: "98/100",
-    atsNumericScore: 98,
-    bestFor: "Software, Frontend, Full-Stack, AI & DevOps",
+    name: "Modern Tech Minimal",
+    category: "Engineering & Data",
+    atsScore: "97/100",
+    atsNumericScore: 97,
+    bestFor: "Frontend, Full-Stack, Platform & DevOps Engineers",
     summary:
       "Skills-forward ATS template placing categorized Technical Skills and Production Impact directly under the header for 6-second recruiter scans.",
     sectionOrder: [
@@ -72,7 +131,7 @@ export const RESUME_TEMPLATES: ResumeTemplate[] = [
       "Key Projects",
       "Education",
     ],
-    formattingRules: `Use the Modern Tech & Engineering single-column ATS format:
+    formattingRules: `Use the Modern Tech Minimal single-column ATS format:
 1. Header: Candidate Name, Title/Specialization, Email | Location | GitHub | Portfolio | LinkedIn.
 2. ENGINEERING SUMMARY: 2–3 tight sentences highlighting primary stack, scale, and target role fit.
 3. TECHNICAL SKILLS: Categorized plain-text lines (e.g., "Languages: ...", "Frameworks & UI: ...", "Cloud & Data: ...", "Tooling: ...").
@@ -96,8 +155,9 @@ export const RESUME_TEMPLATES: ResumeTemplate[] = [
   {
     id: "executive-impact",
     name: "Executive Impact",
-    atsScore: "97/100",
-    atsNumericScore: 97,
+    category: "Leadership & Startup",
+    atsScore: "96/100",
+    atsNumericScore: 96,
     bestFor: "Staff+, Engineering Managers, Directors & VPs",
     summary:
       "Leadership-calibrated ATS layout highlighting org scope, revenue/cost impact, cross-functional strategy, and selected career milestones.",
@@ -130,10 +190,48 @@ export const RESUME_TEMPLATES: ResumeTemplate[] = [
     printFontFamily: "serif",
   },
   {
+    id: "startup-founding",
+    name: "Startup Founding Builder",
+    category: "Leadership & Startup",
+    atsScore: "96/100",
+    atsNumericScore: 96,
+    bestFor: "Founding Engineers, Seed–Series B Generalists & Tech Leads",
+    summary:
+      "Ownership-driven ATS format emphasizing 0-to-1 shipping velocity, full-stack breadth, customer discovery, and revenue/growth traction.",
+    sectionOrder: [
+      "Header & Links",
+      "Builder Profile",
+      "Zero-to-One Highlights",
+      "Experience",
+      "Core Stack",
+      "Education",
+    ],
+    formattingRules: `Use the Startup Founding Builder single-column ATS format:
+1. Header: Name, Builder Title, Email | City/Timezone | GitHub | Product/Portfolio URL | LinkedIn.
+2. BUILDER PROFILE: 2–3 crisp lines showcasing 0-to-1 ownership, product intuition, and end-to-end delivery.
+3. ZERO-TO-ONE HIGHLIGHTS: 3 "• " bullets spotlighting products launched from scratch, ARR/user growth, or critical customer wins.
+4. EXPERIENCE: Reverse-chronological "Role | Company (Stage/Domain) | Dates" with "• " bullets highlighting speed, cross-functional ownership, and business outcomes.
+5. CORE STACK: Plain-text grouped tools across frontend, backend, infra, and AI/data.
+6. EDUCATION: Degree & institution (keep brief).`,
+    previewSkeleton: [
+      "JAMIE VARGAS — Founding Full-Stack Engineer",
+      "jamie@build.co | github.com/jvargas | San Francisco, CA",
+      "BUILDER PROFILE",
+      "0-to-1 engineer who ships customer-facing AI products end-to-end...",
+      "ZERO-TO-ONE HIGHLIGHTS",
+      "• Built and launched v1 SaaS billing & workflow engine in 5 weeks, reaching $320K ARR.",
+      "EXPERIENCE",
+      "Founding Engineer | Sparkline AI (Seed) | 2023 – Present",
+      "• Owned TypeScript/Next.js frontend, Rust API services, and enterprise SSO.",
+    ],
+    printFontFamily: "sans",
+  },
+  {
     id: "graduate-ats",
-    name: "Early-Career & Graduate",
-    atsScore: "98/100",
-    atsNumericScore: 98,
+    name: "Graduate / Entry ATS",
+    category: "Early Career & Research",
+    atsScore: "97/100",
+    atsNumericScore: 97,
     bestFor: "New Grads, Interns, Career Switchers & Bootcampers",
     summary:
       "Education-first ATS layout elevating degree credentials, relevant coursework, capstone projects, and internships ahead of brief work history.",
@@ -145,7 +243,7 @@ export const RESUME_TEMPLATES: ResumeTemplate[] = [
       "Projects & Internships",
       "Leadership & Certifications",
     ],
-    formattingRules: `Use the Early-Career & Graduate single-column ATS format:
+    formattingRules: `Use the Graduate / Entry ATS single-column format:
 1. Header: Full Name, Email | Phone | City | GitHub | LinkedIn/Portfolio.
 2. CAREER OBJECTIVE: 2 focused lines connecting academic/project strengths to the target role.
 3. EDUCATION & COURSEWORK: Institution, Degree, Graduation Date, GPA (only if provided), and Relevant Coursework.
@@ -169,8 +267,9 @@ export const RESUME_TEMPLATES: ResumeTemplate[] = [
   {
     id: "product-hybrid",
     name: "Product & Design Hybrid",
-    atsScore: "97/100",
-    atsNumericScore: 97,
+    category: "Product & Growth",
+    atsScore: "95/100",
+    atsNumericScore: 95,
     bestFor: "Product Managers, Product Designers, Growth & GTM",
     summary:
       "Outcome-oriented ATS layout connecting user research, cross-functional execution, and measurable funnel/product KPIs cleanly.",
@@ -204,10 +303,86 @@ export const RESUME_TEMPLATES: ResumeTemplate[] = [
     printFontFamily: "sans",
   },
   {
-    id: "academic-cv",
-    name: "Research & Academic CV",
+    id: "data-ml-specialist",
+    name: "Data & ML Specialist",
+    category: "Engineering & Data",
+    atsScore: "97/100",
+    atsNumericScore: 97,
+    bestFor: "ML Engineers, Data Scientists, AI/LLM & Analytics Engineers",
+    summary:
+      "Model-to-production ATS layout highlighting ML frameworks, data pipelines, evaluation metrics, latency/cost tuning, and deployed models.",
+    sectionOrder: [
+      "Header & Profiles",
+      "ML & Data Summary",
+      "Technical & ML Stack",
+      "Applied ML & Data Experience",
+      "Selected Models & Pipelines",
+      "Education",
+    ],
+    formattingRules: `Use the Data & ML Specialist single-column ATS format:
+1. Header: Name, Role Title, Email | Location | GitHub | Kaggle/HuggingFace | LinkedIn.
+2. ML & DATA SUMMARY: 2–3 lines stating domain focus (LLM systems, recommender systems, forecasting, ETL/lakehouse) and business metrics moved.
+3. TECHNICAL & ML STACK: Categorized plain-text lines ("ML & AI: ...", "Data & Warehouses: ...", "Languages & Infra: ...").
+4. APPLIED ML & DATA EXPERIENCE: Role | Company | Dates with "• " bullets quantifying offline eval gains (F1, AUC, NDCG) and online business lift (CTR, cost/token, latency).
+5. SELECTED MODELS & PIPELINES: 2–3 concrete system highlights.
+6. EDUCATION: Degrees and relevant quantitative coursework or certifications.`,
+    previewSkeleton: [
+      "ELENA ROSTOVA — Senior ML Engineer",
+      "elena@ml.dev | github.com/erostova | New York, NY",
+      "TECHNICAL & ML STACK",
+      "ML & AI: PyTorch, Transformers, vLLM, RAG, XGBoost",
+      "Data & Infra: Python, SQL, Spark, Snowflake, Ray, Kubernetes",
+      "APPLIED ML & DATA EXPERIENCE",
+      "Senior ML Engineer | SignalIQ | 2022 – Present",
+      "• Fine-tuned domain reranker lifting retrieval NDCG@10 by +14.2% at <25ms p95.",
+      "EDUCATION",
+      "M.S. Data Science — Columbia University",
+    ],
+    printFontFamily: "sans",
+  },
+  {
+    id: "remote-async",
+    name: "Remote-First Async",
+    category: "Product & Growth",
     atsScore: "96/100",
     atsNumericScore: 96,
+    bestFor: "Distributed Teams, Global Remote Roles & Async Product Orgs",
+    summary:
+      "Tailored for distributed-first companies, emphasizing timezone flexibility, written RFC ownership, self-directed delivery, and async collaboration.",
+    sectionOrder: [
+      "Header & Timezone",
+      "Remote Collaboration Profile",
+      "Core Skills & Async Tooling",
+      "Distributed Experience",
+      "Key Remote Outcomes",
+      "Education",
+    ],
+    formattingRules: `Use the Remote-First Async single-column ATS format:
+1. Header: Name, Target Role, Email | Country / Timezone Overlap (e.g., Remote — EST/UTC-5) | GitHub/Portfolio | LinkedIn.
+2. REMOTE COLLABORATION PROFILE: 2–3 lines highlighting autonomous execution, crisp RFC/documentation habits, and cross-timezone leadership.
+3. CORE SKILLS & ASYNC TOOLING: Plain-text lines covering technical/domain skills plus distributed tooling (Linear, Notion, Loom, GitHub PR workflows).
+4. DISTRIBUTED EXPERIENCE: Role | Company (Remote) | Dates with "• " bullets proving shipped output, reliability, and mentoring across timezones.
+5. KEY REMOTE OUTCOMES: 2–3 concise highlights of documentation, onboarding, or delivery speed improvements.
+6. EDUCATION: Degree and institution.`,
+    previewSkeleton: [
+      "NOAH LINDQVIST — Senior Product Engineer",
+      "noah@remote.dev | Remote (CET / US East Overlap) | github.com/nlindqvist",
+      "REMOTE COLLABORATION PROFILE",
+      "Async-first engineer with 5+ years shipping across US/EU distributed teams...",
+      "DISTRIBUTED EXPERIENCE",
+      "Senior Software Engineer | OrbitWorks (Fully Remote) | 2021 – Present",
+      "• Authored 18+ architectural RFCs enabling zero-meeting handoffs across 4 timezones.",
+      "CORE SKILLS & ASYNC TOOLING",
+      "TypeScript, React, Node.js, PostgreSQL, Linear, Notion, GitHub Actions",
+    ],
+    printFontFamily: "sans",
+  },
+  {
+    id: "academic-cv",
+    name: "Academic & Research CV",
+    category: "Early Career & Research",
+    atsScore: "94/100",
+    atsNumericScore: 94,
     bestFor: "ML Researchers, PhDs, Data Scientists & R&D Labs",
     summary:
       "Structured research CV format spotlighting academic credentials, peer-reviewed publications, patents, benchmarks, and R&D experience.",
@@ -219,7 +394,7 @@ export const RESUME_TEMPLATES: ResumeTemplate[] = [
       "Publications & Patents",
       "Technical Stack & Grants",
     ],
-    formattingRules: `Use the Research & Academic CV single-column ATS format:
+    formattingRules: `Use the Academic & Research CV single-column ATS format:
 1. Header: Full Name (with Ph.D./M.S. if provided), Email | Location | Google Scholar | GitHub | arXiv/ORCID.
 2. RESEARCH INTERESTS: Concise 2-line summary of research focus areas.
 3. EDUCATION: Reverse-chronological degrees, institutions, thesis titles (if provided), and dates.
