@@ -76,7 +76,7 @@ export default function HistoryPage() {
 
   const handleOpenInMain = (run: RunHistoryEntry) => {
     loadRunIntoWorkspace(run);
-    router.push("/");
+    router.push("/jobs");
   };
 
   const handleUseDocInMain = (doc: StoredDocument) => {
@@ -84,7 +84,7 @@ export default function HistoryPage() {
       ...prev,
       resumeText: doc.extracted_text,
     }));
-    router.push("/");
+    router.push("/jobs");
   };
 
   return (
@@ -96,9 +96,9 @@ export default function HistoryPage() {
             Browse past fit/chat runs and inspect ingested documents ({health.status === "online" ? "synced with backend" : "local workspace"}).
           </p>
         </div>
-        <Button nativeButton={false} render={<Link href="/" />}>
+        <Button nativeButton={false} render={<Link href="/jobs" />}>
           <Sparkles />
-          New Run in Main
+          New Run in Find Jobs
         </Button>
       </div>
 
@@ -138,7 +138,7 @@ export default function HistoryPage() {
                 <p className="text-sm text-muted-foreground">
                   No fit/chat runs found.
                 </p>
-                <Button nativeButton={false} render={<Link href="/" />}>
+                <Button nativeButton={false} render={<Link href="/jobs" />}>
                   Run First Analysis
                 </Button>
               </CardContent>
@@ -242,7 +242,7 @@ export default function HistoryPage() {
                     </span>
                     <Button onClick={() => handleOpenInMain(selectedRun)}>
                       <FolderOpen />
-                      Open in Main
+                      Open in Find Jobs
                     </Button>
                   </CardFooter>
                 </Card>
@@ -314,7 +314,7 @@ export default function HistoryPage() {
                   <CardFooter className="justify-end">
                     <Button onClick={() => handleUseDocInMain(selectedDoc)}>
                       <Sparkles />
-                      Load Resume in Main
+                      Load Resume in Find Jobs
                     </Button>
                   </CardFooter>
                 </Card>

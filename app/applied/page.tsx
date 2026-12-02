@@ -93,7 +93,7 @@ export default function AppliedPage() {
       resumeText: job.tailored_resume,
       jobDescription: job.job_description,
     }));
-    router.push("/");
+    router.push("/jobs");
   };
 
   return (
@@ -105,7 +105,7 @@ export default function AppliedPage() {
             Track submitted applications, update interview stages, and inspect saved tailored documents.
           </p>
         </div>
-        <Button nativeButton={false} render={<Link href="/" />}>
+        <Button nativeButton={false} render={<Link href="/jobs" />}>
           <Plus />
           Tailor &amp; Add Role
         </Button>
@@ -164,11 +164,11 @@ export default function AppliedPage() {
             </p>
             <p className="max-w-md text-xs text-muted-foreground">
               {appliedJobs.length === 0
-                ? "Run a fit check in Main and click “Save to Applied To” to track your role status, tailored resume, and cover letter here."
+                ? "Run a fit check in Find Jobs and click “Save to Applied To” to track your role status, tailored resume, and cover letter here."
                 : "Try clearing your search or switching status tabs."}
             </p>
-            <Button nativeButton={false} render={<Link href="/" />}>
-              Analyze a Role in Main
+            <Button nativeButton={false} render={<Link href="/jobs" />}>
+              Analyze a Role in Find Jobs
             </Button>
           </CardContent>
         </Card>
@@ -322,7 +322,7 @@ export default function AppliedPage() {
                   onClick={() => handleReopenInMain(selectedJob)}
                 >
                   <Sparkles />
-                  Re-tailor in Main
+                  Re-tailor in Find Jobs
                 </Button>
               </CardFooter>
             </Card>
