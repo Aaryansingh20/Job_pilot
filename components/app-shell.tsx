@@ -27,6 +27,8 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { JobPilotProvider, useJobPilot } from "@/lib/job-pilot-store";
 import { getNavItemByPath } from "@/lib/navigation";
 
+const FULL_BLEED_ROUTES = new Set(["/", "/login", "/signup"]);
+
 function AppHeader() {
   const pathname = usePathname();
   const currentNav = getNavItemByPath(pathname);
@@ -88,19 +90,36 @@ function AppHeader() {
   );
 }
 
+function ShellLayout({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const isFullBleed = FULL_BLEED_ROUTES.has(pathname);
+
+  if (isFullBleed) {
+    return (
+      <div className="min-h-screen bg-background text-foreground">
+        {children}
+      </div>
+    );
+  }
+
+  return (
+    <SidebarProvider>
+      <AppSidebar />
+      <SidebarInset>
+        <AppHeader />
+        <div className="flex flex-1 flex-col gap-6 p-4 md:p-6">
+          {children}
+        </div>
+      </SidebarInset>
+    </SidebarProvider>
+  );
+}
+
 export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <TooltipProvider>
       <JobPilotProvider>
-        <SidebarProvider>
-          <AppSidebar />
-          <SidebarInset>
-            <AppHeader />
-            <div className="flex flex-1 flex-col gap-6 p-4 md:p-6">
-              {children}
-            </div>
-          </SidebarInset>
-        </SidebarProvider>
+        <ShellLayout>{children}</ShellLayout>
       </JobPilotProvider>
     </TooltipProvider>
   );

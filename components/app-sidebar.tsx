@@ -8,6 +8,8 @@ import {
   Compass,
   FileText,
   History,
+  LogIn,
+  LogOut,
   MessageSquareQuote,
   ScanSearch,
   Settings,
@@ -15,6 +17,7 @@ import {
 } from "lucide-react";
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
 import {
   Sidebar,
   SidebarContent,
@@ -65,15 +68,15 @@ function getInitials(name: string) {
 
 export function AppSidebar() {
   const pathname = usePathname();
-  const { settings, history, appliedJobs, health, workspaceDraft } =
+  const { settings, history, appliedJobs, health, workspaceDraft, user, logout } =
     useJobPilot();
 
   const workspaceItems = NAV_ITEMS.filter((item) => item.group === "workspace");
   const toolItems = NAV_ITEMS.filter((item) => item.group === "tools");
 
   const isRouteActive = (href: string) => {
-    if (href === "/") {
-      return pathname === "/" || pathname === "/main";
+    if (href === "/jobs") {
+      return pathname === "/jobs" || pathname.startsWith("/jobs/") || pathname === "/main";
     }
     if (href === "/resume-builder" && pathname === "/generator") {
       return true;
@@ -97,7 +100,7 @@ export function AppSidebar() {
           <SidebarMenuItem>
             <SidebarMenuButton
               size="lg"
-              tooltip="Job Pilot Workspace"
+              tooltip="Job Pilot — Landing Page"
               render={<Link href="/" />}
             >
               <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-primary/70 text-primary-foreground shadow-sm">
@@ -188,28 +191,74 @@ export function AppSidebar() {
 
       <SidebarFooter>
         <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton
-              size="lg"
-              tooltip={`${settings.name || "Your Profile"} · Settings`}
-              render={<Link href="/settings" />}
-              isActive={isRouteActive("/settings")}
-            >
-              <Avatar size="sm" className="rounded-lg">
-                <AvatarFallback className="rounded-lg">
-                  {getInitials(settings.name) || "JP"}
-                </AvatarFallback>
-              </Avatar>
-              <div className="grid flex-1 text-left text-sm leading-tight">
-                <span className="truncate font-medium">
-                  {settings.name || "Your Profile"}
-                </span>
-                <span className="truncate text-xs text-muted-foreground">
-                  {settings.targetRole || "Set target role"}
-                </span>
-              </div>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
+          {user ? (
+            <>
+              <SidebarMenuItem>
+                <div className="flex items-center gap-1">
+                  <SidebarMenuButton
+                    size="lg"
+                    tooltip={`${user.name} · Settings`}
+                    render={<Link href="/settings" />}
+                    isActive={isRouteActive("/settings")}
+                    className="flex-1"
+                  >
+                    <Avatar size="sm" className="rounded-lg">
+                      <AvatarFallback className="rounded-lg bg-primary/15 text-primary font-semibold">
+                        {getInitials(user.name) || "JP"}
+                      </AvatarFallback>
+                    </Avatar>
+                    <div className="grid flex-1 text-left text-sm leading-tight">
+                      <span className="truncate font-medium">{user.name}</span>
+                      <span className="truncate text-xs text-muted-foreground">
+                        {user.target_role || user.email}
+                      </span>
+                    </div>
+                  </SidebarMenuButton>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    title="Sign out"
+                    aria-label="Sign out"
+                    onClick={() => void logout()}
+                    className="shrink-0 text-muted-foreground hover:text-destructive group-data-[collapsible=icon]:hidden"
+                  >
+                    <LogOut className="size-4" />
+                  </Button>
+                </div>
+              </SidebarMenuItem>
+              <SidebarMenuItem className="hidden group-data-[collapsible=icon]:block">
+                <SidebarMenuButton
+                  tooltip="Sign out"
+                  onClick={() => void logout()}
+                >
+                  <LogOut />
+                  <span>Sign out</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            </>
+          ) : (
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                size="lg"
+                tooltip="Sign In / Create Account"
+                render={<Link href="/login" />}
+                isActive={pathname === "/login" || pathname === "/signup"}
+              >
+                <div className="flex aspect-square size-8 items-center justify-center rounded-lg border bg-primary/10 text-primary">
+                  <LogIn className="size-4" />
+                </div>
+                <div className="grid flex-1 text-left text-sm leading-tight">
+                  <span className="truncate font-medium">
+                    Sign In / Create Account
+                  </span>
+                  <span className="truncate text-xs text-muted-foreground">
+                    {settings.name ? `${settings.name} (Guest)` : "Sync saved jobs & runs"}
+                  </span>
+                </div>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          )}
         </SidebarMenu>
       </SidebarFooter>
 

@@ -1,0 +1,507 @@
+import { searchJobsPreview } from "@/lib/job-catalog";
+import type {
+  ApplicationStatus,
+  AppliedJob,
+  JobListing,
+  PlatformStats,
+  RunHistoryEntry,
+  UserAccount,
+} from "@/types/job-pilot";
+
+const ACCENT_PALETTE = [
+  "from-indigo-500 to-blue-600",
+  "from-sky-500 to-cyan-600",
+  "from-emerald-500 to-teal-600",
+  "from-violet-500 to-purple-600",
+  "from-amber-500 to-orange-600",
+  "from-rose-500 to-pink-600",
+];
+
+function normalizeBaseUrl(apiBaseUrl: string): string {
+  return (apiBaseUrl || "http://127.0.0.1:8080").trim().replace(/\/$/, "");
+}
+
+async function fetchWithTimeout(
+  url: string,
+  init: RequestInit = {},
+  timeoutMs = 2500
+): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, {
+      ...init,
+      signal: controller.signal,
+    });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function readErrorMessage(res: Response, fallback: string): Promise<string> {
+  try {
+    const text = await res.text();
+    if (!text) return fallback;
+    try {
+      const json = JSON.parse(text) as { error?: string; message?: string };
+      return json.error || json.message || text;
+    } catch {
+      return text;
+    }
+  } catch {
+    return fallback;
+  }
+}
+
+function buildAuthHeaders(token?: string | null): Record<string, string> {
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+  };
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+  return headers;
+}
+
+function companyInitials(company: string): string {
+  const parts = company.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "JP";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0] ?? ""}${parts[1][0] ?? ""}`.toUpperCase();
+}
+
+function pickAccent(seed: string): string {
+  let hash = 0;
+  for (let i = 0; i < seed.length; i += 1) {
+    hash = (hash * 31 + seed.charCodeAt(i)) | 0;
+  }
+  return ACCENT_PALETTE[Math.abs(hash) % ACCENT_PALETTE.length];
+}
+
+function normalizeWorkMode(raw?: string): JobListing["workMode"] {
+  const v = (raw || "").toLowerCase();
+  if (v.includes("hybrid")) return "Hybrid";
+  if (v.includes("on-site") || v.includes("onsite") || v.includes("office")) {
+    return "On-site";
+  }
+  return "Remote";
+}
+
+function parseTags(raw: unknown): string[] {
+  if (Array.isArray(raw)) {
+    return raw.map((t) => String(t)).filter(Boolean).slice(0, 8);
+  }
+  if (typeof raw === "string") {
+    try {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        return parsed.map((t) => String(t)).filter(Boolean).slice(0, 8);
+      }
+    } catch {
+      return raw
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .slice(0, 8);
+    }
+  }
+  return [];
+}
+
+function normalizeJobRecord(raw: Record<string, unknown>, idx: number): JobListing {
+  const title = String(raw.title ?? "Software Engineer");
+  const company = String(raw.company ?? "Hiring Partner");
+  const workMode = normalizeWorkMode(
+    String(raw.workMode ?? raw.work_mode ?? "Remote")
+  );
+  const salaryRange = String(
+    raw.salaryRange ?? raw.salary_range ?? "Competitive"
+  );
+  const location = String(raw.location ?? "Remote");
+  const source = String(raw.source ?? "Live Feed");
+  const sourceUrlRaw = raw.sourceUrl ?? raw.source_url;
+  const sourceUrl =
+    typeof sourceUrlRaw === "string" && sourceUrlRaw.trim().length > 0
+      ? sourceUrlRaw.trim()
+      : `https://remotive.com/remote-jobs?search=${encodeURIComponent(title)}`;
+  const summary = String(raw.summary ?? "");
+  const fullDescription = String(
+    raw.fullDescription ?? raw.full_description ?? summary
+  );
+  const tags = parseTags(raw.tags ?? raw.tags_json);
+  const postedAgo = String(
+    raw.postedAgo ?? raw.posted_ago ?? raw.posted_at ?? "Recently"
+  );
+
+  return {
+    id: String(raw.id ?? `live-${idx}-${Date.now()}`),
+    title,
+    company,
+    companyInitials: String(
+      raw.companyInitials ?? raw.company_initials ?? companyInitials(company)
+    ),
+    accentColor: String(
+      raw.accentColor ?? raw.accent_color ?? pickAccent(company)
+    ),
+    location,
+    workMode,
+    employmentType: String(
+      raw.employmentType ?? raw.employment_type ?? "Full-time"
+    ),
+    experienceLevel: String(
+      raw.experienceLevel ?? raw.experience_level ?? "Mid–Senior"
+    ),
+    team: String(raw.team ?? "Engineering"),
+    salaryRange,
+    postedAgo,
+    source,
+    sourceUrl,
+    tags,
+    summary,
+    highlights: Array.isArray(raw.highlights)
+      ? (raw.highlights as { label: string; value: string }[])
+      : [
+          { label: "Compensation", value: salaryRange },
+          { label: "Work Setup", value: workMode },
+          { label: "Location", value: location },
+          { label: "Source", value: source },
+        ],
+    responsibilities: Array.isArray(raw.responsibilities)
+      ? (raw.responsibilities as string[])
+      : [],
+    requirements: Array.isArray(raw.requirements)
+      ? (raw.requirements as string[])
+      : [],
+    benefits: Array.isArray(raw.benefits) ? (raw.benefits as string[]) : [],
+    fullDescription,
+  };
+}
+
+export class BackendHttpError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+export type AuthResult = {
+  token: string;
+  user: UserAccount;
+  live: boolean;
+};
+
+export async function authSignup(
+  apiBaseUrl: string,
+  payload: {
+    name: string;
+    email: string;
+    password: string;
+    target_role?: string;
+  }
+): Promise<AuthResult | null> {
+  const base = normalizeBaseUrl(apiBaseUrl);
+  try {
+    const res = await fetchWithTimeout(
+      `${base}/api/auth/signup`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      },
+      2600
+    );
+    if (!res.ok) {
+      const msg = await readErrorMessage(res, `Signup failed (${res.status})`);
+      throw new BackendHttpError(res.status, msg);
+    }
+    const data = (await res.json()) as { token: string; user: UserAccount };
+    return { token: data.token, user: data.user, live: true };
+  } catch (err) {
+    if (err instanceof BackendHttpError) throw err;
+    return null;
+  }
+}
+
+export async function authLogin(
+  apiBaseUrl: string,
+  payload: { email: string; password: string }
+): Promise<AuthResult | null> {
+  const base = normalizeBaseUrl(apiBaseUrl);
+  try {
+    const res = await fetchWithTimeout(
+      `${base}/api/auth/login`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      },
+      2600
+    );
+    if (!res.ok) {
+      const msg = await readErrorMessage(
+        res,
+        `Invalid credentials (${res.status})`
+      );
+      throw new BackendHttpError(res.status, msg);
+    }
+    const data = (await res.json()) as { token: string; user: UserAccount };
+    return { token: data.token, user: data.user, live: true };
+  } catch (err) {
+    if (err instanceof BackendHttpError) throw err;
+    return null;
+  }
+}
+
+export async function authMe(
+  apiBaseUrl: string,
+  token: string
+): Promise<{ user: UserAccount | null; live: boolean; unauthorized?: boolean }> {
+  const base = normalizeBaseUrl(apiBaseUrl);
+  try {
+    const res = await fetchWithTimeout(
+      `${base}/api/auth/me`,
+      {
+        method: "GET",
+        headers: { Authorization: `Bearer ${token}` },
+      },
+      2000
+    );
+    if (res.status === 401) {
+      return { user: null, live: true, unauthorized: true };
+    }
+    if (!res.ok) {
+      return { user: null, live: true };
+    }
+    const data = (await res.json()) as { user?: UserAccount } | UserAccount;
+    const user = "user" in data && data.user ? data.user : (data as UserAccount);
+    return { user, live: true };
+  } catch {
+    return { user: null, live: false };
+  }
+}
+
+export async function authLogout(
+  apiBaseUrl: string,
+  token?: string | null
+): Promise<void> {
+  if (!token) return;
+  const base = normalizeBaseUrl(apiBaseUrl);
+  try {
+    await fetchWithTimeout(
+      `${base}/api/auth/logout`,
+      {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+      },
+      1500
+    );
+  } catch {
+    // Ignore network failures during logout
+  }
+}
+
+export async function fetchLiveJobs(
+  apiBaseUrl: string,
+  q = "",
+  workMode = "All"
+): Promise<{ jobs: JobListing[]; live: boolean }> {
+  const base = normalizeBaseUrl(apiBaseUrl);
+  try {
+    const params = new URLSearchParams();
+    if (q.trim()) params.set("q", q.trim());
+    if (workMode && workMode !== "All") params.set("work_mode", workMode);
+    const qs = params.toString();
+    const res = await fetchWithTimeout(
+      `${base}/api/jobs${qs ? `?${qs}` : ""}`,
+      { method: "GET" },
+      6500
+    );
+    if (!res.ok) throw new Error(`Jobs request failed (${res.status})`);
+    const raw = (await res.json()) as
+      | { jobs?: Record<string, unknown>[] }
+      | Record<string, unknown>[];
+    const items = Array.isArray(raw) ? raw : raw.jobs ?? [];
+    if (items.length === 0) {
+      const fallback = searchJobsPreview(q).filter(
+        (j) => workMode === "All" || j.workMode === workMode
+      );
+      return { jobs: fallback, live: false };
+    }
+    return {
+      jobs: items.map((item, idx) => normalizeJobRecord(item, idx)),
+      live: true,
+    };
+  } catch {
+    const fallback = searchJobsPreview(q).filter(
+      (j) => workMode === "All" || j.workMode === workMode
+    );
+    return { jobs: fallback, live: false };
+  }
+}
+
+export const FALLBACK_PLATFORM_STATS: PlatformStats = {
+  total_users: 124,
+  total_jobs_cached: 48,
+  total_applied: 310,
+  total_runs: 890,
+};
+
+export async function fetchPlatformStats(
+  apiBaseUrl: string
+): Promise<{ stats: PlatformStats; live: boolean }> {
+  const base = normalizeBaseUrl(apiBaseUrl);
+  try {
+    const res = await fetchWithTimeout(`${base}/api/stats`, { method: "GET" }, 1800);
+    if (!res.ok) throw new Error("Stats unavailable");
+    const data = (await res.json()) as Partial<PlatformStats>;
+    return {
+      stats: {
+        total_users: Number(data.total_users ?? 0),
+        total_jobs_cached: Number(data.total_jobs_cached ?? 0),
+        total_applied: Number(data.total_applied ?? 0),
+        total_runs: Number(data.total_runs ?? 0),
+      },
+      live: true,
+    };
+  } catch {
+    return { stats: FALLBACK_PLATFORM_STATS, live: false };
+  }
+}
+
+export async function syncAppliedToBackend(
+  apiBaseUrl: string,
+  token: string | null,
+  job: AppliedJob
+): Promise<boolean> {
+  const base = normalizeBaseUrl(apiBaseUrl);
+  try {
+    const res = await fetchWithTimeout(
+      `${base}/api/applied`,
+      {
+        method: "POST",
+        headers: buildAuthHeaders(token),
+        body: JSON.stringify({
+          id: job.id,
+          role: job.role,
+          company: job.company,
+          location: job.location ?? "",
+          salary_range: job.salary_range ?? "",
+          source_url: job.source_url ?? "",
+          status: job.status,
+          fit_verdict: job.fit_verdict,
+          resume_quality_score: job.resume_quality_score ?? null,
+          job_match_score: job.job_match_score ?? null,
+          matched_skills: job.matched_skills,
+          missing_skills: job.missing_skills,
+          tailored_resume: job.tailored_resume,
+          cover_letter: job.cover_letter,
+          job_description: job.job_description,
+          saved_at: job.saved_at,
+          updated_at: job.updated_at,
+        }),
+      },
+      2500
+    );
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function updateAppliedStatusOnBackend(
+  apiBaseUrl: string,
+  token: string | null,
+  id: string,
+  status: ApplicationStatus
+): Promise<boolean> {
+  const base = normalizeBaseUrl(apiBaseUrl);
+  try {
+    const res = await fetchWithTimeout(
+      `${base}/api/applied/${encodeURIComponent(id)}`,
+      {
+        method: "PATCH",
+        headers: buildAuthHeaders(token),
+        body: JSON.stringify({ status }),
+      },
+      2000
+    );
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function deleteAppliedOnBackend(
+  apiBaseUrl: string,
+  token: string | null,
+  id: string
+): Promise<boolean> {
+  const base = normalizeBaseUrl(apiBaseUrl);
+  try {
+    const res = await fetchWithTimeout(
+      `${base}/api/applied/${encodeURIComponent(id)}`,
+      {
+        method: "DELETE",
+        headers: buildAuthHeaders(token),
+      },
+      2000
+    );
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function syncHistoryToBackend(
+  apiBaseUrl: string,
+  token: string | null,
+  entry: RunHistoryEntry
+): Promise<boolean> {
+  const base = normalizeBaseUrl(apiBaseUrl);
+  try {
+    const res = await fetchWithTimeout(
+      `${base}/api/history`,
+      {
+        method: "POST",
+        headers: buildAuthHeaders(token),
+        body: JSON.stringify({
+          id: entry.id,
+          role: entry.role,
+          company: entry.company,
+          provider: entry.provider,
+          model: entry.gemini_model ?? "",
+          resume_text: entry.resume_text,
+          job_description: entry.job_description,
+          result: entry.result,
+          created_at: entry.created_at,
+        }),
+      },
+      2500
+    );
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function deleteHistoryOnBackend(
+  apiBaseUrl: string,
+  token: string | null,
+  id: string
+): Promise<boolean> {
+  const base = normalizeBaseUrl(apiBaseUrl);
+  try {
+    const res = await fetchWithTimeout(
+      `${base}/api/history/${encodeURIComponent(id)}`,
+      {
+        method: "DELETE",
+        headers: buildAuthHeaders(token),
+      },
+      2000
+    );
+    return res.ok;
+  } catch {
+    return false;
+  }
+}

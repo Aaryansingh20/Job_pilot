@@ -46,6 +46,7 @@ export const LATEST_JOBS_CATALOG: JobListing[] = [
     salaryRange: "$155k – $195k",
     postedAgo: "18m ago",
     source: "Greenhouse",
+    sourceUrl: "https://remotive.com/remote-jobs?search=Senior%20Frontend%20Engineer",
     tags: ["React", "Next.js", "TypeScript", "Tailwind CSS", "Accessibility"],
     summary:
       "Own our customer-facing workspace built with Next.js App Router, React 19, and Tailwind CSS. You will partner closely with product design to ship keyboard-first workflows, smooth micro-interactions, and sub-100ms client transitions.",
@@ -87,6 +88,7 @@ export const LATEST_JOBS_CATALOG: JobListing[] = [
     salaryRange: "$135k – $165k",
     postedAgo: "1h ago",
     source: "Lever",
+    sourceUrl: "https://www.linkedin.com/jobs/search/?keywords=Frontend%20UI%20Engineer",
     tags: ["React", "TypeScript", "Design Systems", "CSS", "Figma"],
     summary:
       "Join Looma's Design Systems team to build crisp, composable UI building blocks used across every product surface. Ideal for engineers who care deeply about typography, motion, and developer ergonomics.",
@@ -127,6 +129,7 @@ export const LATEST_JOBS_CATALOG: JobListing[] = [
     salaryRange: "$150k – $190k",
     postedAgo: "2h ago",
     source: "Wellfound",
+    sourceUrl: "https://remotive.com/remote-jobs?search=Full-Stack%20Product%20Engineer",
     tags: ["Next.js", "TypeScript", "Node.js", "PostgreSQL", "REST APIs"],
     summary:
       "Ship end-to-end product features spanning polished React UIs, resilient API endpoints, and PostgreSQL data models. You will work directly with founders and customers to turn feedback into shipped value fast.",
@@ -167,6 +170,7 @@ export const LATEST_JOBS_CATALOG: JobListing[] = [
     salaryRange: "$170k – $220k",
     postedAgo: "3h ago",
     source: "Ashby",
+    sourceUrl: "https://www.arbeitnow.com/jobs?search=AI%20Application%20Engineer",
     tags: ["TypeScript", "Python", "LLMs", "Gemini", "Prompt Engineering"],
     summary:
       "Build production AI copilots, structured extraction pipelines, and streaming chat interfaces. You will bridge modern LLM APIs (Gemini, OpenRouter, Groq) with fast, trustworthy user experiences.",
@@ -207,6 +211,7 @@ export const LATEST_JOBS_CATALOG: JobListing[] = [
     salaryRange: "$175k – $225k",
     postedAgo: "4h ago",
     source: "Greenhouse",
+    sourceUrl: "https://remotive.com/remote-jobs?search=Rust%20Backend%20Engineer",
     tags: ["Rust", "Axum", "Tokio", "PostgreSQL", "Distributed Systems"],
     summary:
       "Architect ultra-low-latency ingestion and API services in Rust (Axum & Tokio). You will power real-time scraping, document processing, and high-concurrency backend APIs.",
@@ -246,6 +251,7 @@ export const LATEST_JOBS_CATALOG: JobListing[] = [
     salaryRange: "$145k – $185k",
     postedAgo: "5h ago",
     source: "Wellfound",
+    sourceUrl: "https://remotive.com/remote-jobs?search=Senior%20Product%20Designer",
     tags: ["Figma", "Product Design", "Design Systems", "UX Research", "Prototyping"],
     summary:
       "Shape intuitive workflows for job seekers and AI productivity tools. Own user journeys from discovery interviews and wireframes to polished interactive Figma prototypes.",
@@ -285,6 +291,7 @@ export const LATEST_JOBS_CATALOG: JobListing[] = [
     salaryRange: "$130k – $165k",
     postedAgo: "6h ago",
     source: "LinkedIn",
+    sourceUrl: "https://www.linkedin.com/jobs/search/?keywords=Data%20Analytics%20Engineer",
     tags: ["SQL", "Python", "dbt", "PostgreSQL", "Data Modeling"],
     summary:
       "Transform raw product and application funnel events into reliable analytics models, dashboards, and hiring insights.",
@@ -324,6 +331,7 @@ export const LATEST_JOBS_CATALOG: JobListing[] = [
     salaryRange: "$155k – $200k",
     postedAgo: "1d ago",
     source: "Ashby",
+    sourceUrl: "https://www.arbeitnow.com/jobs?search=DevOps%20Engineer",
     tags: ["Docker", "Kubernetes", "CI/CD", "AWS", "Terraform"],
     summary:
       "Automate CI/CD pipelines, container orchestration, and observability infrastructure powering fast developer deployments.",
@@ -385,7 +393,8 @@ function buildDynamicFallbackJobs(query: string): JobListing[] {
       team: "Core Product",
       salaryRange: "$145k – $185k",
       postedAgo: "35m ago",
-      source: "Greenhouse",
+      source: "Remotive",
+      sourceUrl: `https://remotive.com/remote-jobs?search=${encodeURIComponent(query.trim() || "Software Engineer")}`,
       tags,
       summary: `Horizon Works is looking for a Senior ${titleBase} to lead key initiatives, collaborate across product teams, and deliver reliable outcomes.`,
       highlights: [
@@ -423,7 +432,8 @@ function buildDynamicFallbackJobs(query: string): JobListing[] {
       team: "Product Delivery",
       salaryRange: "$125k – $160k",
       postedAgo: "3h ago",
-      source: "Lever",
+      source: "Arbeitnow",
+      sourceUrl: `https://www.arbeitnow.com/jobs?search=${encodeURIComponent(query.trim() || "Software Engineer")}`,
       tags,
       summary: `Join Summit Tech as a ${titleBase} working on modern customer-facing initiatives in a collaborative hybrid team.`,
       highlights: [
