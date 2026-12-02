@@ -574,7 +574,7 @@ function JobsWorkspace() {
 
       if (uploadedFile && data.extracted_resume_text) {
         addDocument({
-          id: `doc-${Date.now()}`,
+          id: `doc-${crypto.randomUUID()}`,
           filename: uploadedFile.name,
           mime_type: uploadedFile.type || "application/pdf",
           size_bytes: uploadedFile.size,
@@ -666,6 +666,7 @@ function JobsWorkspace() {
       company: selectedJob.company,
       location: selectedJob.location,
       salary_range: selectedJob.salaryRange,
+      source_url: selectedJob.sourceUrl,
       status: "Applied",
       fit_verdict: analysisResult.fit_verdict,
       resume_quality_score: analysisResult.resume_quality_score,

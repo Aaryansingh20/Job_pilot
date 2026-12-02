@@ -477,7 +477,7 @@ export default function ResumeBuilderPage() {
 
       if (oldResumeFile && data.extracted_resume_text) {
         addDocument({
-          id: `doc-${Date.now()}`,
+          id: `doc-${crypto.randomUUID()}`,
           filename: oldResumeFile.name,
           mime_type: oldResumeFile.type || "application/pdf",
           size_bytes: oldResumeFile.size,
@@ -610,6 +610,7 @@ export default function ResumeBuilderPage() {
       company: company || "Target Company",
       location: selectedJob?.location,
       salary_range: selectedJob?.salaryRange,
+      source_url: (selectedJob as { sourceUrl?: string } | null)?.sourceUrl,
       status: "Applied",
       fit_verdict: result.fit_verdict,
       resume_quality_score: result.resume_quality_score,
