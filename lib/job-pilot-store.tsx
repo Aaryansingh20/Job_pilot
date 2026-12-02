@@ -21,7 +21,7 @@ import {
 } from "@/lib/backend-client";
 import { DEFAULT_GEMINI_MODEL } from "@/lib/gemini-models";
 import { DEFAULT_SETTINGS, storage } from "@/lib/storage";
-import { buildThemeCssVariables } from "@/lib/themes";
+import { buildCustomThemeVariables, getFontFamilyOption } from "@/lib/themes";
 import type {
   ApplicationStatus,
   AppliedJob,
@@ -261,6 +261,16 @@ export function JobPilotProvider({ children }: { children: React.ReactNode }) {
 
   React.useEffect(() => {
     const root = document.documentElement;
+    const fontOption = getFontFamilyOption(settings.fontFamily);
+    const fontSizePx = settings.fontSizePx || 15;
+
+    root.style.fontSize = `${fontSizePx}px`;
+    root.style.setProperty("--font-sans", fontOption.cssValue);
+    root.style.setProperty("--font-heading", fontOption.headingCssValue);
+    root.style.fontFamily = fontOption.cssValue;
+    if (document.body) {
+      document.body.style.fontFamily = fontOption.cssValue;
+    }
 
     const applyTheme = (isDark: boolean) => {
       if (isDark) {
@@ -269,7 +279,15 @@ export function JobPilotProvider({ children }: { children: React.ReactNode }) {
         root.classList.remove("dark");
       }
 
-      const vars = buildThemeCssVariables(settings.accentColor, isDark);
+      const vars = buildCustomThemeVariables({
+        isDark,
+        contrastMode: settings.contrastMode,
+        darkPreset: settings.darkPreset,
+        customBgHex: settings.customBgHex,
+        customFgHex: settings.customFgHex,
+        customAccentHex: settings.customAccentHex,
+        accentColor: settings.accentColor,
+      });
       for (const [key, value] of Object.entries(vars)) {
         root.style.setProperty(key, value);
       }
@@ -285,7 +303,18 @@ export function JobPilotProvider({ children }: { children: React.ReactNode }) {
     }
 
     applyTheme(mode === "dark");
-  }, [settings.themeMode, settings.darkMode, settings.accentColor]);
+  }, [
+    settings.themeMode,
+    settings.darkMode,
+    settings.contrastMode,
+    settings.fontFamily,
+    settings.fontSizePx,
+    settings.darkPreset,
+    settings.customBgHex,
+    settings.customFgHex,
+    settings.customAccentHex,
+    settings.accentColor,
+  ]);
 
   const updateSettings = React.useCallback((patch: Partial<JobPilotSettings>) => {
     setSettings((prev) => {

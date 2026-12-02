@@ -1,4 +1,11 @@
-import type { AccentColorId, ThemeMode } from "@/lib/themes";
+import type {
+  AccentColorId,
+  ContrastMode,
+  DarkPresetId,
+  FontFamilyId,
+  FontSizePx,
+  ThemeMode,
+} from "@/lib/themes";
 
 export type ProviderId = "gemini" | "groq";
 
@@ -142,6 +149,13 @@ export type JobPilotSettings = {
   defaultResumeText: string;
   darkMode: boolean;
   themeMode: ThemeMode;
+  contrastMode: ContrastMode;
+  fontFamily: FontFamilyId;
+  fontSizePx: FontSizePx;
+  darkPreset: DarkPresetId;
+  customBgHex: string;
+  customFgHex: string;
+  customAccentHex: string;
   accentColor: AccentColorId;
   demoModeFallback: boolean;
 };
