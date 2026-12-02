@@ -15,7 +15,6 @@ use std::{
     net::SocketAddr,
     path::Path as FsPath,
     sync::{Arc, Mutex},
-    time::Duration,
 };
 use tower_http::cors::CorsLayer;
 use uuid::Uuid;
@@ -164,10 +163,7 @@ async fn main() {
 
     let conn = init_db(&db_path).expect("Failed to initialize SQLite database");
 
-    let http = reqwest::Client::builder()
-        .timeout(Duration::from_secs(6))
-        .build()
-        .expect("Failed to build HTTP client");
+    let http = scraper::build_http_client();
 
     let state = AppState {
         db: Arc::new(Mutex::new(conn)),
