@@ -1378,7 +1378,7 @@ export function LandingFooter() {
       </div>
 
       <div className="mt-10 flex flex-col items-start justify-between gap-3 border-t border-black/[0.06] pt-6 text-xs text-muted-foreground sm:flex-row sm:items-center dark:border-white/[0.08]">
-        <span>© {new Date().getFullYear()} Job Pilot. Built for job seekers.</span>
+        <span>© 2026 Job Pilot. Built for job seekers.</span>
         <span>Verified live feeds • Grounded Gemini & Groq rewrites</span>
       </div>
     </footer>
