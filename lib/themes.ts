@@ -11,12 +11,12 @@ export type FontFamilyId =
 export type FontSizePx = 13 | 14 | 15 | 16 | 17 | 18;
 
 export type DarkPresetId =
+  | "mono"
   | "aurora"
   | "sunset"
   | "ocean"
   | "orchid"
-  | "ember"
-  | "mono";
+  | "ember";
 
 export type AccentColorId =
   | "indigo"
@@ -60,9 +60,9 @@ export type AccentThemeOption = {
   primaryForegroundLight: string;
 };
 
-export const DEFAULT_CUSTOM_BG_HEX = "#07090A";
-export const DEFAULT_CUSTOM_FG_HEX = "#F2F5F3";
-export const DEFAULT_CUSTOM_ACCENT_HEX = "#B8F36B";
+export const DEFAULT_CUSTOM_BG_HEX = "#080909";
+export const DEFAULT_CUSTOM_FG_HEX = "#F4F4F5";
+export const DEFAULT_CUSTOM_ACCENT_HEX = "#FFFFFF";
 
 export const FONT_SIZE_OPTIONS: FontSizePx[] = [13, 14, 15, 16, 17, 18];
 
@@ -106,6 +106,18 @@ export const FONT_FAMILY_OPTIONS: FontFamilyOption[] = [
 ];
 
 export const DARK_PRESETS: DarkPresetOption[] = [
+  {
+    id: "mono",
+    label: "Mono (#080909 / #FFFFFF)",
+    shortLabel: "Mono",
+    bgHex: "#080909",
+    fgHex: "#F4F4F5",
+    accentHex: "#FFFFFF",
+    glow1: "#FFFFFF",
+    glow2: "#A1A1AA",
+    glow3: "#52525B",
+    accentColorId: "indigo",
+  },
   {
     id: "aurora",
     label: "Aurora (#07090A / #B8F36B)",
@@ -165,18 +177,6 @@ export const DARK_PRESETS: DarkPresetOption[] = [
     glow2: "#FFB020",
     glow3: "#B4235A",
     accentColorId: "rose",
-  },
-  {
-    id: "mono",
-    label: "Mono (#080909 / #FFFFFF)",
-    shortLabel: "Mono",
-    bgHex: "#080909",
-    fgHex: "#F4F4F5",
-    accentHex: "#FFFFFF",
-    glow1: "#FFFFFF",
-    glow2: "#A1A1AA",
-    glow3: "#52525B",
-    accentColorId: "indigo",
   },
 ];
 
@@ -503,8 +503,16 @@ export function buildCustomThemeVariables(
     const backgroundCss = rawBg.L <= 0.45 ? rawBgHex : oklabToOklchCss(bg);
     const foregroundCss =
       rawFg.L >= 0.6 ? rawFgHex : DEFAULT_CUSTOM_FG_HEX;
+    const isAuroraPalette =
+      rawBgHex === "#07090A" &&
+      rawFgHex === "#F2F5F3" &&
+      rawAccHex === "#B8F36B";
     const mutedFgCss =
-      isDefaultPalette && !isStrong ? "#8A948F" : oklabToOklchCss(mutedFg);
+      isDefaultPalette && !isStrong
+        ? "#A1A1AA"
+        : isAuroraPalette && !isStrong
+          ? "#8A948F"
+          : oklabToOklchCss(mutedFg);
     const accentCss = rawAccHex;
     const [glow1Css, glow2Css, glow3Css] = resolveGlowTriplet(true);
 
@@ -671,7 +679,7 @@ export function buildThemeCssVariables(
   return buildCustomThemeVariables({
     isDark,
     contrastMode: "default",
-    darkPreset: "aurora",
+    darkPreset: "mono",
     customBgHex: DEFAULT_CUSTOM_BG_HEX,
     customFgHex: DEFAULT_CUSTOM_FG_HEX,
     customAccentHex: theme.swatchHex,

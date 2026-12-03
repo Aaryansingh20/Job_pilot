@@ -15,7 +15,7 @@ import type {
 } from "@/types/job-pilot";
 
 const KEYS = {
-  settings: "job_pilot_settings_v7",
+  settings: "job_pilot_settings_v8",
   history: "job_pilot_history_v2",
   applied: "job_pilot_applied_v2",
   docs: "job_pilot_local_docs_v2",
@@ -35,11 +35,11 @@ export const DEFAULT_SETTINGS: JobPilotSettings = {
   contrastMode: "default",
   fontFamily: "inter",
   fontSizePx: 15,
-  darkPreset: "aurora",
+  darkPreset: "mono",
   customBgHex: DEFAULT_CUSTOM_BG_HEX,
   customFgHex: DEFAULT_CUSTOM_FG_HEX,
   customAccentHex: DEFAULT_CUSTOM_ACCENT_HEX,
-  accentColor: "emerald",
+  accentColor: "indigo",
   demoModeFallback: true,
 };
 

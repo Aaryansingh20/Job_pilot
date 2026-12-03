@@ -35,7 +35,7 @@ function AppHeader() {
   const { health, appliedJobs } = useJobPilot();
 
   return (
-    <header className="sticky top-0 z-20 flex h-14 w-full min-w-0 shrink-0 items-center justify-between gap-2 overflow-x-clip border-b bg-background/85 px-3 backdrop-blur-md sm:px-4">
+    <header className="sticky top-0 z-20 flex h-14 w-full min-w-0 shrink-0 items-center justify-between gap-2 overflow-x-clip border-b border-black/[0.08] bg-background/80 px-3 backdrop-blur-[12px] sm:px-4 dark:border-white/[0.08] dark:bg-white/[0.03]">
       <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
         <SidebarTrigger className="-ml-1 shrink-0" />
         <Separator
@@ -109,8 +109,23 @@ function ShellLayout({ children }: { children: React.ReactNode }) {
 
   return (
     <SidebarProvider>
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[var(--bg)]"
+      >
+        <div
+          className="absolute inset-0"
+          style={{
+            backgroundImage: [
+              "radial-gradient(64rem 42rem at 14% -4%, color-mix(in srgb, var(--glow-1) 14%, transparent) 0%, transparent 68%)",
+              "radial-gradient(56rem 40rem at 88% 12%, color-mix(in srgb, var(--glow-2) 12%, transparent) 0%, transparent 68%)",
+              "radial-gradient(60rem 44rem at 52% 104%, color-mix(in srgb, var(--glow-3) 12%, transparent) 0%, transparent 70%)",
+            ].join(", "),
+          }}
+        />
+      </div>
       <AppSidebar />
-      <SidebarInset>
+      <SidebarInset className="relative z-10 bg-transparent">
         <AppHeader />
         <div className="flex min-w-0 flex-1 flex-col gap-5 overflow-x-clip p-4 sm:p-6">
           {children}

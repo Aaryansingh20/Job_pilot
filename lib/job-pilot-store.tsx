@@ -122,6 +122,7 @@ type JobPilotContextValue = {
   authToken: string | null;
   login: (email: string, password: string) => Promise<AuthActionResult>;
   signup: (input: SignupInput) => Promise<AuthActionResult>;
+  completeOAuthSession: (token: string, user: UserAccount) => void;
   logout: () => Promise<void>;
 };
 
@@ -234,7 +235,11 @@ export function JobPilotProvider({ children }: { children: React.ReactNode }) {
           setDocuments(docRes.docs);
         }
 
-        if (savedToken && !savedToken.startsWith("demo-")) {
+        if (
+          savedToken &&
+          !savedToken.startsWith("demo-") &&
+          !savedToken.startsWith("google-")
+        ) {
           const meRes = await authMe(savedSettings.apiBaseUrl, savedToken);
           if (!cancelled) {
             if (meRes.unauthorized) {
@@ -342,6 +347,13 @@ export function JobPilotProvider({ children }: { children: React.ReactNode }) {
       });
     },
     [settings.email, settings.name, settings.targetRole, updateSettings]
+  );
+
+  const completeOAuthSession = React.useCallback(
+    (token: string, nextUser: UserAccount) => {
+      persistSession(token, nextUser);
+    },
+    [persistSession]
   );
 
   const login = React.useCallback(
@@ -472,7 +484,11 @@ export function JobPilotProvider({ children }: { children: React.ReactNode }) {
     setUser(null);
     writeAuthStorage(AUTH_STORAGE_KEYS.token, null);
     writeAuthStorage(AUTH_STORAGE_KEYS.user, null);
-    if (tokenToRevoke && !tokenToRevoke.startsWith("demo-")) {
+    if (
+      tokenToRevoke &&
+      !tokenToRevoke.startsWith("demo-") &&
+      !tokenToRevoke.startsWith("google-")
+    ) {
       await authLogout(settings.apiBaseUrl, tokenToRevoke);
     }
   }, [authToken, settings.apiBaseUrl]);
@@ -605,6 +621,7 @@ export function JobPilotProvider({ children }: { children: React.ReactNode }) {
       authToken,
       login,
       signup,
+      completeOAuthSession,
       logout,
     }),
     [
@@ -629,6 +646,7 @@ export function JobPilotProvider({ children }: { children: React.ReactNode }) {
       authToken,
       login,
       signup,
+      completeOAuthSession,
       logout,
     ]
   );
