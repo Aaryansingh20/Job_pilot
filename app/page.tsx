@@ -216,8 +216,8 @@ export default function LandingPage() {
   };
 
   return (
-    <div className="relative min-h-screen overflow-x-clip bg-transparent text-foreground selection:bg-[var(--accent,var(--primary))]/25 selection:text-foreground">
-      {/* Background Backdrop Wrapper (-z-10, pointer-events-none, overflow-hidden) */}
+    <div className="relative isolate min-h-screen overflow-x-clip bg-transparent text-foreground selection:bg-[var(--accent,var(--primary))]/25 selection:text-foreground">
+      {/* Background Backdrop Wrapper (-z-10 inside isolated root, paints above AppShell bg and behind content) */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 -z-10 overflow-hidden"
@@ -263,7 +263,7 @@ export default function LandingPage() {
             filter: "blur(125px)",
             transform: "rotate(-14deg)",
             background:
-              "radial-gradient(ellipse 66% 52% at 62% 28%, color-mix(in srgb, var(--glow-1, #B8F36B) 24%, transparent) 0%, transparent 66%), radial-gradient(ellipse 62% 50% at 48% 52%, color-mix(in srgb, var(--glow-2, #2DD4BF) 22%, transparent) 0%, transparent 68%), radial-gradient(ellipse 58% 48% at 32% 72%, color-mix(in srgb, var(--glow-3, #8B5CF6) 20%, transparent) 0%, transparent 70%)",
+              "radial-gradient(ellipse 68% 54% at 62% 26%, color-mix(in srgb, var(--glow-1, #B8F36B) 28%, transparent) 0%, transparent 66%), radial-gradient(ellipse 64% 52% at 48% 50%, color-mix(in srgb, var(--glow-2, #2DD4BF) 25%, transparent) 0%, transparent 68%), radial-gradient(ellipse 60% 50% at 32% 72%, color-mix(in srgb, var(--glow-3, #8B5CF6) 22%, transparent) 0%, transparent 70%)",
           }}
         />
 
