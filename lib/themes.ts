@@ -57,9 +57,9 @@ export type AccentThemeOption = {
   primaryForegroundLight: string;
 };
 
-export const DEFAULT_CUSTOM_BG_HEX = "#070708";
-export const DEFAULT_CUSTOM_FG_HEX = "#FFFFFF";
-export const DEFAULT_CUSTOM_ACCENT_HEX = "#2F71E3";
+export const DEFAULT_CUSTOM_BG_HEX = "#0B0E0D";
+export const DEFAULT_CUSTOM_FG_HEX = "#F2F5F3";
+export const DEFAULT_CUSTOM_ACCENT_HEX = "#B8F36B";
 
 export const FONT_SIZE_OPTIONS: FontSizePx[] = [13, 14, 15, 16, 17, 18];
 
@@ -105,12 +105,12 @@ export const FONT_FAMILY_OPTIONS: FontFamilyOption[] = [
 export const DARK_PRESETS: DarkPresetOption[] = [
   {
     id: "default-dark",
-    label: "Default Dark (#070708 / #2F71E3)",
-    shortLabel: "Default Dark",
-    bgHex: "#070708",
-    fgHex: "#FFFFFF",
-    accentHex: "#2F71E3",
-    accentColorId: "indigo",
+    label: "Glass Lime (#0B0E0D / #B8F36B)",
+    shortLabel: "Glass Lime",
+    bgHex: "#0B0E0D",
+    fgHex: "#F2F5F3",
+    accentHex: "#B8F36B",
+    accentColorId: "emerald",
   },
   {
     id: "obsidian-blue",
@@ -371,7 +371,22 @@ export function buildCustomThemeVariables(
   const rawAcc = hexToOklab(rawAccHex);
 
   const whiteLab: Oklab = { L: 0.992, a: 0, b: 0 };
-  const blackLab: Oklab = { L: 0.13, a: 0, b: 0 };
+  const darkInkHex = "#0B0E0D";
+  const darkInkLab = hexToOklab(darkInkHex);
+  const tealGlowHex = "#2DD4A7";
+  const tealGlowLab = hexToOklab(tealGlowHex);
+
+  const isDefaultBg = rawBgHex === DEFAULT_CUSTOM_BG_HEX;
+  const isDefaultFg = rawFgHex === DEFAULT_CUSTOM_FG_HEX;
+  const isDefaultAccent = rawAccHex === DEFAULT_CUSTOM_ACCENT_HEX;
+  const isDefaultPalette = isDefaultBg && isDefaultFg && isDefaultAccent;
+
+  const deriveGlowCss = (acc: Oklab, isDarkMode: boolean): string => {
+    if (isDefaultAccent) return tealGlowHex;
+    return oklabToOklchCss(
+      shiftLightness(mixOklab(acc, tealGlowLab, 0.28), isDarkMode ? 0.76 : 0.72)
+    );
+  };
 
   if (input.isDark) {
     // Ensure a dark canvas if the user picked a light hex and switched back to dark
@@ -414,7 +429,9 @@ export function buildCustomThemeVariables(
 
     const primaryFg =
       acc.L > 0.72
-        ? oklabToOklchCss(mixOklab(blackLab, acc, 0.08))
+        ? isDefaultAccent
+          ? darkInkHex
+          : oklabToOklchCss(mixOklab(darkInkLab, acc, 0.06))
         : oklabToOklchCss(whiteLab);
 
     const foreground = fg;
@@ -428,21 +445,27 @@ export function buildCustomThemeVariables(
     const inputAlpha = isStrong ? 34 : 17;
     const sidebarBorderAlpha = isStrong ? 24 : 10;
 
-    const primaryCss = oklabToOklchCss(acc);
+    const backgroundCss = rawBg.L <= 0.45 ? rawBgHex : oklabToOklchCss(bg);
+    const foregroundCss =
+      rawFg.L >= 0.6 ? rawFgHex : DEFAULT_CUSTOM_FG_HEX;
+    const mutedFgCss =
+      isDefaultPalette && !isStrong ? "#8A948F" : oklabToOklchCss(mutedFg);
+    const primaryCss = rawAccHex;
+    const glowCss = deriveGlowCss(acc, true);
 
     return {
-      "--background": oklabToOklchCss(bg),
-      "--foreground": oklabToOklchCss(foreground),
+      "--background": backgroundCss,
+      "--foreground": foregroundCss,
       "--sidebar": oklabToOklchCss(sidebar),
       "--sidebar-foreground": oklabToOklchCss(sidebarFg),
       "--card": oklabToOklchCss(card),
-      "--card-foreground": oklabToOklchCss(foreground),
+      "--card-foreground": foregroundCss,
       "--popover": oklabToOklchCss(popover),
-      "--popover-foreground": oklabToOklchCss(foreground),
+      "--popover-foreground": foregroundCss,
       "--secondary": oklabToOklchCss(secondary),
       "--secondary-foreground": oklabToOklchCss(secondaryFg),
       "--muted": oklabToOklchCss(muted),
-      "--muted-foreground": oklabToOklchCss(mutedFg),
+      "--muted-foreground": mutedFgCss,
       "--accent": oklabToOklchCss(accent),
       "--accent-foreground": oklabToOklchCss(accentFg),
       "--sidebar-accent": oklabToOklchCss(sidebarAccent),
@@ -452,6 +475,7 @@ export function buildCustomThemeVariables(
       "--sidebar-border": oklabToOklchCss(borderTint, sidebarBorderAlpha),
       "--primary": primaryCss,
       "--primary-foreground": primaryFg,
+      "--glow": glowCss,
       "--ring": primaryCss,
       "--sidebar-primary": primaryCss,
       "--sidebar-primary-foreground": primaryFg,
@@ -460,19 +484,22 @@ export function buildCustomThemeVariables(
     };
   }
 
-  // Light Mode: honor custom light background if provided, otherwise derive clean light surfaces tinted with accent
+  // Light Mode: honor custom light background if provided, otherwise derive clean tinted-white surfaces
+  const lightBaseBg = hexToOklab("#F4F7F5");
   const bg: Oklab =
     rawBg.L >= 0.62
       ? rawBg
-      : mixOklab(hexToOklab("#F8FAFC"), rawAcc, 0.025);
+      : isDefaultAccent
+        ? lightBaseBg
+        : mixOklab(lightBaseBg, rawAcc, 0.025);
   const fg: Oklab =
     rawFg.L <= 0.45
       ? rawFg
-      : mixOklab(hexToOklab("#0F172A"), rawAcc, 0.05);
-  const acc: Oklab =
-    rawAcc.L > 0.74
-      ? shiftLightness(rawAcc, 0.56)
-      : rawAcc;
+      : isDefaultAccent
+        ? darkInkLab
+        : mixOklab(darkInkLab, rawAcc, 0.04);
+  // Keep single accent consistent across dark & light without darkening light accents like #B8F36B
+  const acc: Oklab = rawAcc;
 
   const sidebar = mixOklab(
     mixOklab(bg, fg, isStrong ? 0.05 : 0.032),
@@ -496,7 +523,7 @@ export function buildCustomThemeVariables(
 
   const primaryFg =
     acc.L > 0.72
-      ? oklabToOklchCss(mixOklab(blackLab, acc, 0.08))
+      ? darkInkHex
       : oklabToOklchCss(whiteLab);
 
   const sidebarFg = mixOklab(fg, bg, isStrong ? 0.03 : 0.08);
@@ -509,30 +536,59 @@ export function buildCustomThemeVariables(
   const inputAlpha = isStrong ? 30 : 15;
   const sidebarBorderAlpha = isStrong ? 22 : 11;
 
-  const primaryCss = oklabToOklchCss(acc);
+  const isDefaultLightFromDarkPreset =
+    rawBg.L < 0.62 && rawFg.L > 0.45 && isDefaultAccent;
+  const backgroundCss =
+    rawBg.L >= 0.62
+      ? rawBgHex
+      : isDefaultLightFromDarkPreset
+        ? "#F4F7F5"
+        : oklabToOklchCss(bg);
+  const foregroundCss =
+    rawFg.L <= 0.45
+      ? rawFgHex
+      : isDefaultLightFromDarkPreset
+        ? darkInkHex
+        : oklabToOklchCss(fg);
+  const mutedFgCss =
+    isDefaultLightFromDarkPreset && !isStrong
+      ? "#4F5B55"
+      : oklabToOklchCss(mutedFg);
+  const cardCss =
+    isDefaultLightFromDarkPreset && !isStrong
+      ? "#FFFFFF"
+      : oklabToOklchCss(card);
+  const borderCss =
+    isDefaultLightFromDarkPreset && !isStrong
+      ? "rgba(11, 14, 13, 0.10)"
+      : oklabToOklchCss(borderTint, borderAlpha);
+
+  const primaryCss = rawAccHex;
+  const glowCss = deriveGlowCss(acc, false);
 
   return {
-    "--background": oklabToOklchCss(bg),
-    "--foreground": oklabToOklchCss(fg),
+    "--background": backgroundCss,
+    "--foreground": foregroundCss,
     "--sidebar": oklabToOklchCss(sidebar),
     "--sidebar-foreground": oklabToOklchCss(sidebarFg),
-    "--card": oklabToOklchCss(card),
-    "--card-foreground": oklabToOklchCss(fg),
+    "--card": cardCss,
+    "--card-foreground": foregroundCss,
     "--popover": oklabToOklchCss(popover),
-    "--popover-foreground": oklabToOklchCss(fg),
+    "--popover-foreground": foregroundCss,
     "--secondary": oklabToOklchCss(secondary),
     "--secondary-foreground": oklabToOklchCss(secondaryFg),
     "--muted": oklabToOklchCss(muted),
-    "--muted-foreground": oklabToOklchCss(mutedFg),
+    "--muted-foreground": mutedFgCss,
     "--accent": oklabToOklchCss(accent),
     "--accent-foreground": oklabToOklchCss(accentFg),
     "--sidebar-accent": oklabToOklchCss(sidebarAccent),
     "--sidebar-accent-foreground": oklabToOklchCss(accentFg),
-    "--border": oklabToOklchCss(borderTint, borderAlpha),
+    "--border": borderCss,
     "--input": oklabToOklchCss(borderTint, inputAlpha),
     "--sidebar-border": oklabToOklchCss(borderTint, sidebarBorderAlpha),
     "--primary": primaryCss,
     "--primary-foreground": primaryFg,
+    "--glow": glowCss,
     "--ring": primaryCss,
     "--sidebar-primary": primaryCss,
     "--sidebar-primary-foreground": primaryFg,
