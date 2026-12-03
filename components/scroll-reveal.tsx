@@ -16,11 +16,11 @@ export interface ScrollRevealProps {
 }
 
 const HIDDEN_TRANSFORMS: Record<ScrollRevealDirection, string> = {
-  up: "translate3d(0, 48px, 0) scale(0.94)",
-  down: "translate3d(0, -48px, 0) scale(0.94)",
-  left: "translate3d(48px, 0, 0) scale(0.94)",
-  right: "translate3d(-48px, 0, 0) scale(0.94)",
-  scale: "translate3d(0, 32px, 0) scale(0.94)",
+  up: "translate3d(0, 32px, 0) scale(0.96)",
+  down: "translate3d(0, -32px, 0) scale(0.96)",
+  left: "translate3d(32px, 0, 0) scale(0.96)",
+  right: "translate3d(-32px, 0, 0) scale(0.96)",
+  scale: "translate3d(0, 24px, 0) scale(0.96)",
 };
 
 function prefersReducedMotion(): boolean {
@@ -44,9 +44,8 @@ function lerp(start: number, end: number, t: number): number {
 }
 
 /**
- * Spring intersection-driven entrance animation (`opacity`, `translate3d`, `scale`,
- * `blur(10px)` -> crisp settled state) that clears `filter` and `willChange` after
- * settling so nested `backdrop-filter` glass stays sharp.
+ * Spring intersection-driven entrance animation (`opacity`, `translate3d`, `scale`)
+ * that clears `willChange` after settling so nested `backdrop-filter` glass stays sharp.
  */
 export function ScrollReveal({
   children,
@@ -54,7 +53,7 @@ export function ScrollReveal({
   direction = "up",
   once = true,
   className,
-  duration = 700,
+  duration = 600,
   threshold = 0.15,
 }: ScrollRevealProps) {
   const ref = React.useRef<HTMLDivElement>(null);
@@ -125,12 +124,11 @@ export function ScrollReveal({
           transform: isVisible
             ? "translate3d(0, 0, 0) scale(1)"
             : HIDDEN_TRANSFORMS[direction],
-          filter: isVisible ? "blur(0px)" : "blur(10px)",
-          transitionProperty: "opacity, transform, filter",
+          transitionProperty: "opacity, transform",
           transitionDuration: `${duration}ms`,
           transitionDelay: `${delay}ms`,
-          transitionTimingFunction: "cubic-bezier(0.22, 1.28, 0.36, 1)",
-          willChange: "transform, opacity, filter",
+          transitionTimingFunction: "cubic-bezier(0.22, 1.24, 0.36, 1)",
+          willChange: "transform, opacity",
         };
 
   return (
@@ -236,8 +234,8 @@ export interface GlassSpotlightCardProps
 }
 
 /**
- * Translucent glass card (`rgba(255,255,255,0.05)` + `backdrop-blur-[20px]`)
- * with a GPU-light cursor-following radial spotlight, subtle top-left rim light,
+ * Translucent glass card (`rgba(255,255,255,0.05)` + `backdrop-blur-[12px]`)
+ * with an rAF-throttled cursor-following radial spotlight, subtle top-left rim light,
  * and `-4px` hover lift.
  */
 export function GlassSpotlightCard({
@@ -247,15 +245,36 @@ export function GlassSpotlightCard({
   ...props
 }: GlassSpotlightCardProps) {
   const cardRef = React.useRef<HTMLDivElement>(null);
+  const rafRef = React.useRef<number>(0);
+  const pointerRef = React.useRef<{ clientX: number; clientY: number } | null>(
+    null
+  );
+
+  React.useEffect(() => {
+    return () => {
+      if (rafRef.current !== 0) {
+        window.cancelAnimationFrame(rafRef.current);
+      }
+    };
+  }, []);
 
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
     const el = cardRef.current;
     if (el && !prefersReducedMotion()) {
-      const rect = el.getBoundingClientRect();
-      const x = e.clientX - rect.left;
-      const y = e.clientY - rect.top;
-      el.style.setProperty("--spot-x", `${x.toFixed(1)}px`);
-      el.style.setProperty("--spot-y", `${y.toFixed(1)}px`);
+      pointerRef.current = { clientX: e.clientX, clientY: e.clientY };
+      if (rafRef.current === 0) {
+        rafRef.current = window.requestAnimationFrame(() => {
+          rafRef.current = 0;
+          const target = cardRef.current;
+          const pt = pointerRef.current;
+          if (!target || !pt) return;
+          const rect = target.getBoundingClientRect();
+          const x = pt.clientX - rect.left;
+          const y = pt.clientY - rect.top;
+          target.style.setProperty("--spot-x", `${x.toFixed(1)}px`);
+          target.style.setProperty("--spot-y", `${y.toFixed(1)}px`);
+        });
+      }
     }
     onMouseMove?.(e);
   };
@@ -265,7 +284,7 @@ export function GlassSpotlightCard({
       ref={cardRef}
       onMouseMove={handleMouseMove}
       className={cn(
-        "group relative overflow-hidden rounded-[16px] border border-black/[0.09] bg-white/70 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_18px_42px_-20px_rgba(11,14,13,0.12)] backdrop-blur-[20px] transition-[transform,border-color,background-color,box-shadow] duration-300 ease-out hover:-translate-y-1 hover:border-black/[0.2] hover:bg-white/85 motion-reduce:hover:translate-y-0 dark:border-white/[0.10] dark:border-t-white/[0.16] dark:border-l-white/[0.14] dark:bg-white/[0.05] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_20px_48px_-20px_rgba(0,0,0,0.55)] dark:hover:border-white/[0.24] dark:hover:bg-white/[0.08]",
+        "group relative overflow-hidden rounded-[16px] border border-black/[0.09] bg-white/70 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_18px_42px_-20px_rgba(11,14,13,0.12)] backdrop-blur-[12px] transition-[transform,border-color,background-color,box-shadow] duration-300 ease-out hover:-translate-y-1 hover:border-black/[0.2] hover:bg-white/85 motion-reduce:hover:translate-y-0 dark:border-white/[0.10] dark:border-t-white/[0.16] dark:border-l-white/[0.14] dark:bg-white/[0.05] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_20px_48px_-20px_rgba(0,0,0,0.55)] dark:hover:border-white/[0.24] dark:hover:bg-white/[0.08]",
         className
       )}
       {...props}
