@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Image from "next/image";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -23,18 +24,22 @@ import {
   Users,
 } from "lucide-react";
 
-import { ScrollReveal } from "@/components/scroll-reveal";
+import {
+  AnimatedCounter,
+  GlassSpotlightCard,
+  ScrollReveal,
+} from "@/components/scroll-reveal";
 import { Button } from "@/components/ui/button";
 
-// Shared translucent glass tokens: allows ambient teal/lime glow to shine cleanly through.
+// Shared translucent glass tokens: allows ambient multi-color orb & hazes to bleed through.
 export const GLASS_CARD_CLASS =
-  "group relative rounded-[16px] border border-black/[0.09] bg-white/60 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_18px_42px_-20px_rgba(11,14,13,0.12)] backdrop-blur-[20px] transition-all duration-300 ease-out hover:-translate-y-0.5 hover:border-black/[0.18] hover:bg-white/75 dark:border-white/[0.1] dark:bg-white/[0.05] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_20px_48px_-20px_rgba(0,0,0,0.55)] dark:hover:border-white/[0.22] dark:hover:bg-white/[0.08]";
+  "group relative rounded-[16px] border border-black/[0.09] bg-white/70 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_18px_42px_-20px_rgba(11,14,13,0.12)] backdrop-blur-[20px] transition-all duration-300 ease-out hover:-translate-y-1 hover:border-black/[0.2] hover:bg-white/85 dark:border-white/[0.10] dark:border-t-white/[0.16] dark:border-l-white/[0.14] dark:bg-white/[0.05] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_20px_48px_-20px_rgba(0,0,0,0.55)] dark:hover:border-white/[0.24] dark:hover:bg-white/[0.08]";
 
 export const GLASS_PILL_CLASS =
-  "rounded-full border border-black/[0.09] bg-white/60 shadow-[inset_0_1px_0_rgba(255,255,255,0.85)] backdrop-blur-[20px] transition-all duration-200 hover:border-black/[0.18] hover:bg-white/80 dark:border-white/[0.1] dark:bg-white/[0.05] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] dark:hover:border-white/[0.22] dark:hover:bg-white/[0.08]";
+  "rounded-full border border-black/[0.09] bg-white/70 shadow-[inset_0_1px_0_rgba(255,255,255,0.85)] backdrop-blur-[20px] transition-all duration-200 hover:border-black/[0.2] hover:bg-white/85 dark:border-white/[0.10] dark:bg-white/[0.05] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] dark:hover:border-white/[0.22] dark:hover:bg-white/[0.08]";
 
-export const NEUTRAL_ICON_CHIP_CLASS =
-  "flex items-center justify-center border border-black/[0.1] bg-black/[0.05] text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.5)] dark:border-white/[0.14] dark:bg-white/[0.08] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]";
+export const NEUTRAL_ICON_TILE_CLASS =
+  "flex items-center justify-center border border-black/[0.1] bg-black/[0.04] text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.5)] dark:border-white/[0.12] dark:bg-white/[0.06] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]";
 
 export type BrandKey =
   | "linear"
@@ -42,122 +47,71 @@ export type BrandKey =
   | "loom"
   | "hubspot"
   | "afterpay"
-  | "vercel"
-  | "raycast"
   | "figma"
-  | "supabase";
+  | "framer"
+  | "vercel"
+  | "supabase"
+  | "github"
+  | "raycast"
+  | "stripe";
 
-export function BrandMark({
+const BRAND_LOGO_MAP: Record<
+  BrandKey,
+  { src: string; label: string; initials: string; isRaster?: boolean }
+> = {
+  linear: { src: "/logos/linear.svg", label: "Linear", initials: "Li" },
+  typefully: {
+    src: "/logos/typefully.png",
+    label: "Typefully",
+    initials: "Ty",
+    isRaster: true,
+  },
+  loom: { src: "/logos/loom.svg", label: "Loom", initials: "Lo" },
+  hubspot: { src: "/logos/hubspot.svg", label: "HubSpot", initials: "Hu" },
+  afterpay: { src: "/logos/afterpay.svg", label: "Afterpay", initials: "Af" },
+  figma: { src: "/logos/figma.svg", label: "Figma", initials: "Fi" },
+  framer: { src: "/logos/framer.svg", label: "Framer", initials: "Fr" },
+  vercel: { src: "/logos/vercel.svg", label: "Vercel", initials: "Ve" },
+  supabase: { src: "/logos/supabase.svg", label: "Supabase", initials: "Su" },
+  github: { src: "/logos/github.svg", label: "GitHub", initials: "GH" },
+  raycast: { src: "/logos/raycast.svg", label: "Raycast", initials: "Ra" },
+  stripe: { src: "/logos/stripe.svg", label: "Stripe", initials: "St" },
+};
+
+export function BrandLogo({
   brand,
-  className = "size-4",
+  size = 24,
+  className = "size-6 object-contain",
 }: {
   brand: BrandKey;
+  size?: number;
   className?: string;
 }) {
-  switch (brand) {
-    case "linear":
-      return (
-        <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
-          <circle cx="12" cy="12" r="8.5" stroke="currentColor" strokeWidth="1.75" />
-          <path d="M5.6 15.2 15.2 5.6M8.2 17.8 17.8 8.2" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
-        </svg>
-      );
-    case "vercel":
-      return (
-        <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
-          <path d="M12 4.5 21 19.5H3L12 4.5Z" />
-        </svg>
-      );
-    case "loom":
-      return (
-        <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
-          <circle cx="12" cy="12" r="2.75" stroke="currentColor" strokeWidth="1.75" />
-          <path
-            d="M12 3.5v3.2M12 17.3v3.2M3.5 12h3.2M17.3 12h3.2M6 6l2.3 2.3M15.7 15.7 18 18M18 6l-2.3 2.3M8.3 15.7 6 18"
-            stroke="currentColor"
-            strokeWidth="1.75"
-            strokeLinecap="round"
-          />
-        </svg>
-      );
-    case "raycast":
-      return (
-        <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
-          <path
-            d="M5 14.5 14.5 5M7.5 17.5l9-9M12 19.5l7.5-7.5M4.5 10.5 10.5 4.5"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-          />
-        </svg>
-      );
-    case "afterpay":
-      return (
-        <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
-          <path
-            d="M4.5 14.5 9.5 9.5l5 5 5-5"
-            stroke="currentColor"
-            strokeWidth="1.9"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-          <path
-            d="M4.5 9.5h3.5M16 14.5h3.5"
-            stroke="currentColor"
-            strokeWidth="1.9"
-            strokeLinecap="round"
-          />
-        </svg>
-      );
-    case "figma":
-      return (
-        <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
-          <path
-            d="M9.5 4.5h5a2.5 2.5 0 0 1 0 5h-5a2.5 2.5 0 0 1 0-5ZM9.5 9.5h2.5v5H9.5a2.5 2.5 0 0 1 0-5ZM9.5 14.5H12v2.5a2.5 2.5 0 1 1-2.5-2.5ZM14.5 9.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5Z"
-            stroke="currentColor"
-            strokeWidth="1.65"
-            strokeLinejoin="round"
-          />
-        </svg>
-      );
-    case "supabase":
-      return (
-        <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
-          <path
-            d="M13 3.5 5.5 13.5h6.5l-1 7 7.5-10H12l1-7Z"
-            stroke="currentColor"
-            strokeWidth="1.75"
-            strokeLinejoin="round"
-          />
-        </svg>
-      );
-    case "typefully":
-      return (
-        <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
-          <path
-            d="M18.5 5.5c-5 .5-9.5 4.2-11 9.5L5.5 18.5l3.5-2c5.3-1.5 9-6 9.5-11Z"
-            stroke="currentColor"
-            strokeWidth="1.75"
-            strokeLinejoin="round"
-          />
-          <path d="m9.5 14.5 4-4" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
-        </svg>
-      );
-    case "hubspot":
-      return (
-        <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
-          <circle cx="12" cy="12" r="3.2" stroke="currentColor" strokeWidth="1.75" />
-          <circle cx="18" cy="6.5" r="1.75" stroke="currentColor" strokeWidth="1.6" />
-          <circle cx="6.5" cy="17.5" r="1.75" stroke="currentColor" strokeWidth="1.6" />
-          <path
-            d="M14.3 9.7 16.7 7.7M9.7 14.3l-2 2"
-            stroke="currentColor"
-            strokeWidth="1.75"
-            strokeLinecap="round"
-          />
-        </svg>
-      );
+  const [failed, setFailed] = React.useState(false);
+  const meta = BRAND_LOGO_MAP[brand];
+
+  if (failed) {
+    return (
+      <span
+        aria-hidden="true"
+        className="text-[11px] font-bold tracking-tight text-foreground"
+      >
+        {meta.initials}
+      </span>
+    );
   }
+
+  return (
+    <Image
+      src={meta.src}
+      alt={meta.label}
+      width={size}
+      height={size}
+      unoptimized
+      onError={() => setFailed(true)}
+      className={`${className} ${meta.isRaster ? "" : "invert dark:invert-0"}`}
+    />
+  );
 }
 
 export type CompanyCardData = {
@@ -245,56 +199,61 @@ function CompanyGlassCard({
   wide?: boolean;
 }) {
   return (
-    <Link
-      href={`/jobs?q=${encodeURIComponent(company.query)}`}
-      style={{ animationDelay: `${delayMs}ms` }}
-      className={`${GLASS_CARD_CLASS} animate-card-enter block p-5 text-left`}
-    >
-      <div className={wide ? "flex items-start gap-4" : "space-y-3.5"}>
-        <div className={`${NEUTRAL_ICON_CHIP_CLASS} size-10 shrink-0 rounded-xl`}>
-          <BrandMark brand={company.brand} className="size-4" />
-        </div>
+    <ScrollReveal delay={delayMs} threshold={0.12}>
+      <GlassSpotlightCard className="p-5 text-left">
+        <Link
+          href={`/jobs?q=${encodeURIComponent(company.query)}`}
+          className="block focus:outline-none"
+        >
+          <div className={wide ? "flex items-start gap-4" : "space-y-3.5"}>
+            <div
+              className={`${NEUTRAL_ICON_TILE_CLASS} size-11 shrink-0 rounded-xl`}
+            >
+              <BrandLogo brand={company.brand} size={24} className="size-6 object-contain" />
+            </div>
 
-        <div className="min-w-0 flex-1 space-y-2.5">
-          <div>
-            <h3 className="font-heading text-base font-semibold tracking-tight text-foreground">
-              {company.name}
-            </h3>
-            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-              <span className="inline-flex items-center gap-1">
-                <Briefcase className="size-3 text-primary" />
-                {company.roles}
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <Award className="size-3 text-primary" />
-                {company.benefits}
-              </span>
-              {company.employees && (
-                <span className="inline-flex items-center gap-1">
-                  <Users className="size-3 text-primary" />
-                  {company.employees}
-                </span>
-              )}
+            <div className="min-w-0 flex-1 space-y-2.5">
+              <div>
+                <h3 className="font-heading text-base font-semibold tracking-tight text-foreground">
+                  {company.name}
+                </h3>
+                <div className="mt-1.5 flex flex-wrap items-center gap-x-3.5 gap-y-1 text-xs text-[var(--muted-foreground)]">
+                  <span className="inline-flex items-center gap-1.5">
+                    <Briefcase className="size-4 shrink-0 text-[var(--muted-foreground)]" />
+                    {company.roles}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <Award className="size-4 shrink-0 text-[var(--muted-foreground)]" />
+                    {company.benefits}
+                  </span>
+                  {company.employees && (
+                    <span className="inline-flex items-center gap-1.5">
+                      <Users className="size-4 shrink-0 text-[var(--muted-foreground)]" />
+                      {company.employees}
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              <p className="line-clamp-2 text-xs leading-relaxed text-[var(--muted-foreground)]">
+                {company.description}
+              </p>
+
+              <div className="flex flex-wrap gap-2 pt-0.5">
+                {company.tags.map((tag) => (
+                  <span
+                    key={tag}
+                    className="rounded-full border border-black/[0.08] bg-black/[0.04] px-2.5 py-0.5 text-[11px] font-medium text-[var(--muted-foreground)] dark:border-white/[0.1] dark:bg-white/[0.05]"
+                  >
+                    {tag}
+                  </span>
+                ))}
+              </div>
             </div>
           </div>
-
-          <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
-            {company.description}
-          </p>
-
-          <div className="flex flex-wrap gap-2 pt-0.5">
-            {company.tags.map((tag) => (
-              <span
-                key={tag}
-                className="rounded-full border border-black/[0.08] bg-black/[0.04] px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground dark:border-white/[0.1] dark:bg-white/[0.05]"
-              >
-                {tag}
-              </span>
-            ))}
-          </div>
-        </div>
-      </div>
-    </Link>
+        </Link>
+      </GlassSpotlightCard>
+    </ScrollReveal>
   );
 }
 
@@ -304,7 +263,7 @@ function CategoryGlassCard({
   description,
   query,
   icon,
-  avatars,
+  avatarBrands,
   delayMs,
 }: {
   count: number;
@@ -312,46 +271,59 @@ function CategoryGlassCard({
   description: string;
   query: string;
   icon: "design" | "dev";
-  avatars: string[];
+  avatarBrands: BrandKey[];
   delayMs: number;
 }) {
   return (
-    <Link
-      href={`/jobs?q=${encodeURIComponent(query)}`}
-      style={{ animationDelay: `${delayMs}ms` }}
-      className={`${GLASS_CARD_CLASS} animate-card-enter flex flex-col justify-between p-5 text-left`}
-    >
-      <div className="flex items-center justify-between gap-3">
-        <div className={`${NEUTRAL_ICON_CHIP_CLASS} size-9 shrink-0 rounded-xl`}>
-          {icon === "design" ? (
-            <PenTool className="size-4" />
-          ) : (
-            <Code2 className="size-4" />
-          )}
-        </div>
-
-        {/* Neutral frosted glass overlapping logo circles */}
-        <div className="flex items-center -space-x-2" aria-hidden="true">
-          {avatars.map((label) => (
-            <span
-              key={label}
-              className="flex size-8 items-center justify-center rounded-full border border-black/[0.12] bg-white/80 text-[11px] font-bold text-foreground shadow-sm backdrop-blur-md dark:border-white/[0.18] dark:bg-white/[0.1] dark:text-foreground"
+    <ScrollReveal delay={delayMs} threshold={0.12}>
+      <GlassSpotlightCard className="h-full p-5 text-left">
+        <Link
+          href={`/jobs?q=${encodeURIComponent(query)}`}
+          className="flex h-full flex-col justify-between focus:outline-none"
+        >
+          <div className="flex items-center justify-between gap-3">
+            <div
+              className={`${NEUTRAL_ICON_TILE_CLASS} size-10 shrink-0 rounded-xl`}
             >
-              {label}
-            </span>
-          ))}
-        </div>
-      </div>
+              {icon === "design" ? (
+                <PenTool className="size-4 text-[var(--muted-foreground)]" />
+              ) : (
+                <Code2 className="size-4 text-[var(--muted-foreground)]" />
+              )}
+            </div>
 
-      <div className="mt-5 space-y-1.5">
-        <h3 className="font-heading text-lg font-semibold tracking-tight text-foreground">
-          <span className="text-primary">{count}</span> {title}
-        </h3>
-        <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
-          {description}
-        </p>
-      </div>
-    </Link>
+            {/* 32px neutral frosted glass overlapping brand logo circles */}
+            <div className="flex items-center -space-x-2" aria-hidden="true">
+              {avatarBrands.map((brand) => (
+                <span
+                  key={brand}
+                  className="flex size-8 shrink-0 items-center justify-center rounded-full border border-black/[0.12] bg-white/85 p-1.5 shadow-sm ring-2 ring-[var(--bg,var(--background))] backdrop-blur-md dark:border-white/[0.16] dark:bg-white/[0.08]"
+                >
+                  <BrandLogo
+                    brand={brand}
+                    size={20}
+                    className="size-full object-contain"
+                  />
+                </span>
+              ))}
+            </div>
+          </div>
+
+          <div className="mt-5 space-y-1.5">
+            <h3 className="font-heading text-lg font-semibold tracking-tight text-foreground">
+              <AnimatedCounter
+                value={count}
+                className="text-[var(--accent,var(--primary))]"
+              />{" "}
+              {title}
+            </h3>
+            <p className="line-clamp-2 text-xs leading-relaxed text-[var(--muted-foreground)]">
+              {description}
+            </p>
+          </div>
+        </Link>
+      </GlassSpotlightCard>
+    </ScrollReveal>
   );
 }
 
@@ -369,7 +341,7 @@ export function StaggeredCompaniesGridSection() {
             <CompanyGlassCard
               key={company.id}
               company={company}
-              delayMs={idx * 80}
+              delayMs={idx * 90}
             />
           ))}
         </div>
@@ -382,8 +354,8 @@ export function StaggeredCompaniesGridSection() {
               description="Curated product, UI systems, and brand design openings verified across remote teams."
               query="Designer"
               icon="design"
-              avatars={["L", "F", "R"]}
-              delayMs={160}
+              avatarBrands={["figma", "framer", "linear"]}
+              delayMs={180}
             />
             <CategoryGlassCard
               count={89}
@@ -391,14 +363,14 @@ export function StaggeredCompaniesGridSection() {
               description="Frontend, Rust systems, and full-stack engineering roles with real salary bands and direct links."
               query="Developer"
               icon="dev"
-              avatars={["V", "S", "A"]}
-              delayMs={240}
+              avatarBrands={["vercel", "supabase", "github"]}
+              delayMs={270}
             />
           </div>
 
           <CompanyGlassCard
             company={WIDE_CENTER_COMPANY}
-            delayMs={320}
+            delayMs={360}
             wide
           />
         </div>
@@ -408,7 +380,7 @@ export function StaggeredCompaniesGridSection() {
             <CompanyGlassCard
               key={company.id}
               company={company}
-              delayMs={400 + idx * 80}
+              delayMs={450 + idx * 90}
             />
           ))}
         </div>
@@ -416,7 +388,7 @@ export function StaggeredCompaniesGridSection() {
 
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-background via-background/60 to-transparent"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-[var(--bg,var(--background))] via-[var(--bg,var(--background))]/65 to-transparent"
       />
     </section>
   );
@@ -459,15 +431,15 @@ export function HowItWorksSection() {
       <ScrollReveal>
         <div className="mx-auto max-w-2xl text-center">
           <span
-            className={`${GLASS_PILL_CLASS} inline-flex items-center gap-2 px-3.5 py-1 text-xs font-medium text-muted-foreground`}
+            className={`${GLASS_PILL_CLASS} inline-flex items-center gap-2 px-3.5 py-1 text-xs font-medium text-[var(--muted-foreground)]`}
           >
-            <span className="size-1.5 rounded-full bg-primary" />
+            <span className="size-1.5 rounded-full bg-[var(--accent,var(--primary))]" />
             Workflow
           </span>
           <h2 className="mt-4 font-heading text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
             How Job Pilot works
           </h2>
-          <p className="mt-3 text-sm leading-relaxed text-muted-foreground sm:text-base">
+          <p className="mt-3 text-sm leading-relaxed text-[var(--muted-foreground)] sm:text-base">
             Three calm steps from live remote discovery to a grounded, ATS-ready
             application.
           </p>
@@ -478,34 +450,38 @@ export function HowItWorksSection() {
         {HOW_IT_WORKS_STEPS.map((item, idx) => {
           const Icon = item.icon;
           return (
-            <ScrollReveal key={item.step} delay={idx * 80}>
-              <Link
-                href={item.href}
-                className={`${GLASS_CARD_CLASS} flex h-full flex-col justify-between p-6 text-left`}
-              >
-                <div>
-                  <div className="flex items-center justify-between">
-                    <div className={`${NEUTRAL_ICON_CHIP_CLASS} size-10 rounded-xl`}>
-                      <Icon className="size-4 text-primary" />
+            <ScrollReveal key={item.step} delay={idx * 90}>
+              <GlassSpotlightCard className="h-full p-6 text-left">
+                <Link
+                  href={item.href}
+                  className="flex h-full flex-col justify-between focus:outline-none"
+                >
+                  <div>
+                    <div className="flex items-center justify-between">
+                      <div
+                        className={`${NEUTRAL_ICON_TILE_CLASS} size-10 rounded-xl`}
+                      >
+                        <Icon className="size-4 text-[var(--muted-foreground)]" />
+                      </div>
+                      <span className="font-mono text-xs font-semibold tracking-widest text-[var(--accent,var(--primary))]">
+                        {item.step}
+                      </span>
                     </div>
-                    <span className="font-mono text-xs font-semibold tracking-widest text-primary">
-                      {item.step}
-                    </span>
+
+                    <h3 className="mt-5 font-heading text-lg font-semibold tracking-tight text-foreground">
+                      {item.title}
+                    </h3>
+                    <p className="mt-2 text-sm leading-relaxed text-[var(--muted-foreground)]">
+                      {item.description}
+                    </p>
                   </div>
 
-                  <h3 className="mt-5 font-heading text-lg font-semibold tracking-tight text-foreground">
-                    {item.title}
-                  </h3>
-                  <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                    {item.description}
-                  </p>
-                </div>
-
-                <div className="mt-6 inline-flex items-center gap-1.5 text-xs font-semibold text-primary">
-                  <span>{item.cta}</span>
-                  <ArrowRight className="size-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
-                </div>
-              </Link>
+                  <div className="mt-6 inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--accent,var(--primary))]">
+                    <span>{item.cta}</span>
+                    <ArrowRight className="size-4 transition-transform duration-200 group-hover:translate-x-1" />
+                  </div>
+                </Link>
+              </GlassSpotlightCard>
             </ScrollReveal>
           );
         })}
@@ -586,15 +562,15 @@ export function FeaturedRemoteJobsSection() {
         <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-end">
           <div>
             <span
-              className={`${GLASS_PILL_CLASS} inline-flex items-center gap-2 px-3.5 py-1 text-xs font-medium text-muted-foreground`}
+              className={`${GLASS_PILL_CLASS} inline-flex items-center gap-2 px-3.5 py-1 text-xs font-medium text-[var(--muted-foreground)]`}
             >
-              <span className="size-1.5 rounded-full bg-primary" />
+              <span className="size-1.5 rounded-full bg-[var(--accent,var(--primary))]" />
               Live Direct Feeds
             </span>
             <h2 className="mt-4 font-heading text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
               Featured remote jobs
             </h2>
-            <p className="mt-2 max-w-xl text-sm text-muted-foreground sm:text-base">
+            <p className="mt-2 max-w-xl text-sm text-[var(--muted-foreground)] sm:text-base">
               Clean roles with transparent bands, work-mode clarity, and direct
               employer links.
             </p>
@@ -605,72 +581,78 @@ export function FeaturedRemoteJobsSection() {
             size="sm"
             nativeButton={false}
             render={<Link href="/jobs" />}
-            className={`${GLASS_PILL_CLASS} h-9 px-4 text-xs font-semibold text-foreground`}
+            className={`${GLASS_PILL_CLASS} group h-9 px-4 text-xs font-semibold text-foreground`}
           >
             <span>Browse all live jobs</span>
-            <ArrowRight className="size-3.5 text-primary" />
+            <ArrowRight className="size-4 text-[var(--muted-foreground)] transition-transform duration-200 group-hover:translate-x-1" />
           </Button>
         </div>
       </ScrollReveal>
 
       <div className="mt-8 grid grid-cols-1 gap-5 md:grid-cols-2">
         {FEATURED_JOBS.map((job, idx) => (
-          <ScrollReveal key={job.id} delay={idx * 80}>
-            <Link
-              href={`/jobs?q=${encodeURIComponent(job.query)}`}
-              className={`${GLASS_CARD_CLASS} flex h-full flex-col justify-between p-5 text-left`}
-            >
-              <div>
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-3.5">
-                    <div
-                      className={`${NEUTRAL_ICON_CHIP_CLASS} size-11 shrink-0 rounded-xl`}
-                    >
-                      <BrandMark brand={job.brand} className="size-4" />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="text-xs font-medium text-muted-foreground">
-                        {job.company}
+          <ScrollReveal key={job.id} delay={idx * 90}>
+            <GlassSpotlightCard className="h-full p-5 text-left">
+              <Link
+                href={`/jobs?q=${encodeURIComponent(job.query)}`}
+                className="flex h-full flex-col justify-between focus:outline-none"
+              >
+                <div>
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-3.5">
+                      <div
+                        className={`${NEUTRAL_ICON_TILE_CLASS} size-11 shrink-0 rounded-xl`}
+                      >
+                        <BrandLogo
+                          brand={job.brand}
+                          size={24}
+                          className="size-6 object-contain"
+                        />
                       </div>
-                      <h3 className="mt-0.5 font-heading text-base font-semibold tracking-tight text-foreground">
-                        {job.role}
-                      </h3>
+                      <div className="min-w-0">
+                        <div className="text-xs font-medium text-[var(--muted-foreground)]">
+                          {job.company}
+                        </div>
+                        <h3 className="mt-0.5 font-heading text-base font-semibold tracking-tight text-foreground">
+                          {job.role}
+                        </h3>
+                      </div>
                     </div>
+                    <ArrowUpRight className="size-4 shrink-0 text-[var(--muted-foreground)] transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-foreground" />
                   </div>
-                  <ArrowUpRight className="size-4 shrink-0 text-muted-foreground transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-primary" />
-                </div>
 
-                <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
-                  <span className="rounded-full border border-primary/30 bg-primary/10 px-2.5 py-0.5 font-semibold text-primary">
-                    {job.compensation}
-                  </span>
-                  <span className="rounded-full border border-black/[0.08] bg-black/[0.04] px-2.5 py-0.5 font-medium text-foreground/90 dark:border-white/[0.1] dark:bg-white/[0.06]">
-                    {job.workMode}
-                  </span>
-                  <span className="inline-flex items-center gap-1 rounded-full border border-black/[0.08] bg-black/[0.04] px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground dark:border-white/[0.1] dark:bg-white/[0.05]">
-                    <CheckCircle2 className="size-3 text-primary" />
-                    {job.source}
-                  </span>
-                </div>
-              </div>
-
-              <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-black/[0.06] pt-3.5 dark:border-white/[0.08]">
-                <div className="flex flex-wrap gap-1.5">
-                  {job.tags.map((tag) => (
-                    <span
-                      key={tag}
-                      className="rounded-md border border-black/[0.07] bg-black/[0.03] px-2 py-0.5 text-[11px] text-muted-foreground dark:border-white/[0.08] dark:bg-white/[0.04]"
-                    >
-                      {tag}
+                  <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
+                    <span className="rounded-full border border-[var(--accent,var(--primary))]/35 bg-[var(--accent,var(--primary))]/10 px-2.5 py-0.5 font-semibold text-[var(--accent,var(--primary))]">
+                      {job.compensation}
                     </span>
-                  ))}
+                    <span className="rounded-full border border-black/[0.08] bg-black/[0.04] px-2.5 py-0.5 font-medium text-foreground/90 dark:border-white/[0.1] dark:bg-white/[0.06]">
+                      {job.workMode}
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-black/[0.08] bg-black/[0.04] px-2.5 py-0.5 text-[11px] font-medium text-[var(--muted-foreground)] dark:border-white/[0.1] dark:bg-white/[0.05]">
+                      <CheckCircle2 className="size-4 text-[var(--muted-foreground)]" />
+                      {job.source}
+                    </span>
+                  </div>
                 </div>
-                <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
-                  <MapPin className="size-3 text-primary" />
-                  {job.location}
-                </span>
-              </div>
-            </Link>
+
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-black/[0.06] pt-3.5 dark:border-white/[0.08]">
+                  <div className="flex flex-wrap gap-1.5">
+                    {job.tags.map((tag) => (
+                      <span
+                        key={tag}
+                        className="rounded-md border border-black/[0.07] bg-black/[0.03] px-2 py-0.5 text-[11px] text-[var(--muted-foreground)] dark:border-white/[0.08] dark:bg-white/[0.04]"
+                      >
+                        {tag}
+                      </span>
+                    ))}
+                  </div>
+                  <span className="inline-flex items-center gap-1.5 text-[11px] text-[var(--muted-foreground)]">
+                    <MapPin className="size-4 text-[var(--muted-foreground)]" />
+                    {job.location}
+                  </span>
+                </div>
+              </Link>
+            </GlassSpotlightCard>
           </ScrollReveal>
         ))}
       </div>
@@ -678,7 +660,7 @@ export function FeaturedRemoteJobsSection() {
   );
 }
 
-/* S6. Companies Hiring (Logo Row) */
+/* S6. Companies Hiring (Infinite Smooth Marquee) */
 const HIRING_COMPANIES: { name: string; brand: BrandKey }[] = [
   { name: "Linear", brand: "linear" },
   { name: "Vercel", brand: "vercel" },
@@ -687,6 +669,11 @@ const HIRING_COMPANIES: { name: string; brand: BrandKey }[] = [
   { name: "Afterpay", brand: "afterpay" },
   { name: "Figma", brand: "figma" },
   { name: "Supabase", brand: "supabase" },
+  { name: "Framer", brand: "framer" },
+  { name: "GitHub", brand: "github" },
+  { name: "Stripe", brand: "stripe" },
+  { name: "HubSpot", brand: "hubspot" },
+  { name: "Typefully", brand: "typefully" },
 ];
 
 export function CompaniesHiringRowSection() {
@@ -696,23 +683,58 @@ export function CompaniesHiringRowSection() {
       className="mt-20 sm:mt-24"
     >
       <ScrollReveal>
-        <p className="text-center text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
+        <p className="text-center text-xs font-medium uppercase tracking-[0.18em] text-[var(--muted-foreground)]">
           Remote-first teams hiring across verified feeds
         </p>
 
-        <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-          {HIRING_COMPANIES.map((company) => (
-            <Link
-              key={company.name}
-              href={`/jobs?q=${encodeURIComponent(company.name)}`}
-              className={`${GLASS_PILL_CLASS} inline-flex items-center gap-2.5 px-4 py-2 text-sm font-medium text-foreground/90 hover:-translate-y-0.5`}
+        <div className="marquee-group mask-fade-x relative mt-6 overflow-hidden py-2">
+          <div className="animate-marquee items-center">
+            <div className="flex shrink-0 items-center gap-4 pr-4">
+              {HIRING_COMPANIES.map((company) => (
+                <Link
+                  key={company.name}
+                  href={`/jobs?q=${encodeURIComponent(company.name)}`}
+                  className={`${GLASS_PILL_CLASS} inline-flex shrink-0 items-center gap-2.5 px-4 py-2 text-sm font-medium text-foreground/90 hover:-translate-y-0.5`}
+                >
+                  <span
+                    className={`${NEUTRAL_ICON_TILE_CLASS} size-7 rounded-full p-1.5`}
+                  >
+                    <BrandLogo
+                      brand={company.brand}
+                      size={16}
+                      className="size-full object-contain"
+                    />
+                  </span>
+                  <span>{company.name}</span>
+                </Link>
+              ))}
+            </div>
+
+            <div
+              aria-hidden="true"
+              className="flex shrink-0 items-center gap-4 pr-4"
             >
-              <span className={`${NEUTRAL_ICON_CHIP_CLASS} size-6 rounded-full`}>
-                <BrandMark brand={company.brand} className="size-3.5" />
-              </span>
-              <span>{company.name}</span>
-            </Link>
-          ))}
+              {HIRING_COMPANIES.map((company) => (
+                <Link
+                  key={`${company.name}-dup`}
+                  href={`/jobs?q=${encodeURIComponent(company.name)}`}
+                  tabIndex={-1}
+                  className={`${GLASS_PILL_CLASS} inline-flex shrink-0 items-center gap-2.5 px-4 py-2 text-sm font-medium text-foreground/90 hover:-translate-y-0.5`}
+                >
+                  <span
+                    className={`${NEUTRAL_ICON_TILE_CLASS} size-7 rounded-full p-1.5`}
+                  >
+                    <BrandLogo
+                      brand={company.brand}
+                      size={16}
+                      className="size-full object-contain"
+                    />
+                  </span>
+                  <span>{company.name}</span>
+                </Link>
+              ))}
+            </div>
+          </div>
         </div>
       </ScrollReveal>
     </section>
@@ -733,15 +755,15 @@ export function AtsMatchShowcaseSection() {
         <ScrollReveal>
           <div>
             <span
-              className={`${GLASS_PILL_CLASS} inline-flex items-center gap-2 px-3.5 py-1 text-xs font-medium text-muted-foreground`}
+              className={`${GLASS_PILL_CLASS} inline-flex items-center gap-2 px-3.5 py-1 text-xs font-medium text-[var(--muted-foreground)]`}
             >
-              <Sparkles className="size-3.5 text-primary" />
+              <Sparkles className="size-4 text-[var(--muted-foreground)]" />
               Multimodal PDF & Grounded AI
             </span>
             <h2 className="mt-4 font-heading text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
               Honest ATS diagnostics without fabricated fluff
             </h2>
-            <p className="mt-4 text-sm leading-relaxed text-muted-foreground sm:text-base">
+            <p className="mt-4 text-sm leading-relaxed text-[var(--muted-foreground)] sm:text-base">
               Drop in your PDF resume alongside any job description. Job Pilot
               parses real document layout, scores your{" "}
               <span className="font-medium text-foreground">Job Match</span>{" "}
@@ -751,23 +773,23 @@ export function AtsMatchShowcaseSection() {
               your real roles, metrics, and dates.
             </p>
 
-            <ul className="mt-6 space-y-3 text-sm text-muted-foreground">
+            <ul className="mt-6 space-y-3 text-sm text-[var(--muted-foreground)]">
               <li className="flex items-start gap-2.5">
-                <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-primary" />
+                <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-[var(--muted-foreground)]" />
                 <span>
                   Multimodal PDF extraction preserves section structure, dates,
                   and quantitative achievements.
                 </span>
               </li>
               <li className="flex items-start gap-2.5">
-                <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-primary" />
+                <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-[var(--muted-foreground)]" />
                 <span>
                   Dual score gauges separate missing role keywords from writing
                   clarity and formatting quality.
                 </span>
               </li>
               <li className="flex items-start gap-2.5">
-                <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-primary" />
+                <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-[var(--muted-foreground)]" />
                 <span>
                   Fact-locked diff view shows exactly what changed before you
                   export a clean ATS resume.
@@ -780,8 +802,12 @@ export function AtsMatchShowcaseSection() {
                 size="lg"
                 nativeButton={false}
                 render={<Link href="/ats-scanner" />}
-                className="h-11 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-[0_0_26px_-4px_color-mix(in_oklch,var(--primary)_65%,transparent)] transition-all duration-200 hover:-translate-y-0.5"
+                className="group relative h-11 overflow-hidden rounded-xl bg-[var(--accent,var(--primary))] px-5 text-sm font-semibold text-[var(--accent-ink,var(--primary-foreground))] shadow-[0_0_26px_-4px_color-mix(in_srgb,var(--accent,var(--primary))_65%,transparent)] transition-all duration-200 hover:-translate-y-0.5"
               >
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-y-0 -left-full w-1/2 -skew-x-12 bg-gradient-to-r from-transparent via-white/30 to-transparent transition-transform duration-700 ease-out group-hover:translate-x-[340%] motion-reduce:hidden"
+                />
                 <FileCheck2 className="size-4" />
                 <span>Scan Resume Fit</span>
               </Button>
@@ -792,25 +818,25 @@ export function AtsMatchShowcaseSection() {
                 render={<Link href="/resume-builder" />}
                 className={`${GLASS_PILL_CLASS} h-11 rounded-xl px-5 text-sm font-medium text-foreground hover:-translate-y-0.5`}
               >
-                <Layers className="size-4 text-primary" />
+                <Layers className="size-4 text-[var(--muted-foreground)]" />
                 <span>Open Resume Builder</span>
               </Button>
             </div>
           </div>
         </ScrollReveal>
 
-        <ScrollReveal delay={120}>
-          <div className={`${GLASS_CARD_CLASS} p-6 sm:p-7`}>
+        <ScrollReveal delay={90}>
+          <GlassSpotlightCard className="p-6 sm:p-7">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/[0.08] pb-4 dark:border-white/[0.1]">
               <div>
-                <div className="text-xs font-medium text-muted-foreground">
+                <div className="text-xs font-medium text-[var(--muted-foreground)]">
                   ATS Audit Preview • Senior Backend Role
                 </div>
                 <div className="mt-0.5 font-heading text-base font-semibold text-foreground">
                   Resume_Alex_Rivera_2026.pdf
                 </div>
               </div>
-              <span className="rounded-full border border-primary/35 bg-primary/15 px-3 py-1 text-xs font-semibold text-primary">
+              <span className="rounded-full border border-[var(--accent,var(--primary))]/35 bg-[var(--accent,var(--primary))]/15 px-3 py-1 text-xs font-semibold text-[var(--accent,var(--primary))]">
                 Grounded Diff Ready
               </span>
             </div>
@@ -819,10 +845,10 @@ export function AtsMatchShowcaseSection() {
             <div className="mt-5 grid grid-cols-2 gap-4">
               <div className="rounded-2xl border border-black/[0.08] bg-black/[0.03] p-4 dark:border-white/[0.1] dark:bg-white/[0.04]">
                 <div className="flex items-baseline justify-between">
-                  <span className="text-xs font-medium text-muted-foreground">
+                  <span className="text-xs font-medium text-[var(--muted-foreground)]">
                     Job Match
                   </span>
-                  <span className="font-heading text-2xl font-bold text-primary">
+                  <span className="font-heading text-2xl font-bold text-[var(--accent,var(--primary))]">
                     89%
                   </span>
                 </div>
@@ -832,18 +858,18 @@ export function AtsMatchShowcaseSection() {
                     style={{
                       width: "89%",
                       background:
-                        "linear-gradient(90deg, var(--glow, #2DD4A7) 0%, var(--primary) 100%)",
+                        "linear-gradient(90deg, var(--glow-1, #B8F36B) 0%, var(--glow-2, #2DD4BF) 65%, var(--glow-3, #8B5CF6) 100%)",
                     }}
                   />
                 </div>
-                <p className="mt-2 text-[11px] text-muted-foreground">
+                <p className="mt-2 text-[11px] text-[var(--muted-foreground)]">
                   14 of 16 core requirements verified
                 </p>
               </div>
 
               <div className="rounded-2xl border border-black/[0.08] bg-black/[0.03] p-4 dark:border-white/[0.1] dark:bg-white/[0.04]">
                 <div className="flex items-baseline justify-between">
-                  <span className="text-xs font-medium text-muted-foreground">
+                  <span className="text-xs font-medium text-[var(--muted-foreground)]">
                     Resume Craft
                   </span>
                   <span className="font-heading text-2xl font-bold text-foreground">
@@ -852,11 +878,11 @@ export function AtsMatchShowcaseSection() {
                 </div>
                 <div className="mt-3 h-2 overflow-hidden rounded-full bg-black/[0.08] dark:bg-white/[0.08]">
                   <div
-                    className="h-full rounded-full bg-primary"
+                    className="h-full rounded-full bg-[var(--accent,var(--primary))]"
                     style={{ width: "94%" }}
                   />
                 </div>
-                <p className="mt-2 text-[11px] text-muted-foreground">
+                <p className="mt-2 text-[11px] text-[var(--muted-foreground)]">
                   Clean hierarchy & quantified impact
                 </p>
               </div>
@@ -871,7 +897,7 @@ export function AtsMatchShowcaseSection() {
                 {MISSING_KEYWORDS.map((kw) => (
                   <span
                     key={kw}
-                    className="rounded-full border border-primary/35 bg-primary/15 px-2.5 py-1 text-xs font-medium text-primary"
+                    className="rounded-full border border-[var(--accent,var(--primary))]/35 bg-[var(--accent,var(--primary))]/15 px-2.5 py-1 text-xs font-medium text-[var(--accent,var(--primary))]"
                   >
                     + {kw}
                   </span>
@@ -885,27 +911,27 @@ export function AtsMatchShowcaseSection() {
                 <span className="font-semibold text-foreground">
                   Preserved Fact Rewrite (Gemini / Groq)
                 </span>
-                <span className="text-[11px] text-primary">
+                <span className="text-[11px] text-[var(--accent,var(--primary))]">
                   Metrics & dates locked
                 </span>
               </div>
-              <p className="text-xs leading-relaxed text-muted-foreground line-through opacity-70">
+              <p className="text-xs leading-relaxed text-[var(--muted-foreground)] line-through opacity-70">
                 Built API caching layer that improved response speed for backend
                 endpoints by 38% across 2024–2025.
               </p>
-              <p className="rounded-xl border border-primary/25 bg-primary/[0.08] px-3 py-2 text-xs leading-relaxed text-foreground">
+              <p className="rounded-xl border border-[var(--accent,var(--primary))]/25 bg-[var(--accent,var(--primary))]/[0.08] px-3 py-2 text-xs leading-relaxed text-foreground">
                 Architected{" "}
-                <span className="font-semibold text-primary">
+                <span className="font-semibold text-[var(--accent,var(--primary))]">
                   distributed caching
                 </span>{" "}
                 with strict{" "}
-                <span className="font-semibold text-primary">
+                <span className="font-semibold text-[var(--accent,var(--primary))]">
                   SLO latency budgets
                 </span>
                 , reducing p95 endpoint latency by 38% (2024–2025).
               </p>
             </div>
-          </div>
+          </GlassSpotlightCard>
         </ScrollReveal>
       </div>
     </section>
@@ -985,15 +1011,15 @@ export function PricingSection() {
       <ScrollReveal>
         <div className="mx-auto max-w-2xl text-center">
           <span
-            className={`${GLASS_PILL_CLASS} inline-flex items-center gap-2 px-3.5 py-1 text-xs font-medium text-muted-foreground`}
+            className={`${GLASS_PILL_CLASS} inline-flex items-center gap-2 px-3.5 py-1 text-xs font-medium text-[var(--muted-foreground)]`}
           >
-            <span className="size-1.5 rounded-full bg-primary" />
+            <span className="size-1.5 rounded-full bg-[var(--accent,var(--primary))]" />
             Job Seeker Pricing
           </span>
           <h2 className="mt-4 font-heading text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
             Simple plans built for candidates
           </h2>
-          <p className="mt-3 text-sm leading-relaxed text-muted-foreground sm:text-base">
+          <p className="mt-3 text-sm leading-relaxed text-[var(--muted-foreground)] sm:text-base">
             Transparent pricing for job seekers — no recruiter bloat, no hidden
             paywalls on direct job links.
           </p>
@@ -1002,76 +1028,82 @@ export function PricingSection() {
 
       <div className="mt-10 grid grid-cols-1 gap-5 lg:grid-cols-3">
         {PRICING_PLANS.map((plan, idx) => (
-          <ScrollReveal key={plan.id} delay={idx * 80}>
-            <div
-              className={`${GLASS_CARD_CLASS} flex h-full flex-col justify-between p-6 ${
+          <ScrollReveal key={plan.id} delay={idx * 90}>
+            <GlassSpotlightCard
+              className={`flex h-full flex-col justify-between p-6 ${
                 plan.highlighted
-                  ? "border-primary/45 shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_20px_54px_-18px_color-mix(in_oklch,var(--primary)_32%,transparent)] dark:border-primary/50"
+                  ? "border-[var(--accent,var(--primary))]/45 shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_20px_54px_-18px_color-mix(in_srgb,var(--accent,var(--primary))_32%,transparent)] dark:border-[var(--accent,var(--primary))]/50"
                   : ""
               }`}
             >
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="font-heading text-lg font-semibold text-foreground">
-                    {plan.name}
-                  </h3>
-                  {plan.badge && (
-                    <span className="rounded-full bg-primary/15 px-2.5 py-0.5 text-[11px] font-semibold text-primary ring-1 ring-primary/30">
-                      {plan.badge}
+              <div className="flex h-full flex-col justify-between">
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="font-heading text-lg font-semibold text-foreground">
+                      {plan.name}
+                    </h3>
+                    {plan.badge && (
+                      <span className="rounded-full bg-[var(--accent,var(--primary))]/15 px-2.5 py-0.5 text-[11px] font-semibold text-[var(--accent,var(--primary))] ring-1 ring-[var(--accent,var(--primary))]/30">
+                        {plan.badge}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="mt-4 flex items-baseline gap-1.5">
+                    <span className="font-heading text-4xl font-bold tracking-tight text-foreground">
+                      {plan.price}
                     </span>
+                    <span className="text-xs font-medium text-[var(--muted-foreground)]">
+                      {plan.cadence}
+                    </span>
+                  </div>
+
+                  <p className="mt-3 text-sm leading-relaxed text-[var(--muted-foreground)]">
+                    {plan.description}
+                  </p>
+
+                  <ul className="mt-6 space-y-2.5 border-t border-black/[0.07] pt-5 text-sm text-foreground/90 dark:border-white/[0.09]">
+                    {plan.features.map((feat) => (
+                      <li key={feat} className="flex items-start gap-2.5">
+                        <Check className="mt-0.5 size-4 shrink-0 text-[var(--muted-foreground)]" />
+                        <span className="text-xs leading-relaxed text-[var(--muted-foreground)] sm:text-sm">
+                          {feat}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <div className="mt-7">
+                  {plan.highlighted ? (
+                    <Button
+                      size="lg"
+                      nativeButton={false}
+                      render={<Link href={plan.href} />}
+                      className="group relative h-11 w-full overflow-hidden rounded-xl bg-[var(--accent,var(--primary))] text-sm font-semibold text-[var(--accent-ink,var(--primary-foreground))] shadow-[0_0_26px_-4px_color-mix(in_srgb,var(--accent,var(--primary))_65%,transparent)] transition-all duration-200 hover:-translate-y-0.5"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-y-0 -left-full w-1/2 -skew-x-12 bg-gradient-to-r from-transparent via-white/30 to-transparent transition-transform duration-700 ease-out group-hover:translate-x-[340%] motion-reduce:hidden"
+                      />
+                      <span>{plan.ctaLabel}</span>
+                      <ArrowRight className="size-4 transition-transform duration-200 group-hover:translate-x-1" />
+                    </Button>
+                  ) : (
+                    <Button
+                      size="lg"
+                      variant="ghost"
+                      nativeButton={false}
+                      render={<Link href={plan.href} />}
+                      className={`${GLASS_PILL_CLASS} group h-11 w-full rounded-xl text-sm font-medium text-foreground`}
+                    >
+                      <span>{plan.ctaLabel}</span>
+                      <ArrowRight className="size-4 text-[var(--muted-foreground)] transition-transform duration-200 group-hover:translate-x-1" />
+                    </Button>
                   )}
                 </div>
-
-                <div className="mt-4 flex items-baseline gap-1.5">
-                  <span className="font-heading text-4xl font-bold tracking-tight text-foreground">
-                    {plan.price}
-                  </span>
-                  <span className="text-xs font-medium text-muted-foreground">
-                    {plan.cadence}
-                  </span>
-                </div>
-
-                <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-                  {plan.description}
-                </p>
-
-                <ul className="mt-6 space-y-2.5 border-t border-black/[0.07] pt-5 text-sm text-foreground/90 dark:border-white/[0.09]">
-                  {plan.features.map((feat) => (
-                    <li key={feat} className="flex items-start gap-2.5">
-                      <Check className="mt-0.5 size-4 shrink-0 text-primary" />
-                      <span className="text-xs leading-relaxed text-muted-foreground sm:text-sm">
-                        {feat}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
               </div>
-
-              <div className="mt-7">
-                {plan.highlighted ? (
-                  <Button
-                    size="lg"
-                    nativeButton={false}
-                    render={<Link href={plan.href} />}
-                    className="h-11 w-full rounded-xl bg-primary text-sm font-semibold text-primary-foreground shadow-[0_0_26px_-4px_color-mix(in_oklch,var(--primary)_65%,transparent)] transition-all duration-200 hover:-translate-y-0.5"
-                  >
-                    <span>{plan.ctaLabel}</span>
-                    <ArrowRight className="size-4" />
-                  </Button>
-                ) : (
-                  <Button
-                    size="lg"
-                    variant="ghost"
-                    nativeButton={false}
-                    render={<Link href={plan.href} />}
-                    className={`${GLASS_PILL_CLASS} h-11 w-full rounded-xl text-sm font-medium text-foreground`}
-                  >
-                    <span>{plan.ctaLabel}</span>
-                    <ArrowRight className="size-4 text-primary" />
-                  </Button>
-                )}
-              </div>
-            </div>
+            </GlassSpotlightCard>
           </ScrollReveal>
         ))}
       </div>
@@ -1113,9 +1145,9 @@ export function TestimonialsSection() {
       <ScrollReveal>
         <div className="mx-auto max-w-2xl text-center">
           <span
-            className={`${GLASS_PILL_CLASS} inline-flex items-center gap-2 px-3.5 py-1 text-xs font-medium text-muted-foreground`}
+            className={`${GLASS_PILL_CLASS} inline-flex items-center gap-2 px-3.5 py-1 text-xs font-medium text-[var(--muted-foreground)]`}
           >
-            <Quote className="size-3.5 text-primary" />
+            <Quote className="size-4 text-[var(--muted-foreground)]" />
             Candidate Stories
           </span>
           <h2 className="mt-4 font-heading text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
@@ -1126,30 +1158,30 @@ export function TestimonialsSection() {
 
       <div className="mt-10 grid grid-cols-1 gap-5 md:grid-cols-3">
         {TESTIMONIALS.map((item, idx) => (
-          <ScrollReveal key={item.id} delay={idx * 80}>
-            <figure
-              className={`${GLASS_CARD_CLASS} flex h-full flex-col justify-between p-6 text-left`}
-            >
-              <blockquote className="text-sm leading-relaxed text-foreground/90">
-                &ldquo;{item.quote}&rdquo;
-              </blockquote>
+          <ScrollReveal key={item.id} delay={idx * 90}>
+            <GlassSpotlightCard className="h-full p-6 text-left">
+              <figure className="flex h-full flex-col justify-between">
+                <blockquote className="text-sm leading-relaxed text-foreground/90">
+                  &ldquo;{item.quote}&rdquo;
+                </blockquote>
 
-              <figcaption className="mt-6 flex items-center gap-3 border-t border-black/[0.07] pt-4 dark:border-white/[0.08]">
-                <div
-                  className={`${NEUTRAL_ICON_CHIP_CLASS} size-10 shrink-0 rounded-full text-xs font-bold`}
-                >
-                  {item.initials}
-                </div>
-                <div className="min-w-0">
-                  <div className="truncate font-heading text-sm font-semibold text-foreground">
-                    {item.name}
+                <figcaption className="mt-6 flex items-center gap-3 border-t border-black/[0.07] pt-4 dark:border-white/[0.08]">
+                  <div
+                    className={`${NEUTRAL_ICON_TILE_CLASS} size-10 shrink-0 rounded-full text-xs font-bold`}
+                  >
+                    {item.initials}
                   </div>
-                  <div className="truncate text-xs text-muted-foreground">
-                    {item.role}
+                  <div className="min-w-0">
+                    <div className="truncate font-heading text-sm font-semibold text-foreground">
+                      {item.name}
+                    </div>
+                    <div className="truncate text-xs text-[var(--muted-foreground)]">
+                      {item.role}
+                    </div>
                   </div>
-                </div>
-              </figcaption>
-            </figure>
+                </figcaption>
+              </figure>
+            </GlassSpotlightCard>
           </ScrollReveal>
         ))}
       </div>
@@ -1189,9 +1221,9 @@ export function FaqAccordionSection() {
       <ScrollReveal>
         <div className="mx-auto max-w-2xl text-center">
           <span
-            className={`${GLASS_PILL_CLASS} inline-flex items-center gap-2 px-3.5 py-1 text-xs font-medium text-muted-foreground`}
+            className={`${GLASS_PILL_CLASS} inline-flex items-center gap-2 px-3.5 py-1 text-xs font-medium text-[var(--muted-foreground)]`}
           >
-            <span className="size-1.5 rounded-full bg-primary" />
+            <span className="size-1.5 rounded-full bg-[var(--accent,var(--primary))]" />
             FAQ
           </span>
           <h2 className="mt-4 font-heading text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
@@ -1204,8 +1236,8 @@ export function FaqAccordionSection() {
         {FAQ_ITEMS.map((item, idx) => {
           const isOpen = openIndex === idx;
           return (
-            <ScrollReveal key={item.q} delay={idx * 60}>
-              <div className={`${GLASS_CARD_CLASS} overflow-hidden`}>
+            <ScrollReveal key={item.q} delay={idx * 70}>
+              <div className={`${GLASS_CARD_CLASS} overflow-hidden hover:translate-y-0`}>
                 <button
                   type="button"
                   aria-expanded={isOpen}
@@ -1216,7 +1248,7 @@ export function FaqAccordionSection() {
                     {item.q}
                   </span>
                   <ChevronDown
-                    className={`size-4 shrink-0 text-primary transition-transform duration-200 ${
+                    className={`size-4 shrink-0 text-[var(--muted-foreground)] transition-transform duration-200 ${
                       isOpen ? "rotate-180" : ""
                     }`}
                   />
@@ -1229,7 +1261,7 @@ export function FaqAccordionSection() {
                   }`}
                 >
                   <div className="overflow-hidden">
-                    <p className="border-t border-black/[0.06] px-5 pb-4 pt-3 text-sm leading-relaxed text-muted-foreground dark:border-white/[0.08]">
+                    <p className="border-t border-black/[0.06] px-5 pb-4 pt-3 text-sm leading-relaxed text-[var(--muted-foreground)] dark:border-white/[0.08]">
                       {item.a}
                     </p>
                   </div>
@@ -1248,16 +1280,14 @@ export function FinalCtaSection() {
   return (
     <section aria-label="Get started with Job Pilot" className="mt-24 sm:mt-32">
       <ScrollReveal>
-        <div
-          className={`${GLASS_CARD_CLASS} relative overflow-hidden px-6 py-12 text-center sm:px-12 sm:py-16`}
-        >
+        <GlassSpotlightCard className="px-6 py-12 text-center sm:px-12 sm:py-16">
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -bottom-24 left-1/2 h-56 w-[460px] -translate-x-1/2 rounded-full opacity-75"
+            className="pointer-events-none absolute -bottom-24 left-1/2 h-56 w-[520px] -translate-x-1/2 rounded-full opacity-75"
             style={{
-              filter: "blur(55px)",
+              filter: "blur(58px)",
               background:
-                "radial-gradient(circle, color-mix(in oklch, var(--glow, #2DD4A7) 32%, transparent) 0%, color-mix(in oklch, var(--primary) 18%, transparent) 45%, transparent 72%)",
+                "radial-gradient(circle, color-mix(in srgb, var(--glow-1, #B8F36B) 28%, transparent) 0%, color-mix(in srgb, var(--glow-2, #2DD4BF) 22%, transparent) 44%, color-mix(in srgb, var(--glow-3, #8B5CF6) 14%, transparent) 72%, transparent 90%)",
             }}
           />
 
@@ -1265,7 +1295,7 @@ export function FinalCtaSection() {
             <h2 className="font-heading text-3xl font-bold tracking-tight text-foreground sm:text-4xl lg:text-5xl">
               Ready for your next remote offer?
             </h2>
-            <p className="mx-auto mt-4 max-w-lg text-sm leading-relaxed text-muted-foreground sm:text-base">
+            <p className="mx-auto mt-4 max-w-lg text-sm leading-relaxed text-[var(--muted-foreground)] sm:text-base">
               Search verified remote roles, run a truthful PDF fit audit, and
               tailor your resume in minutes.
             </p>
@@ -1275,10 +1305,14 @@ export function FinalCtaSection() {
                 size="lg"
                 nativeButton={false}
                 render={<Link href="/jobs" />}
-                className="h-11 rounded-xl bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-[0_0_28px_-4px_color-mix(in_oklch,var(--primary)_70%,transparent)] transition-all duration-200 hover:-translate-y-0.5"
+                className="group relative h-11 overflow-hidden rounded-xl bg-[var(--accent,var(--primary))] px-6 text-sm font-semibold text-[var(--accent-ink,var(--primary-foreground))] shadow-[0_0_28px_-4px_color-mix(in_srgb,var(--accent,var(--primary))_70%,transparent)] transition-all duration-200 hover:-translate-y-0.5"
               >
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-y-0 -left-full w-1/2 -skew-x-12 bg-gradient-to-r from-transparent via-white/30 to-transparent transition-transform duration-700 ease-out group-hover:translate-x-[340%] motion-reduce:hidden"
+                />
                 <span>Find a job</span>
-                <ArrowRight className="size-4" />
+                <ArrowRight className="size-4 transition-transform duration-200 group-hover:translate-x-1" />
               </Button>
               <Button
                 size="lg"
@@ -1287,12 +1321,12 @@ export function FinalCtaSection() {
                 render={<Link href="/resume-builder" />}
                 className={`${GLASS_PILL_CLASS} h-11 rounded-xl px-6 text-sm font-medium text-foreground hover:-translate-y-0.5`}
               >
-                <FileCheck2 className="size-4 text-primary" />
+                <FileCheck2 className="size-4 text-[var(--muted-foreground)]" />
                 <span>Build ATS Resume</span>
               </Button>
             </div>
           </div>
-        </div>
+        </GlassSpotlightCard>
       </ScrollReveal>
     </section>
   );
@@ -1343,14 +1377,14 @@ export function LandingFooter() {
       <div className="grid grid-cols-2 gap-8 sm:grid-cols-4 lg:grid-cols-[1.5fr_1fr_1fr_1fr_1fr]">
         <div className="col-span-2 lg:col-span-1">
           <Link href="/" className="inline-flex items-center gap-2.5">
-            <div className="flex size-8 items-center justify-center rounded-lg bg-primary text-xs font-extrabold tracking-tight text-primary-foreground shadow-[0_0_24px_-4px_var(--primary)]">
+            <div className="flex size-8 items-center justify-center rounded-lg bg-[var(--accent,var(--primary))] text-xs font-extrabold tracking-tight text-[var(--accent-ink,var(--primary-foreground))] shadow-[0_0_24px_-4px_var(--accent,var(--primary))]">
               JP
             </div>
             <span className="font-heading text-base font-semibold tracking-tight text-foreground">
               Job Pilot
             </span>
           </Link>
-          <p className="mt-3 max-w-xs text-xs leading-relaxed text-muted-foreground">
+          <p className="mt-3 max-w-xs text-xs leading-relaxed text-[var(--muted-foreground)]">
             Calm, glassmorphic job-seeker workspace for live remote feeds,
             honest PDF ATS diagnostics, and grounded resume tailoring.
           </p>
@@ -1366,7 +1400,7 @@ export function LandingFooter() {
                 <li key={link.label}>
                   <Link
                     href={link.href}
-                    className="text-xs text-muted-foreground transition-colors hover:text-foreground"
+                    className="text-xs text-[var(--muted-foreground)] transition-colors hover:text-foreground"
                   >
                     {link.label}
                   </Link>
@@ -1377,7 +1411,7 @@ export function LandingFooter() {
         ))}
       </div>
 
-      <div className="mt-10 flex flex-col items-start justify-between gap-3 border-t border-black/[0.06] pt-6 text-xs text-muted-foreground sm:flex-row sm:items-center dark:border-white/[0.08]">
+      <div className="mt-10 flex flex-col items-start justify-between gap-3 border-t border-black/[0.06] pt-6 text-xs text-[var(--muted-foreground)] sm:flex-row sm:items-center dark:border-white/[0.08]">
         <span>© 2026 Job Pilot. Built for job seekers.</span>
         <span>Verified live feeds • Grounded Gemini & Groq rewrites</span>
       </div>
