@@ -15,16 +15,19 @@ export interface ScrollRevealProps {
   threshold?: number;
 }
 
-const HIDDEN_CLASSES: Record<ScrollRevealDirection, string> = {
-  up: "opacity-0 translate-y-8",
-  down: "opacity-0 -translate-y-8",
-  left: "opacity-0 translate-x-9",
-  right: "opacity-0 -translate-x-9",
-  scale: "opacity-0 scale-[0.94] translate-y-4",
+const HIDDEN_TRANSFORMS: Record<ScrollRevealDirection, string> = {
+  up: "translate3d(0, 48px, 0) scale(0.94)",
+  down: "translate3d(0, -48px, 0) scale(0.94)",
+  left: "translate3d(48px, 0, 0) scale(0.94)",
+  right: "translate3d(-48px, 0, 0) scale(0.94)",
+  scale: "translate3d(0, 32px, 0) scale(0.94)",
 };
 
 function prefersReducedMotion(): boolean {
-  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+  if (
+    typeof window === "undefined" ||
+    typeof window.matchMedia !== "function"
+  ) {
     return false;
   }
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -41,8 +44,9 @@ function lerp(start: number, end: number, t: number): number {
 }
 
 /**
- * Crisp intersection-driven entrance animation while preserving a stable
- * backwards-compatible API for auth and landing sections.
+ * Spring intersection-driven entrance animation (`opacity`, `translate3d`, `scale`,
+ * `blur(10px)` -> crisp settled state) that clears `filter` and `willChange` after
+ * settling so nested `backdrop-filter` glass stays sharp.
  */
 export function ScrollReveal({
   children,
@@ -50,11 +54,13 @@ export function ScrollReveal({
   direction = "up",
   once = true,
   className,
-  duration = 680,
-  threshold = 0.08,
+  duration = 700,
+  threshold = 0.15,
 }: ScrollRevealProps) {
   const ref = React.useRef<HTMLDivElement>(null);
   const [isVisible, setIsVisible] = React.useState(false);
+  const [isSettled, setIsSettled] = React.useState(false);
+  const [reduced, setReduced] = React.useState(false);
 
   React.useEffect(() => {
     const el = ref.current;
@@ -65,11 +71,15 @@ export function ScrollReveal({
       prefersReducedMotion() ||
       typeof IntersectionObserver === "undefined"
     ) {
-      const raf = window.requestAnimationFrame(() => setIsVisible(true));
+      const raf = window.requestAnimationFrame(() => {
+        setReduced(true);
+        setIsVisible(true);
+        setIsSettled(true);
+      });
       return () => window.cancelAnimationFrame(raf);
     }
 
-    const safeThreshold = Math.min(Math.max(threshold, 0.01), 0.15);
+    const safeThreshold = Math.min(Math.max(threshold, 0.01), 0.25);
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
@@ -80,12 +90,13 @@ export function ScrollReveal({
             }
           } else if (!once) {
             setIsVisible(false);
+            setIsSettled(false);
           }
         }
       },
       {
         threshold: safeThreshold,
-        rootMargin: "0px 0px -24px 0px",
+        rootMargin: "0px 0px -20px 0px",
       }
     );
 
@@ -93,24 +104,181 @@ export function ScrollReveal({
     return () => observer.disconnect();
   }, [once, threshold]);
 
+  React.useEffect(() => {
+    if (!isVisible || reduced || isSettled) return;
+    const settleTimer = window.setTimeout(
+      () => setIsSettled(true),
+      duration + delay + 60
+    );
+    return () => window.clearTimeout(settleTimer);
+  }, [delay, duration, isSettled, isVisible, reduced]);
+
+  const style: React.CSSProperties = reduced
+    ? {}
+    : isSettled
+      ? {
+          opacity: 1,
+          willChange: "auto",
+        }
+      : {
+          opacity: isVisible ? 1 : 0,
+          transform: isVisible
+            ? "translate3d(0, 0, 0) scale(1)"
+            : HIDDEN_TRANSFORMS[direction],
+          filter: isVisible ? "blur(0px)" : "blur(10px)",
+          transitionProperty: "opacity, transform, filter",
+          transitionDuration: `${duration}ms`,
+          transitionDelay: `${delay}ms`,
+          transitionTimingFunction: "cubic-bezier(0.22, 1.28, 0.36, 1)",
+          willChange: "transform, opacity, filter",
+        };
+
+  return (
+    <div ref={ref} className={cn(className)} style={style}>
+      {children}
+    </div>
+  );
+}
+
+export interface AnimatedCounterProps {
+  value: number;
+  duration?: number;
+  className?: string;
+  suffix?: string;
+}
+
+/**
+ * Counts smoothly from `0` to `value` via `requestAnimationFrame` once visible
+ * in the viewport, or displays `value` immediately under `prefers-reduced-motion`.
+ */
+export function AnimatedCounter({
+  value,
+  duration = 900,
+  className,
+  suffix = "",
+}: AnimatedCounterProps) {
+  const ref = React.useRef<HTMLSpanElement>(null);
+  const [displayValue, setDisplayValue] = React.useState(0);
+  const hasAnimatedRef = React.useRef(false);
+
+  React.useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof window === "undefined") return;
+
+    let rafId = 0;
+
+    const runCount = () => {
+      if (hasAnimatedRef.current) return;
+      hasAnimatedRef.current = true;
+
+      if (prefersReducedMotion() || duration <= 0) {
+        setDisplayValue(value);
+        return;
+      }
+
+      const startTime = performance.now();
+      const tick = (now: number) => {
+        const elapsed = now - startTime;
+        const progress = clamp01(elapsed / duration);
+        const eased = 1 - Math.pow(1 - progress, 3);
+        setDisplayValue(Math.round(value * eased));
+
+        if (progress < 1) {
+          rafId = window.requestAnimationFrame(tick);
+        } else {
+          setDisplayValue(value);
+        }
+      };
+
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    if (
+      prefersReducedMotion() ||
+      typeof IntersectionObserver === "undefined"
+    ) {
+      rafId = window.requestAnimationFrame(runCount);
+      return () => window.cancelAnimationFrame(rafId);
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            runCount();
+            observer.disconnect();
+            break;
+          }
+        }
+      },
+      { threshold: 0.15 }
+    );
+
+    observer.observe(el);
+
+    return () => {
+      observer.disconnect();
+      if (rafId !== 0) window.cancelAnimationFrame(rafId);
+    };
+  }, [duration, value]);
+
+  return (
+    <span ref={ref} className={cn("tabular-nums", className)}>
+      {displayValue}
+      {suffix}
+    </span>
+  );
+}
+
+export interface GlassSpotlightCardProps
+  extends React.HTMLAttributes<HTMLDivElement> {
+  children: React.ReactNode;
+}
+
+/**
+ * Translucent glass card (`rgba(255,255,255,0.05)` + `backdrop-blur-[20px]`)
+ * with a GPU-light cursor-following radial spotlight, subtle top-left rim light,
+ * and `-4px` hover lift.
+ */
+export function GlassSpotlightCard({
+  children,
+  className,
+  onMouseMove,
+  ...props
+}: GlassSpotlightCardProps) {
+  const cardRef = React.useRef<HTMLDivElement>(null);
+
+  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    const el = cardRef.current;
+    if (el && !prefersReducedMotion()) {
+      const rect = el.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      el.style.setProperty("--spot-x", `${x.toFixed(1)}px`);
+      el.style.setProperty("--spot-y", `${y.toFixed(1)}px`);
+    }
+    onMouseMove?.(e);
+  };
+
   return (
     <div
-      ref={ref}
+      ref={cardRef}
+      onMouseMove={handleMouseMove}
       className={cn(
-        "transition-[opacity,transform] motion-reduce:transition-none",
-        isVisible
-          ? "opacity-100 translate-x-0 translate-y-0 scale-100"
-          : HIDDEN_CLASSES[direction],
+        "group relative overflow-hidden rounded-[16px] border border-black/[0.09] bg-white/70 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_18px_42px_-20px_rgba(11,14,13,0.12)] backdrop-blur-[20px] transition-[transform,border-color,background-color,box-shadow] duration-300 ease-out hover:-translate-y-1 hover:border-black/[0.2] hover:bg-white/85 motion-reduce:hover:translate-y-0 dark:border-white/[0.10] dark:border-t-white/[0.16] dark:border-l-white/[0.14] dark:bg-white/[0.05] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_20px_48px_-20px_rgba(0,0,0,0.55)] dark:hover:border-white/[0.24] dark:hover:bg-white/[0.08]",
         className
       )}
-      style={{
-        transitionDuration: `${duration}ms`,
-        transitionDelay: `${delay}ms`,
-        transitionTimingFunction: "cubic-bezier(0.16, 1, 0.3, 1)",
-        willChange: isVisible ? "auto" : "transform, opacity",
-      }}
+      {...props}
     >
-      {children}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 rounded-[inherit] opacity-0 transition-opacity duration-300 group-hover:opacity-100 motion-reduce:hidden"
+        style={{
+          background:
+            "radial-gradient(300px circle at var(--spot-x, 50%) var(--spot-y, 50%), color-mix(in srgb, var(--glow-1, #B8F36B) 14%, transparent), color-mix(in srgb, var(--glow-2, #2DD4BF) 6%, transparent) 45%, transparent 75%)",
+        }}
+      />
+      <div className="relative z-10 h-full">{children}</div>
     </div>
   );
 }
@@ -167,7 +335,7 @@ export function ScrollProgressBar({ className }: ScrollProgressBarProps) {
     >
       <div
         ref={barRef}
-        className="h-full origin-left bg-primary"
+        className="h-full origin-left bg-[var(--accent,var(--primary))]"
         style={{ transform: "scaleX(0)", willChange: "transform" }}
       />
     </div>
@@ -205,7 +373,6 @@ function computeElementProgress(
 
   if (mode === "hero") {
     const docTop = rect.top + scrollTop;
-    // Elements above the initial fold start tilted at scrollY=0 and unwind as the user scrolls.
     if (docTop < vh * 0.95) {
       const targetRange =
         rangePx ?? Math.min(440, Math.max(240, docTop - topOffset));
@@ -346,7 +513,6 @@ export function ScrollPerspective({
         return;
       }
 
-      // Ease-out curve makes the final settle into flat focus feel tactile.
       const eased = 1 - Math.pow(1 - rawProgress, 2);
       const rotateX = lerp(initialRotateX, 0, eased);
       const scale = lerp(initialScale, 1, eased);
@@ -380,17 +546,11 @@ export interface ScrollParallaxProps {
   children: React.ReactNode;
   className?: string;
   axis?: "x" | "y";
-  /** Scroll progress tracking mode (default: `enter-exit`). */
   mode?: ElementScrollProgressMode;
-  /** Top offset in px when using `hero` or `sticky-track` mode. */
   topOffset?: number;
-  /** Optional scroll distance in px when using `hero` mode. */
   rangePx?: number;
-  /** Starting pixel offset at scroll progress = 0. */
   from?: number;
-  /** Ending pixel offset at scroll progress = 1. */
   to?: number;
-  /** Symmetric offset shorthand used when `from`/`to` are omitted (`[-offset, offset]`). */
   offset?: number;
 }
 
