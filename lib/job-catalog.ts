@@ -35,8 +35,8 @@ export const LATEST_JOBS_CATALOG: JobListing[] = [
   makeJob({
     id: "job-fe-1",
     title: "Senior Frontend Engineer (Next.js & React)",
-    company: "Northstar Labs",
-    companyInitials: "NL",
+    company: "Linear",
+    companyInitials: "Li",
     accentColor: "from-indigo-500 to-blue-600",
     location: "Remote · Global",
     workMode: "Remote",
@@ -77,8 +77,8 @@ export const LATEST_JOBS_CATALOG: JobListing[] = [
   makeJob({
     id: "job-fe-2",
     title: "Frontend UI Engineer",
-    company: "Looma Studio",
-    companyInitials: "LS",
+    company: "Figma",
+    companyInitials: "Fi",
     accentColor: "from-sky-500 to-cyan-600",
     location: "San Francisco, CA",
     workMode: "Hybrid",
@@ -91,7 +91,7 @@ export const LATEST_JOBS_CATALOG: JobListing[] = [
     sourceUrl: "https://www.linkedin.com/jobs/search/?keywords=Frontend%20UI%20Engineer",
     tags: ["React", "TypeScript", "Design Systems", "CSS", "Figma"],
     summary:
-      "Join Looma's Design Systems team to build crisp, composable UI building blocks used across every product surface. Ideal for engineers who care deeply about typography, motion, and developer ergonomics.",
+      "Join Figma's Design Systems team to build crisp, composable UI building blocks used across every product surface. Ideal for engineers who care deeply about typography, motion, and developer ergonomics.",
     highlights: [
       { label: "Compensation", value: "$135k – $165k + Bonus" },
       { label: "Work Setup", value: "Hybrid (3 days in SF)" },
@@ -118,8 +118,8 @@ export const LATEST_JOBS_CATALOG: JobListing[] = [
   makeJob({
     id: "job-fs-1",
     title: "Full-Stack Product Engineer",
-    company: "PulseGrid",
-    companyInitials: "PG",
+    company: "Vercel",
+    companyInitials: "Ve",
     accentColor: "from-emerald-500 to-teal-600",
     location: "Remote · US/EU",
     workMode: "Remote",
@@ -159,8 +159,8 @@ export const LATEST_JOBS_CATALOG: JobListing[] = [
   makeJob({
     id: "job-ai-1",
     title: "AI Application Engineer",
-    company: "Veloce AI",
-    companyInitials: "VA",
+    company: "Raycast",
+    companyInitials: "Ra",
     accentColor: "from-violet-500 to-purple-600",
     location: "Remote · Global",
     workMode: "Remote",
@@ -200,8 +200,8 @@ export const LATEST_JOBS_CATALOG: JobListing[] = [
   makeJob({
     id: "job-be-1",
     title: "Senior Rust Backend Engineer",
-    company: "VectorCore",
-    companyInitials: "VC",
+    company: "Supabase",
+    companyInitials: "Su",
     accentColor: "from-amber-500 to-orange-600",
     location: "New York, NY / Remote",
     workMode: "Hybrid",
@@ -240,8 +240,8 @@ export const LATEST_JOBS_CATALOG: JobListing[] = [
   makeJob({
     id: "job-des-1",
     title: "Senior Product Designer",
-    company: "CanvasFlow",
-    companyInitials: "CF",
+    company: "Loom",
+    companyInitials: "Lo",
     accentColor: "from-rose-500 to-pink-600",
     location: "Remote · US/CA",
     workMode: "Remote",
@@ -280,8 +280,8 @@ export const LATEST_JOBS_CATALOG: JobListing[] = [
   makeJob({
     id: "job-data-1",
     title: "Data & Analytics Engineer",
-    company: "MetricWave",
-    companyInitials: "MW",
+    company: "Stripe",
+    companyInitials: "St",
     accentColor: "from-teal-500 to-emerald-600",
     location: "Austin, TX",
     workMode: "On-site",
@@ -320,8 +320,8 @@ export const LATEST_JOBS_CATALOG: JobListing[] = [
   makeJob({
     id: "job-devops-1",
     title: "Cloud Platform & DevOps Engineer",
-    company: "Arcadia Cloud",
-    companyInitials: "AC",
+    company: "HubSpot",
+    companyInitials: "Hu",
     accentColor: "from-slate-600 to-zinc-800",
     location: "Remote · US/EU",
     workMode: "Remote",
@@ -383,8 +383,8 @@ function buildDynamicFallbackJobs(query: string): JobListing[] {
     makeJob({
       id: `dyn-1-${query.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
       title: `Senior ${titleBase}`,
-      company: "Horizon Works",
-      companyInitials: "HW",
+      company: "Afterpay",
+      companyInitials: "Af",
       accentColor: "from-indigo-500 to-violet-600",
       location: "Remote · Global",
       workMode: "Remote",
@@ -396,7 +396,7 @@ function buildDynamicFallbackJobs(query: string): JobListing[] {
       source: "Remotive",
       sourceUrl: `https://remotive.com/remote-jobs?search=${encodeURIComponent(query.trim() || "Software Engineer")}`,
       tags,
-      summary: `Horizon Works is looking for a Senior ${titleBase} to lead key initiatives, collaborate across product teams, and deliver reliable outcomes.`,
+      summary: `Afterpay is looking for a Senior ${titleBase} to lead key initiatives, collaborate across product teams, and deliver reliable outcomes.`,
       highlights: [
         { label: "Compensation", value: "$145k – $185k" },
         { label: "Work Setup", value: "100% Remote" },
@@ -422,8 +422,8 @@ function buildDynamicFallbackJobs(query: string): JobListing[] {
     makeJob({
       id: `dyn-2-${query.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
       title: titleBase,
-      company: "Summit Tech",
-      companyInitials: "ST",
+      company: "GitHub",
+      companyInitials: "GH",
       accentColor: "from-emerald-500 to-cyan-600",
       location: "San Francisco, CA",
       workMode: "Hybrid",
@@ -435,7 +435,7 @@ function buildDynamicFallbackJobs(query: string): JobListing[] {
       source: "Arbeitnow",
       sourceUrl: `https://www.arbeitnow.com/jobs?search=${encodeURIComponent(query.trim() || "Software Engineer")}`,
       tags,
-      summary: `Join Summit Tech as a ${titleBase} working on modern customer-facing initiatives in a collaborative hybrid team.`,
+      summary: `Join GitHub as a ${titleBase} working on modern customer-facing initiatives in a collaborative hybrid team.`,
       highlights: [
         { label: "Compensation", value: "$125k – $160k" },
         { label: "Work Setup", value: "Hybrid" },
