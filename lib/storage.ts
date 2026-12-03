@@ -3,6 +3,7 @@ import {
   DEFAULT_CUSTOM_BG_HEX,
   DEFAULT_CUSTOM_FG_HEX,
   FONT_SIZE_OPTIONS,
+  getDarkPreset,
   normalizeHex,
   type FontSizePx,
 } from "@/lib/themes";
@@ -14,7 +15,7 @@ import type {
 } from "@/types/job-pilot";
 
 const KEYS = {
-  settings: "job_pilot_settings_v6",
+  settings: "job_pilot_settings_v7",
   history: "job_pilot_history_v2",
   applied: "job_pilot_applied_v2",
   docs: "job_pilot_local_docs_v2",
@@ -34,7 +35,7 @@ export const DEFAULT_SETTINGS: JobPilotSettings = {
   contrastMode: "default",
   fontFamily: "inter",
   fontSizePx: 15,
-  darkPreset: "default-dark",
+  darkPreset: "aurora",
   customBgHex: DEFAULT_CUSTOM_BG_HEX,
   customFgHex: DEFAULT_CUSTOM_FG_HEX,
   customAccentHex: DEFAULT_CUSTOM_ACCENT_HEX,
@@ -100,6 +101,8 @@ export const storage = {
     if (!FONT_SIZE_OPTIONS.includes(merged.fontSizePx as FontSizePx)) {
       merged.fontSizePx = DEFAULT_SETTINGS.fontSizePx;
     }
+
+    merged.darkPreset = getDarkPreset(merged.darkPreset).id;
 
     merged.customBgHex = normalizeHex(
       merged.customBgHex,

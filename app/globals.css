@@ -4,6 +4,42 @@
 
 @custom-variant dark (&:is(.dark *));
 
+@property --bg {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #07090A;
+}
+
+@property --accent {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #B8F36B;
+}
+
+@property --accent-ink {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #07090A;
+}
+
+@property --glow-1 {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #B8F36B;
+}
+
+@property --glow-2 {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #2DD4BF;
+}
+
+@property --glow-3 {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #8B5CF6;
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -28,7 +64,7 @@
   --color-border: var(--border);
   --color-destructive: var(--destructive);
   --color-accent-foreground: var(--accent-foreground);
-  --color-accent: var(--accent);
+  --color-accent: var(--surface-accent);
   --color-muted-foreground: var(--muted-foreground);
   --color-muted: var(--muted);
   --color-secondary-foreground: var(--secondary-foreground);
@@ -50,75 +86,90 @@
 }
 
 :root {
-  --background: #F4F7F5;
+  --bg: #F5F7F6;
+  --accent: #B8F36B;
+  --accent-ink: #07090A;
+  --glow-1: #C7F28B;
+  --glow-2: #7CE8D9;
+  --glow-3: #C4B5FD;
+  --surface-accent: rgba(45, 212, 191, 0.12);
+  transition: --bg 600ms ease, --accent 600ms ease, --accent-ink 600ms ease, --glow-1 600ms ease, --glow-2 600ms ease, --glow-3 600ms ease, background-color 600ms ease, color 600ms ease;
+
+  --background: var(--bg);
   --foreground: #0B0E0D;
   --card: #FFFFFF;
   --card-foreground: #0B0E0D;
   --popover: #FFFFFF;
   --popover-foreground: #0B0E0D;
-  --primary: #B8F36B;
-  --primary-foreground: #0B0E0D;
-  --glow: #2DD4A7;
+  --primary: var(--accent);
+  --primary-foreground: var(--accent-ink);
+  --glow: var(--glow-2);
   --secondary: #E9EFEA;
   --secondary-foreground: #141B17;
   --muted: #E9EFEA;
-  --muted-foreground: #4F5B55;
-  --accent: rgba(45, 212, 167, 0.14);
+  --muted-foreground: #525E58;
   --accent-foreground: #0B0E0D;
   --destructive: #DC2626;
   --border: rgba(11, 14, 13, 0.10);
   --input: rgba(11, 14, 13, 0.12);
-  --ring: #B8F36B;
+  --ring: var(--accent);
   --chart-1: #B8F36B;
-  --chart-2: #2DD4A7;
+  --chart-2: #2DD4BF;
   --chart-3: #10B981;
   --chart-4: #65A30D;
   --chart-5: #0D9488;
   --radius: 0.625rem;
   --sidebar: #EDF2EE;
   --sidebar-foreground: #0B0E0D;
-  --sidebar-primary: #B8F36B;
-  --sidebar-primary-foreground: #0B0E0D;
-  --sidebar-accent: rgba(45, 212, 167, 0.14);
+  --sidebar-primary: var(--accent);
+  --sidebar-primary-foreground: var(--accent-ink);
+  --sidebar-accent: var(--surface-accent);
   --sidebar-accent-foreground: #0B0E0D;
   --sidebar-border: rgba(11, 14, 13, 0.10);
-  --sidebar-ring: #B8F36B;
+  --sidebar-ring: var(--accent);
 }
 
-/* Cohesive soft-lime + teal + green-tinted charcoal palette */
+/* Aurora multi-color glass palette */
 .dark {
-  --background: #0B0E0D;
+  --bg: #07090A;
+  --accent: #B8F36B;
+  --accent-ink: #07090A;
+  --glow-1: #B8F36B;
+  --glow-2: #2DD4BF;
+  --glow-3: #8B5CF6;
+  --surface-accent: rgba(45, 212, 191, 0.14);
+
+  --background: var(--bg);
   --foreground: #F2F5F3;
   --card: #121715;
   --card-foreground: #F2F5F3;
   --popover: #141A17;
   --popover-foreground: #F2F5F3;
-  --primary: #B8F36B;
-  --primary-foreground: #0B0E0D;
-  --glow: #2DD4A7;
+  --primary: var(--accent);
+  --primary-foreground: var(--accent-ink);
+  --glow: var(--glow-2);
   --secondary: #1A211E;
   --secondary-foreground: #E5ECE8;
   --muted: #171D1A;
   --muted-foreground: #8A948F;
-  --accent: rgba(45, 212, 167, 0.14);
   --accent-foreground: #F2F5F3;
   --destructive: #EF4444;
   --border: rgba(242, 245, 243, 0.10);
   --input: rgba(242, 245, 243, 0.14);
-  --ring: #B8F36B;
+  --ring: var(--accent);
   --chart-1: #B8F36B;
-  --chart-2: #2DD4A7;
+  --chart-2: #2DD4BF;
   --chart-3: #34D399;
   --chart-4: #A3E635;
   --chart-5: #14B8A6;
   --sidebar: #090C0B;
   --sidebar-foreground: #E5ECE8;
-  --sidebar-primary: #B8F36B;
-  --sidebar-primary-foreground: #0B0E0D;
-  --sidebar-accent: rgba(45, 212, 167, 0.14);
+  --sidebar-primary: var(--accent);
+  --sidebar-primary-foreground: var(--accent-ink);
+  --sidebar-accent: var(--surface-accent);
   --sidebar-accent-foreground: #F2F5F3;
   --sidebar-border: rgba(242, 245, 243, 0.08);
-  --sidebar-ring: #B8F36B;
+  --sidebar-ring: var(--accent);
 }
 
 @layer base {
@@ -126,7 +177,8 @@
     @apply border-border outline-ring/50;
   }
   body {
-    @apply bg-background text-foreground;
+    background-color: var(--bg);
+    color: var(--foreground);
   }
   h1, h2, h3, h4 {
     font-family: var(--font-heading);
@@ -136,6 +188,9 @@
     scroll-behavior: smooth;
   }
   @media (prefers-reduced-motion: reduce) {
+    :root {
+      transition: none;
+    }
     html {
       scroll-behavior: auto;
     }
@@ -231,7 +286,48 @@
   }
 }
 
+@keyframes popover-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
 @layer components {
+  .orb {
+    position: fixed;
+    pointer-events: none;
+    border-radius: 9999px;
+    filter: blur(110px);
+    will-change: transform, opacity;
+  }
+  .haze {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+  }
+  .glass-card {
+    background: rgba(255, 255, 255, 0.05);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    border-radius: 16px;
+    transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+      background-color 220ms ease,
+      border-color 220ms ease,
+      box-shadow 220ms ease;
+  }
+  :root:not(.dark) .glass-card {
+    background: rgba(255, 255, 255, 0.72);
+    border-color: rgba(11, 14, 13, 0.10);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85),
+      0 8px 28px -12px rgba(11, 14, 13, 0.08);
+  }
   .glass-surface {
     background: rgba(255, 255, 255, 0.05);
     backdrop-filter: blur(20px);
@@ -268,7 +364,7 @@
   .animate-marquee {
     display: flex;
     width: max-content;
-    animation: marquee 32s linear infinite;
+    animation: marquee 34s linear infinite;
   }
   .marquee-group:hover .animate-marquee {
     animation-play-state: paused;
@@ -295,6 +391,13 @@
   .animate-card-enter {
     animation: card-fade-up 620ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
+  .card-fade-pop {
+    animation: card-fade-up 620ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .animate-popover-in {
+    transform-origin: top right;
+    animation: popover-in 160ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
   .transition-crisp {
     transition: all 280ms cubic-bezier(0.22, 1, 0.36, 1);
   }
@@ -315,12 +418,15 @@
     .animate-glow-float,
     .animate-glow-float-bottom,
     .animate-caret-blink,
-    .animate-card-enter {
+    .animate-card-enter,
+    .card-fade-pop,
+    .animate-popover-in {
       animation: none !important;
       opacity: 1 !important;
       transform: none !important;
     }
-    .glass-surface {
+    .glass-surface,
+    .glass-card {
       transition: background-color 150ms ease, border-color 150ms ease;
     }
     .glass-surface:hover {

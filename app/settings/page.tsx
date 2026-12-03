@@ -158,7 +158,7 @@ export default function SettingsPage() {
     accentHex === activePreset.accentHex;
 
   const isDefaultTheme =
-    settings.darkPreset === "default-dark" &&
+    settings.darkPreset === DARK_PRESETS[0].id &&
     bgHex === DEFAULT_CUSTOM_BG_HEX &&
     fgHex === DEFAULT_CUSTOM_FG_HEX &&
     accentHex === DEFAULT_CUSTOM_ACCENT_HEX &&

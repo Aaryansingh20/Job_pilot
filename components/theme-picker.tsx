@@ -2,9 +2,17 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Check, Minus, Monitor, Moon, Plus, SlidersHorizontal, Sun } from "lucide-react";
+import {
+  Check,
+  Minus,
+  Monitor,
+  Moon,
+  Palette,
+  Plus,
+  SlidersHorizontal,
+  Sun,
+} from "lucide-react";
 
-import { Button } from "@/components/ui/button";
 import { useJobPilot } from "@/lib/job-pilot-store";
 import {
   DARK_PRESETS,
@@ -44,8 +52,17 @@ export function ThemePicker() {
         setOpen(false);
       }
     };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setOpen(false);
+      }
+    };
     window.addEventListener("mousedown", handlePointerDown);
-    return () => window.removeEventListener("mousedown", handlePointerDown);
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("mousedown", handlePointerDown);
+      window.removeEventListener("keydown", handleKeyDown);
+    };
   }, [open]);
 
   const currentMode: ThemeMode =
@@ -93,22 +110,38 @@ export function ThemePicker() {
 
   return (
     <div ref={containerRef} className="relative">
-      <Button
-        variant="outline"
-        size="sm"
+      <button
+        type="button"
         aria-label="Theme and appearance selector"
+        aria-expanded={open}
+        aria-haspopup="dialog"
         onClick={() => setOpen((prev) => !prev)}
-        className="gap-2 rounded-lg"
+        className="inline-flex h-8 cursor-pointer items-center gap-2 rounded-full border border-border/80 bg-background/70 px-3 text-xs font-medium text-foreground backdrop-blur-[20px] transition-all duration-200 hover:bg-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:border-white/10 dark:bg-white/[0.05] dark:hover:border-white/20 dark:hover:bg-white/[0.09]"
       >
-        <span
-          className="size-3 rounded-full ring-2 ring-background"
-          style={{ backgroundColor: normalizedAccent }}
-        />
-        <span className="hidden md:inline text-xs font-medium">Theme</span>
-      </Button>
+        <Palette className="size-3.5 text-muted-foreground" />
+        <span className="flex items-center -space-x-1" aria-hidden="true">
+          <span
+            className="size-2.5 rounded-full ring-1 ring-[var(--bg)]"
+            style={{ backgroundColor: "var(--glow-1)" }}
+          />
+          <span
+            className="size-2.5 rounded-full ring-1 ring-[var(--bg)]"
+            style={{ backgroundColor: "var(--glow-2)" }}
+          />
+          <span
+            className="size-2.5 rounded-full ring-1 ring-[var(--bg)]"
+            style={{ backgroundColor: "var(--glow-3)" }}
+          />
+        </span>
+        <span className="hidden md:inline">Theme</span>
+      </button>
 
       {open && (
-        <div className="absolute right-0 z-50 mt-2 w-80 rounded-2xl border bg-popover p-4 text-popover-foreground shadow-2xl animate-in fade-in zoom-in-95 duration-200">
+        <div
+          role="dialog"
+          aria-label="Theme settings"
+          className="animate-popover-in absolute right-0 z-50 mt-2 w-80 origin-top-right rounded-2xl border border-border/80 bg-popover/95 p-4 text-popover-foreground shadow-2xl backdrop-blur-xl dark:border-white/12"
+        >
           <div className="space-y-4">
             <div className="space-y-2">
               <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
@@ -209,7 +242,7 @@ export function ThemePicker() {
                   {isCustomHexOverride ? "Custom" : activePreset.shortLabel}
                 </span>
               </div>
-              <div className="flex items-center justify-between gap-2">
+              <div className="grid grid-cols-3 gap-2">
                 {DARK_PRESETS.map((preset) => {
                   const active =
                     !isCustomHexOverride && activePreset.id === preset.id;
@@ -219,19 +252,34 @@ export function ThemePicker() {
                       type="button"
                       title={preset.label}
                       aria-label={preset.label}
+                      aria-pressed={active}
                       onClick={() => handleSelectPreset(preset)}
-                      className={`relative flex size-8 items-center justify-center rounded-full border border-white/15 transition-all duration-200 hover:scale-110 ${
+                      className={`group relative flex cursor-pointer flex-col items-center gap-1.5 rounded-xl border p-2.5 transition-all duration-200 hover:scale-105 ${
                         active
-                          ? "ring-2 ring-foreground ring-offset-2 ring-offset-popover"
-                          : "opacity-85 hover:opacity-100"
+                          ? "border-[var(--accent)]/70 bg-black/[0.05] ring-2 ring-[var(--accent)] dark:bg-white/[0.08]"
+                          : "border-border/70 bg-black/[0.03] hover:border-foreground/25 hover:bg-black/[0.06] dark:border-white/10 dark:bg-white/[0.03] dark:hover:border-white/25 dark:hover:bg-white/[0.06]"
                       }`}
-                      style={{
-                        background: `linear-gradient(135deg, ${preset.bgHex} 45%, ${preset.accentHex} 45%)`,
-                      }}
+                      style={
+                        active
+                          ? { boxShadow: "0 0 18px -4px var(--accent)" }
+                          : undefined
+                      }
                     >
-                      {active && (
-                        <Check className="size-3.5 stroke-[2.75] text-white drop-shadow" />
-                      )}
+                      <span
+                        className="relative flex size-8 items-center justify-center rounded-full border border-white/15 shadow-inner"
+                        style={{
+                          background: `radial-gradient(circle at 28% 28%, ${preset.glow1} 0%, transparent 60%), radial-gradient(circle at 75% 32%, ${preset.glow2} 0%, transparent 62%), radial-gradient(circle at 50% 78%, ${preset.glow3} 0%, transparent 65%), conic-gradient(from 135deg, ${preset.glow1}, ${preset.glow2}, ${preset.glow3}, ${preset.glow1})`,
+                        }}
+                      >
+                        {active && (
+                          <span className="flex size-4 items-center justify-center rounded-full bg-black/60 text-white shadow-sm">
+                            <Check className="size-2.5 stroke-[3]" />
+                          </span>
+                        )}
+                      </span>
+                      <span className="text-[11px] font-medium leading-none text-foreground">
+                        {preset.shortLabel}
+                      </span>
                     </button>
                   );
                 })}

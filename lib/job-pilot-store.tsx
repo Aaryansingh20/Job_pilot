@@ -141,6 +141,7 @@ const INITIAL_DRAFT: MainWorkspaceDraft = {
 export function JobPilotProvider({ children }: { children: React.ReactNode }) {
   const [settings, setSettings] =
     React.useState<JobPilotSettings>(DEFAULT_SETTINGS);
+  const [settingsHydrated, setSettingsHydrated] = React.useState(false);
   const [history, setHistory] = React.useState<RunHistoryEntry[]>([]);
   const [appliedJobs, setAppliedJobs] = React.useState<AppliedJob[]>([]);
   const [documents, setDocuments] = React.useState<StoredDocument[]>([]);
@@ -199,6 +200,7 @@ export function JobPilotProvider({ children }: { children: React.ReactNode }) {
       if (cancelled) return;
 
       setSettings(savedSettings);
+      setSettingsHydrated(true);
       setHistory(savedHistory);
       setAppliedJobs(savedApplied);
       setDocuments(savedDocs);
@@ -260,6 +262,8 @@ export function JobPilotProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   React.useEffect(() => {
+    if (!settingsHydrated) return;
+
     const root = document.documentElement;
     const fontOption = getFontFamilyOption(settings.fontFamily);
     const fontSizePx = settings.fontSizePx || 15;
@@ -304,6 +308,7 @@ export function JobPilotProvider({ children }: { children: React.ReactNode }) {
 
     applyTheme(mode === "dark");
   }, [
+    settingsHydrated,
     settings.themeMode,
     settings.darkMode,
     settings.contrastMode,

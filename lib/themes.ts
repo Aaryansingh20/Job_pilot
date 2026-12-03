@@ -11,12 +11,12 @@ export type FontFamilyId =
 export type FontSizePx = 13 | 14 | 15 | 16 | 17 | 18;
 
 export type DarkPresetId =
-  | "default-dark"
-  | "obsidian-blue"
-  | "ocean-cyan"
-  | "emerald-forest"
-  | "midnight-violet"
-  | "crimson-rose";
+  | "aurora"
+  | "sunset"
+  | "ocean"
+  | "orchid"
+  | "ember"
+  | "mono";
 
 export type AccentColorId =
   | "indigo"
@@ -33,6 +33,9 @@ export type DarkPresetOption = {
   bgHex: string;
   fgHex: string;
   accentHex: string;
+  glow1: string;
+  glow2: string;
+  glow3: string;
   accentColorId: AccentColorId;
 };
 
@@ -57,7 +60,7 @@ export type AccentThemeOption = {
   primaryForegroundLight: string;
 };
 
-export const DEFAULT_CUSTOM_BG_HEX = "#0B0E0D";
+export const DEFAULT_CUSTOM_BG_HEX = "#07090A";
 export const DEFAULT_CUSTOM_FG_HEX = "#F2F5F3";
 export const DEFAULT_CUSTOM_ACCENT_HEX = "#B8F36B";
 
@@ -104,58 +107,76 @@ export const FONT_FAMILY_OPTIONS: FontFamilyOption[] = [
 
 export const DARK_PRESETS: DarkPresetOption[] = [
   {
-    id: "default-dark",
-    label: "Glass Lime (#0B0E0D / #B8F36B)",
-    shortLabel: "Glass Lime",
-    bgHex: "#0B0E0D",
+    id: "aurora",
+    label: "Aurora (#07090A / #B8F36B)",
+    shortLabel: "Aurora",
+    bgHex: "#07090A",
     fgHex: "#F2F5F3",
     accentHex: "#B8F36B",
+    glow1: "#B8F36B",
+    glow2: "#2DD4BF",
+    glow3: "#8B5CF6",
     accentColorId: "emerald",
   },
   {
-    id: "obsidian-blue",
-    label: "Obsidian Blue (#0B101B / #4D88FF)",
-    shortLabel: "Obsidian Blue",
-    bgHex: "#0B101B",
-    fgHex: "#F5F8FF",
-    accentHex: "#4D88FF",
-    accentColorId: "indigo",
+    id: "sunset",
+    label: "Sunset (#0A0708 / #FF8A5B)",
+    shortLabel: "Sunset",
+    bgHex: "#0A0708",
+    fgHex: "#F5F2F3",
+    accentHex: "#FF8A5B",
+    glow1: "#FF8A5B",
+    glow2: "#FFC857",
+    glow3: "#E5489A",
+    accentColorId: "amber",
   },
   {
-    id: "ocean-cyan",
-    label: "Ocean Cyan (#061318 / #06B6D4)",
-    shortLabel: "Ocean Cyan",
-    bgHex: "#061318",
-    fgHex: "#ECFEFF",
-    accentHex: "#06B6D4",
+    id: "ocean",
+    label: "Ocean (#07090B / #5EEAD4)",
+    shortLabel: "Ocean",
+    bgHex: "#07090B",
+    fgHex: "#F2F5F7",
+    accentHex: "#5EEAD4",
+    glow1: "#5EEAD4",
+    glow2: "#38BDF8",
+    glow3: "#6366F1",
     accentColorId: "cyan",
   },
   {
-    id: "emerald-forest",
-    label: "Emerald Forest (#06140F / #10B981)",
-    shortLabel: "Emerald Forest",
-    bgHex: "#06140F",
-    fgHex: "#ECFDF5",
-    accentHex: "#10B981",
-    accentColorId: "emerald",
-  },
-  {
-    id: "midnight-violet",
-    label: "Midnight Violet (#0E091A / #8B5CF6)",
-    shortLabel: "Midnight Violet",
-    bgHex: "#0E091A",
-    fgHex: "#F5F3FF",
-    accentHex: "#8B5CF6",
+    id: "orchid",
+    label: "Orchid (#09070B / #F0ABFC)",
+    shortLabel: "Orchid",
+    bgHex: "#09070B",
+    fgHex: "#F5F2F7",
+    accentHex: "#F0ABFC",
+    glow1: "#F0ABFC",
+    glow2: "#818CF8",
+    glow3: "#22D3EE",
     accentColorId: "violet",
   },
   {
-    id: "crimson-rose",
-    label: "Crimson Rose (#16090D / #F43F5E)",
-    shortLabel: "Crimson Rose",
-    bgHex: "#16090D",
-    fgHex: "#FFF1F2",
-    accentHex: "#F43F5E",
+    id: "ember",
+    label: "Ember (#0A0707 / #FF6B4A)",
+    shortLabel: "Ember",
+    bgHex: "#0A0707",
+    fgHex: "#F6F2F2",
+    accentHex: "#FF6B4A",
+    glow1: "#FF6B4A",
+    glow2: "#FFB020",
+    glow3: "#B4235A",
     accentColorId: "rose",
+  },
+  {
+    id: "mono",
+    label: "Mono (#080909 / #FFFFFF)",
+    shortLabel: "Mono",
+    bgHex: "#080909",
+    fgHex: "#F4F4F5",
+    accentHex: "#FFFFFF",
+    glow1: "#FFFFFF",
+    glow2: "#A1A1AA",
+    glow3: "#52525B",
+    accentColorId: "indigo",
   },
 ];
 
@@ -238,7 +259,7 @@ export function getAccentTheme(id?: AccentColorId): AccentThemeOption {
   return ACCENT_THEMES.find((t) => t.id === id) ?? ACCENT_THEMES[0];
 }
 
-export function getDarkPreset(id?: DarkPresetId): DarkPresetOption {
+export function getDarkPreset(id?: DarkPresetId | string): DarkPresetOption {
   return DARK_PRESETS.find((p) => p.id === id) ?? DARK_PRESETS[0];
 }
 
@@ -370,22 +391,62 @@ export function buildCustomThemeVariables(
   const rawFg = hexToOklab(rawFgHex);
   const rawAcc = hexToOklab(rawAccHex);
 
-  const whiteLab: Oklab = { L: 0.992, a: 0, b: 0 };
-  const darkInkHex = "#0B0E0D";
+  const pureWhiteLab: Oklab = { L: 1, a: 0, b: 0 };
+  const whiteInkHex = "#FFFFFF";
+  const darkInkHex = "#07090A";
   const darkInkLab = hexToOklab(darkInkHex);
-  const tealGlowHex = "#2DD4A7";
+  const tealGlowHex = "#2DD4BF";
   const tealGlowLab = hexToOklab(tealGlowHex);
+  const violetGlowLab = hexToOklab("#8B5CF6");
 
   const isDefaultBg = rawBgHex === DEFAULT_CUSTOM_BG_HEX;
   const isDefaultFg = rawFgHex === DEFAULT_CUSTOM_FG_HEX;
   const isDefaultAccent = rawAccHex === DEFAULT_CUSTOM_ACCENT_HEX;
   const isDefaultPalette = isDefaultBg && isDefaultFg && isDefaultAccent;
+  const matchesPresetAccent = rawAccHex === preset.accentHex;
 
-  const deriveGlowCss = (acc: Oklab, isDarkMode: boolean): string => {
-    if (isDefaultAccent) return tealGlowHex;
-    return oklabToOklchCss(
-      shiftLightness(mixOklab(acc, tealGlowLab, 0.28), isDarkMode ? 0.76 : 0.72)
+  const toSoftPastel = (hexColor: string): string => {
+    const lab = hexToOklab(hexColor);
+    const soft = mixOklab(lab, pureWhiteLab, 0.36);
+    return oklabToOklchCss(shiftLightness(soft, clamp(soft.L, 0.74, 0.92)));
+  };
+
+  const resolveGlowTriplet = (isDarkMode: boolean): [string, string, string] => {
+    if (isDarkMode) {
+      if (matchesPresetAccent) {
+        return [preset.glow1, preset.glow2, preset.glow3];
+      }
+      const g2 = oklabToOklchCss(
+        shiftLightness(mixOklab(rawAcc, tealGlowLab, 0.42), 0.78)
+      );
+      const g3 = oklabToOklchCss(
+        shiftLightness(mixOklab(rawAcc, violetGlowLab, 0.56), 0.66)
+      );
+      return [rawAccHex, g2, g3];
+    }
+
+    if (matchesPresetAccent) {
+      if (preset.id === "aurora") {
+        return ["#C7F28B", "#7CE8D9", "#C4B5FD"];
+      }
+      if (preset.id === "mono") {
+        return ["#D4D4D8", "#A1A1AA", "#CBD5E1"];
+      }
+      return [
+        toSoftPastel(preset.glow1),
+        toSoftPastel(preset.glow2),
+        toSoftPastel(preset.glow3),
+      ];
+    }
+
+    const g1 = toSoftPastel(rawAccHex);
+    const g2 = oklabToOklchCss(
+      shiftLightness(mixOklab(rawAcc, tealGlowLab, 0.42), 0.82)
     );
+    const g3 = oklabToOklchCss(
+      shiftLightness(mixOklab(rawAcc, violetGlowLab, 0.56), 0.8)
+    );
+    return [g1, g2, g3];
   };
 
   if (input.isDark) {
@@ -424,15 +485,10 @@ export function buildCustomThemeVariables(
       acc,
       0.04
     );
-    const accent = mixOklab(bg, acc, isStrong ? 0.26 : 0.21);
-    const sidebarAccent = mixOklab(sidebar, acc, isStrong ? 0.24 : 0.19);
+    const surfaceAccent = mixOklab(bg, acc, isStrong ? 0.22 : 0.16);
+    const sidebarAccent = mixOklab(sidebar, acc, isStrong ? 0.22 : 0.16);
 
-    const primaryFg =
-      acc.L > 0.72
-        ? isDefaultAccent
-          ? darkInkHex
-          : oklabToOklchCss(mixOklab(darkInkLab, acc, 0.06))
-        : oklabToOklchCss(whiteLab);
+    const accentInkCss = acc.L > 0.64 ? darkInkHex : whiteInkHex;
 
     const sidebarFg = mixOklab(fg, bg, isStrong ? 0.03 : 0.08);
     const secondaryFg = mixOklab(fg, bg, isStrong ? 0.02 : 0.06);
@@ -449,10 +505,16 @@ export function buildCustomThemeVariables(
       rawFg.L >= 0.6 ? rawFgHex : DEFAULT_CUSTOM_FG_HEX;
     const mutedFgCss =
       isDefaultPalette && !isStrong ? "#8A948F" : oklabToOklchCss(mutedFg);
-    const primaryCss = rawAccHex;
-    const glowCss = deriveGlowCss(acc, true);
+    const accentCss = rawAccHex;
+    const [glow1Css, glow2Css, glow3Css] = resolveGlowTriplet(true);
 
     return {
+      "--bg": backgroundCss,
+      "--accent": accentCss,
+      "--accent-ink": accentInkCss,
+      "--glow-1": glow1Css,
+      "--glow-2": glow2Css,
+      "--glow-3": glow3Css,
       "--background": backgroundCss,
       "--foreground": foregroundCss,
       "--sidebar": oklabToOklchCss(sidebar),
@@ -465,48 +527,51 @@ export function buildCustomThemeVariables(
       "--secondary-foreground": oklabToOklchCss(secondaryFg),
       "--muted": oklabToOklchCss(muted),
       "--muted-foreground": mutedFgCss,
-      "--accent": oklabToOklchCss(accent),
+      "--surface-accent": oklabToOklchCss(surfaceAccent),
       "--accent-foreground": oklabToOklchCss(accentFg),
       "--sidebar-accent": oklabToOklchCss(sidebarAccent),
       "--sidebar-accent-foreground": oklabToOklchCss(accentFg),
       "--border": oklabToOklchCss(borderTint, borderAlpha),
       "--input": oklabToOklchCss(borderTint, inputAlpha),
       "--sidebar-border": oklabToOklchCss(borderTint, sidebarBorderAlpha),
-      "--primary": primaryCss,
-      "--primary-foreground": primaryFg,
-      "--glow": glowCss,
-      "--ring": primaryCss,
-      "--sidebar-primary": primaryCss,
-      "--sidebar-primary-foreground": primaryFg,
-      "--sidebar-ring": primaryCss,
-      "--chart-1": primaryCss,
+      "--primary": accentCss,
+      "--primary-foreground": accentInkCss,
+      "--glow": glow2Css,
+      "--ring": accentCss,
+      "--sidebar-primary": accentCss,
+      "--sidebar-primary-foreground": accentInkCss,
+      "--sidebar-ring": accentCss,
+      "--chart-1": accentCss,
     };
   }
 
-  // Light Mode: honor custom light background if provided, otherwise derive clean tinted-white surfaces
-  const lightBaseBg = hexToOklab("#F4F7F5");
+  // Light Mode: honor custom light background if provided, otherwise derive clean #F5F7F6-tinted surfaces
+  const lightBaseHex = "#F5F7F6";
+  const lightBaseBg = hexToOklab(lightBaseHex);
+  const isNearWhiteAccent = rawAcc.L > 0.94;
+  const lightAccentCss = isNearWhiteAccent ? "#18181B" : rawAccHex;
+  const acc: Oklab = isNearWhiteAccent ? hexToOklab("#18181B") : rawAcc;
+
   const bg: Oklab =
     rawBg.L >= 0.62
       ? rawBg
       : isDefaultAccent
         ? lightBaseBg
-        : mixOklab(lightBaseBg, rawAcc, 0.025);
+        : mixOklab(lightBaseBg, acc, 0.02);
   const fg: Oklab =
     rawFg.L <= 0.45
       ? rawFg
       : isDefaultAccent
         ? darkInkLab
-        : mixOklab(darkInkLab, rawAcc, 0.04);
-  // Keep single accent consistent across dark & light without darkening light accents like #B8F36B
-  const acc: Oklab = rawAcc;
+        : mixOklab(darkInkLab, acc, 0.03);
 
   const sidebar = mixOklab(
     mixOklab(bg, fg, isStrong ? 0.05 : 0.032),
     acc,
-    0.025
+    0.02
   );
-  const card = mixOklab(bg, { L: 1, a: 0, b: 0 }, 0.65);
-  const popover = mixOklab(bg, { L: 1, a: 0, b: 0 }, 0.75);
+  const card = mixOklab(bg, pureWhiteLab, 0.65);
+  const popover = mixOklab(bg, pureWhiteLab, 0.75);
   const muted = mixOklab(
     mixOklab(bg, fg, isStrong ? 0.08 : 0.055),
     acc,
@@ -515,19 +580,16 @@ export function buildCustomThemeVariables(
   const secondary = mixOklab(
     mixOklab(bg, fg, isStrong ? 0.095 : 0.068),
     acc,
-    0.028
+    0.025
   );
-  const accent = mixOklab(bg, acc, isStrong ? 0.14 : 0.10);
+  const surfaceAccent = mixOklab(bg, acc, isStrong ? 0.14 : 0.1);
   const sidebarAccent = mixOklab(sidebar, acc, isStrong ? 0.16 : 0.11);
 
-  const primaryFg =
-    acc.L > 0.72
-      ? darkInkHex
-      : oklabToOklchCss(whiteLab);
+  const accentInkCss = acc.L > 0.64 ? darkInkHex : whiteInkHex;
 
   const sidebarFg = mixOklab(fg, bg, isStrong ? 0.03 : 0.08);
   const secondaryFg = mixOklab(fg, bg, isStrong ? 0.02 : 0.06);
-  const mutedFg = mixOklab(fg, bg, isStrong ? 0.26 : 0.42);
+  const mutedFg = mixOklab(fg, bg, isStrong ? 0.24 : 0.4);
   const accentFg = mixOklab(fg, acc, 0.06);
 
   const borderTint = mixOklab(fg, acc, 0.09);
@@ -541,17 +603,17 @@ export function buildCustomThemeVariables(
     rawBg.L >= 0.62
       ? rawBgHex
       : isDefaultLightFromDarkPreset
-        ? "#F4F7F5"
+        ? lightBaseHex
         : oklabToOklchCss(bg);
   const foregroundCss =
     rawFg.L <= 0.45
       ? rawFgHex
       : isDefaultLightFromDarkPreset
-        ? darkInkHex
+        ? "#0B0E0D"
         : oklabToOklchCss(fg);
   const mutedFgCss =
     isDefaultLightFromDarkPreset && !isStrong
-      ? "#4F5B55"
+      ? "#525E58"
       : oklabToOklchCss(mutedFg);
   const cardCss =
     isDefaultLightFromDarkPreset && !isStrong
@@ -562,10 +624,15 @@ export function buildCustomThemeVariables(
       ? "rgba(11, 14, 13, 0.10)"
       : oklabToOklchCss(borderTint, borderAlpha);
 
-  const primaryCss = rawAccHex;
-  const glowCss = deriveGlowCss(acc, false);
+  const [glow1Css, glow2Css, glow3Css] = resolveGlowTriplet(false);
 
   return {
+    "--bg": backgroundCss,
+    "--accent": lightAccentCss,
+    "--accent-ink": accentInkCss,
+    "--glow-1": glow1Css,
+    "--glow-2": glow2Css,
+    "--glow-3": glow3Css,
     "--background": backgroundCss,
     "--foreground": foregroundCss,
     "--sidebar": oklabToOklchCss(sidebar),
@@ -578,21 +645,21 @@ export function buildCustomThemeVariables(
     "--secondary-foreground": oklabToOklchCss(secondaryFg),
     "--muted": oklabToOklchCss(muted),
     "--muted-foreground": mutedFgCss,
-    "--accent": oklabToOklchCss(accent),
+    "--surface-accent": oklabToOklchCss(surfaceAccent),
     "--accent-foreground": oklabToOklchCss(accentFg),
     "--sidebar-accent": oklabToOklchCss(sidebarAccent),
     "--sidebar-accent-foreground": oklabToOklchCss(accentFg),
     "--border": borderCss,
     "--input": oklabToOklchCss(borderTint, inputAlpha),
     "--sidebar-border": oklabToOklchCss(borderTint, sidebarBorderAlpha),
-    "--primary": primaryCss,
-    "--primary-foreground": primaryFg,
-    "--glow": glowCss,
-    "--ring": primaryCss,
-    "--sidebar-primary": primaryCss,
-    "--sidebar-primary-foreground": primaryFg,
-    "--sidebar-ring": primaryCss,
-    "--chart-1": primaryCss,
+    "--primary": lightAccentCss,
+    "--primary-foreground": accentInkCss,
+    "--glow": glow2Css,
+    "--ring": lightAccentCss,
+    "--sidebar-primary": lightAccentCss,
+    "--sidebar-primary-foreground": accentInkCss,
+    "--sidebar-ring": lightAccentCss,
+    "--chart-1": lightAccentCss,
   };
 }
 
@@ -604,7 +671,7 @@ export function buildThemeCssVariables(
   return buildCustomThemeVariables({
     isDark,
     contrastMode: "default",
-    darkPreset: "default-dark",
+    darkPreset: "aurora",
     customBgHex: DEFAULT_CUSTOM_BG_HEX,
     customFgHex: DEFAULT_CUSTOM_FG_HEX,
     customAccentHex: theme.swatchHex,
