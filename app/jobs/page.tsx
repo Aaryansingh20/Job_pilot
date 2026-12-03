@@ -8,11 +8,12 @@ import {
   AlertCircle,
   ArrowLeft,
   ArrowRight,
+  Bookmark,
   BookmarkCheck,
   BriefcaseBusiness,
-  Building2,
   Check,
   CheckCircle2,
+  ChevronUp,
   Clock,
   Copy,
   Download,
@@ -23,7 +24,6 @@ import {
   Globe,
   Layers,
   Loader2,
-  MapPin,
   PenLine,
   Radio,
   RefreshCw,
@@ -96,22 +96,22 @@ const ANALYZE_STEPS = [
 
 // Shared landing-page glass surface, control, pill, and shimmer CTA tokens.
 const GLASS_SURFACE_CLASS =
-  "border border-black/[0.09] bg-white/70 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_18px_42px_-20px_rgba(11,14,13,0.12)] backdrop-blur-[12px] dark:border-white/[0.10] dark:border-t-white/[0.16] dark:border-l-white/[0.14] dark:bg-white/[0.05] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_20px_48px_-20px_rgba(0,0,0,0.55)]";
+  "border border-black/[0.09] bg-white/65 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_18px_42px_-20px_rgba(11,14,13,0.10)] backdrop-blur-[12px] dark:border-white/[0.10] dark:border-t-white/[0.16] dark:border-l-white/[0.14] dark:bg-white/[0.045] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_20px_48px_-20px_rgba(0,0,0,0.55)]";
 
 const GLASS_CONTROL_CLASS =
-  "rounded-xl border border-black/[0.09] bg-white/60 text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] backdrop-blur-[12px] transition-all duration-200 hover:-translate-y-0.5 hover:border-black/[0.18] hover:bg-white/80 dark:border-white/[0.10] dark:bg-white/[0.05] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] dark:hover:border-white/[0.22] dark:hover:bg-white/[0.08]";
+  "rounded-full border border-black/[0.09] bg-white/60 text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] backdrop-blur-[12px] transition-all duration-200 hover:-translate-y-0.5 hover:border-black/[0.18] hover:bg-white/80 dark:border-white/[0.10] dark:border-t-white/[0.16] dark:bg-white/[0.045] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] dark:hover:border-white/[0.22] dark:hover:bg-white/[0.08]";
 
 const GLASS_PILL_CLASS =
-  "rounded-full border border-black/[0.09] bg-white/60 text-muted-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] backdrop-blur-[12px] transition-all duration-200 hover:-translate-y-0.5 hover:border-black/[0.18] hover:bg-white/80 hover:text-foreground dark:border-white/[0.10] dark:bg-white/[0.05] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] dark:hover:border-white/[0.22] dark:hover:bg-white/[0.08] dark:hover:text-foreground";
+  "rounded-full border border-black/[0.09] bg-white/60 text-muted-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] backdrop-blur-[12px] transition-all duration-200 hover:-translate-y-0.5 hover:border-black/[0.18] hover:bg-white/80 hover:text-foreground dark:border-white/[0.10] dark:border-t-white/[0.16] dark:bg-white/[0.045] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] dark:hover:border-white/[0.22] dark:hover:bg-white/[0.08] dark:hover:text-foreground";
 
 const GLASS_SELECT_CLASS =
-  "flex h-10 w-full min-w-0 cursor-pointer rounded-xl border border-black/[0.09] bg-white/60 px-3 text-sm text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] backdrop-blur-[12px] outline-none transition-all duration-200 hover:border-black/[0.18] focus-visible:border-[var(--accent,var(--primary))]/60 focus-visible:ring-2 focus-visible:ring-[var(--accent,var(--primary))]/25 dark:border-white/[0.10] dark:bg-white/[0.05] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] dark:hover:border-white/[0.22] dark:[color-scheme:dark]";
+  "flex h-9 w-full min-w-0 cursor-pointer rounded-full border border-black/[0.09] bg-white/60 px-3.5 text-xs font-medium text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] backdrop-blur-[12px] outline-none transition-all duration-200 hover:border-black/[0.18] focus-visible:border-[var(--accent,var(--primary))]/60 focus-visible:ring-2 focus-visible:ring-[var(--accent,var(--primary))]/25 sm:text-sm dark:border-white/[0.10] dark:border-t-white/[0.16] dark:bg-white/[0.045] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] dark:hover:border-white/[0.22] dark:[color-scheme:dark]";
 
 const PRIMARY_SHIMMER_CLASS =
-  "group relative overflow-hidden rounded-xl bg-[var(--accent,var(--primary))] text-[var(--accent-ink,var(--primary-foreground))] shadow-[0_0_24px_-6px_color-mix(in_srgb,var(--accent,var(--primary))_60%,transparent)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[var(--accent,var(--primary))] hover:shadow-[0_0_32px_-4px_color-mix(in_srgb,var(--accent,var(--primary))_80%,transparent)]";
+  "group relative overflow-hidden rounded-full bg-[var(--accent,var(--primary))] text-[var(--accent-ink,var(--primary-foreground))] shadow-[0_0_24px_-6px_color-mix(in_srgb,var(--accent,var(--primary))_60%,transparent)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[var(--accent,var(--primary))] hover:shadow-[0_0_32px_-4px_color-mix(in_srgb,var(--accent,var(--primary))_80%,transparent)]";
 
 const PRIMARY_PILL_SHIMMER_CLASS =
-  "group relative overflow-hidden rounded-full border border-transparent bg-[var(--accent,var(--primary))] text-[var(--accent-ink,var(--primary-foreground))] shadow-[0_0_24px_-6px_color-mix(in_srgb,var(--accent,var(--primary))_60%,transparent)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[var(--accent,var(--primary))]";
+  "group relative overflow-hidden rounded-full border border-transparent bg-[var(--accent,var(--primary))] text-[var(--accent-ink,var(--primary-foreground))] shadow-[0_0_24px_-6px_color-mix(in_srgb,var(--accent,var(--primary))_60%,transparent)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[var(--accent,var(--primary))] hover:shadow-[0_0_32px_-4px_color-mix(in_srgb,var(--accent,var(--primary))_80%,transparent)]";
 
 const COMPANY_LOGO_MAP: Array<{
   key: string;
@@ -227,7 +227,9 @@ function CompanyLogoTile({
 
   return (
     <div
-      className={`flex ${tileSize} shrink-0 items-center justify-center rounded-xl border border-black/[0.09] bg-black/[0.04] shadow-[inset_0_1px_0_rgba(255,255,255,0.6)] dark:border-white/[0.12] dark:bg-white/[0.06] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]`}
+      title={company}
+      aria-label={company}
+      className={`flex ${tileSize} shrink-0 items-center justify-center rounded-xl border border-black/[0.09] bg-white/70 shadow-[inset_0_1px_0_rgba(255,255,255,0.7)] backdrop-blur-[12px] dark:border-white/[0.12] dark:bg-white/[0.06] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]`}
     >
       {active ? (
         <Image
@@ -289,6 +291,113 @@ function SourceBoardBadge({
       <span className="truncate">{source}</span>
     </span>
   );
+}
+
+function SourceBoardIconBadge({ source }: { source: string }) {
+  const boardSrc = resolveBoardLogo(source);
+  const [failedSource, setFailedSource] = React.useState<string | null>(null);
+  const failed = failedSource === source;
+
+  return (
+    <span
+      title={`Posted via ${source}`}
+      aria-label={`Posted via ${source}`}
+      className="inline-flex size-7 shrink-0 items-center justify-center rounded-full border border-black/[0.08] bg-white/65 shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] backdrop-blur-[12px] dark:border-white/[0.10] dark:bg-white/[0.05] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
+    >
+      {boardSrc && !failed ? (
+        <Image
+          src={boardSrc}
+          alt={source}
+          width={14}
+          height={14}
+          unoptimized
+          onError={() => setFailedSource(source)}
+          className="size-3.5 rounded-[3px] object-contain"
+        />
+      ) : (
+        <Globe className="size-3.5 text-muted-foreground" />
+      )}
+    </span>
+  );
+}
+
+function DualCircularJobIcons({
+  company,
+  companyInitials,
+  source,
+}: {
+  company: string;
+  companyInitials: string;
+  source: string;
+}) {
+  const companyMeta = resolveCompanyLogo(company);
+  const boardSrc = resolveBoardLogo(source);
+  const [failedCompany, setFailedCompany] = React.useState<string | null>(null);
+  const [failedBoard, setFailedBoard] = React.useState<string | null>(null);
+
+  const initials = (companyInitials || deriveInitials(company)).slice(0, 2);
+  const showCompanyLogo = Boolean(companyMeta && failedCompany !== company);
+  const showBoardLogo = Boolean(boardSrc && failedBoard !== source);
+
+  return (
+    <div className="flex items-center justify-center -space-x-3">
+      <div
+        title={company}
+        className="relative z-10 flex size-14 shrink-0 items-center justify-center rounded-full border border-black/[0.10] bg-white/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_10px_24px_-10px_rgba(11,14,13,0.18)] ring-4 ring-white/55 backdrop-blur-[12px] sm:size-16 dark:border-white/[0.16] dark:bg-white/[0.09] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_12px_28px_-10px_rgba(0,0,0,0.65)] dark:ring-black/30"
+      >
+        {showCompanyLogo && companyMeta ? (
+          <Image
+            src={companyMeta.src}
+            alt={company}
+            width={30}
+            height={30}
+            unoptimized
+            onError={() => setFailedCompany(company)}
+            className={`size-7 object-contain sm:size-8 ${
+              companyMeta.monochromeWhite ? "invert dark:invert-0" : ""
+            }`.trim()}
+          />
+        ) : (
+          <span className="font-heading text-sm font-bold tracking-tight text-foreground/85 sm:text-base">
+            {initials}
+          </span>
+        )}
+      </div>
+
+      <div
+        title={`Posted via ${source}`}
+        className="relative z-0 flex size-14 shrink-0 items-center justify-center rounded-full border border-black/[0.10] bg-white/75 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_10px_24px_-10px_rgba(11,14,13,0.14)] ring-4 ring-white/55 backdrop-blur-[12px] sm:size-16 dark:border-white/[0.14] dark:bg-white/[0.06] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.10),0_12px_28px_-10px_rgba(0,0,0,0.55)] dark:ring-black/30"
+      >
+        {showBoardLogo && boardSrc ? (
+          <Image
+            src={boardSrc}
+            alt={source}
+            width={28}
+            height={28}
+            unoptimized
+            onError={() => setFailedBoard(source)}
+            className="size-6.5 rounded-md object-contain sm:size-7"
+          />
+        ) : (
+          <Globe className="size-6 text-muted-foreground sm:size-7" />
+        )}
+      </div>
+    </div>
+  );
+}
+
+function getResponsibilityItems(job: LiveJobListing): string[] {
+  if (job.responsibilities.length > 0) {
+    return job.responsibilities;
+  }
+  const lines = job.fullDescription
+    .split(/\r?\n/)
+    .map((line) => line.replace(/^\s*(?:[•\-*]|\d+[.)])\s*/, "").trim())
+    .filter((line) => line.length >= 18 && !line.endsWith(":"));
+  if (lines.length > 0) {
+    return lines.slice(0, 8);
+  }
+  return job.summary ? [job.summary] : [];
 }
 
 function scoreColor(score: number) {
@@ -604,7 +713,9 @@ function JobsWorkspace() {
     documents,
     addDocument,
     addRunToHistory,
+    appliedJobs,
     saveToApplied,
+    deleteAppliedJob,
     selectedJob: storedSelectedJob,
     setSelectedJob: setStoredSelectedJob,
     workspaceDraft,
@@ -647,6 +758,7 @@ function JobsWorkspace() {
   >("resume");
   const [copiedKey, setCopiedKey] = React.useState<string | null>(null);
   const [savedApplied, setSavedApplied] = React.useState(false);
+  const [isPostingExpanded, setIsPostingExpanded] = React.useState(false);
   const [isLaunchingBuilder, setIsLaunchingBuilder] = React.useState(false);
   const [launchStep, setLaunchStep] = React.useState(0);
 
@@ -689,6 +801,7 @@ function JobsWorkspace() {
       setActiveQuery(q || "All Latest Jobs");
       setWorkModeFilter("All");
       setMobileView("list");
+      setIsPostingExpanded(false);
       setAnalysisResult(null);
       setSavedApplied(false);
       setErrorMsg(null);
@@ -742,6 +855,7 @@ function JobsWorkspace() {
 
   const handleSelectJob = (job: LiveJobListing) => {
     setSelectedJob(job);
+    setIsPostingExpanded(false);
     setAnalysisResult(null);
     setSavedApplied(false);
     setErrorMsg(null);
@@ -766,10 +880,13 @@ function JobsWorkspace() {
   };
 
   const handleScrollToAnalyzer = () => {
-    analyzerSectionRef.current?.scrollIntoView({
-      behavior: "smooth",
-      block: "start",
-    });
+    setIsPostingExpanded(true);
+    setTimeout(() => {
+      analyzerSectionRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    }, 60);
   };
 
   const handleFilePick = (file: File | null) => {
@@ -794,6 +911,7 @@ function JobsWorkspace() {
       return;
     }
 
+    setIsPostingExpanded(true);
     setErrorMsg(null);
     setSavedApplied(false);
     setAnalyzeStage(0);
@@ -915,8 +1033,21 @@ function JobsWorkspace() {
     URL.revokeObjectURL(url);
   };
 
+  const existingAppliedEntry = React.useMemo(() => {
+    if (!selectedJob) return null;
+    return (
+      appliedJobs.find(
+        (item) =>
+          item.role === selectedJob.title &&
+          item.company === selectedJob.company
+      ) ?? null
+    );
+  }, [appliedJobs, selectedJob]);
+
+  const isBookmarked = savedApplied || Boolean(existingAppliedEntry);
+
   const handleSaveToApplied = () => {
-    if (!selectedJob) return;
+    if (!selectedJob || isBookmarked) return;
     saveToApplied({
       role: selectedJob.title,
       company: selectedJob.company,
@@ -939,6 +1070,25 @@ function JobsWorkspace() {
     });
     setSavedApplied(true);
   };
+
+  const handleToggleBookmark = () => {
+    if (!selectedJob) return;
+    if (existingAppliedEntry) {
+      deleteAppliedJob(existingAppliedEntry.id);
+      setSavedApplied(false);
+      return;
+    }
+    if (savedApplied) {
+      setSavedApplied(false);
+      return;
+    }
+    handleSaveToApplied();
+  };
+
+  const responsibilityItems = React.useMemo(
+    () => (selectedJob ? getResponsibilityItems(selectedJob) : []),
+    [selectedJob]
+  );
 
   const workModeCounts = React.useMemo(() => {
     return {
@@ -1072,11 +1222,11 @@ function JobsWorkspace() {
             </div>
 
             {/* Multi-Provider + Model Controls */}
-            <div className="grid w-full min-w-0 gap-3 sm:grid-cols-2 xl:w-[440px] xl:shrink-0">
-              <div className="min-w-0 space-y-1.5">
+            <div className="grid w-full min-w-0 gap-2.5 sm:grid-cols-2 xl:w-[400px] xl:shrink-0">
+              <div className="min-w-0 space-y-1">
                 <Label
                   htmlFor="ai-provider-select"
-                  className="text-xs font-medium text-muted-foreground sm:text-sm"
+                  className="text-xs font-medium text-muted-foreground"
                 >
                   AI Provider
                 </Label>
@@ -1100,10 +1250,10 @@ function JobsWorkspace() {
                 </select>
               </div>
 
-              <div className="min-w-0 space-y-1.5">
+              <div className="min-w-0 space-y-1">
                 <Label
                   htmlFor="ai-model-select"
-                  className="text-xs font-medium text-muted-foreground sm:text-sm"
+                  className="text-xs font-medium text-muted-foreground"
                 >
                   Model
                 </Label>
@@ -1139,7 +1289,7 @@ function JobsWorkspace() {
             }}
             className="flex min-w-0 flex-col gap-2.5 sm:flex-row sm:items-center"
           >
-            <div className="flex h-11 min-w-0 flex-1 items-center gap-2.5 rounded-xl border border-black/[0.09] bg-white/60 px-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.85)] backdrop-blur-[12px] transition-all duration-200 focus-within:border-[var(--accent,var(--primary))]/55 focus-within:ring-2 focus-within:ring-[var(--accent,var(--primary))]/20 dark:border-white/[0.10] dark:bg-white/[0.05] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] dark:focus-within:border-[var(--accent,var(--primary))]/55">
+            <div className="flex h-10 min-w-0 flex-1 items-center gap-2.5 rounded-full border border-black/[0.09] bg-white/60 px-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.85)] backdrop-blur-[12px] transition-all duration-200 focus-within:border-[var(--accent,var(--primary))]/55 focus-within:ring-2 focus-within:ring-[var(--accent,var(--primary))]/20 dark:border-white/[0.10] dark:border-t-white/[0.16] dark:bg-white/[0.045] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] dark:focus-within:border-[var(--accent,var(--primary))]/55">
               <Search className="size-4 shrink-0 text-muted-foreground" />
               <input
                 type="text"
@@ -1154,43 +1304,43 @@ function JobsWorkspace() {
                   type="button"
                   aria-label="Clear search"
                   onClick={handleClearSearch}
-                  className="shrink-0 rounded-md p-1 text-muted-foreground transition-colors hover:bg-black/[0.06] hover:text-foreground dark:hover:bg-white/[0.08]"
+                  className="shrink-0 rounded-full p-1 text-muted-foreground transition-colors hover:bg-black/[0.06] hover:text-foreground dark:hover:bg-white/[0.08]"
                 >
-                  <X className="size-4" />
+                  <X className="size-3.5" />
                 </button>
               )}
             </div>
-            <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
+            <div className="flex items-center gap-2 sm:shrink-0">
               <Button
                 type="submit"
-                size="lg"
-                className={`${PRIMARY_SHIMMER_CLASS} h-11 flex-1 px-5 text-sm font-semibold sm:flex-initial`}
+                className={`${PRIMARY_PILL_SHIMMER_CLASS} h-10 flex-1 px-5 text-sm font-semibold sm:flex-initial`}
                 disabled={isLoadingJobs}
               >
                 <ShimmerSweep />
                 {isLoadingJobs ? (
-                  <Loader2 className="animate-spin" />
+                  <Loader2 className="size-4 animate-spin" />
                 ) : (
-                  <Search />
+                  <Search className="size-4" />
                 )}
                 <span>Search Jobs</span>
               </Button>
               <Button
                 type="button"
                 variant="ghost"
-                size="lg"
-                className={`${GLASS_CONTROL_CLASS} h-11 flex-1 px-4 text-sm font-medium sm:flex-initial`}
+                className={`${GLASS_CONTROL_CLASS} h-10 flex-1 px-4 text-sm font-medium sm:flex-initial`}
                 disabled={isLoadingJobs}
                 onClick={() => void handleSearchJobs("")}
               >
-                <RefreshCw className={isLoadingJobs ? "animate-spin" : ""} />
+                <RefreshCw
+                  className={`size-4 ${isLoadingJobs ? "animate-spin" : ""}`}
+                />
                 <span>Browse All</span>
               </Button>
             </div>
           </form>
 
           <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <span className="text-xs font-medium text-muted-foreground sm:text-sm">
+            <span className="text-xs font-medium text-muted-foreground">
               Popular:
             </span>
             {ROLE_CHIPS.map((chip) => {
@@ -1201,7 +1351,7 @@ function JobsWorkspace() {
                   key={chip}
                   type="button"
                   onClick={() => void handleSearchJobs(chip)}
-                  className={`px-3 py-1 text-xs font-medium sm:px-3.5 sm:py-1.5 sm:text-sm ${
+                  className={`inline-flex h-8 items-center px-3.5 text-xs font-medium ${
                     isActive ? PRIMARY_PILL_SHIMMER_CLASS : GLASS_PILL_CLASS
                   }`}
                 >
@@ -1312,7 +1462,7 @@ function JobsWorkspace() {
                     size="sm"
                     variant="ghost"
                     onClick={() => setWorkModeFilter(mode)}
-                    className={`h-8 px-3 text-xs font-medium sm:text-sm ${
+                    className={`h-8 px-3 text-xs font-medium ${
                       isActive ? PRIMARY_PILL_SHIMMER_CLASS : GLASS_PILL_CLASS
                     }`}
                   >
@@ -1331,20 +1481,20 @@ function JobsWorkspace() {
             <div
               role="tablist"
               aria-label="Jobs workspace view"
-              className="grid w-full grid-cols-2 gap-1.5 rounded-xl border border-black/[0.09] bg-white/60 p-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] backdrop-blur-[12px] dark:border-white/[0.10] dark:bg-white/[0.05] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
+              className="grid w-full grid-cols-2 gap-1 rounded-full border border-black/[0.09] bg-white/60 p-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] backdrop-blur-[12px] dark:border-white/[0.10] dark:border-t-white/[0.16] dark:bg-white/[0.045] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
             >
               <button
                 type="button"
                 role="tab"
                 aria-selected={mobileView === "list"}
                 onClick={() => setMobileView("list")}
-                className={`flex min-w-0 items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-all ${
+                className={`flex h-8 min-w-0 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-medium transition-all sm:text-sm ${
                   mobileView === "list"
                     ? "bg-[var(--accent,var(--primary))] text-[var(--accent-ink,var(--primary-foreground))] shadow-sm"
                     : "text-muted-foreground hover:text-foreground"
                 }`}
               >
-                <BriefcaseBusiness className="size-4 shrink-0" />
+                <BriefcaseBusiness className="size-3.5 shrink-0" />
                 <span className="truncate">
                   Jobs List ({visibleJobs.length})
                 </span>
@@ -1355,13 +1505,13 @@ function JobsWorkspace() {
                 aria-selected={mobileView === "details"}
                 disabled={!selectedJob}
                 onClick={() => setMobileView("details")}
-                className={`flex min-w-0 items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-all disabled:opacity-50 ${
+                className={`flex h-8 min-w-0 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-medium transition-all disabled:opacity-50 sm:text-sm ${
                   mobileView === "details"
                     ? "bg-[var(--accent,var(--primary))] text-[var(--accent-ink,var(--primary-foreground))] shadow-sm"
                     : "text-muted-foreground hover:text-foreground"
                 }`}
               >
-                <FileText className="size-4 shrink-0" />
+                <FileText className="size-3.5 shrink-0" />
                 <span className="truncate">Job Details</span>
               </button>
             </div>
@@ -1377,10 +1527,10 @@ function JobsWorkspace() {
             >
               <div
                 key={searchBatchKey}
-                className="custom-scrollbar flex min-w-0 flex-1 flex-col gap-3 p-0.5 lg:overflow-y-auto lg:pr-2.5"
+                className="custom-scrollbar flex min-w-0 flex-1 flex-col gap-2.5 p-0.5 lg:overflow-y-auto lg:pr-2.5"
               >
                 {visibleJobs.length === 0 ? (
-                  <Card className="min-w-0 border-dashed p-6">
+                  <Card className={`${GLASS_SURFACE_CLASS} min-w-0 border-dashed p-6`}>
                     <div className="flex flex-col items-center gap-3 py-8 text-center">
                       <p className="text-base font-medium">
                         No {workModeFilter} jobs matched this query
@@ -1388,7 +1538,7 @@ function JobsWorkspace() {
                       <Button
                         size="sm"
                         variant="ghost"
-                        className={`${GLASS_CONTROL_CLASS} h-8 px-3`}
+                        className={`${GLASS_CONTROL_CLASS} h-9 px-4 text-xs font-medium`}
                         onClick={() => setWorkModeFilter("All")}
                       >
                         Show All Work Modes
@@ -1415,10 +1565,10 @@ function JobsWorkspace() {
                           animationDelay: `${Math.min(idx * 45, 320)}ms`,
                           animationFillMode: "both",
                         }}
-                        className={`min-w-0 cursor-pointer gap-3 p-4 text-left [--card-spacing:--spacing(4)] backdrop-blur-[12px] transition-all duration-200 animate-in fade-in slide-in-from-bottom-2 ${
+                        className={`min-w-0 cursor-pointer gap-2.5 p-3.5 text-left [--card-spacing:--spacing(3.5)] backdrop-blur-[12px] transition-all duration-200 animate-in fade-in slide-in-from-bottom-2 sm:p-4 sm:[--card-spacing:--spacing(4)] ${
                           isSelected
-                            ? "border-[var(--accent,var(--primary))]/55 bg-white/90 shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_0_24px_-10px_color-mix(in_srgb,var(--accent,var(--primary))_35%,transparent)] dark:border-[var(--accent,var(--primary))]/55 dark:bg-white/[0.08] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_0_24px_-10px_color-mix(in_srgb,var(--accent,var(--primary))_35%,transparent)]"
-                            : "border-black/[0.09] bg-white/65 shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] hover:-translate-y-0.5 hover:border-black/[0.18] hover:bg-white/85 dark:border-white/[0.10] dark:bg-white/[0.045] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] dark:hover:border-white/[0.22] dark:hover:bg-white/[0.07]"
+                            ? "border-[var(--accent,var(--primary))]/55 bg-white/85 shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_0_24px_-10px_color-mix(in_srgb,var(--accent,var(--primary))_35%,transparent)] dark:border-[var(--accent,var(--primary))]/55 dark:border-t-white/[0.20] dark:bg-white/[0.085] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_0_24px_-10px_color-mix(in_srgb,var(--accent,var(--primary))_35%,transparent)]"
+                            : "border-black/[0.09] bg-white/65 shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] hover:-translate-y-0.5 hover:border-black/[0.18] hover:bg-white/80 dark:border-white/[0.10] dark:border-t-white/[0.16] dark:bg-white/[0.045] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] dark:hover:border-white/[0.22] dark:hover:bg-white/[0.07]"
                         }`}
                       >
                         <div className="flex min-w-0 items-start justify-between gap-2.5">
@@ -1429,40 +1579,29 @@ function JobsWorkspace() {
                               source={job.source}
                               size="sm"
                             />
-                            <div className="min-w-0 flex-1 space-y-1">
-                              <h3 className="font-heading line-clamp-2 text-base font-semibold leading-snug break-words text-foreground">
+                            <div className="min-w-0 flex-1 space-y-0.5">
+                              <h3 className="font-heading line-clamp-2 text-sm font-semibold leading-snug break-words text-foreground sm:text-[15px]">
                                 {job.title}
                               </h3>
-                              <p className="text-sm break-words text-muted-foreground">
-                                <span className="font-medium text-foreground/90">
-                                  {job.company}
-                                </span>
-                                {" · "}
-                                <span>{job.location}</span>
+                              <p className="truncate text-xs text-muted-foreground">
+                                {job.location}
                               </p>
                             </div>
                           </div>
-                          <SourceBoardBadge
-                            source={job.source}
-                            className="max-w-[120px] shrink-0"
-                          />
+                          <SourceBoardIconBadge source={job.source} />
                         </div>
-
-                        <p className="line-clamp-2 text-sm leading-relaxed break-words text-muted-foreground">
-                          {job.summary}
-                        </p>
 
                         <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 pt-0.5">
                           <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                            <span className="rounded-full border border-black/[0.08] bg-black/[0.04] px-2.5 py-0.5 text-xs font-medium text-foreground/90 dark:border-white/[0.10] dark:bg-white/[0.06]">
+                            <span className="rounded-full border border-black/[0.08] bg-white/60 px-2.5 py-0.5 text-[11px] font-medium text-foreground/85 dark:border-white/[0.10] dark:bg-white/[0.06]">
                               {job.workMode}
                             </span>
-                            <span className="max-w-[180px] truncate rounded-full border border-[var(--accent,var(--primary))]/30 bg-[var(--accent,var(--primary))]/10 px-2.5 py-0.5 text-xs font-medium text-[var(--accent,var(--primary))]">
+                            <span className="max-w-[165px] truncate rounded-full border border-[var(--accent,var(--primary))]/25 bg-[var(--accent,var(--primary))]/10 px-2.5 py-0.5 text-[11px] font-medium text-[var(--accent,var(--primary))]">
                               {job.salaryRange}
                             </span>
                           </div>
-                          <span className="inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
-                            <Clock className="size-3.5" />
+                          <span className="inline-flex shrink-0 items-center gap-1 text-[11px] text-muted-foreground">
+                            <Clock className="size-3" />
                             {job.postedAgo}
                           </span>
                         </div>
@@ -1505,280 +1644,335 @@ function JobsWorkspace() {
                   key={selectedJob.id}
                   className="flex min-w-0 flex-col gap-6 animate-in fade-in slide-in-from-right-3 duration-400"
                 >
-                  {/* 1. Full Job Posting Showcase */}
+                  {/* 1. Calm Reference-Inspired Job Detail Card */}
                   <Card
-                    className={`@container ${GLASS_SURFACE_CLASS} min-w-0 gap-6 p-5 [--card-spacing:--spacing(5)] sm:p-7 sm:[--card-spacing:--spacing(7)]`}
+                    className={`@container relative ${GLASS_SURFACE_CLASS} min-w-0 gap-0 p-6 [--card-spacing:--spacing(6)] sm:p-8 sm:[--card-spacing:--spacing(8)] lg:p-10`}
                   >
-                    {/* Wrap-safe Job Header */}
-                    <div className="flex min-w-0 flex-col justify-between gap-4 sm:flex-row sm:items-start">
-                      <div className="flex min-w-0 flex-1 items-start gap-3.5 sm:gap-4">
-                        <CompanyLogoTile
-                          company={selectedJob.company}
-                          companyInitials={selectedJob.companyInitials}
-                          source={selectedJob.source}
-                          size="lg"
-                        />
-                        <div className="min-w-0 flex-1 space-y-2">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="rounded-full border border-black/[0.08] bg-black/[0.04] px-2.5 py-0.5 text-xs font-medium text-foreground/90 dark:border-white/[0.10] dark:bg-white/[0.06]">
-                              {selectedJob.workMode}
-                            </span>
-                            <SourceBoardBadge source={selectedJob.source} />
-                            <span className="rounded-full border border-black/[0.08] bg-white/50 px-2.5 py-0.5 text-xs text-muted-foreground dark:border-white/[0.10] dark:bg-white/[0.04]">
-                              {selectedJob.employmentType}
-                            </span>
-                          </div>
-                          <h2 className="font-heading text-xl font-semibold tracking-tight break-words text-foreground sm:text-2xl">
-                            {selectedJob.title}
-                          </h2>
-                          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm text-muted-foreground">
-                            <span className="inline-flex min-w-0 items-center gap-1.5 font-medium break-words text-foreground">
-                              <Building2 className="size-4 shrink-0" />
-                              <span className="break-words">
-                                {selectedJob.company}
-                              </span>
-                            </span>
-                            <span className="inline-flex min-w-0 items-center gap-1.5">
-                              <MapPin className="size-4 shrink-0" />
-                              <span className="break-words">
-                                {selectedJob.location}
-                              </span>
-                            </span>
-                            <span className="inline-flex items-center gap-1.5">
-                              <Clock className="size-4 shrink-0" />
-                              Posted {selectedJob.postedAgo}
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="flex shrink-0 flex-wrap items-center gap-2">
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className={`${GLASS_CONTROL_CLASS} h-9 gap-1.5 px-3.5 text-xs font-medium`}
-                          nativeButton={false}
-                          render={
-                            <a
-                              href={selectedVerifyUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              title={`Open original posting on ${selectedVerifyDomain}`}
-                            />
-                          }
-                        >
-                          <ExternalLink className="size-4" />
-                          Verify Posting ↗
-                        </Button>
-                      </div>
-                    </div>
-
-                    {/* Wrap-safe Primary Action Toolbar */}
-                    <div className="flex min-w-0 flex-wrap items-center gap-2.5 border-y border-black/[0.08] py-4 dark:border-white/[0.08]">
-                      <Button
-                        type="button"
-                        size="default"
-                        onClick={handleLaunchCreateResume}
-                        className={`${PRIMARY_SHIMMER_CLASS} h-10 gap-2 px-4 font-semibold`}
-                      >
-                        <ShimmerSweep />
-                        <PenLine className="size-4" />
-                        <span>Create Tailored Resume</span>
-                        <ArrowRight className="size-4" />
-                      </Button>
-
-                      <Button
-                        type="button"
-                        size="default"
-                        variant="ghost"
-                        onClick={handleScrollToAnalyzer}
-                        className={`${GLASS_CONTROL_CLASS} h-10 gap-2 px-4 font-medium`}
-                      >
-                        <Sparkles className="size-4 text-[var(--accent,var(--primary))]" />
-                        <span>Analyze PDF Fit</span>
-                      </Button>
-
-                      <Button
-                        type="button"
-                        size="default"
-                        variant="ghost"
-                        onClick={handleSaveToApplied}
-                        className={`${GLASS_CONTROL_CLASS} h-10 gap-2 px-4 font-medium ${
-                          savedApplied
-                            ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-300"
-                            : ""
-                        }`}
-                      >
-                        <BookmarkCheck className="size-4" />
-                        <span>
-                          {savedApplied ? "Saved to Applied" : "Save to Applied"}
-                        </span>
-                      </Button>
-
-                      {savedApplied && (
+                    {/* Top-right corner: Bookmark/Save toggle + Applied To badge */}
+                    <div className="absolute top-4 right-4 z-10 flex items-center gap-2 sm:top-6 sm:right-6">
+                      {isBookmarked && (
                         <Link
                           href="/applied"
-                          className="text-sm font-medium text-emerald-600 hover:underline dark:text-emerald-400"
+                          className="inline-flex h-8 items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-500/12 px-3 text-xs font-medium text-emerald-700 backdrop-blur-[12px] transition-colors hover:bg-emerald-500/20 dark:text-emerald-300"
                         >
-                          View in Applied To →
+                          <span className="size-1.5 rounded-full bg-emerald-500" />
+                          Applied To
                         </Link>
                       )}
+                      <button
+                        type="button"
+                        onClick={handleToggleBookmark}
+                        aria-label={
+                          isBookmarked
+                            ? "Remove from Applied To"
+                            : "Save to Applied To"
+                        }
+                        title={
+                          isBookmarked
+                            ? "Saved in Applied To (click to remove)"
+                            : "Save to Applied To"
+                        }
+                        className={`inline-flex size-9 items-center justify-center ${GLASS_CONTROL_CLASS} ${
+                          isBookmarked
+                            ? "border-emerald-500/40 bg-emerald-500/12 text-emerald-700 dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-300"
+                            : "text-foreground/85"
+                        }`}
+                      >
+                        {isBookmarked ? (
+                          <BookmarkCheck className="size-4" />
+                        ) : (
+                          <Bookmark className="size-4" />
+                        )}
+                      </button>
                     </div>
 
-                    {/* 2-Column Responsive Job Highlights */}
-                    <div className="min-w-0 space-y-3">
-                      <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                        <Layers className="size-4" />
-                        Job Highlights
-                      </div>
-                      <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
-                        {selectedJob.highlights.map((item) => (
-                          <div
-                            key={item.label}
-                            className="min-w-0 rounded-xl border border-black/[0.08] bg-black/[0.025] p-4 transition-colors hover:bg-black/[0.04] dark:border-white/[0.08] dark:bg-white/[0.03] dark:hover:bg-white/[0.05]"
-                          >
-                            <div className="text-xs font-medium text-muted-foreground">
-                              {item.label}
-                            </div>
-                            <div className="mt-1 text-sm font-semibold leading-snug break-words text-foreground">
-                              {item.value}
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
+                    {/* Centered Reference Header: Dual Overlapping Circular Icons + Title + Salary + Pills */}
+                    <div className="mx-auto flex w-full max-w-2xl flex-col items-center pt-2 text-center">
+                      <DualCircularJobIcons
+                        company={selectedJob.company}
+                        companyInitials={selectedJob.companyInitials}
+                        source={selectedJob.source}
+                      />
 
-                    {/* Core Skills & Stack */}
-                    <div className="min-w-0 space-y-2.5">
-                      <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                        Core Skills &amp; Stack
-                      </div>
-                      <div className="flex min-w-0 flex-wrap gap-2">
-                        {selectedJob.tags.map((tag) => (
-                          <span
-                            key={tag}
-                            className="max-w-full rounded-full border border-black/[0.08] bg-black/[0.04] px-3 py-1 text-xs leading-snug font-medium text-foreground/90 whitespace-normal break-words dark:border-white/[0.10] dark:bg-white/[0.06]"
-                          >
-                            {tag}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
+                      <h2 className="font-heading mt-5 text-xl font-semibold tracking-tight break-words text-foreground sm:text-2xl">
+                        {selectedJob.title}
+                      </h2>
 
-                    {/* About the Role */}
-                    <div className="min-w-0 space-y-2">
-                      <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                        About the Role
-                      </div>
-                      <p className="text-sm leading-relaxed break-words text-muted-foreground sm:text-base">
-                        {selectedJob.summary}
+                      <p className="mt-1.5 text-sm font-medium text-muted-foreground sm:text-base">
+                        {selectedJob.salaryRange}
                       </p>
-                    </div>
 
-                    {/* Responsibilities & Requirements OR Full Scraped Description */}
-                    {selectedJob.responsibilities.length > 0 ||
-                    selectedJob.requirements.length > 0 ? (
-                      <div className="grid min-w-0 grid-cols-1 gap-4 @lg:grid-cols-2">
-                        <div className="min-w-0 space-y-3 rounded-xl border border-black/[0.08] bg-black/[0.025] p-4 sm:p-5 dark:border-white/[0.08] dark:bg-white/[0.03]">
-                          <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                            What You&apos;ll Do
-                          </div>
-                          <ul className="space-y-2.5 text-sm leading-relaxed text-muted-foreground">
-                            {selectedJob.responsibilities.map((item) => (
-                              <li key={item} className="flex min-w-0 gap-2">
-                                <span className="shrink-0 text-[var(--accent,var(--primary))]">
-                                  •
-                                </span>
-                                <span className="min-w-0 break-words">
-                                  {item}
-                                </span>
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
-                        <div className="min-w-0 space-y-3 rounded-xl border border-black/[0.08] bg-black/[0.025] p-4 sm:p-5 dark:border-white/[0.08] dark:bg-white/[0.03]">
-                          <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                            What We&apos;re Looking For
-                          </div>
-                          <ul className="space-y-2.5 text-sm leading-relaxed text-muted-foreground">
-                            {selectedJob.requirements.map((item) => (
-                              <li key={item} className="flex min-w-0 gap-2">
-                                <span className="shrink-0 text-[var(--accent,var(--primary))]">
-                                  •
-                                </span>
-                                <span className="min-w-0 break-words">
-                                  {item}
-                                </span>
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="min-w-0 space-y-3 rounded-xl border border-black/[0.08] bg-black/[0.025] p-4 sm:p-5 dark:border-white/[0.08] dark:bg-white/[0.03]">
-                        <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                          Full Posting Description
-                        </div>
-                        <div className="custom-scrollbar max-h-96 overflow-y-auto pr-2 text-sm leading-relaxed break-words whitespace-pre-wrap text-muted-foreground sm:text-base">
-                          {selectedJob.fullDescription}
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Benefits */}
-                    {selectedJob.benefits.length > 0 && (
-                      <div className="min-w-0 space-y-3 rounded-xl border border-black/[0.08] bg-black/[0.02] p-4 sm:p-5 dark:border-white/[0.08] dark:bg-white/[0.025]">
-                        <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                          <Gift className="size-4" />
-                          Benefits &amp; Perks
-                        </div>
-                        <div className="flex min-w-0 flex-wrap gap-2">
-                          {selectedJob.benefits.map((b) => (
+                      <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                        {[
+                          selectedJob.location,
+                          selectedJob.workMode,
+                          selectedJob.employmentType,
+                          selectedJob.postedAgo,
+                        ]
+                          .filter(Boolean)
+                          .map((pill, idx) => (
                             <span
-                              key={b}
-                              className="max-w-full rounded-full border border-black/[0.08] bg-white/50 px-3 py-1 text-left text-xs leading-snug text-foreground/85 whitespace-normal break-words dark:border-white/[0.10] dark:bg-white/[0.05]"
+                              key={`${pill}-${idx}`}
+                              className="rounded-full border border-black/[0.08] bg-white/60 px-3 py-1 text-xs font-medium text-foreground/85 shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] backdrop-blur-[12px] dark:border-white/[0.10] dark:bg-white/[0.06] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
                             >
-                              {b}
+                              {pill}
                             </span>
                           ))}
-                        </div>
                       </div>
-                    )}
+                    </div>
 
-                    {/* Description Footer: Prominent Verify Original Posting Link */}
-                    <div className="flex min-w-0 flex-col justify-between gap-4 rounded-xl border border-[var(--accent,var(--primary))]/25 bg-[var(--accent,var(--primary))]/[0.06] p-4 backdrop-blur-[12px] sm:flex-row sm:items-center sm:p-5">
-                      <div className="min-w-0 flex-1 space-y-1.5">
-                        <div className="flex flex-wrap items-center gap-2 text-sm font-semibold break-words text-foreground">
-                          <span>Confirm this listing directly on</span>
-                          <SourceBoardBadge source={selectedJob.source} />
-                        </div>
+                    {/* Restrained Overview + Numbered Responsibilities */}
+                    <div className="mx-auto mt-8 w-full max-w-2xl space-y-6">
+                      <div className="min-w-0 space-y-2">
+                        <h3 className="font-heading text-sm font-semibold text-foreground sm:text-base">
+                          Job Description
+                        </h3>
                         <p className="text-sm leading-relaxed break-words text-muted-foreground">
-                          {selectedJob.sourceUrl
-                            ? `Verified link (${selectedVerifyDomain}) — opens the original external posting in a new tab.`
-                            : `Search ${selectedJob.company} career listings for "${selectedJob.title}" in a new tab.`}
+                          {selectedJob.summary}
                         </p>
                       </div>
-                      <Button
-                        size="default"
-                        className={`${PRIMARY_SHIMMER_CLASS} h-10 w-full shrink-0 gap-2 px-4 font-semibold sm:w-auto`}
-                        nativeButton={false}
-                        render={
-                          <a
-                            href={selectedVerifyUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                          />
-                        }
-                      >
-                        <ShimmerSweep />
-                        <ExternalLink className="size-4" />
-                        <span>Verify Posting ↗</span>
-                      </Button>
+
+                      {responsibilityItems.length > 0 && (
+                        <div className="min-w-0 space-y-3">
+                          <h3 className="font-heading text-sm font-semibold text-foreground sm:text-base">
+                            Responsibilities
+                          </h3>
+
+                          {!isPostingExpanded ? (
+                            <div>
+                              <ol className="mask-fade-bottom space-y-3 pb-4">
+                                {responsibilityItems
+                                  .slice(0, 5)
+                                  .map((item, idx) => (
+                                    <li
+                                      key={`${idx}-${item.slice(0, 24)}`}
+                                      className="flex min-w-0 items-start gap-3 text-sm leading-relaxed text-muted-foreground"
+                                    >
+                                      <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full border border-black/[0.08] bg-white/70 text-xs font-medium text-foreground/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] dark:border-white/[0.12] dark:bg-white/[0.07] dark:text-foreground/85 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
+                                        {idx + 1}
+                                      </span>
+                                      <span className="min-w-0 break-words">
+                                        {item}
+                                      </span>
+                                    </li>
+                                  ))}
+                              </ol>
+
+                              <div className="-mt-2 relative z-10 flex justify-center">
+                                <Button
+                                  type="button"
+                                  onClick={() => setIsPostingExpanded(true)}
+                                  className={`${PRIMARY_PILL_SHIMMER_CLASS} h-10 px-6 text-sm font-semibold`}
+                                >
+                                  <ShimmerSweep />
+                                  <span className="relative z-10">
+                                    View Full Posting
+                                  </span>
+                                </Button>
+                              </div>
+                            </div>
+                          ) : (
+                            <ol className="space-y-3">
+                              {responsibilityItems.map((item, idx) => (
+                                <li
+                                  key={`${idx}-${item.slice(0, 24)}`}
+                                  className="flex min-w-0 items-start gap-3 text-sm leading-relaxed text-muted-foreground"
+                                >
+                                  <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full border border-black/[0.08] bg-white/70 text-xs font-medium text-foreground/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] dark:border-white/[0.12] dark:bg-white/[0.07] dark:text-foreground/85 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
+                                    {idx + 1}
+                                  </span>
+                                  <span className="min-w-0 break-words">
+                                    {item}
+                                  </span>
+                                </li>
+                              ))}
+                            </ol>
+                          )}
+                        </div>
+                      )}
+
+                      {responsibilityItems.length === 0 && !isPostingExpanded && (
+                        <div className="flex justify-center pt-2">
+                          <Button
+                            type="button"
+                            onClick={() => setIsPostingExpanded(true)}
+                            className={`${PRIMARY_PILL_SHIMMER_CLASS} h-10 px-6 text-sm font-semibold`}
+                          >
+                            <ShimmerSweep />
+                            <span className="relative z-10">
+                              View Full Posting
+                            </span>
+                          </Button>
+                        </div>
+                      )}
+
+                      {/* Progressive Disclosure: Full Posting Details & Action Pills */}
+                      {isPostingExpanded && (
+                        <div className="space-y-6 border-t border-black/[0.08] pt-6 animate-in fade-in slide-in-from-bottom-2 duration-300 dark:border-white/[0.08]">
+                          {/* Action Pills Bar */}
+                          <div className="flex min-w-0 flex-wrap items-center gap-2">
+                            <Button
+                              type="button"
+                              onClick={handleLaunchCreateResume}
+                              className={`${PRIMARY_PILL_SHIMMER_CLASS} h-9 gap-2 px-4 text-xs font-semibold sm:text-sm`}
+                            >
+                              <ShimmerSweep />
+                              <PenLine className="size-3.5" />
+                              <span>Create Tailored Resume</span>
+                              <ArrowRight className="size-3.5" />
+                            </Button>
+
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              onClick={handleScrollToAnalyzer}
+                              className={`${GLASS_CONTROL_CLASS} h-9 gap-1.5 px-4 text-xs font-medium sm:text-sm`}
+                            >
+                              <Sparkles className="size-3.5 text-[var(--accent,var(--primary))]" />
+                              <span>Analyze PDF Fit</span>
+                            </Button>
+
+                            <Button
+                              variant="ghost"
+                              className={`${GLASS_CONTROL_CLASS} h-9 gap-1.5 px-4 text-xs font-medium sm:text-sm`}
+                              nativeButton={false}
+                              render={
+                                <a
+                                  href={selectedVerifyUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  title={`Open original posting on ${selectedVerifyDomain}`}
+                                />
+                              }
+                            >
+                              <ExternalLink className="size-3.5" />
+                              <span>Verify Posting ↗</span>
+                            </Button>
+
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              onClick={() => {
+                                setIsPostingExpanded(false);
+                                rightPaneRef.current?.scrollTo({
+                                  top: 0,
+                                  behavior: "smooth",
+                                });
+                              }}
+                              className={`${GLASS_PILL_CLASS} h-9 gap-1.5 px-3.5 text-xs font-medium`}
+                            >
+                              <ChevronUp className="size-3.5" />
+                              <span>Show Less</span>
+                            </Button>
+                          </div>
+
+                          {/* Requirements */}
+                          {selectedJob.requirements.length > 0 ? (
+                            <div className="min-w-0 space-y-3 rounded-2xl border border-black/[0.08] bg-white/45 p-4 backdrop-blur-[12px] sm:p-5 dark:border-white/[0.08] dark:bg-white/[0.03]">
+                              <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                                Requirements
+                              </div>
+                              <ul className="space-y-2.5 text-sm leading-relaxed text-muted-foreground">
+                                {selectedJob.requirements.map((item) => (
+                                  <li key={item} className="flex min-w-0 gap-2">
+                                    <span className="shrink-0 text-[var(--accent,var(--primary))]">
+                                      •
+                                    </span>
+                                    <span className="min-w-0 break-words">
+                                      {item}
+                                    </span>
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+                          ) : (
+                            <div className="min-w-0 space-y-3 rounded-2xl border border-black/[0.08] bg-white/45 p-4 backdrop-blur-[12px] sm:p-5 dark:border-white/[0.08] dark:bg-white/[0.03]">
+                              <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                                Full Posting Description
+                              </div>
+                              <div className="custom-scrollbar max-h-80 overflow-y-auto pr-2 text-sm leading-relaxed break-words whitespace-pre-wrap text-muted-foreground">
+                                {selectedJob.fullDescription}
+                              </div>
+                            </div>
+                          )}
+
+                          {/* Benefits & Perks */}
+                          {selectedJob.benefits.length > 0 && (
+                            <div className="min-w-0 space-y-3 rounded-2xl border border-black/[0.08] bg-white/45 p-4 backdrop-blur-[12px] sm:p-5 dark:border-white/[0.08] dark:bg-white/[0.03]">
+                              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                                <Gift className="size-4" />
+                                Benefits &amp; Perks
+                              </div>
+                              <div className="flex min-w-0 flex-wrap gap-2">
+                                {selectedJob.benefits.map((b) => (
+                                  <span
+                                    key={b}
+                                    className="max-w-full rounded-full border border-black/[0.08] bg-white/60 px-3 py-1 text-left text-xs leading-snug text-foreground/85 whitespace-normal break-words dark:border-white/[0.10] dark:bg-white/[0.05]"
+                                  >
+                                    {b}
+                                  </span>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+
+                          {/* Job Highlights */}
+                          <div className="min-w-0 space-y-3">
+                            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                              <Layers className="size-4" />
+                              Job Highlights
+                            </div>
+                            <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
+                              <div className="min-w-0 rounded-2xl border border-black/[0.08] bg-white/45 p-4 backdrop-blur-[12px] dark:border-white/[0.08] dark:bg-white/[0.03]">
+                                <div className="text-xs font-medium text-muted-foreground">
+                                  Company &amp; Board
+                                </div>
+                                <div className="mt-1 flex flex-wrap items-center gap-2 text-sm font-semibold text-foreground">
+                                  <span>{selectedJob.company}</span>
+                                  <SourceBoardBadge source={selectedJob.source} />
+                                </div>
+                              </div>
+                              {selectedJob.highlights.map((item) => (
+                                <div
+                                  key={item.label}
+                                  className="min-w-0 rounded-2xl border border-black/[0.08] bg-white/45 p-4 backdrop-blur-[12px] transition-colors hover:bg-white/60 dark:border-white/[0.08] dark:bg-white/[0.03] dark:hover:bg-white/[0.05]"
+                                >
+                                  <div className="text-xs font-medium text-muted-foreground">
+                                    {item.label}
+                                  </div>
+                                  <div className="mt-1 text-sm font-semibold leading-snug break-words text-foreground">
+                                    {item.value}
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+
+                          {/* Core Skills */}
+                          <div className="min-w-0 space-y-2.5">
+                            <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                              Core Skills
+                            </div>
+                            <div className="flex min-w-0 flex-wrap gap-2">
+                              {selectedJob.tags.map((tag) => (
+                                <span
+                                  key={tag}
+                                  className="max-w-full rounded-full border border-black/[0.08] bg-white/60 px-3 py-1 text-xs leading-snug font-medium text-foreground/90 whitespace-normal break-words dark:border-white/[0.10] dark:bg-white/[0.06]"
+                                >
+                                  {tag}
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+                        </div>
+                      )}
                     </div>
                   </Card>
 
-                  {/* 2. Embedded PDF Fit Analyzer */}
-                  <div ref={analyzerSectionRef} id="pdf-fit-analyzer">
+                  {/* 2. Embedded PDF Fit Analyzer & Results (Revealed when View Full Posting is active) */}
+                  {isPostingExpanded && (
+                    <>
+                      <div ref={analyzerSectionRef} id="pdf-fit-analyzer">
                     <Card
                       className={`${GLASS_SURFACE_CLASS} min-w-0 gap-5 p-5 [--card-spacing:--spacing(5)] sm:p-7 sm:[--card-spacing:--spacing(7)]`}
                     >
@@ -2296,7 +2490,7 @@ function JobsWorkspace() {
                           Saved in History
                         </Button>
                         <div className="flex flex-wrap items-center gap-3">
-                          {savedApplied && (
+                          {isBookmarked && (
                             <Link
                               href="/applied"
                               className="text-sm font-medium text-emerald-600 hover:underline dark:text-emerald-400"
@@ -2307,12 +2501,13 @@ function JobsWorkspace() {
                           <Button
                             size="sm"
                             onClick={handleSaveToApplied}
-                            className={`${PRIMARY_SHIMMER_CLASS} h-9 px-4 text-xs font-semibold`}
+                            disabled={isBookmarked}
+                            className={`${PRIMARY_PILL_SHIMMER_CLASS} h-9 px-4 text-xs font-semibold`}
                           >
                             <ShimmerSweep />
                             <BookmarkCheck />
                             <span>
-                              {savedApplied
+                              {isBookmarked
                                 ? "Saved to Applied To!"
                                 : "Save to Applied To"}
                             </span>
@@ -2320,6 +2515,8 @@ function JobsWorkspace() {
                         </div>
                       </div>
                     </Card>
+                  )}
+                    </>
                   )}
                 </div>
               )}
