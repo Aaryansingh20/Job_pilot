@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -13,29 +14,85 @@ import {
   X,
 } from "lucide-react";
 
+import { AmbientOrbBackground } from "@/components/ambient-orb-background";
 import {
-  AtsMatchShowcaseSection,
-  CompaniesHiringRowSection,
-  FaqAccordionSection,
-  FeaturedRemoteJobsSection,
-  FinalCtaSection,
   GLASS_CARD_CLASS,
   GLASS_PILL_CLASS,
-  HowItWorksSection,
-  LandingFooter,
-  PricingSection,
   StaggeredCompaniesGridSection,
-  TestimonialsSection,
 } from "@/components/landing-sections";
 import { ThemePicker } from "@/components/theme-picker";
 import { Button } from "@/components/ui/button";
 import { useJobPilot } from "@/lib/job-pilot-store";
 
+function SectionPlaceholder({ heightClass }: { heightClass: string }) {
+  return (
+    <div
+      aria-hidden="true"
+      className={`mt-24 rounded-2xl border border-black/[0.05] bg-black/[0.02] dark:border-white/[0.06] dark:bg-white/[0.02] ${heightClass}`}
+    />
+  );
+}
+
+const HowItWorksSection = dynamic(
+  () =>
+    import("@/components/landing-sections").then((m) => m.HowItWorksSection),
+  { ssr: true, loading: () => <SectionPlaceholder heightClass="h-72" /> }
+);
+
+const FeaturedRemoteJobsSection = dynamic(
+  () =>
+    import("@/components/landing-sections").then(
+      (m) => m.FeaturedRemoteJobsSection
+    ),
+  { ssr: true, loading: () => <SectionPlaceholder heightClass="h-96" /> }
+);
+
+const CompaniesHiringRowSection = dynamic(
+  () =>
+    import("@/components/landing-sections").then(
+      (m) => m.CompaniesHiringRowSection
+    ),
+  { ssr: true, loading: () => <SectionPlaceholder heightClass="h-24" /> }
+);
+
+const AtsMatchShowcaseSection = dynamic(
+  () =>
+    import("@/components/landing-sections").then(
+      (m) => m.AtsMatchShowcaseSection
+    ),
+  { ssr: true, loading: () => <SectionPlaceholder heightClass="h-96" /> }
+);
+
+const TestimonialsSection = dynamic(
+  () =>
+    import("@/components/landing-sections").then((m) => m.TestimonialsSection),
+  { ssr: true, loading: () => <SectionPlaceholder heightClass="h-72" /> }
+);
+
+const FaqAccordionSection = dynamic(
+  () =>
+    import("@/components/landing-sections").then(
+      (m) => m.FaqAccordionSection
+    ),
+  { ssr: true, loading: () => <SectionPlaceholder heightClass="h-80" /> }
+);
+
+const FinalCtaSection = dynamic(
+  () =>
+    import("@/components/landing-sections").then((m) => m.FinalCtaSection),
+  { ssr: true, loading: () => <SectionPlaceholder heightClass="h-64" /> }
+);
+
+const LandingFooter = dynamic(
+  () => import("@/components/landing-sections").then((m) => m.LandingFooter),
+  { ssr: true, loading: () => <SectionPlaceholder heightClass="h-56" /> }
+);
+
 const NAV_LINKS = [
   { label: "Jobs", href: "/jobs" },
   { label: "Companies", href: "#companies" },
-  { label: "Community", href: "#how-it-works" },
-  { label: "Pricing", href: "#pricing" },
+  { label: "How it works", href: "#how-it-works" },
+  { label: "ATS Studio", href: "#ats-match" },
   { label: "Blog", href: "/salary-insights" },
 ] as const;
 
@@ -47,9 +104,6 @@ const SEARCH_PLACEHOLDERS = [
   "Search Rust engineer...",
   "Search remote AI roles...",
 ] as const;
-
-const GRAIN_SVG_DATA_URI =
-  "url(\"data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E\")";
 
 function usePrefersReducedMotion(): boolean {
   const [reduced, setReduced] = React.useState(false);
@@ -151,8 +205,6 @@ export default function LandingPage() {
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
   const [searchQuery, setSearchQuery] = React.useState("");
 
-  const orbParallaxRef = React.useRef<HTMLDivElement>(null);
-
   const {
     typedText: activeHeroWord,
     ghostWord: heroGhostWord,
@@ -166,49 +218,6 @@ export default function LandingPage() {
     1800
   );
 
-  // 0.2x scroll parallax on the hero sphere orb via rAF without React re-renders.
-  React.useEffect(() => {
-    const el = orbParallaxRef.current;
-    if (!el || typeof window === "undefined") return;
-
-    let rafId = 0;
-
-    const updateParallax = () => {
-      rafId = 0;
-      const isReduced =
-        typeof window.matchMedia === "function" &&
-        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      if (isReduced) {
-        el.style.transform = "none";
-        return;
-      }
-      const scrollY = window.scrollY || document.documentElement.scrollTop;
-      el.style.transform = `translate3d(0, ${(scrollY * 0.2).toFixed(2)}px, 0)`;
-    };
-
-    const scheduleParallax = () => {
-      if (rafId !== 0) return;
-      rafId = window.requestAnimationFrame(updateParallax);
-    };
-
-    updateParallax();
-    window.addEventListener("scroll", scheduleParallax, { passive: true });
-    window.addEventListener("resize", scheduleParallax, { passive: true });
-
-    const mq =
-      typeof window.matchMedia === "function"
-        ? window.matchMedia("(prefers-reduced-motion: reduce)")
-        : null;
-    mq?.addEventListener?.("change", scheduleParallax);
-
-    return () => {
-      if (rafId !== 0) window.cancelAnimationFrame(rafId);
-      window.removeEventListener("scroll", scheduleParallax);
-      window.removeEventListener("resize", scheduleParallax);
-      mq?.removeEventListener?.("change", scheduleParallax);
-    };
-  }, []);
-
   const handleFindJobSubmit = (e?: React.FormEvent) => {
     e?.preventDefault();
     const cleaned = searchQuery.trim();
@@ -217,72 +226,7 @@ export default function LandingPage() {
 
   return (
     <div className="relative isolate min-h-screen overflow-x-clip bg-transparent text-foreground selection:bg-[var(--accent,var(--primary))]/25 selection:text-foreground">
-      {/* Background Backdrop Wrapper (-z-10 inside isolated root, paints above AppShell bg and behind content) */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 -z-10 overflow-hidden"
-      >
-        {/* Rising Moon Orb: 1000px sphere behind headline & bulging right + 0.2x scroll parallax + 16s slow float */}
-        <div
-          ref={orbParallaxRef}
-          className="pointer-events-none absolute"
-          style={{
-            top: 120,
-            left: "60%",
-            translate: "-50% 0",
-            width: "min(1000px, 90vw)",
-            aspectRatio: "1",
-            willChange: "transform",
-          }}
-        >
-          <div
-            className="animate-glow-float h-full w-full rounded-full motion-reduce:animate-none"
-            style={{
-              animationDuration: "16s",
-              filter: "blur(28px)",
-              background:
-                "radial-gradient(circle at 50% 0%, color-mix(in srgb, var(--glow-1, #B8F36B) 72%, transparent) 0%, color-mix(in srgb, var(--glow-2, #2DD4BF) 38%, transparent) 45%, color-mix(in srgb, var(--glow-3, #8B5CF6) 14%, transparent) 100%)",
-              boxShadow:
-                "inset 0 1px 0 rgb(255 255 255 / 0.22), inset 0 18px 48px color-mix(in srgb, var(--glow-1, #B8F36B) 22%, transparent)",
-              maskImage: "linear-gradient(to bottom, #000 35%, transparent 80%)",
-              WebkitMaskImage:
-                "linear-gradient(to bottom, #000 35%, transparent 80%)",
-            }}
-          />
-        </div>
-
-        {/* Diagonal Multi-Color Haze sweeping from orb through center & behind staggered cards */}
-        <div
-          className="pointer-events-none absolute"
-          style={{
-            width: "1500px",
-            height: "900px",
-            left: "50%",
-            top: "24%",
-            translate: "-50% 0",
-            filter: "blur(125px)",
-            transform: "rotate(-14deg)",
-            background:
-              "radial-gradient(ellipse 68% 54% at 62% 26%, color-mix(in srgb, var(--glow-1, #B8F36B) 28%, transparent) 0%, transparent 66%), radial-gradient(ellipse 64% 52% at 48% 50%, color-mix(in srgb, var(--glow-2, #2DD4BF) 25%, transparent) 0%, transparent 68%), radial-gradient(ellipse 60% 50% at 32% 72%, color-mix(in srgb, var(--glow-3, #8B5CF6) 22%, transparent) 0%, transparent 70%)",
-          }}
-        />
-
-        {/* Second Fainter 3-Color Haze rising from bottom edge */}
-        <div
-          className="animate-glow-float-bottom pointer-events-none absolute -bottom-[180px] left-1/2 h-[440px] w-[1100px] -translate-x-1/2 rounded-full opacity-75 motion-reduce:animate-none"
-          style={{
-            filter: "blur(95px)",
-            background:
-              "radial-gradient(ellipse at 34% 64%, color-mix(in srgb, var(--glow-3, #8B5CF6) 18%, transparent) 0%, transparent 64%), radial-gradient(ellipse at 50% 58%, color-mix(in srgb, var(--glow-2, #2DD4BF) 20%, transparent) 0%, transparent 66%), radial-gradient(ellipse at 68% 64%, color-mix(in srgb, var(--glow-1, #B8F36B) 18%, transparent) 0%, transparent 64%)",
-          }}
-        />
-
-        {/* Subtle 3.5% SVG fractal noise grain overlay */}
-        <div
-          className="pointer-events-none absolute inset-0 opacity-[0.035] mix-blend-overlay"
-          style={{ backgroundImage: GRAIN_SVG_DATA_URI }}
-        />
-      </div>
+      <AmbientOrbBackground variant="theme" enableParallax={true} />
 
       {/* S1. Navbar */}
       <header className="relative z-30 mx-auto max-w-7xl px-4 pt-5 sm:px-6 lg:px-8">
@@ -598,20 +542,17 @@ export default function LandingPage() {
         {/* S7. ATS Match / Resume Feature Section */}
         <AtsMatchShowcaseSection />
 
-        {/* S8. Pricing (3 Glass Cards) */}
-        <PricingSection />
-
-        {/* S9. Testimonials */}
+        {/* S8. Testimonials */}
         <TestimonialsSection />
 
-        {/* S10. FAQ Accordion */}
+        {/* S9. FAQ Accordion */}
         <FaqAccordionSection />
 
-        {/* S11. Final CTA */}
+        {/* S10. Final CTA */}
         <FinalCtaSection />
       </main>
 
-      {/* S12. Footer */}
+      {/* S11. Footer */}
       <LandingFooter />
     </div>
   );

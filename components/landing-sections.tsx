@@ -33,10 +33,10 @@ import { Button } from "@/components/ui/button";
 
 // Shared translucent glass tokens: allows ambient multi-color orb & hazes to bleed through.
 export const GLASS_CARD_CLASS =
-  "group relative rounded-[16px] border border-black/[0.09] bg-white/70 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_18px_42px_-20px_rgba(11,14,13,0.12)] backdrop-blur-[20px] transition-all duration-300 ease-out hover:-translate-y-1 hover:border-black/[0.2] hover:bg-white/85 dark:border-white/[0.10] dark:border-t-white/[0.16] dark:border-l-white/[0.14] dark:bg-white/[0.05] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_20px_48px_-20px_rgba(0,0,0,0.55)] dark:hover:border-white/[0.24] dark:hover:bg-white/[0.08]";
+  "group relative rounded-[16px] border border-black/[0.09] bg-white/70 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_18px_42px_-20px_rgba(11,14,13,0.12)] backdrop-blur-[12px] transition-all duration-300 ease-out hover:-translate-y-1 hover:border-black/[0.2] hover:bg-white/85 dark:border-white/[0.10] dark:border-t-white/[0.16] dark:border-l-white/[0.14] dark:bg-white/[0.05] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_20px_48px_-20px_rgba(0,0,0,0.55)] dark:hover:border-white/[0.24] dark:hover:bg-white/[0.08]";
 
 export const GLASS_PILL_CLASS =
-  "rounded-full border border-black/[0.09] bg-white/70 shadow-[inset_0_1px_0_rgba(255,255,255,0.85)] backdrop-blur-[20px] transition-all duration-200 hover:border-black/[0.2] hover:bg-white/85 dark:border-white/[0.10] dark:bg-white/[0.05] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] dark:hover:border-white/[0.22] dark:hover:bg-white/[0.08]";
+  "rounded-full border border-black/[0.09] bg-white/70 shadow-[inset_0_1px_0_rgba(255,255,255,0.85)] backdrop-blur-[12px] transition-all duration-200 hover:border-black/[0.2] hover:bg-white/85 dark:border-white/[0.10] dark:bg-white/[0.05] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] dark:hover:border-white/[0.22] dark:hover:bg-white/[0.08]";
 
 export const NEUTRAL_ICON_TILE_CLASS =
   "flex items-center justify-center border border-black/[0.1] bg-black/[0.04] text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.5)] dark:border-white/[0.12] dark:bg-white/[0.06] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]";
@@ -57,23 +57,37 @@ export type BrandKey =
 
 const BRAND_LOGO_MAP: Record<
   BrandKey,
-  { src: string; label: string; initials: string; isRaster?: boolean }
+  { src: string; label: string; initials: string; monochromeWhite?: boolean }
 > = {
   linear: { src: "/logos/linear.svg", label: "Linear", initials: "Li" },
   typefully: {
     src: "/logos/typefully.png",
     label: "Typefully",
     initials: "Ty",
-    isRaster: true,
   },
   loom: { src: "/logos/loom.svg", label: "Loom", initials: "Lo" },
   hubspot: { src: "/logos/hubspot.svg", label: "HubSpot", initials: "Hu" },
   afterpay: { src: "/logos/afterpay.svg", label: "Afterpay", initials: "Af" },
   figma: { src: "/logos/figma.svg", label: "Figma", initials: "Fi" },
-  framer: { src: "/logos/framer.svg", label: "Framer", initials: "Fr" },
-  vercel: { src: "/logos/vercel.svg", label: "Vercel", initials: "Ve" },
+  framer: {
+    src: "/logos/framer.svg",
+    label: "Framer",
+    initials: "Fr",
+    monochromeWhite: true,
+  },
+  vercel: {
+    src: "/logos/vercel.svg",
+    label: "Vercel",
+    initials: "Ve",
+    monochromeWhite: true,
+  },
   supabase: { src: "/logos/supabase.svg", label: "Supabase", initials: "Su" },
-  github: { src: "/logos/github.svg", label: "GitHub", initials: "GH" },
+  github: {
+    src: "/logos/github.svg",
+    label: "GitHub",
+    initials: "GH",
+    monochromeWhite: true,
+  },
   raycast: { src: "/logos/raycast.svg", label: "Raycast", initials: "Ra" },
   stripe: { src: "/logos/stripe.svg", label: "Stripe", initials: "St" },
 };
@@ -109,7 +123,7 @@ export function BrandLogo({
       height={size}
       unoptimized
       onError={() => setFailed(true)}
-      className={`${className} ${meta.isRaster ? "" : "invert dark:invert-0"}`}
+      className={`${className} ${meta.monochromeWhite ? "invert dark:invert-0" : ""}`.trim()}
     />
   );
 }
@@ -335,7 +349,15 @@ export function StaggeredCompaniesGridSection() {
       aria-label="Featured companies and open categories"
       className="relative mt-16 sm:mt-20"
     >
-      <div className="mask-fade-bottom grid grid-cols-1 gap-5 pb-16 lg:grid-cols-[1fr_2fr_1fr] lg:items-start">
+      <div
+        className="grid grid-cols-1 gap-5 pb-12 lg:grid-cols-[1fr_2fr_1fr] lg:items-start"
+        style={{
+          maskImage:
+            "linear-gradient(to bottom, #000 0%, #000 84%, rgb(0 0 0 / 0.55) 97%, rgb(0 0 0 / 0.2) 100%)",
+          WebkitMaskImage:
+            "linear-gradient(to bottom, #000 0%, #000 84%, rgb(0 0 0 / 0.55) 97%, rgb(0 0 0 / 0.2) 100%)",
+        }}
+      >
         <div className="flex flex-col gap-5">
           {LEFT_COMPANIES.map((company, idx) => (
             <CompanyGlassCard
@@ -388,7 +410,7 @@ export function StaggeredCompaniesGridSection() {
 
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-[var(--bg,var(--background))] via-[var(--bg,var(--background))]/65 to-transparent"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-[var(--bg,var(--background))]/50 to-transparent"
       />
     </section>
   );
@@ -427,7 +449,11 @@ const HOW_IT_WORKS_STEPS = [
 
 export function HowItWorksSection() {
   return (
-    <section id="how-it-works" className="mt-20 sm:mt-28">
+    <section
+      id="how-it-works"
+      className="mt-20 sm:mt-28"
+      style={{ contentVisibility: "auto", containIntrinsicSize: "auto 420px" }}
+    >
       <ScrollReveal>
         <div className="mx-auto max-w-2xl text-center">
           <span
@@ -557,7 +583,11 @@ const FEATURED_JOBS: FeaturedJobItem[] = [
 
 export function FeaturedRemoteJobsSection() {
   return (
-    <section id="featured-jobs" className="mt-24 sm:mt-28">
+    <section
+      id="featured-jobs"
+      className="mt-24 sm:mt-28"
+      style={{ contentVisibility: "auto", containIntrinsicSize: "auto 520px" }}
+    >
       <ScrollReveal>
         <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-end">
           <div>
@@ -681,6 +711,7 @@ export function CompaniesHiringRowSection() {
     <section
       aria-label="Companies hiring remotely"
       className="mt-20 sm:mt-24"
+      style={{ contentVisibility: "auto", containIntrinsicSize: "auto 160px" }}
     >
       <ScrollReveal>
         <p className="text-center text-xs font-medium uppercase tracking-[0.18em] text-[var(--muted-foreground)]">
@@ -750,7 +781,11 @@ const MISSING_KEYWORDS = [
 
 export function AtsMatchShowcaseSection() {
   return (
-    <section id="ats-match" className="mt-24 sm:mt-32">
+    <section
+      id="ats-match"
+      className="mt-24 sm:mt-32"
+      style={{ contentVisibility: "auto", containIntrinsicSize: "auto 560px" }}
+    >
       <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-2 lg:gap-12">
         <ScrollReveal>
           <div>
@@ -1141,7 +1176,11 @@ const TESTIMONIALS = [
 
 export function TestimonialsSection() {
   return (
-    <section id="testimonials" className="mt-24 sm:mt-32">
+    <section
+      id="testimonials"
+      className="mt-24 sm:mt-32"
+      style={{ contentVisibility: "auto", containIntrinsicSize: "auto 400px" }}
+    >
       <ScrollReveal>
         <div className="mx-auto max-w-2xl text-center">
           <span
@@ -1217,7 +1256,11 @@ export function FaqAccordionSection() {
   const [openIndex, setOpenIndex] = React.useState<number | null>(0);
 
   return (
-    <section id="faq" className="mt-24 sm:mt-32">
+    <section
+      id="faq"
+      className="mt-24 sm:mt-32"
+      style={{ contentVisibility: "auto", containIntrinsicSize: "auto 480px" }}
+    >
       <ScrollReveal>
         <div className="mx-auto max-w-2xl text-center">
           <span
@@ -1236,7 +1279,7 @@ export function FaqAccordionSection() {
         {FAQ_ITEMS.map((item, idx) => {
           const isOpen = openIndex === idx;
           return (
-            <ScrollReveal key={item.q} delay={idx * 70}>
+            <ScrollReveal key={item.q} delay={idx * 90}>
               <div className={`${GLASS_CARD_CLASS} overflow-hidden hover:translate-y-0`}>
                 <button
                   type="button"
@@ -1278,16 +1321,19 @@ export function FaqAccordionSection() {
 /* S11. Final CTA */
 export function FinalCtaSection() {
   return (
-    <section aria-label="Get started with Job Pilot" className="mt-24 sm:mt-32">
+    <section
+      aria-label="Get started with Job Pilot"
+      className="mt-24 sm:mt-32"
+      style={{ contentVisibility: "auto", containIntrinsicSize: "auto 360px" }}
+    >
       <ScrollReveal>
         <GlassSpotlightCard className="px-6 py-12 text-center sm:px-12 sm:py-16">
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -bottom-24 left-1/2 h-56 w-[520px] -translate-x-1/2 rounded-full opacity-75"
+            className="pointer-events-none absolute -bottom-24 left-1/2 h-64 w-[580px] -translate-x-1/2 rounded-full opacity-75"
             style={{
-              filter: "blur(58px)",
               background:
-                "radial-gradient(circle, color-mix(in srgb, var(--glow-1, #B8F36B) 28%, transparent) 0%, color-mix(in srgb, var(--glow-2, #2DD4BF) 22%, transparent) 44%, color-mix(in srgb, var(--glow-3, #8B5CF6) 14%, transparent) 72%, transparent 90%)",
+                "radial-gradient(ellipse at center, color-mix(in srgb, var(--glow-1, #B8F36B) 26%, transparent) 0%, color-mix(in srgb, var(--glow-2, #2DD4BF) 18%, transparent) 38%, color-mix(in srgb, var(--glow-3, #8B5CF6) 9%, transparent) 64%, transparent 86%)",
             }}
           />
 
@@ -1358,7 +1404,6 @@ const FOOTER_COLUMNS = [
       { label: "Applied Tracker", href: "/applied" },
       { label: "Run History", href: "/history" },
       { label: "Settings", href: "/settings" },
-      { label: "Pricing", href: "#pricing" },
     ],
   },
   {
@@ -1373,7 +1418,10 @@ const FOOTER_COLUMNS = [
 
 export function LandingFooter() {
   return (
-    <footer className="relative z-10 mx-auto mt-20 max-w-7xl border-t border-black/[0.08] px-4 pb-12 pt-12 sm:px-6 lg:px-8 dark:border-white/[0.1]">
+    <footer
+      className="relative z-10 mx-auto mt-20 max-w-7xl border-t border-black/[0.08] px-4 pb-12 pt-12 sm:px-6 lg:px-8 dark:border-white/[0.1]"
+      style={{ contentVisibility: "auto", containIntrinsicSize: "auto 320px" }}
+    >
       <div className="grid grid-cols-2 gap-8 sm:grid-cols-4 lg:grid-cols-[1.5fr_1fr_1fr_1fr_1fr]">
         <div className="col-span-2 lg:col-span-1">
           <Link href="/" className="inline-flex items-center gap-2.5">
