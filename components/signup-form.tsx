@@ -6,6 +6,13 @@ import { useRouter } from "next/navigation";
 import { AlertCircle, Eye, EyeOff, Loader2 } from "lucide-react";
 import { cn } from "cn";
 
+import {
+  AUTH_GLASS_CARD_CLASS,
+  AUTH_SEPARATOR_CLASS,
+  GoogleContinueButton,
+  GoogleMissingEnvCallout,
+  GoogleOAuthHandler,
+} from "@/components/login-form";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -20,6 +27,7 @@ import {
   FieldError,
   FieldGroup,
   FieldLabel,
+  FieldSeparator,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { useJobPilot } from "@/lib/job-pilot-store";
@@ -46,11 +54,17 @@ export function SignupForm({
     confirm?: boolean;
   }>({});
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
+  const [googleMissingEnv, setGoogleMissingEnv] = React.useState(false);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
+  const redirectTargetRef = React.useRef("/jobs");
+
+  const handleRedirectTarget = React.useCallback((path: string) => {
+    redirectTargetRef.current = path;
+  }, []);
 
   React.useEffect(() => {
     if (user) {
-      router.replace("/jobs");
+      router.replace(redirectTargetRef.current);
     }
   }, [router, user]);
 
@@ -109,7 +123,15 @@ export function SignupForm({
       className={cn("flex w-full min-w-0 flex-col gap-6", className)}
       {...props}
     >
-      <Card className="[--card-spacing:--spacing(5)] sm:[--card-spacing:--spacing(6)]">
+      <React.Suspense fallback={null}>
+        <GoogleOAuthHandler
+          onMissingEnv={setGoogleMissingEnv}
+          onOAuthError={setErrorMsg}
+          onRedirectTarget={handleRedirectTarget}
+        />
+      </React.Suspense>
+
+      <Card className={AUTH_GLASS_CARD_CLASS}>
         <CardHeader className="text-center">
           <CardTitle className="text-xl">Create your account</CardTitle>
           <CardDescription>
@@ -119,6 +141,8 @@ export function SignupForm({
         <CardContent>
           <form onSubmit={handleSubmit} noValidate>
             <FieldGroup>
+              {googleMissingEnv && <GoogleMissingEnvCallout />}
+
               {errorMsg && (
                 <div
                   role="alert"
@@ -128,6 +152,14 @@ export function SignupForm({
                   <span className="min-w-0 break-words">{errorMsg}</span>
                 </div>
               )}
+
+              <Field>
+                <GoogleContinueButton from="/signup" />
+              </Field>
+
+              <FieldSeparator className={AUTH_SEPARATOR_CLASS}>
+                Or continue with
+              </FieldSeparator>
 
               <Field data-invalid={nameInvalid || undefined}>
                 <FieldLabel htmlFor="signup-name">Full Name</FieldLabel>
