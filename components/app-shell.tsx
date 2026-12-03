@@ -35,23 +35,23 @@ function AppHeader() {
   const { health, appliedJobs } = useJobPilot();
 
   return (
-    <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center justify-between gap-2 border-b bg-background/85 px-4 backdrop-blur-md">
-      <div className="flex items-center gap-2">
-        <SidebarTrigger className="-ml-1" />
+    <header className="sticky top-0 z-20 flex h-14 w-full min-w-0 shrink-0 items-center justify-between gap-2 overflow-x-clip border-b bg-background/85 px-3 backdrop-blur-md sm:px-4">
+      <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
+        <SidebarTrigger className="-ml-1 shrink-0" />
         <Separator
           orientation="vertical"
-          className="mr-2 data-[orientation=vertical]:h-4"
+          className="mr-1 shrink-0 data-[orientation=vertical]:h-4 sm:mr-2"
         />
-        <Breadcrumb>
-          <BreadcrumbList>
-            <BreadcrumbItem className="hidden sm:inline-flex">
+        <Breadcrumb className="min-w-0 overflow-hidden">
+          <BreadcrumbList className="flex-nowrap">
+            <BreadcrumbItem className="hidden shrink-0 sm:inline-flex">
               <BreadcrumbLink render={<Link href="/" />}>
                 Job Pilot
               </BreadcrumbLink>
             </BreadcrumbItem>
-            <BreadcrumbSeparator className="hidden sm:inline-flex" />
-            <BreadcrumbItem>
-              <BreadcrumbPage className="font-medium">
+            <BreadcrumbSeparator className="hidden shrink-0 sm:inline-flex" />
+            <BreadcrumbItem className="min-w-0">
+              <BreadcrumbPage className="truncate font-medium">
                 {currentNav.title}
               </BreadcrumbPage>
             </BreadcrumbItem>
@@ -59,7 +59,7 @@ function AppHeader() {
         </Breadcrumb>
       </div>
 
-      <div className="flex items-center gap-2">
+      <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
         <Badge
           variant="outline"
           className="hidden gap-1.5 font-normal sm:inline-flex"
@@ -81,7 +81,12 @@ function AppHeader() {
 
         <ThemePicker />
 
-        <Button size="sm" nativeButton={false} render={<Link href="/resume-builder" />}>
+        <Button
+          size="sm"
+          nativeButton={false}
+          aria-label="Create Resume"
+          render={<Link href="/resume-builder" />}
+        >
           <Sparkles />
           <span className="hidden sm:inline">Create Resume</span>
         </Button>
@@ -96,7 +101,7 @@ function ShellLayout({ children }: { children: React.ReactNode }) {
 
   if (isFullBleed) {
     return (
-      <div className="min-h-screen bg-background text-foreground">
+      <div className="min-h-screen w-full overflow-x-clip bg-background text-foreground">
         {children}
       </div>
     );
@@ -107,7 +112,7 @@ function ShellLayout({ children }: { children: React.ReactNode }) {
       <AppSidebar />
       <SidebarInset>
         <AppHeader />
-        <div className="flex flex-1 flex-col gap-6 p-4 md:p-6">
+        <div className="flex min-w-0 flex-1 flex-col gap-5 overflow-x-clip p-4 sm:p-6">
           {children}
         </div>
       </SidebarInset>
