@@ -51,7 +51,7 @@ export function ScrollReveal({
   once = true,
   className,
   duration = 680,
-  threshold = 0.12,
+  threshold = 0.08,
 }: ScrollRevealProps) {
   const ref = React.useRef<HTMLDivElement>(null);
   const [isVisible, setIsVisible] = React.useState(false);
@@ -69,6 +69,7 @@ export function ScrollReveal({
       return () => window.cancelAnimationFrame(raf);
     }
 
+    const safeThreshold = Math.min(Math.max(threshold, 0.01), 0.15);
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
@@ -83,8 +84,8 @@ export function ScrollReveal({
         }
       },
       {
-        threshold,
-        rootMargin: "0px 0px -48px 0px",
+        threshold: safeThreshold,
+        rootMargin: "0px 0px -24px 0px",
       }
     );
 
@@ -160,13 +161,13 @@ export function ScrollProgressBar({ className }: ScrollProgressBarProps) {
     <div
       aria-hidden="true"
       className={cn(
-        "pointer-events-none fixed inset-x-0 top-0 z-50 h-[3px] bg-transparent",
+        "pointer-events-none fixed inset-x-0 top-0 z-50 h-[2px] bg-transparent",
         className
       )}
     >
       <div
         ref={barRef}
-        className="h-full origin-left bg-primary shadow-[0_0_12px_color-mix(in_oklch,var(--primary)_60%,transparent)]"
+        className="h-full origin-left bg-primary"
         style={{ transform: "scaleX(0)", willChange: "transform" }}
       />
     </div>
@@ -379,6 +380,12 @@ export interface ScrollParallaxProps {
   children: React.ReactNode;
   className?: string;
   axis?: "x" | "y";
+  /** Scroll progress tracking mode (default: `enter-exit`). */
+  mode?: ElementScrollProgressMode;
+  /** Top offset in px when using `hero` or `sticky-track` mode. */
+  topOffset?: number;
+  /** Optional scroll distance in px when using `hero` mode. */
+  rangePx?: number;
   /** Starting pixel offset at scroll progress = 0. */
   from?: number;
   /** Ending pixel offset at scroll progress = 1. */
@@ -389,12 +396,15 @@ export interface ScrollParallaxProps {
 
 /**
  * Scrubs continuous horizontal or vertical `translate3d` proportionally as an
- * element travels from entry to exit across the viewport.
+ * element travels across the viewport or scroll range.
  */
 export function ScrollParallax({
   children,
   className,
   axis = "y",
+  mode = "enter-exit",
+  topOffset = 80,
+  rangePx,
   from,
   to,
   offset = 44,
@@ -406,7 +416,9 @@ export function ScrollParallax({
   const endOffset = to ?? offset;
 
   useElementScrollProgress(outerRef, {
-    mode: "enter-exit",
+    mode,
+    topOffset,
+    rangePx,
     trackState: false,
     onProgress: (progress, reducedMotion) => {
       const target = innerRef.current;
