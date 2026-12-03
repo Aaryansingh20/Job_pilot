@@ -434,7 +434,6 @@ export function buildCustomThemeVariables(
           : oklabToOklchCss(mixOklab(darkInkLab, acc, 0.06))
         : oklabToOklchCss(whiteLab);
 
-    const foreground = fg;
     const sidebarFg = mixOklab(fg, bg, isStrong ? 0.03 : 0.08);
     const secondaryFg = mixOklab(fg, bg, isStrong ? 0.02 : 0.06);
     const mutedFg = mixOklab(fg, bg, isStrong ? 0.22 : 0.36);
