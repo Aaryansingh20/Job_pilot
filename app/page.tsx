@@ -6,312 +6,902 @@ import { useRouter } from "next/navigation";
 import {
   ArrowRight,
   ArrowUpRight,
-  BriefcaseBusiness,
+  Check,
   CheckCircle2,
   Compass,
   Database,
   ExternalLink,
   FileCheck2,
-  FileSpreadsheet,
   FileText,
   Globe,
-  History,
-  Layers,
   LogOut,
   Search,
   ShieldCheck,
   Sparkles,
-  TrendingUp,
   UserCheck,
-  Zap,
+  XCircle,
 } from "lucide-react";
 
 import {
+  ScrollParallax,
+  ScrollPerspective,
   ScrollProgressBar,
   ScrollReveal,
+  useElementScrollProgress,
 } from "@/components/scroll-reveal";
 import { ThemePicker } from "@/components/theme-picker";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import {
   FALLBACK_PLATFORM_STATS,
   fetchPlatformStats,
 } from "@/lib/backend-client";
 import { useJobPilot } from "@/lib/job-pilot-store";
+import { RESUME_TEMPLATES, type ResumeTemplate } from "@/lib/resume-templates";
 import type { PlatformStats } from "@/types/job-pilot";
 
-const QUICK_SEARCH_ROLES = [
+const QUICK_FILL_ROLES = [
   "Senior Frontend Engineer",
   "Rust Backend",
-  "AI Engineer",
+  "Applied AI Engineer",
   "Full-Stack TypeScript",
-  "Product Designer",
-  "DevOps",
-];
+] as const;
 
-const MARQUEE_SOURCES = [
-  { name: "Remotive", tag: "Remote Jobs API" },
-  { name: "Arbeitnow", tag: "Tech & EU Feed" },
-  { name: "Jobicy", tag: "Global Remote" },
-  { name: "Himalayas", tag: "Verified Roles" },
-  { name: "RemoteOK", tag: "Live Stream" },
-  { name: "Gemini AI", tag: "Multimodal PDF" },
-  { name: "Groq", tag: "Ultra-Fast Inference" },
-];
-
-type PreviewScenario = {
+type HeroScenario = {
   id: string;
   tabLabel: string;
   role: string;
   company: string;
+  location: string;
+  salary: string;
   source: string;
+  sourceUrl: string;
   postedAgo: string;
   matchScore: number;
   qualityScore: number;
-  verdict: string;
+  verdict: "Strong Fit" | "Good Fit";
   matchedSkills: string[];
-  missingSkill: string;
+  missingSkills: string[];
+  beforeBullet: string;
+  afterBullet: string;
   templateName: string;
   templateScore: string;
 };
 
-const PREVIEW_SCENARIOS: PreviewScenario[] = [
+const HERO_SCENARIOS: HeroScenario[] = [
   {
     id: "frontend",
-    tabLabel: "Frontend",
+    tabLabel: "Staff Frontend",
     role: "Staff Frontend Engineer",
     company: "Linear Systems",
-    source: "Remotive · Verified",
-    postedAgo: "2h ago",
-    matchScore: 94,
-    qualityScore: 96,
+    location: "Remote · US / EU",
+    salary: "$185k – $220k",
+    source: "Remotive",
+    sourceUrl: "remotive.com/remote-jobs/software-dev/staff-frontend",
+    postedAgo: "28m ago",
+    matchScore: 89,
+    qualityScore: 94,
     verdict: "Strong Fit",
-    matchedSkills: ["TypeScript", "React 19", "Next.js", "Design Systems", "Web Performance"],
-    missingSkill: "GraphQL Federation",
+    matchedSkills: [
+      "TypeScript",
+      "React 19",
+      "Next.js",
+      "Design Systems",
+      "Web Performance",
+    ],
+    missingSkills: ["GraphQL Federation", "WebGL"],
+    beforeBullet:
+      "Built internal dashboard components in React and improved page load performance.",
+    afterBullet:
+      "Architected shared React 19 & TypeScript design primitives across 4 product surfaces, trimming checkout bundle overhead by 38% (1.2M MAU).",
     templateName: "Modern Tech Minimal",
-    templateScore: "98/100 ATS",
+    templateScore: "97/100 ATS",
   },
   {
     id: "rust",
-    tabLabel: "Rust API",
-    role: "Senior Rust Backend Engineer",
+    tabLabel: "Rust Backend",
+    role: "Senior Rust Systems Engineer",
     company: "FlyScale Cloud",
-    source: "Himalayas · Verified",
+    location: "Remote · Global",
+    salary: "$175k – $210k",
+    source: "Himalayas",
+    sourceUrl: "himalayas.app/companies/flyscale/jobs/rust-systems",
     postedAgo: "45m ago",
     matchScore: 91,
     qualityScore: 95,
     verdict: "Strong Fit",
-    matchedSkills: ["Rust", "Axum", "Tokio", "SQLite", "Distributed Tracing"],
-    missingSkill: "eBPF Telemetry",
+    matchedSkills: ["Rust", "Axum", "Tokio", "SQLite", "REST APIs"],
+    missingSkills: ["eBPF Telemetry"],
+    beforeBullet:
+      "Worked on backend services in Rust and stored job data in a local database.",
+    afterBullet:
+      "Built concurrent Axum + Tokio job ingestion across 5 external feeds with bundled SQLite caching and deterministic 8s upstream timeouts.",
     templateName: "FAANG Single-Column",
     templateScore: "99/100 ATS",
   },
   {
     id: "ai",
-    tabLabel: "AI Engineer",
-    role: "Applied AI Systems Engineer",
+    tabLabel: "Applied AI",
+    role: "Applied AI Platform Engineer",
     company: "Synthetix Labs",
-    source: "RemoteOK · Verified",
+    location: "Hybrid · San Francisco",
+    salary: "$195k – $240k",
+    source: "Arbeitnow",
+    sourceUrl: "arbeitnow.com/jobs/synthetix-labs-applied-ai",
     postedAgo: "1h ago",
-    matchScore: 96,
-    qualityScore: 97,
+    matchScore: 94,
+    qualityScore: 96,
     verdict: "Strong Fit",
-    matchedSkills: ["LLM Evals", "Gemini API", "Python", "TypeScript", "RAG Pipelines"],
-    missingSkill: "Triton Inference",
+    matchedSkills: ["Gemini API", "Structured JSON", "TypeScript", "Evals", "RAG"],
+    missingSkills: ["Triton Inference"],
+    beforeBullet:
+      "Integrated LLM prompts into the resume generator workflow for job seekers.",
+    afterBullet:
+      "Designed grounded multimodal PDF evaluation pipelines on Gemini 3.8 Flash & Groq Qwen 3.8 with strict JSON schema validation and zero fabricated claims.",
     templateName: "Data & ML Specialist",
     templateScore: "97/100 ATS",
   },
 ];
 
-const BENTO_FEATURES = [
-  {
-    id: "scraper",
-    icon: Globe,
-    badge: "5 Live Feeds + SQLite Cache",
-    title: "Live Multi-Source Scraping with Verify Links",
-    description:
-      "Concurrently pulls fresh openings from Remotive, Arbeitnow, Jobicy, Himalayas, and RemoteOK—sorted newest-first with real https:// Apply links and zero dead listings.",
-    href: "/jobs",
-    cta: "Explore Live Jobs",
-    span: "lg:col-span-7",
-    highlights: ["Remotive", "Arbeitnow", "Jobicy", "Himalayas", "RemoteOK"],
-  },
-  {
-    id: "scoring",
-    icon: Sparkles,
-    badge: "Gemini 3.8 & Groq Qwen",
-    title: "Any-PDF Multimodal Scoring",
-    description:
-      "Drop in any PDF resume—even multi-column or scanned—to get dual Resume Quality and Job Match gauges, grounded skill gaps, and tailored cover letters.",
-    href: "/jobs",
-    cta: "Score Your Resume",
-    span: "lg:col-span-5",
-    highlights: ["Dual 0–100 Gauges", "Zero Hallucinations", "Cover Letter Draft"],
-  },
-  {
-    id: "templates",
-    icon: FileSpreadsheet,
-    badge: "94–99 / 100 ATS Ready",
-    title: "10 High-Score ATS Templates",
-    description:
-      "Switch cleanly between Classic Chronological, FAANG Single-Column, Modern Tech, Executive, Startup Founding, Data & ML, and Academic CV—parser-safe and print-ready.",
-    href: "/resume-builder",
-    cta: "Browse All 10 Templates",
-    span: "lg:col-span-5",
-    highlights: ["Single-Column Safe", "Instant PDF Export", "JD Keyword Tuning"],
-  },
-  {
-    id: "pipeline",
-    icon: BriefcaseBusiness,
-    badge: "Unified SQLite History",
-    title: "Unified Pipeline & SQLite History",
-    description:
-      "Every tailored resume, cover letter, and AI run is persisted locally and synced to your Rust + SQLite backend. Track status across Applied, Interview, Offer, and Rejected.",
-    href: "/applied",
-    cta: "Open Application Tracker",
-    span: "lg:col-span-7",
-    highlights: ["Applied → Interview → Offer", "1-Click Re-open Runs", "Saved Source URLs"],
-  },
-];
+type WorkflowChapter = {
+  step: string;
+  title: string;
+  headline: string;
+  description: string;
+  specs: string[];
+  href: string;
+  cta: string;
+};
 
-const WORKFLOW_STEPS = [
+const WORKFLOW_CHAPTERS: WorkflowChapter[] = [
   {
     step: "01",
-    shortTitle: "Search",
-    title: "Search Live Verified Openings",
-    subtitle: "Fresh roles from 5 feeds, newest first",
+    title: "Aggregated Live Search",
+    headline: "Five live job feeds with verified apply URLs",
     description:
-      "Query across Remotive, Arbeitnow, Jobicy, Himalayas, and RemoteOK in one workspace. Filter by Remote, Hybrid, or On-site and inspect the original posting URL before you invest time.",
-    bullets: [
-      "Real-time HTML-stripped readable job descriptions",
-      "Direct Verify Original Posting link on every job card",
-      "Automatic SQLite caching for instant offline fallback",
-    ],
+      "Concurrently query Remotive, Arbeitnow, Jobicy, Himalayas, and RemoteOK from the Rust Axum scraper. HTML noise is stripped cleanly and every role keeps its original https:// posting link plus SQLite cache fallback.",
+    specs: ["5 concurrent APIs", "8s fetch timeout", "SQLite jobs_cache"],
     href: "/jobs",
     cta: "Search Live Jobs",
-    previewTitle: "Senior Full-Stack Engineer · Remote",
-    previewMeta: "Posted 18m ago · Himalayas · https://himalayas.app/...",
-    previewBadge: "Freshness Verified",
   },
   {
     step: "02",
-    shortTitle: "Score",
-    title: "Score Any PDF Against the JD",
-    subtitle: "Grounded Gemini & Groq multimodal analysis",
+    title: "Dual-Gauge PDF Fit Scoring",
+    headline: "Separate overall resume craft from job-specific match",
     description:
-      "Upload your existing PDF resume or paste plain text. Our AI scores both overall Resume Quality and specific Job Match (0–100), pinpointing matched skills and real gaps without inventing experience.",
-    bullets: [
-      "Multimodal PDF extraction handles custom layouts cleanly",
-      "Dual score gauges + actionable resume improvement feedback",
-      "Run history saved automatically so you can compare iterations",
-    ],
+      "Upload any PDF, image, or plain-text resume up to 8 MB. Multimodal parsing scores Resume Quality independently from Job Match % (0–100) and surfaces exact missing keywords instead of vague praise.",
+    specs: ["Multimodal PDF", "0–100 Dual Gauges", "Exact Keyword Gaps"],
     href: "/ats-scanner",
-    cta: "Run Resume Scoring",
-    previewTitle: "Job Match: 94/100 · Resume Quality: 96/100",
-    previewMeta: "Matched 11/12 core requirements · Strong Fit verdict",
-    previewBadge: "Gemini + Groq Ready",
+    cta: "Run PDF Fit Audit",
   },
   {
     step: "03",
-    shortTitle: "Tailor & Apply",
-    title: "Tailor into a 98/100 ATS PDF & Track",
-    subtitle: "10 templates + unified application pipeline",
+    title: "Grounded Gemini & Groq Rewrite",
+    headline: "Tailor bullets without inventing roles or fake metrics",
     description:
-      "Select from 10 recruiter-tested single-column ATS templates, export a crisp PDF or .txt resume plus a tailored cover letter, and save the application directly to your pipeline tracker.",
-    bullets: [
-      "10 parser-safe templates built for Greenhouse, Lever & Workday",
-      "One-click Print / Save ATS PDF with clean typography",
-      "Track Applied, Interview, and Offer stages with saved docs",
-    ],
+      "Switch between Google Gemini (3.8 Flash / 3.5 Flash) and Groq (Qwen 3.8 27B / GPT-OSS). Prompts lock every employer, degree, date, and metric strictly to your source resume while aligning phrasing to the JD.",
+    specs: ["Zero Hallucinations", "Gemini + Groq Free", "10/min · 80/day Guard"],
+    href: "/resume-builder",
+    cta: "Tailor Resume Now",
+  },
+  {
+    step: "04",
+    title: "ATS-Calibrated PDF Export",
+    headline: "Ten single-column templates built for real ATS parsers",
+    description:
+      "Format your tailored resume into 10 recruiter-tested single-column layouts (94–99/100 ATS parseability), print directly to PDF or download .txt, and save the application with its cover letter to your pipeline.",
+    specs: ["10 Single-Col Layouts", "Print-to-PDF Ready", "Applied Pipeline Sync"],
     href: "/resume-builder",
     cta: "Open Resume Studio",
-    previewTitle: "Modern Tech Minimal · Tailored ATS PDF Ready",
-    previewMeta: "Saved to Applied Pipeline · Cover Letter & JD attached",
-    previewBadge: "98/100 ATS Score",
   },
 ];
 
-const ATS_TEMPLATE_CARDS = [
+const COMPARISON_ROWS = [
   {
-    name: "Classic Chronological ATS",
-    score: "99/100 ATS",
-    category: "Enterprise & Finance",
-    note: "Workday & Greenhouse gold standard",
+    aspect: "Job Discovery",
+    generic: "Stale aggregator scrapes with broken redirects or ghost listings.",
+    pilot:
+      "Concurrent 5-feed Rust scraper (Remotive, Arbeitnow, Jobicy, Himalayas, RemoteOK) with direct https:// source verification and SQLite cache.",
   },
   {
-    name: "FAANG Single-Column",
-    score: "99/100 ATS",
-    category: "Big Tech & Systems",
-    note: "Dense impact bullets, zero clutter",
+    aspect: "PDF Fit Inspection",
+    generic: "Single opaque match number that breaks on multi-column PDFs.",
+    pilot:
+      "Multimodal PDF/image reading (up to 8 MB) scoring Resume Quality vs. Job Match independently with explicit missing-skill lists.",
   },
   {
-    name: "Modern Tech Minimal",
-    score: "98/100 ATS",
-    category: "Full-Stack & Frontend",
-    note: "Skills-first 6-second recruiter scan",
+    aspect: "AI Tailoring Ethics",
+    generic: "Hallucinates job titles, seniorities, and fabricated KPIs.",
+    pilot:
+      "Strictly grounded rewrites anchored to your real employers, dates, and numbers across Gemini 3.8/3.5 & Groq Qwen 3.8.",
   },
   {
-    name: "Graduate / Entry ATS",
-    score: "98/100 ATS",
-    category: "New Grads & Interns",
-    note: "Highlights projects & coursework",
-  },
-  {
-    name: "Data & ML Specialist",
-    score: "97/100 ATS",
-    category: "AI, ML & Analytics",
-    note: "Benchmarks, models & pipelines",
-  },
-  {
-    name: "Executive Impact",
-    score: "97/100 ATS",
-    category: "Staff+, EM & VP",
-    note: "Org scale, ARR & leadership ROI",
-  },
-  {
-    name: "Product & Design Hybrid",
-    score: "97/100 ATS",
-    category: "PM, UX & Growth",
-    note: "Launches, funnels & research KPIs",
-  },
-  {
-    name: "Startup Founding Builder",
-    score: "96/100 ATS",
-    category: "0-to-1 & Founding Eng",
-    note: "Ownership, velocity & traction",
-  },
-  {
-    name: "Remote-First Async",
-    score: "96/100 ATS",
-    category: "Distributed Teams",
-    note: "Timezone, RFCs & async shipping",
-  },
-  {
-    name: "Academic & Research CV",
-    score: "96/100 ATS",
-    category: "PhD & R&D Labs",
-    note: "Publications, grants & citations",
+    aspect: "ATS Output Format",
+    generic: "Decorative two-column tables and paywalled DOCX downloads.",
+    pilot:
+      "10 parser-safe single-column templates (94–99/100 ATS), instant Print-to-PDF and .txt export, plus unified Applied tracking.",
   },
 ];
+
+const LIVE_FEED_PREVIEW = [
+  { name: "Remotive", count: "18 roles", latency: "190ms", url: "remotive.com/api" },
+  { name: "Himalayas", count: "22 roles", latency: "240ms", url: "himalayas.app/jobs" },
+  { name: "Arbeitnow", count: "16 roles", latency: "210ms", url: "arbeitnow.com/api" },
+  { name: "Jobicy", count: "14 roles", latency: "280ms", url: "jobicy.com/api/v2" },
+  { name: "RemoteOK", count: "24 roles", latency: "260ms", url: "remoteok.com/api" },
+];
+
+function ScoreRing({
+  score,
+  label,
+  size = 86,
+}: {
+  score: number;
+  label: string;
+  size?: number;
+}) {
+  const strokeWidth = 7;
+  const radius = (size - strokeWidth) / 2;
+  const circumference = 2 * Math.PI * radius;
+  const clamped = Math.max(0, Math.min(100, score));
+  const offset = circumference - (clamped / 100) * circumference;
+
+  return (
+    <div className="relative inline-flex shrink-0 items-center justify-center">
+      <svg
+        width={size}
+        height={size}
+        viewBox={`0 0 ${size} ${size}`}
+        className="-rotate-90"
+        aria-label={`${label}: ${clamped} out of 100`}
+      >
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={radius}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={strokeWidth}
+          className="text-muted/70"
+        />
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={radius}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={strokeWidth}
+          strokeLinecap="round"
+          strokeDasharray={circumference}
+          strokeDashoffset={offset}
+          className="text-primary transition-[stroke-dashoffset] duration-500 ease-out"
+        />
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+        <span className="font-heading text-lg font-bold leading-none tabular-nums text-foreground">
+          {clamped}
+        </span>
+        <span className="mt-0.5 font-mono text-[10px] text-muted-foreground">
+          /100
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function HeroWorkspaceMockup() {
+  const [activeIdx, setActiveIdx] = React.useState(0);
+  const active = HERO_SCENARIOS[activeIdx] ?? HERO_SCENARIOS[0];
+
+  return (
+    <div className="overflow-hidden rounded-2xl border border-border/80 bg-card shadow-2xl ring-1 ring-foreground/5">
+      {/* Window Chrome */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 bg-muted/40 px-4 py-3 sm:px-5">
+        <div className="flex items-center gap-3">
+          <div className="flex items-center gap-1.5" aria-hidden="true">
+            <span className="size-2.5 rounded-full bg-border" />
+            <span className="size-2.5 rounded-full bg-border" />
+            <span className="size-2.5 rounded-full bg-border" />
+          </div>
+          <span className="font-mono text-xs text-muted-foreground">
+            job-pilot / workspace
+          </span>
+        </div>
+
+        <div
+          role="tablist"
+          aria-label="Workspace preview role"
+          className="flex flex-wrap items-center gap-1 rounded-lg border border-border/60 bg-background/80 p-1"
+        >
+          {HERO_SCENARIOS.map((scenario, idx) => {
+            const isSelected = idx === activeIdx;
+            return (
+              <button
+                key={scenario.id}
+                type="button"
+                role="tab"
+                aria-selected={isSelected}
+                onClick={() => setActiveIdx(idx)}
+                className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                  isSelected
+                    ? "bg-primary text-primary-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {scenario.tabLabel}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* 3-Panel Interactive Product Workspace */}
+      <div className="grid divide-y divide-border/70 lg:grid-cols-12 lg:divide-x lg:divide-y-0">
+        {/* Panel 1: Verified Multi-Source Job Feed */}
+        <div className="p-4 sm:p-5 lg:col-span-4">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-mono text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+              01 · Verified Job Feed
+            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-border/70 bg-muted/50 px-2 py-0.5 text-[11px] font-medium text-foreground">
+              <span className="size-1.5 rounded-full bg-emerald-500" />5 Feeds Live
+            </span>
+          </div>
+
+          <div className="mt-3.5 space-y-2.5">
+            {HERO_SCENARIOS.map((item, idx) => {
+              const isSelected = idx === activeIdx;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setActiveIdx(idx)}
+                  className={`w-full rounded-xl border p-3 text-left transition-colors ${
+                    isSelected
+                      ? "border-primary/50 bg-primary/10"
+                      : "border-border/70 bg-background/60 hover:border-border hover:bg-muted/40"
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="truncate text-sm font-semibold text-foreground">
+                        {item.role}
+                      </div>
+                      <div className="mt-0.5 truncate text-xs text-muted-foreground">
+                        {item.company} · {item.location}
+                      </div>
+                    </div>
+                    <span className="shrink-0 font-mono text-[11px] text-muted-foreground">
+                      {item.postedAgo}
+                    </span>
+                  </div>
+
+                  <div className="mt-2.5 flex items-center justify-between gap-2 text-[11px]">
+                    <span className="font-medium text-foreground/90">
+                      {item.salary}
+                    </span>
+                    <span className="inline-flex items-center gap-1 rounded-md border border-border/70 bg-card px-2 py-0.5 font-mono text-[10px] text-muted-foreground">
+                      <ExternalLink className="size-2.5 text-primary" />
+                      {item.source}
+                    </span>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="mt-3 flex items-center gap-1.5 truncate rounded-lg border border-border/60 bg-muted/30 px-2.5 py-1.5 font-mono text-[11px] text-muted-foreground">
+            <Globe className="size-3 shrink-0 text-primary" />
+            <span className="truncate">https://{active.sourceUrl}</span>
+          </div>
+        </div>
+
+        {/* Panel 2: ATS 89/100 Score Ring & Keyword Gap Audit */}
+        <div className="p-4 sm:p-5 lg:col-span-4">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-mono text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+              02 · Dual-Gauge Fit Audit
+            </span>
+            <Badge
+              variant="outline"
+              className="rounded-full border-emerald-500/35 bg-emerald-500/10 text-[11px] text-emerald-600 dark:text-emerald-400"
+            >
+              {active.verdict}
+            </Badge>
+          </div>
+
+          <div className="mt-4 flex items-center gap-4 rounded-xl border border-border/70 bg-background/70 p-3.5">
+            <ScoreRing score={active.matchScore} label="ATS Job Match" />
+            <div className="min-w-0 flex-1 space-y-2.5">
+              <div>
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-muted-foreground">ATS Job Match</span>
+                  <span className="font-mono font-semibold tabular-nums text-foreground">
+                    {active.matchScore}%
+                  </span>
+                </div>
+                <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted">
+                  <div
+                    className="h-full rounded-full bg-primary transition-[width] duration-500"
+                    style={{ width: `${active.matchScore}%` }}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-muted-foreground">Resume Quality</span>
+                  <span className="font-mono font-semibold tabular-nums text-foreground">
+                    {active.qualityScore}%
+                  </span>
+                </div>
+                <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted">
+                  <div
+                    className="h-full rounded-full bg-emerald-500 transition-[width] duration-500"
+                    style={{ width: `${active.qualityScore}%` }}
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-4 space-y-3">
+            <div>
+              <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                Matched in Resume
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {active.matchedSkills.map((skill) => (
+                  <span
+                    key={skill}
+                    className="inline-flex items-center gap-1 rounded-md border border-emerald-500/25 bg-emerald-500/10 px-2 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-300"
+                  >
+                    <Check className="size-3" />
+                    {skill}
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                Honest Skill Gaps (Flagged, Not Invented)
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {active.missingSkills.map((gap) => (
+                  <span
+                    key={gap}
+                    className="inline-flex items-center gap-1 rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-300"
+                  >
+                    {gap}
+                  </span>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Panel 3: Grounded Tailored Resume Diff */}
+        <div className="flex flex-col justify-between p-4 sm:p-5 lg:col-span-4">
+          <div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-mono text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                03 · Grounded Rewrite Diff
+              </span>
+              <span className="font-mono text-[11px] text-primary">
+                Gemini 3.8 Flash
+              </span>
+            </div>
+
+            <div className="mt-3.5 space-y-2.5">
+              <div className="rounded-xl border border-border/70 bg-muted/40 p-3">
+                <div className="font-mono text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  Source CV Bullet
+                </div>
+                <p className="mt-1 text-xs leading-relaxed text-muted-foreground line-through decoration-muted-foreground/50">
+                  {active.beforeBullet}
+                </p>
+              </div>
+
+              <div className="rounded-xl border border-primary/35 bg-primary/5 p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-primary">
+                    JD-Calibrated Bullet
+                  </span>
+                  <span className="text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
+                    Facts Preserved
+                  </span>
+                </div>
+                <p className="mt-1 text-xs leading-relaxed text-foreground">
+                  {active.afterBullet}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-4 flex items-center justify-between gap-2 rounded-xl border border-border/70 bg-background/70 px-3 py-2.5">
+            <div className="min-w-0">
+              <div className="truncate text-xs font-semibold text-foreground">
+                {active.templateName}
+              </div>
+              <div className="truncate text-[11px] text-muted-foreground">
+                Single-column PDF ready
+              </div>
+            </div>
+            <span className="shrink-0 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+              {active.templateScore}
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function WorkflowStageCanvas({ activeIdx }: { activeIdx: number }) {
+  return (
+    <div className="overflow-hidden rounded-2xl border border-border/80 bg-card shadow-xl">
+      {/* Top Canvas Bar */}
+      <div className="flex items-center justify-between border-b border-border/70 bg-muted/40 px-5 py-3.5">
+        <div className="flex items-center gap-2.5">
+          <span className="inline-flex size-6 items-center justify-center rounded-md bg-primary font-mono text-xs font-bold text-primary-foreground">
+            {WORKFLOW_CHAPTERS[activeIdx]?.step ?? "01"}
+          </span>
+          <span className="text-sm font-semibold text-foreground">
+            {WORKFLOW_CHAPTERS[activeIdx]?.title}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-1.5" aria-hidden="true">
+          {WORKFLOW_CHAPTERS.map((ch, i) => (
+            <span
+              key={ch.step}
+              className={`h-1.5 rounded-full transition-all duration-300 ${
+                i === activeIdx ? "w-6 bg-primary" : "w-1.5 bg-border"
+              }`}
+            />
+          ))}
+        </div>
+      </div>
+
+      {/* Stacked Cross-Fade Stage Panels */}
+      <div className="grid">
+        {/* Stage 01: Aggregated Live Search */}
+        <div
+          aria-hidden={activeIdx !== 0}
+          className={`col-start-1 row-start-1 p-6 transition-all duration-500 ${
+            activeIdx === 0
+              ? "pointer-events-auto translate-y-0 opacity-100"
+              : "pointer-events-none translate-y-4 opacity-0"
+          }`}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-mono text-xs uppercase tracking-wider text-muted-foreground">
+              GET /api/jobs?q=typescript&amp;work_mode=Remote
+            </span>
+            <Badge variant="outline" className="font-mono text-xs">
+              5 Concurrent Boards
+            </Badge>
+          </div>
+
+          <div className="mt-4 divide-y divide-border/70 overflow-hidden rounded-xl border border-border/70 bg-background/70">
+            {LIVE_FEED_PREVIEW.map((feed) => (
+              <div
+                key={feed.name}
+                className="flex items-center justify-between gap-3 px-4 py-3 text-sm"
+              >
+                <div className="flex items-center gap-2.5">
+                  <span className="size-2 rounded-full bg-emerald-500" />
+                  <span className="font-semibold text-foreground">
+                    {feed.name}
+                  </span>
+                  <span className="hidden font-mono text-xs text-muted-foreground sm:inline">
+                    {feed.url}
+                  </span>
+                </div>
+                <div className="flex items-center gap-3 font-mono text-xs">
+                  <span className="text-muted-foreground">{feed.latency}</span>
+                  <span className="rounded-md bg-muted px-2 py-0.5 font-medium text-foreground">
+                    {feed.count}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/70 bg-muted/35 px-4 py-3 text-xs">
+            <span className="flex items-center gap-2 text-foreground">
+              <Database className="size-4 text-primary" />
+              <span>
+                Plain-text stripped · cached in SQLite{" "}
+                <code className="font-mono text-[11px] text-primary">
+                  jobs_cache
+                </code>
+              </span>
+            </span>
+            <span className="inline-flex items-center gap-1 font-mono text-primary">
+              <ExternalLink className="size-3.5" />
+              Direct Apply URLs preserved
+            </span>
+          </div>
+        </div>
+
+        {/* Stage 02: Dual-Gauge PDF Fit Scoring */}
+        <div
+          aria-hidden={activeIdx !== 1}
+          className={`col-start-1 row-start-1 p-6 transition-all duration-500 ${
+            activeIdx === 1
+              ? "pointer-events-auto translate-y-0 opacity-100"
+              : "pointer-events-none translate-y-4 opacity-0"
+          }`}
+        >
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-border/70 bg-background/70 px-4 py-3">
+            <div className="flex items-center gap-2.5 text-sm">
+              <FileText className="size-4 text-primary" />
+              <span className="font-medium text-foreground">
+                candidate_resume_2026.pdf
+              </span>
+              <span className="font-mono text-xs text-muted-foreground">
+                412 KB · Multimodal Read
+              </span>
+            </div>
+            <Badge
+              variant="outline"
+              className="border-emerald-500/35 bg-emerald-500/10 text-xs text-emerald-600 dark:text-emerald-400"
+            >
+              Parsed Cleanly
+            </Badge>
+          </div>
+
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            <div className="flex items-center gap-4 rounded-xl border border-border/70 bg-background/70 p-4">
+              <ScoreRing score={94} label="Resume Quality" size={76} />
+              <div>
+                <div className="text-sm font-semibold text-foreground">
+                  Resume Quality
+                </div>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  Structure, measurable verbs, clarity
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-4 rounded-xl border border-border/70 bg-background/70 p-4">
+              <ScoreRing score={89} label="Job Match" size={76} />
+              <div>
+                <div className="text-sm font-semibold text-foreground">
+                  Job Match %
+                </div>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  Direct JD stack &amp; seniority overlap
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-4 rounded-xl border border-border/70 bg-background/70 p-4">
+            <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              <span>Exact Keyword Audit</span>
+              <span className="text-foreground">8 matched · 2 gaps</span>
+            </div>
+            <div className="mt-2.5 flex flex-wrap gap-1.5">
+              {["TypeScript", "Next.js", "PostgreSQL", "Docker", "CI/CD"].map(
+                (s) => (
+                  <span
+                    key={s}
+                    className="inline-flex items-center gap-1 rounded-md border border-emerald-500/25 bg-emerald-500/10 px-2 py-0.5 text-xs text-emerald-700 dark:text-emerald-300"
+                  >
+                    <CheckCircle2 className="size-3" />
+                    {s}
+                  </span>
+                )
+              )}
+              {["Kubernetes", "Terraform"].map((g) => (
+                <span
+                  key={g}
+                  className="inline-flex items-center gap-1 rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-xs text-amber-700 dark:text-amber-300"
+                >
+                  Gap: {g}
+                </span>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Stage 03: Grounded Gemini & Groq Rewrite */}
+        <div
+          aria-hidden={activeIdx !== 2}
+          className={`col-start-1 row-start-1 p-6 transition-all duration-500 ${
+            activeIdx === 2
+              ? "pointer-events-auto translate-y-0 opacity-100"
+              : "pointer-events-none translate-y-4 opacity-0"
+          }`}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="rounded-lg border border-primary/40 bg-primary/10 px-2.5 py-1 font-mono text-xs font-semibold text-primary">
+                Gemini 3.8 Flash
+              </span>
+              <span className="rounded-lg border border-border/70 bg-muted/50 px-2.5 py-1 font-mono text-xs text-muted-foreground">
+                Groq Qwen 3.8 27B
+              </span>
+            </div>
+            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-600 dark:text-emerald-400">
+              <ShieldCheck className="size-4" />
+              Strict Factual Grounding
+            </span>
+          </div>
+
+          <div className="mt-4 space-y-3">
+            <div className="rounded-xl border border-border/70 bg-background/70 p-4">
+              <div className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
+                Original Experience Fact
+              </div>
+              <p className="mt-1.5 text-sm text-muted-foreground">
+                Led checkout service refactor from REST to typed RPC endpoints; cut p95 latency from 420ms to 190ms.
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-primary/35 bg-primary/5 p-4">
+              <div className="flex items-center justify-between font-mono text-[11px] uppercase tracking-wider text-primary">
+                <span>Tailored ATS Rewrite</span>
+                <span>0 Invented Metrics</span>
+              </div>
+              <p className="mt-1.5 text-sm leading-relaxed text-foreground">
+                • Re-architected high-throughput checkout API from REST to strictly typed RPC services, cutting p95 latency 54% (420ms to 190ms).
+              </p>
+            </div>
+          </div>
+
+          <div className="mt-4 grid grid-cols-2 gap-3 text-xs">
+            <div className="rounded-xl border border-border/70 bg-muted/35 px-3.5 py-2.5">
+              <div className="font-semibold text-foreground">Dates &amp; Titles Locked</div>
+              <div className="text-muted-foreground">Never inflates seniority</div>
+            </div>
+            <div className="rounded-xl border border-border/70 bg-muted/35 px-3.5 py-2.5">
+              <div className="font-semibold text-foreground">Cover Letter Paired</div>
+              <div className="text-muted-foreground">Tied to verified JD specs</div>
+            </div>
+          </div>
+        </div>
+
+        {/* Stage 04: ATS-Calibrated PDF Export */}
+        <div
+          aria-hidden={activeIdx !== 3}
+          className={`col-start-1 row-start-1 p-6 transition-all duration-500 ${
+            activeIdx === 3
+              ? "pointer-events-auto translate-y-0 opacity-100"
+              : "pointer-events-none translate-y-4 opacity-0"
+          }`}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div className="text-sm font-semibold text-foreground">
+                Classic Chronological ATS
+              </div>
+              <div className="text-xs text-muted-foreground">
+                Single-column · Zero tables · Workday &amp; Greenhouse safe
+              </div>
+            </div>
+            <span className="rounded-full border border-emerald-500/35 bg-emerald-500/10 px-3 py-1 font-mono text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+              99/100 ATS
+            </span>
+          </div>
+
+          {/* Mini Single-Column ATS Paper Sheet */}
+          <div className="mt-4 rounded-xl border border-border/80 bg-background p-5 font-serif shadow-sm">
+            <div className="border-b border-border pb-2">
+              <div className="text-sm font-bold tracking-wide text-foreground">
+                JORDAN ALEXIS
+              </div>
+              <div className="mt-0.5 text-[11px] text-muted-foreground">
+                San Francisco, CA | jordan@email.com | github.com/jalexis
+              </div>
+            </div>
+            <div className="mt-3 space-y-2 text-[11px] leading-relaxed">
+              <div className="border-b border-border/70 pb-0.5 font-sans text-[10px] font-bold uppercase tracking-wider text-foreground">
+                Professional Experience
+              </div>
+              <div className="font-sans font-semibold text-foreground">
+                Senior Software Engineer | Acme Corp | 2022 – Present
+              </div>
+              <p className="font-sans text-muted-foreground">
+                • Reduced checkout latency 38% across 1.2M MAU by migrating core flows to React 19 &amp; typed RPC services.
+              </p>
+              <div className="border-b border-border/70 pb-0.5 pt-1 font-sans text-[10px] font-bold uppercase tracking-wider text-foreground">
+                Core Competencies
+              </div>
+              <p className="font-sans text-muted-foreground">
+                TypeScript | React | Next.js | Rust | PostgreSQL | CI/CD
+              </p>
+            </div>
+          </div>
+
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+            <span className="inline-flex items-center gap-1.5 text-foreground">
+              <FileCheck2 className="size-4 text-primary" />
+              Print / Save PDF · Download .txt
+            </span>
+            <span className="rounded-md border border-border/70 bg-muted/40 px-2.5 py-1 font-mono text-[11px]">
+              Saved to Applied Tracker
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function TemplatePreviewCard({ template }: { template: ResumeTemplate }) {
+  return (
+    <Link
+      href={`/resume-builder?template=${encodeURIComponent(template.id)}`}
+      className="group flex w-[280px] shrink-0 flex-col justify-between rounded-2xl border border-border/80 bg-card p-4 transition-colors hover:border-primary/50 hover:bg-card/95 sm:w-[330px] lg:w-[370px]"
+    >
+      <div>
+        <div className="flex items-center justify-between gap-2">
+          <span className="truncate font-mono text-[11px] font-medium text-muted-foreground">
+            {template.category}
+          </span>
+          <span className="shrink-0 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+            {template.atsScore} ATS
+          </span>
+        </div>
+
+        {/* Mini Single-Column Document Sheet */}
+        <div
+          className={`mt-3 rounded-xl border border-border/70 bg-background/85 p-3.5 text-[11px] leading-snug ${
+            template.printFontFamily === "serif" ? "font-serif" : "font-sans"
+          }`}
+        >
+          {template.previewSkeleton.slice(0, 5).map((line, i) => (
+            <div
+              key={`${template.id}-${i}`}
+              className={`truncate ${
+                i === 0
+                  ? "font-bold tracking-wide text-foreground"
+                  : i === 2
+                    ? "mt-2 border-b border-border/60 pb-0.5 font-sans text-[9px] font-bold uppercase tracking-wider text-primary"
+                    : "mt-0.5 text-muted-foreground"
+              }`}
+            >
+              {line}
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="mt-3.5 flex items-end justify-between gap-3 pt-1">
+        <div className="min-w-0">
+          <h3 className="truncate font-heading text-base font-semibold tracking-tight text-foreground group-hover:text-primary">
+            {template.name}
+          </h3>
+          <p className="mt-0.5 truncate text-xs text-muted-foreground">
+            {template.bestFor}
+          </p>
+        </div>
+        <ArrowUpRight className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-primary" />
+      </div>
+    </Link>
+  );
+}
 
 export default function LandingPage() {
   const router = useRouter();
   const { settings, user, logout, health } = useJobPilot();
   const [query, setQuery] = React.useState("");
+  const searchInputRef = React.useRef<HTMLInputElement>(null);
+
   const [stats, setStats] = React.useState<PlatformStats>(
     FALLBACK_PLATFORM_STATS
   );
   const [statsLive, setStatsLive] = React.useState(false);
-  const [activeScenarioIdx, setActiveScenarioIdx] = React.useState(0);
-  const [activeStepIdx, setActiveStepIdx] = React.useState(0);
+
+  // Sticky workflow tracking refs & state
+  const workflowTrackRef = React.useRef<HTMLDivElement>(null);
+  const workflowRailFillRef = React.useRef<HTMLDivElement>(null);
+  const chapterRefs = React.useRef<(HTMLDivElement | null)[]>([]);
+  const [activeChapterIdx, setActiveChapterIdx] = React.useState(0);
 
   React.useEffect(() => {
     let cancelled = false;
@@ -327,59 +917,124 @@ export default function LandingPage() {
     };
   }, [settings.apiBaseUrl]);
 
+  // Scrub the vertical progress line beside the workflow chapters at 60fps
+  useElementScrollProgress(workflowTrackRef, {
+    mode: "sticky-track",
+    topOffset: 112,
+    trackState: false,
+    onProgress: (progress) => {
+      if (workflowRailFillRef.current) {
+        workflowRailFillRef.current.style.transform = `scaleY(${progress})`;
+      }
+    },
+  });
+
+  // Sync active workflow chapter to whichever chapter sits nearest the reading focal line
+  React.useEffect(() => {
+    if (typeof window === "undefined") return;
+    let rafId = 0;
+
+    const updateActiveChapter = () => {
+      rafId = 0;
+      const focalY = window.innerHeight * 0.42;
+      let bestIdx = 0;
+      let bestDistance = Number.POSITIVE_INFINITY;
+
+      chapterRefs.current.forEach((node, idx) => {
+        if (!node) return;
+        const rect = node.getBoundingClientRect();
+        const centerY = rect.top + rect.height / 2;
+        const dist = Math.abs(centerY - focalY);
+        if (dist < bestDistance) {
+          bestDistance = dist;
+          bestIdx = idx;
+        }
+      });
+
+      setActiveChapterIdx((prev) => (prev === bestIdx ? prev : bestIdx));
+    };
+
+    const schedule = () => {
+      if (rafId !== 0) return;
+      rafId = window.requestAnimationFrame(updateActiveChapter);
+    };
+
+    updateActiveChapter();
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule, { passive: true });
+
+    return () => {
+      if (rafId !== 0) window.cancelAnimationFrame(rafId);
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
+    };
+  }, []);
+
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = query.trim();
     router.push(trimmed ? `/jobs?q=${encodeURIComponent(trimmed)}` : "/jobs");
   };
 
-  const activeScenario = PREVIEW_SCENARIOS[activeScenarioIdx] ?? PREVIEW_SCENARIOS[0];
-  const activeStep = WORKFLOW_STEPS[activeStepIdx] ?? WORKFLOW_STEPS[0];
+  const handleQuickFillRole = (role: string) => {
+    setQuery(role);
+    searchInputRef.current?.focus();
+  };
+
+  const handleSelectChapter = (idx: number) => {
+    setActiveChapterIdx(idx);
+    const node = chapterRefs.current[idx];
+    if (node) {
+      node.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  };
+
+  const templateRowOne = RESUME_TEMPLATES.slice(0, 5);
+  const templateRowTwo = RESUME_TEMPLATES.slice(5, 10);
 
   return (
-    <div className="relative min-h-screen overflow-x-hidden bg-background text-foreground">
+    <div className="relative min-h-screen overflow-x-clip bg-background text-foreground">
       <ScrollProgressBar />
 
-      {/* Animated Ambient Radial Spotlight */}
+      {/* Subtle architectural background grid & primary glow */}
       <div
         aria-hidden="true"
-        className="animate-spotlight pointer-events-none absolute inset-x-0 -top-20 -z-10 mx-auto h-[680px] max-w-6xl blur-3xl"
+        className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[760px]"
+        style={{
+          backgroundImage:
+            "radial-gradient(color-mix(in oklch, var(--foreground) 11%, transparent) 1px, transparent 1px)",
+          backgroundSize: "24px 24px",
+          maskImage:
+            "radial-gradient(ellipse 80% 70% at 50% 10%, black 35%, transparent 100%)",
+          WebkitMaskImage:
+            "radial-gradient(ellipse 80% 70% at 50% 10%, black 35%, transparent 100%)",
+        }}
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 -top-24 -z-10 mx-auto h-[520px] max-w-5xl blur-3xl"
         style={{
           background:
-            "radial-gradient(65% 55% at 50% 18%, color-mix(in oklch, var(--primary) 30%, transparent), color-mix(in oklch, var(--primary) 8%, transparent) 48%, transparent 78%)",
+            "radial-gradient(60% 50% at 50% 15%, color-mix(in oklch, var(--primary) 24%, transparent), transparent 75%)",
         }}
       />
 
-      {/* Sticky Blurred Glass Navbar */}
-      <header className="sticky top-0 z-40 border-b border-border/70 bg-background/80 backdrop-blur-xl">
+      {/* Minimal Sticky Header */}
+      <header className="sticky top-0 z-40 border-b border-border/70 bg-background/85 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-          <Link href="/" className="flex items-center gap-3">
-            <div className="flex size-9 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-primary/70 text-primary-foreground shadow-sm">
-              <Compass className="size-5" />
+          <Link href="/" className="flex items-center gap-2.5">
+            <div className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-sm">
+              <Compass className="size-4" />
             </div>
-            <div className="flex flex-col leading-tight">
-              <span className="font-heading text-base font-bold tracking-tight">
-                Job Pilot
-              </span>
-              <span className="text-xs text-muted-foreground">
-                AI Career Workspace
-              </span>
-            </div>
+            <span className="font-heading text-base font-bold tracking-tight">
+              Job Pilot
+            </span>
           </Link>
 
           <nav
-            aria-label="Landing navigation"
-            className="hidden items-center gap-1 lg:flex"
+            aria-label="Primary sections"
+            className="hidden items-center gap-1 md:flex"
           >
-            <Button
-              variant="ghost"
-              size="sm"
-              nativeButton={false}
-              render={<a href="#features" />}
-              className="text-sm font-medium text-muted-foreground hover:text-foreground"
-            >
-              Features
-            </Button>
             <Button
               variant="ghost"
               size="sm"
@@ -402,14 +1057,14 @@ export default function LandingPage() {
               variant="ghost"
               size="sm"
               nativeButton={false}
-              render={<Link href="/jobs" />}
+              render={<a href="#platform" />}
               className="text-sm font-medium text-muted-foreground hover:text-foreground"
             >
-              Find Jobs
+              Platform
             </Button>
           </nav>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2">
             <ThemePicker />
             {user ? (
               <>
@@ -418,19 +1073,19 @@ export default function LandingPage() {
                   size="sm"
                   nativeButton={false}
                   render={<Link href="/jobs" />}
-                  className="h-9 gap-2 rounded-xl px-3.5 text-sm"
+                  className="h-8 gap-1.5 rounded-lg px-3 text-xs sm:text-sm"
                 >
-                  <UserCheck className="size-4 text-emerald-500" />
-                  <span className="max-w-[130px] truncate">{user.name}</span>
+                  <UserCheck className="size-3.5 text-emerald-500" />
+                  <span className="max-w-[110px] truncate">{user.name}</span>
                 </Button>
                 <Button
                   variant="ghost"
                   size="sm"
                   onClick={() => void logout()}
                   title="Sign out"
-                  className="h-9 rounded-xl px-3 text-sm"
+                  className="h-8 rounded-lg px-2.5 text-xs sm:text-sm"
                 >
-                  <LogOut className="size-4" />
+                  <LogOut className="size-3.5" />
                   <span className="hidden sm:inline">Sign Out</span>
                 </Button>
               </>
@@ -441,18 +1096,18 @@ export default function LandingPage() {
                   size="sm"
                   nativeButton={false}
                   render={<Link href="/login" />}
-                  className="h-9 rounded-xl px-3.5 text-sm font-medium"
+                  className="h-8 rounded-lg px-3 text-xs font-medium sm:text-sm"
                 >
-                  Login
+                  Sign In
                 </Button>
                 <Button
                   size="sm"
                   nativeButton={false}
                   render={<Link href="/signup" />}
-                  className="h-9 rounded-xl px-4 text-sm font-medium shadow-sm"
+                  className="h-8 rounded-lg px-3.5 text-xs font-medium shadow-sm sm:text-sm"
                 >
                   Get Started
-                  <ArrowRight className="size-4" />
+                  <ArrowRight className="size-3.5" />
                 </Button>
               </>
             )}
@@ -461,724 +1116,489 @@ export default function LandingPage() {
       </header>
 
       <main>
-        {/* Hero Section */}
-        <section className="mx-auto max-w-7xl px-4 pb-20 pt-14 sm:px-6 md:pb-24 md:pt-20 lg:px-8">
-          <div className="grid items-center gap-12 lg:grid-cols-12 lg:gap-10">
-            {/* Left Hero Column */}
-            <div className="lg:col-span-7">
-              <ScrollReveal direction="up" delay={0}>
-                <Badge
-                  variant="outline"
-                  className="mb-6 h-auto gap-2.5 rounded-full border-primary/35 bg-primary/10 px-4 py-1.5 text-sm font-medium text-foreground"
-                >
-                  <span
-                    className={`size-2 rounded-full ${
-                      statsLive || health.status === "online"
-                        ? "bg-emerald-500 shadow-[0_0_10px_rgba(16,185,129,0.9)]"
-                        : "bg-primary"
-                    }`}
-                  />
-                  {statsLive
-                    ? "Rust Live Scraper Connected · Gemini & Groq AI"
-                    : "5 Live Feeds · Gemini & Groq PDF Scoring · 10 ATS Templates"}
-                </Badge>
-              </ScrollReveal>
-
-              <ScrollReveal direction="up" delay={70}>
-                <h1 className="font-heading text-4xl font-bold tracking-tight text-foreground md:text-6xl lg:text-7xl lg:leading-[1.05]">
-                  Land better roles with{" "}
-                  <span className="animate-gradient bg-gradient-to-r from-primary via-sky-400 to-primary bg-clip-text text-transparent">
-                    verified jobs &amp; ATS-tuned resumes.
-                  </span>
-                </h1>
-              </ScrollReveal>
-
-              <ScrollReveal direction="up" delay={140}>
-                <p className="mt-6 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg">
-                  Search live postings from 5 real job feeds with direct
-                  verification links, score any PDF resume against a job
-                  description with Gemini or Groq, and export parser-safe ATS
-                  resumes in seconds.
-                </p>
-              </ScrollReveal>
-
-              {/* Interactive Job Search Bar -> /jobs?q=... */}
-              <ScrollReveal direction="up" delay={200}>
-                <form
-                  onSubmit={handleSearchSubmit}
-                  className="mt-8 flex w-full max-w-2xl flex-col gap-2.5 rounded-2xl border border-border/80 bg-card/90 p-2.5 shadow-2xl ring-1 ring-foreground/5 backdrop-blur-md sm:flex-row sm:items-center"
-                >
-                  <div className="relative flex-1">
-                    <Search className="pointer-events-none absolute left-3.5 top-1/2 size-5 -translate-y-1/2 text-muted-foreground" />
-                    <Input
-                      type="text"
-                      value={query}
-                      onChange={(e) => setQuery(e.target.value)}
-                      placeholder="Search role, stack, or keyword (e.g. Next.js, Rust, AI)..."
-                      aria-label="Search live jobs"
-                      className="h-12 border-0 bg-transparent pl-11 text-base shadow-none focus-visible:ring-0 md:text-base"
-                    />
-                  </div>
-                  <Button
-                    type="submit"
-                    size="lg"
-                    className="h-12 rounded-xl px-6 text-base font-semibold"
-                  >
-                    Search Live Jobs
-                    <ArrowRight className="size-4" />
-                  </Button>
-                </form>
-
-                {/* Quick Role Pills */}
-                <div className="mt-5 flex flex-wrap items-center gap-2">
-                  <span className="text-sm font-medium text-muted-foreground">
-                    Try:
-                  </span>
-                  {QUICK_SEARCH_ROLES.map((role) => (
-                    <Link
-                      key={role}
-                      href={`/jobs?q=${encodeURIComponent(role)}`}
-                      className="rounded-full border border-border/80 bg-card/70 px-3.5 py-1.5 text-sm font-medium text-muted-foreground transition-crisp hover:border-primary/50 hover:bg-accent hover:text-foreground"
-                    >
-                      {role}
-                    </Link>
-                  ))}
-                </div>
-              </ScrollReveal>
-
-              <ScrollReveal direction="up" delay={260}>
-                <div className="mt-8 flex flex-wrap items-center gap-3">
-                  <Button
-                    size="lg"
-                    variant="outline"
-                    nativeButton={false}
-                    render={<Link href="/resume-builder" />}
-                    className="h-11 rounded-xl px-5 text-sm font-semibold"
-                  >
-                    <Layers className="size-4 text-primary" />
-                    Explore 10 ATS Templates
-                  </Button>
-                  <Button
-                    size="lg"
-                    variant="ghost"
-                    nativeButton={false}
-                    render={<Link href="/jobs" />}
-                    className="h-11 rounded-xl px-5 text-sm font-semibold"
-                  >
-                    Launch Workspace
-                    <ArrowUpRight className="size-4" />
-                  </Button>
-                </div>
-              </ScrollReveal>
+        {/* Editorial Hero Section */}
+        <section className="mx-auto max-w-7xl px-4 pb-20 pt-14 sm:px-6 md:pb-28 md:pt-20 lg:px-8">
+          <div className="mx-auto max-w-4xl text-center">
+            <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-border/80 bg-card/80 px-3.5 py-1.5 text-xs font-medium text-muted-foreground shadow-sm backdrop-blur-sm sm:text-sm">
+              <span
+                className={`size-2 rounded-full ${
+                  statsLive || health.status === "online"
+                    ? "bg-emerald-500"
+                    : "bg-primary"
+                }`}
+              />
+              {statsLive
+                ? "Rust + SQLite Live Scraper Connected · Gemini & Groq Ready"
+                : "5 Live Job Feeds · Multimodal PDF Fit Audit · 10 ATS Templates"}
             </div>
 
-            {/* Right Hero Column: Animated Interactive Product Preview */}
-            <div className="lg:col-span-5">
-              <ScrollReveal direction="scale" delay={160}>
-                <div className="animate-float relative">
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute -inset-4 -z-10 rounded-3xl opacity-45 blur-2xl"
-                    style={{
-                      background:
-                        "radial-gradient(circle at 50% 40%, color-mix(in oklch, var(--primary) 32%, transparent), transparent 70%)",
-                    }}
-                  />
+            <h1 className="font-heading text-4xl font-bold tracking-tight text-foreground sm:text-6xl lg:text-[4.25rem] lg:leading-[1.05]">
+              Land the right role with{" "}
+              <span className="text-primary">
+                honest, ATS-calibrated precision.
+              </span>
+            </h1>
 
-                  <div className="overflow-hidden rounded-3xl border border-border/80 bg-card/95 shadow-2xl ring-1 ring-foreground/5 backdrop-blur-xl transition-crisp hover:border-primary/40">
-                    {/* Preview Window Top Bar + Scenario Switcher */}
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-muted/40 px-5 py-3.5">
-                      <div className="flex items-center gap-2">
-                        <span className="size-2.5 rounded-full bg-rose-500/80" />
-                        <span className="size-2.5 rounded-full bg-amber-500/80" />
-                        <span className="size-2.5 rounded-full bg-emerald-500/80" />
-                        <span className="ml-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                          Live Fit Preview
-                        </span>
-                      </div>
-
-                      <div
-                        role="tablist"
-                        aria-label="Preview role scenarios"
-                        className="flex items-center gap-1 rounded-lg bg-background/80 p-1"
-                      >
-                        {PREVIEW_SCENARIOS.map((item, idx) => {
-                          const active = idx === activeScenarioIdx;
-                          return (
-                            <button
-                              key={item.id}
-                              type="button"
-                              role="tab"
-                              aria-selected={active}
-                              onClick={() => setActiveScenarioIdx(idx)}
-                              className={`rounded-md px-2.5 py-1 text-xs font-medium transition-all ${
-                                active
-                                  ? "bg-primary text-primary-foreground shadow-sm"
-                                  : "text-muted-foreground hover:text-foreground"
-                              }`}
-                            >
-                              {item.tabLabel}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    {/* Preview Body */}
-                    <div className="space-y-5 p-6">
-                      {/* Role Header */}
-                      <div className="flex items-start justify-between gap-3">
-                        <div>
-                          <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-                            <span>{activeScenario.company}</span>
-                            <span>·</span>
-                            <span>{activeScenario.postedAgo}</span>
-                          </div>
-                          <h2 className="mt-1 font-heading text-xl font-bold tracking-tight text-foreground">
-                            {activeScenario.role}
-                          </h2>
-                          <div className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-600 dark:text-emerald-400">
-                            <ExternalLink className="size-3.5" />
-                            {activeScenario.source}
-                          </div>
-                        </div>
-
-                        <div className="rounded-2xl border border-primary/30 bg-primary/10 px-3.5 py-2.5 text-center">
-                          <div className="font-heading text-2xl font-bold leading-none text-primary">
-                            {activeScenario.matchScore}/100
-                          </div>
-                          <div className="mt-1 text-xs font-medium text-muted-foreground">
-                            Job Match
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Dual Gauge Bars */}
-                      <div className="grid grid-cols-2 gap-3 rounded-2xl border bg-background/60 p-4">
-                        <div>
-                          <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
-                            <span>Job Match</span>
-                            <span className="font-semibold text-foreground">
-                              {activeScenario.matchScore}%
-                            </span>
-                          </div>
-                          <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted">
-                            <div
-                              className="h-full rounded-full bg-primary transition-all duration-500"
-                              style={{ width: `${activeScenario.matchScore}%` }}
-                            />
-                          </div>
-                        </div>
-                        <div>
-                          <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
-                            <span>Resume Quality</span>
-                            <span className="font-semibold text-foreground">
-                              {activeScenario.qualityScore}%
-                            </span>
-                          </div>
-                          <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted">
-                            <div
-                              className="h-full rounded-full bg-emerald-500 transition-all duration-500"
-                              style={{ width: `${activeScenario.qualityScore}%` }}
-                            />
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Matched Skills & Gap */}
-                      <div className="space-y-2.5">
-                        <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                          <span>Matched Skills</span>
-                          <span className="text-emerald-600 dark:text-emerald-400">
-                            {activeScenario.verdict}
-                          </span>
-                        </div>
-                        <div className="flex flex-wrap gap-1.5">
-                          {activeScenario.matchedSkills.map((skill) => (
-                            <span
-                              key={skill}
-                              className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-300"
-                            >
-                              <CheckCircle2 className="size-3" />
-                              {skill}
-                            </span>
-                          ))}
-                          <span className="inline-flex items-center rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-xs font-medium text-amber-700 dark:text-amber-300">
-                            Gap: {activeScenario.missingSkill}
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* ATS Template Mini Preview */}
-                      <div className="flex items-center justify-between gap-3 rounded-2xl border border-border/80 bg-muted/40 p-4">
-                        <div className="flex items-center gap-3">
-                          <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/15 text-primary">
-                            <FileCheck2 className="size-5" />
-                          </div>
-                          <div>
-                            <div className="text-sm font-semibold text-foreground">
-                              {activeScenario.templateName}
-                            </div>
-                            <div className="text-xs text-muted-foreground">
-                              Single-column PDF tailored for JD
-                            </div>
-                          </div>
-                        </div>
-                        <span className="shrink-0 rounded-full bg-emerald-500/15 px-3 py-1 font-mono text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-                          {activeScenario.templateScore}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </ScrollReveal>
-            </div>
-          </div>
-
-          {/* Live Platform Stats Strip */}
-          <ScrollReveal direction="up" delay={240}>
-            <div className="mt-16 grid grid-cols-2 gap-4 lg:grid-cols-4">
-              <div className="rounded-2xl border bg-card/75 p-5 backdrop-blur-sm transition-crisp hover:border-primary/35">
-                <div className="flex items-center justify-between text-sm text-muted-foreground">
-                  <span>Cached Live Jobs</span>
-                  <Globe className="size-4 text-primary" />
-                </div>
-                <div className="mt-2 font-heading text-3xl font-bold tracking-tight">
-                  {statsLive ? stats.total_jobs_cached.toLocaleString() : "5 Feeds"}
-                </div>
-                <div className="mt-1 text-sm text-muted-foreground">
-                  {statsLive ? "Verified in SQLite cache" : "Sorted newest-first"}
-                </div>
-              </div>
-
-              <div className="rounded-2xl border bg-card/75 p-5 backdrop-blur-sm transition-crisp hover:border-primary/35">
-                <div className="flex items-center justify-between text-sm text-muted-foreground">
-                  <span>AI Resume Analyses</span>
-                  <Sparkles className="size-4 text-primary" />
-                </div>
-                <div className="mt-2 font-heading text-3xl font-bold tracking-tight">
-                  {statsLive ? stats.total_runs.toLocaleString() : "Dual Gauge"}
-                </div>
-                <div className="mt-1 text-sm text-muted-foreground">
-                  {statsLive ? "Scored via Gemini & Groq" : "Quality + JD match"}
-                </div>
-              </div>
-
-              <div className="rounded-2xl border bg-card/75 p-5 backdrop-blur-sm transition-crisp hover:border-primary/35">
-                <div className="flex items-center justify-between text-sm text-muted-foreground">
-                  <span>Tracked Applications</span>
-                  <TrendingUp className="size-4 text-primary" />
-                </div>
-                <div className="mt-2 font-heading text-3xl font-bold tracking-tight">
-                  {statsLive ? stats.total_applied.toLocaleString() : "4 Stages"}
-                </div>
-                <div className="mt-1 text-sm text-muted-foreground">
-                  {statsLive ? "Saved with tailored docs" : "Applied · Interview · Offer"}
-                </div>
-              </div>
-
-              <div className="rounded-2xl border bg-card/75 p-5 backdrop-blur-sm transition-crisp hover:border-primary/35">
-                <div className="flex items-center justify-between text-sm text-muted-foreground">
-                  <span>ATS Resume Studio</span>
-                  <ShieldCheck className="size-4 text-primary" />
-                </div>
-                <div className="mt-2 font-heading text-3xl font-bold tracking-tight">
-                  {statsLive ? `${stats.total_users.toLocaleString()} Pilots` : "10 Templates"}
-                </div>
-                <div className="mt-1 text-sm text-muted-foreground">
-                  {statsLive ? "Synced SQLite accounts" : "94–99/100 ATS score layouts"}
-                </div>
-              </div>
-            </div>
-          </ScrollReveal>
-        </section>
-
-        {/* Source Marquee */}
-        <section
-          aria-label="Supported job feeds and AI engines"
-          className="border-y border-border/70 bg-muted/25 py-8"
-        >
-          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <p className="mb-5 text-center text-sm font-medium uppercase tracking-wider text-muted-foreground">
-              Live job feeds &amp; multimodal AI engines powering every search
+            <p className="mx-auto mt-6 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg">
+              Search live openings across five verified boards, score any PDF
+              resume against real job requirements, and tailor clean
+              single-column CVs without fabricated experience.
             </p>
-          </div>
-          <div className="marquee-group mask-fade-x overflow-hidden">
-            <div className="animate-marquee items-center gap-4">
-              {[...MARQUEE_SOURCES, ...MARQUEE_SOURCES].map((item, idx) => (
-                <div
-                  key={`${item.name}-${idx}`}
-                  className="flex shrink-0 items-center gap-3 rounded-full border border-border/70 bg-card/80 px-5 py-2.5 shadow-sm"
+
+            {/* Interactive Job Search Form */}
+            <form
+              onSubmit={handleSearchSubmit}
+              className="mx-auto mt-9 flex w-full max-w-2xl flex-col gap-2 rounded-2xl border border-border bg-card/95 p-1.5 shadow-xl ring-1 ring-foreground/5 sm:flex-row sm:items-center"
+            >
+              <div className="relative flex-1">
+                <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  ref={searchInputRef}
+                  type="text"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Search role, stack, or keyword (e.g. Rust, Next.js, AI)..."
+                  aria-label="Search live jobs"
+                  className="h-11 border-0 bg-transparent pl-10 text-sm shadow-none focus-visible:ring-0 sm:text-base"
+                />
+              </div>
+              <Button
+                type="submit"
+                size="lg"
+                className="h-11 rounded-xl px-5 text-sm font-semibold"
+              >
+                Search Jobs
+                <ArrowRight className="size-4" />
+              </Button>
+            </form>
+
+            {/* 4 Quick-Fill Role Chips */}
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+              <span className="text-xs font-medium text-muted-foreground">
+                Quick fill:
+              </span>
+              {QUICK_FILL_ROLES.map((role) => (
+                <button
+                  key={role}
+                  type="button"
+                  onClick={() => handleQuickFillRole(role)}
+                  className="rounded-full border border-border/80 bg-card/70 px-3 py-1 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/50 hover:bg-accent hover:text-foreground"
                 >
-                  <span className="size-2 rounded-full bg-primary" />
-                  <span className="font-heading text-base font-semibold tracking-tight text-foreground">
-                    {item.name}
-                  </span>
-                  <span className="text-sm text-muted-foreground">
-                    · {item.tag}
-                  </span>
-                </div>
+                  {role}
+                </button>
               ))}
             </div>
-          </div>
-        </section>
 
-        {/* Bento Features Showcase */}
-        <section id="features" className="scroll-mt-20 py-20 md:py-24">
-          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <ScrollReveal direction="up">
-              <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
-                <div className="max-w-2xl">
-                  <Badge variant="secondary" className="mb-4 px-3 py-1 text-sm">
-                    Built for real job hunts
-                  </Badge>
-                  <h2 className="font-heading text-3xl font-bold tracking-tight sm:text-4xl lg:text-5xl">
-                    Everything from discovery to tailored ATS PDF
-                  </h2>
-                  <p className="mt-4 text-base leading-relaxed text-muted-foreground sm:text-lg">
-                    No fabricated skills, no dead links. Every job carries a
-                    verifiable source URL and every tailored resume stays
-                    grounded in your actual experience.
-                  </p>
-                </div>
-                <Button
-                  size="lg"
-                  variant="outline"
-                  nativeButton={false}
-                  render={<Link href="/jobs" />}
-                  className="h-11 shrink-0 rounded-xl px-5 text-sm font-semibold"
-                >
-                  Launch Workspace
-                  <ArrowRight className="size-4" />
-                </Button>
-              </div>
-            </ScrollReveal>
-
-            <div className="mt-12 grid gap-6 lg:grid-cols-12">
-              {BENTO_FEATURES.map((feature, idx) => {
-                const Icon = feature.icon;
-                return (
-                  <ScrollReveal
-                    key={feature.id}
-                    direction="up"
-                    delay={idx * 90}
-                    className={feature.span}
-                  >
-                    <Card className="group flex h-full flex-col justify-between rounded-3xl border border-border/80 bg-card/85 p-2 transition-crisp hover:border-primary/45 hover:shadow-xl">
-                      <CardHeader className="space-y-4 p-6">
-                        <div className="flex flex-wrap items-center justify-between gap-3">
-                          <div className="flex size-12 items-center justify-center rounded-2xl bg-primary/12 text-primary transition-transform duration-300 group-hover:scale-105">
-                            <Icon className="size-6" />
-                          </div>
-                          <Badge
-                            variant="outline"
-                            className="rounded-full px-3 py-1 text-xs font-medium"
-                          >
-                            {feature.badge}
-                          </Badge>
-                        </div>
-                        <CardTitle className="font-heading text-2xl font-bold tracking-tight">
-                          {feature.title}
-                        </CardTitle>
-                        <CardDescription className="text-base leading-relaxed text-muted-foreground">
-                          {feature.description}
-                        </CardDescription>
-                      </CardHeader>
-
-                      <CardContent className="space-y-5 px-6 pb-6 pt-0">
-                        <div className="flex flex-wrap gap-2">
-                          {feature.highlights.map((chip) => (
-                            <span
-                              key={chip}
-                              className="rounded-lg border border-border/70 bg-background/70 px-3 py-1 text-sm font-medium text-foreground/90"
-                            >
-                              {chip}
-                            </span>
-                          ))}
-                        </div>
-
-                        <Link
-                          href={feature.href}
-                          className="inline-flex items-center gap-2 text-sm font-semibold text-primary hover:underline"
-                        >
-                          {feature.cta}
-                          <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
-                        </Link>
-                      </CardContent>
-                    </Card>
-                  </ScrollReveal>
-                );
-              })}
+            {/* Primary CTAs */}
+            <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+              <Button
+                size="lg"
+                nativeButton={false}
+                render={<Link href="/jobs" />}
+                className="h-11 rounded-xl px-6 text-sm font-semibold shadow-sm"
+              >
+                Browse Live Jobs
+                <ArrowRight className="size-4" />
+              </Button>
+              <Button
+                size="lg"
+                variant="outline"
+                nativeButton={false}
+                render={<Link href="/resume-builder" />}
+                className="h-11 rounded-xl px-6 text-sm font-semibold"
+              >
+                Build Resume
+                <ArrowUpRight className="size-4" />
+              </Button>
             </div>
           </div>
+
+          {/* 3D Scroll-Tilted Live Workspace Product Mockup */}
+          <div className="mx-auto mt-14 max-w-6xl">
+            <ScrollPerspective
+              perspective={1200}
+              initialRotateX={14}
+              initialScale={0.92}
+              initialTranslateY={24}
+            >
+              <HeroWorkspaceMockup />
+            </ScrollPerspective>
+          </div>
         </section>
 
-        {/* Interactive 3-Step Workflow Timeline */}
+        {/* Pinned Sticky Scroll Storytelling Walkthrough (#workflow) */}
         <section
           id="workflow"
-          className="scroll-mt-20 border-t border-border/70 bg-muted/20 py-20 md:py-24"
+          className="scroll-mt-20 border-t border-border/70 bg-muted/20 py-20 lg:py-28"
         >
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <ScrollReveal direction="up">
-              <div className="mx-auto max-w-2xl text-center">
-                <Badge variant="outline" className="mb-4 px-3 py-1 text-sm">
-                  3-Step Career Workflow
-                </Badge>
-                <h2 className="font-heading text-3xl font-bold tracking-tight sm:text-4xl lg:text-5xl">
-                  Search &rarr; Score &rarr; Tailor &amp; Apply
+              <div className="max-w-2xl">
+                <div className="font-mono text-xs font-semibold uppercase tracking-widest text-primary">
+                  Scroll Walkthrough
+                </div>
+                <h2 className="mt-3 font-heading text-3xl font-bold tracking-tight sm:text-4xl lg:text-5xl">
+                  From raw job feed to parser-safe PDF in four grounded steps.
                 </h2>
                 <p className="mt-4 text-base leading-relaxed text-muted-foreground sm:text-lg">
-                  Move from raw job discovery to a parser-safe tailored resume
-                  and tracked application in under two minutes.
+                  Every stage runs on transparent rules: real source URLs, dual
+                  resume scoring, factual AI rewriting, and single-column exports.
                 </p>
               </div>
             </ScrollReveal>
 
-            <div className="mt-14 grid gap-8 lg:grid-cols-12 lg:items-start">
-              {/* Step Selector Timeline */}
-              <div className="space-y-4 lg:col-span-5">
-                {WORKFLOW_STEPS.map((item, idx) => {
-                  const active = idx === activeStepIdx;
-                  return (
-                    <ScrollReveal key={item.step} direction="left" delay={idx * 90}>
-                      <button
-                        type="button"
-                        onClick={() => setActiveStepIdx(idx)}
-                        className={`w-full rounded-2xl border p-5 text-left transition-crisp ${
-                          active
-                            ? "border-primary/60 bg-card shadow-lg ring-1 ring-primary/20"
-                            : "border-border/70 bg-card/50 hover:border-border hover:bg-card/85"
-                        }`}
-                      >
-                        <div className="flex items-start gap-4">
-                          <span
-                            className={`flex size-10 shrink-0 items-center justify-center rounded-xl font-mono text-sm font-bold ${
-                              active
-                                ? "bg-primary text-primary-foreground"
-                                : "bg-muted text-muted-foreground"
-                            }`}
+            <div
+              ref={workflowTrackRef}
+              className="mt-14 grid gap-10 lg:grid-cols-12 lg:gap-12"
+            >
+              {/* Left Column: 4 Chapters + Continuous Vertical Progress Rail */}
+              <div className="relative pl-7 sm:pl-9 lg:col-span-5">
+                {/* Vertical Track */}
+                <div
+                  aria-hidden="true"
+                  className="absolute bottom-4 left-2.5 top-4 w-[2px] bg-border/80 sm:left-3"
+                >
+                  <div
+                    ref={workflowRailFillRef}
+                    className="h-full w-full origin-top bg-primary"
+                    style={{ transform: "scaleY(0)", willChange: "transform" }}
+                  />
+                </div>
+
+                <div className="space-y-6 lg:space-y-12">
+                  {WORKFLOW_CHAPTERS.map((chapter, idx) => {
+                    const isActive = idx === activeChapterIdx;
+                    const isPast = idx < activeChapterIdx;
+
+                    return (
+                      <div key={chapter.step} className="relative">
+                        {/* Step Dot on Rail */}
+                        <span
+                          aria-hidden="true"
+                          className={`absolute -left-7 top-6 flex size-5 items-center justify-center rounded-full border font-mono text-[10px] font-bold transition-all sm:-left-9 sm:size-6 ${
+                            isActive
+                              ? "border-primary bg-primary text-primary-foreground ring-4 ring-primary/15"
+                              : isPast
+                                ? "border-primary/60 bg-primary/15 text-primary"
+                                : "border-border bg-background text-muted-foreground"
+                          }`}
+                        >
+                          {idx + 1}
+                        </span>
+
+                        <div
+                          ref={(el) => {
+                            chapterRefs.current[idx] = el;
+                          }}
+                          className={`rounded-2xl border p-5 transition-all duration-300 sm:p-6 lg:min-h-[250px] ${
+                            isActive
+                              ? "border-primary/50 bg-card shadow-lg"
+                              : "border-border/70 bg-card/45 opacity-85 hover:border-border hover:bg-card/80 hover:opacity-100"
+                          }`}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => handleSelectChapter(idx)}
+                            className="block w-full rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                           >
-                            {item.step}
-                          </span>
-                          <div>
-                            <div className="font-heading text-lg font-bold tracking-tight text-foreground">
-                              {item.shortTitle} — {item.title}
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-mono text-xs font-semibold uppercase tracking-wider text-primary">
+                                Step {chapter.step} · {chapter.title}
+                              </span>
+                              {isActive && (
+                                <span className="size-2 rounded-full bg-primary" />
+                              )}
                             </div>
-                            <p className="mt-1 text-sm text-muted-foreground">
-                              {item.subtitle}
+
+                            <h3 className="mt-2.5 font-heading text-xl font-bold tracking-tight text-foreground sm:text-2xl">
+                              {chapter.headline}
+                            </h3>
+
+                            <p className="mt-2.5 text-sm leading-relaxed text-muted-foreground sm:text-base">
+                              {chapter.description}
                             </p>
+
+                            <div className="mt-4 flex flex-wrap gap-1.5">
+                              {chapter.specs.map((spec) => (
+                                <span
+                                  key={spec}
+                                  className="rounded-md border border-border/70 bg-background/80 px-2.5 py-1 font-mono text-[11px] text-foreground/90"
+                                >
+                                  {spec}
+                                </span>
+                              ))}
+                            </div>
+                          </button>
+
+                          <div className="mt-4 pt-1">
+                            <Link
+                              href={chapter.href}
+                              className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
+                            >
+                              {chapter.cta}
+                              <ArrowRight className="size-3.5" />
+                            </Link>
                           </div>
                         </div>
-                      </button>
-                    </ScrollReveal>
-                  );
-                })}
+
+                        {/* Stacked preview on mobile/tablet (< lg) */}
+                        <div className="mt-4 lg:hidden">
+                          <WorkflowStageCanvas activeIdx={idx} />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
 
-              {/* Active Step Detail Panel */}
-              <div className="lg:col-span-7">
-                <ScrollReveal direction="right" delay={120}>
-                  <div className="rounded-3xl border border-border/80 bg-card/90 p-6 shadow-xl sm:p-8">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <Badge className="rounded-full px-3 py-1 text-xs font-semibold">
-                        Step {activeStep.step} · {activeStep.shortTitle}
-                      </Badge>
-                      <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-                        {activeStep.previewBadge}
-                      </span>
-                    </div>
-
-                    <h3 className="mt-5 font-heading text-2xl font-bold tracking-tight sm:text-3xl">
-                      {activeStep.title}
-                    </h3>
-                    <p className="mt-3 text-base leading-relaxed text-muted-foreground">
-                      {activeStep.description}
-                    </p>
-
-                    <ul className="mt-6 space-y-3">
-                      {activeStep.bullets.map((bullet) => (
-                        <li
-                          key={bullet}
-                          className="flex items-start gap-3 text-base text-foreground/90"
-                        >
-                          <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-emerald-500" />
-                          <span>{bullet}</span>
-                        </li>
-                      ))}
-                    </ul>
-
-                    <div className="mt-7 rounded-2xl border bg-background/70 p-4">
-                      <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                        <Database className="size-3.5 text-primary" />
-                        Live Workspace Snapshot
-                      </div>
-                      <div className="mt-2 font-heading text-base font-semibold text-foreground">
-                        {activeStep.previewTitle}
-                      </div>
-                      <div className="mt-1 text-sm text-muted-foreground">
-                        {activeStep.previewMeta}
-                      </div>
-                    </div>
-
-                    <div className="mt-7 flex flex-wrap gap-3">
-                      <Button
-                        size="lg"
-                        nativeButton={false}
-                        render={<Link href={activeStep.href} />}
-                        className="h-11 rounded-xl px-6 text-sm font-semibold"
-                      >
-                        {activeStep.cta}
-                        <ArrowRight className="size-4" />
-                      </Button>
-                      <Button
-                        size="lg"
-                        variant="outline"
-                        nativeButton={false}
-                        render={<Link href="/history" />}
-                        className="h-11 rounded-xl px-5 text-sm font-semibold"
-                      >
-                        <History className="size-4" />
-                        View Run History
-                      </Button>
-                    </div>
-                  </div>
-                </ScrollReveal>
+              {/* Right Column (Desktop): Pinned Sticky Interactive Preview */}
+              <div className="hidden lg:sticky lg:top-24 lg:col-span-7 lg:block lg:self-start">
+                <WorkflowStageCanvas activeIdx={activeChapterIdx} />
               </div>
             </div>
           </div>
         </section>
 
-        {/* ATS Templates Showcase Grid */}
-        <section id="templates" className="scroll-mt-20 py-20 md:py-24">
+        {/* Dual-Row Scroll-Scrubbed Horizontal Parallax Showcase (#templates) */}
+        <section
+          id="templates"
+          className="scroll-mt-20 border-t border-border/70 py-20 lg:py-28"
+        >
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <ScrollReveal direction="up">
               <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
                 <div className="max-w-2xl">
-                  <Badge variant="outline" className="mb-4 gap-2 px-3 py-1 text-sm">
-                    <FileCheck2 className="size-4 text-emerald-500" />
-                    ATS Resume Studio
-                  </Badge>
-                  <h2 className="font-heading text-3xl font-bold tracking-tight sm:text-4xl lg:text-5xl">
-                    10 parser-safe ATS templates tailored per job spec
+                  <div className="font-mono text-xs font-semibold uppercase tracking-widest text-primary">
+                    ATS Resume Studio · 10 Templates
+                  </div>
+                  <h2 className="mt-3 font-heading text-3xl font-bold tracking-tight sm:text-4xl lg:text-5xl">
+                    Single-column layouts tested against Workday &amp; Greenhouse.
                   </h2>
                   <p className="mt-4 text-base leading-relaxed text-muted-foreground sm:text-lg">
-                    Zero multi-column parser traps, tables, or hidden glyphs.
-                    Pick a template calibrated for your seniority and print a
-                    crisp single-column PDF.
+                    No multi-column parser traps, hidden tables, or decorative
+                    clutter. Pick any layout below to jump straight into Resume
+                    Studio with that template.
                   </p>
                 </div>
+
                 <Button
                   size="lg"
+                  variant="outline"
                   nativeButton={false}
                   render={<Link href="/resume-builder" />}
-                  className="h-11 shrink-0 rounded-xl px-6 text-sm font-semibold"
+                  className="h-11 shrink-0 rounded-xl px-5 text-sm font-semibold"
                 >
                   Open Resume Studio
                   <ArrowRight className="size-4" />
                 </Button>
               </div>
             </ScrollReveal>
+          </div>
 
-            <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-              {ATS_TEMPLATE_CARDS.map((tpl, idx) => (
-                <ScrollReveal
-                  key={tpl.name}
-                  direction="up"
-                  delay={(idx % 5) * 70}
-                >
-                  <Link
-                    href="/resume-builder"
-                    className="group flex h-full flex-col justify-between rounded-2xl border border-border/80 bg-card/80 p-5 transition-crisp hover:-translate-y-1 hover:border-primary/50 hover:bg-card hover:shadow-lg"
-                  >
-                    <div>
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex size-9 items-center justify-center rounded-xl bg-primary/12 text-primary">
-                          <FileText className="size-4" />
+          {/* Opposing Continuous Scroll-Scrubbed Horizontal Tracks */}
+          <div className="mask-fade-x mx-auto mt-12 max-w-[1600px] space-y-5 overflow-x-clip py-2">
+            <ScrollParallax axis="x" from={16} to={-310}>
+              <div className="flex gap-5 px-4 sm:px-6">
+                {templateRowOne.map((tpl) => (
+                  <TemplatePreviewCard key={tpl.id} template={tpl} />
+                ))}
+              </div>
+            </ScrollParallax>
+
+            <ScrollParallax axis="x" from={-310} to={16}>
+              <div className="flex gap-5 px-4 sm:px-6">
+                {templateRowTwo.map((tpl) => (
+                  <TemplatePreviewCard key={tpl.id} template={tpl} />
+                ))}
+              </div>
+            </ScrollParallax>
+          </div>
+        </section>
+
+        {/* Clean Architectural Feature Comparison & Metrics (#platform & #features) */}
+        <section
+          id="platform"
+          className="scroll-mt-20 border-t border-border/70 bg-muted/20 py-20 lg:py-28"
+        >
+          <span id="features" className="scroll-mt-20" />
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            {/* Live / Architectural Telemetry Strip */}
+            <ScrollReveal direction="up">
+              <div className="grid grid-cols-2 divide-y divide-border/70 overflow-hidden rounded-2xl border border-border/80 bg-card/80 lg:grid-cols-4 lg:divide-x lg:divide-y-0">
+                <div className="p-6">
+                  <div className="font-mono text-xs uppercase tracking-wider text-muted-foreground">
+                    {statsLive ? "Cached Live Jobs" : "Live Job Feeds"}
+                  </div>
+                  <div className="mt-2 font-heading text-3xl font-bold tracking-tight tabular-nums text-foreground">
+                    {statsLive ? stats.total_jobs_cached.toLocaleString() : "5 Boards"}
+                  </div>
+                  <div className="mt-1 text-xs text-muted-foreground">
+                    {statsLive
+                      ? "Persisted in SQLite cache"
+                      : "Remotive · Arbeitnow · Jobicy · Himalayas · RemoteOK"}
+                  </div>
+                </div>
+
+                <div className="p-6">
+                  <div className="font-mono text-xs uppercase tracking-wider text-muted-foreground">
+                    {statsLive ? "Scored AI Runs" : "Free-Tier Quota Guard"}
+                  </div>
+                  <div className="mt-2 font-heading text-3xl font-bold tracking-tight tabular-nums text-foreground">
+                    {statsLive ? stats.total_runs.toLocaleString() : "10 / min"}
+                  </div>
+                  <div className="mt-1 text-xs text-muted-foreground">
+                    {statsLive
+                      ? "Gemini & Groq analyses logged"
+                      : "80/day rate cap · 8 MB PDF · 18k chars"}
+                  </div>
+                </div>
+
+                <div className="p-6">
+                  <div className="font-mono text-xs uppercase tracking-wider text-muted-foreground">
+                    {statsLive ? "Tracked Applications" : "ATS Template Suite"}
+                  </div>
+                  <div className="mt-2 font-heading text-3xl font-bold tracking-tight tabular-nums text-foreground">
+                    {statsLive ? stats.total_applied.toLocaleString() : "94–99 / 100"}
+                  </div>
+                  <div className="mt-1 text-xs text-muted-foreground">
+                    {statsLive
+                      ? "Saved across Applied · Interview · Offer"
+                      : "10 single-column layouts with Print-to-PDF"}
+                  </div>
+                </div>
+
+                <div className="p-6">
+                  <div className="font-mono text-xs uppercase tracking-wider text-muted-foreground">
+                    {statsLive ? "Workspace Pilots" : "Backend Engine"}
+                  </div>
+                  <div className="mt-2 font-heading text-3xl font-bold tracking-tight tabular-nums text-foreground">
+                    {statsLive ? stats.total_users.toLocaleString() : "Rust + SQLite"}
+                  </div>
+                  <div className="mt-1 text-xs text-muted-foreground">
+                    {statsLive
+                      ? "Synced accounts on Axum backend"
+                      : "Local-first demo fallback always ready"}
+                  </div>
+                </div>
+              </div>
+            </ScrollReveal>
+
+            {/* 2-Column Editorial Specs & Comparison */}
+            <div className="mt-16 grid gap-12 lg:grid-cols-12 lg:items-start">
+              <div className="lg:col-span-5">
+                <ScrollParallax axis="y" from={12} to={-12}>
+                  <div className="font-mono text-xs font-semibold uppercase tracking-widest text-primary">
+                    Platform Architecture
+                  </div>
+                  <h2 className="mt-3 font-heading text-3xl font-bold tracking-tight sm:text-4xl">
+                    Built like developer infrastructure, not an AI wrapper.
+                  </h2>
+                  <p className="mt-4 text-base leading-relaxed text-muted-foreground">
+                    Job Pilot pairs a Rust Axum + bundled SQLite backend with
+                    strictly grounded Gemini and Groq prompts—keeping your job
+                    data fast, verifiable, and honest.
+                  </p>
+
+                  <dl className="mt-8 divide-y divide-border/70 border-y border-border/70 text-sm">
+                    <div className="flex items-center justify-between gap-4 py-3">
+                      <dt className="text-muted-foreground">Backend Stack</dt>
+                      <dd className="font-mono text-xs font-medium text-foreground">
+                        Rust Axum · Tokio · SQLite
+                      </dd>
+                    </div>
+                    <div className="flex items-center justify-between gap-4 py-3">
+                      <dt className="text-muted-foreground">AI Providers</dt>
+                      <dd className="font-mono text-xs font-medium text-foreground">
+                        Gemini 3.8/3.5 · Groq Qwen 3.8
+                      </dd>
+                    </div>
+                    <div className="flex items-center justify-between gap-4 py-3">
+                      <dt className="text-muted-foreground">Rate Protection</dt>
+                      <dd className="font-mono text-xs font-medium text-foreground">
+                        10 req/min · 80 req/day
+                      </dd>
+                    </div>
+                    <div className="flex items-center justify-between gap-4 py-3">
+                      <dt className="text-muted-foreground">Supported Inputs</dt>
+                      <dd className="font-mono text-xs font-medium text-foreground">
+                        PDF · PNG · JPG · WEBP · TXT/MD
+                      </dd>
+                    </div>
+                  </dl>
+                </ScrollParallax>
+              </div>
+
+              <div className="lg:col-span-7">
+                <ScrollReveal direction="up">
+                  <div className="divide-y divide-border/70 border-y border-border/70">
+                    {COMPARISON_ROWS.map((row) => (
+                      <div
+                        key={row.aspect}
+                        className="grid gap-4 py-6 sm:grid-cols-12 sm:gap-6"
+                      >
+                        <div className="sm:col-span-3">
+                          <div className="font-heading text-sm font-semibold text-foreground">
+                            {row.aspect}
+                          </div>
                         </div>
-                        <span className="rounded-full bg-emerald-500/15 px-2.5 py-1 font-mono text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-                          {tpl.score}
-                        </span>
-                      </div>
-                      <h3 className="mt-4 font-heading text-base font-bold tracking-tight text-foreground group-hover:text-primary">
-                        {tpl.name}
-                      </h3>
-                      <p className="mt-1 text-sm font-medium text-muted-foreground">
-                        {tpl.category}
-                      </p>
-                    </div>
 
-                    <div className="mt-4 border-t border-border/60 pt-3 text-sm text-muted-foreground">
-                      {tpl.note}
-                    </div>
-                  </Link>
+                        <div className="space-y-3 sm:col-span-9">
+                          <div className="flex items-start gap-2.5 text-sm text-muted-foreground">
+                            <XCircle className="mt-0.5 size-4 shrink-0 text-muted-foreground/70" />
+                            <span>{row.generic}</span>
+                          </div>
+                          <div className="flex items-start gap-2.5 text-sm font-medium text-foreground">
+                            <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-primary" />
+                            <span>{row.pilot}</span>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 </ScrollReveal>
-              ))}
+              </div>
             </div>
           </div>
         </section>
 
-        {/* Final CTA Banner */}
-        <section className="pb-24 pt-6">
+        {/* Clean Final CTA */}
+        <section className="border-t border-border/70 py-20 lg:py-24">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <ScrollReveal direction="scale">
-              <div className="relative overflow-hidden rounded-3xl border border-primary/30 bg-gradient-to-br from-card via-card to-primary/10 p-8 shadow-2xl sm:p-12 lg:p-16">
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute -right-24 -top-24 size-72 rounded-full opacity-35 blur-3xl"
-                  style={{
-                    background:
-                      "radial-gradient(circle, var(--primary), transparent 70%)",
-                  }}
-                />
-                <div className="relative flex flex-col justify-between gap-8 lg:flex-row lg:items-center">
-                  <div className="max-w-2xl">
-                    <div className="inline-flex items-center gap-2 rounded-full border border-primary/30 bg-primary/10 px-3.5 py-1 text-sm font-medium text-primary">
-                      <Zap className="size-4" />
-                      Ready in 30 seconds · Free Guest Mode Included
-                    </div>
-                    <h2 className="mt-4 font-heading text-3xl font-bold tracking-tight sm:text-4xl lg:text-5xl">
-                      Turn every verified job posting into an ATS-ready application.
-                    </h2>
-                    <p className="mt-4 text-base leading-relaxed text-muted-foreground sm:text-lg">
-                      Create an account to sync your saved applications and
-                      tailored resumes in SQLite, or jump straight into the live
-                      workspace as a guest.
-                    </p>
+              <div className="flex flex-col justify-between gap-8 rounded-3xl border border-border/80 bg-card p-8 shadow-sm sm:p-12 lg:flex-row lg:items-center">
+                <div className="max-w-2xl">
+                  <div className="inline-flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-wider text-primary">
+                    <Sparkles className="size-3.5" />
+                    Free Guest Mode · Optional SQLite Account Sync
                   </div>
+                  <h2 className="mt-3 font-heading text-3xl font-bold tracking-tight sm:text-4xl">
+                    Ready to see your true match score?
+                  </h2>
+                  <p className="mt-3 text-base leading-relaxed text-muted-foreground">
+                    Search live verified roles, drop in your PDF resume, and
+                    build a grounded ATS sheet in under two minutes.
+                  </p>
+                </div>
 
-                  <div className="flex flex-wrap items-center gap-3.5">
-                    {!user ? (
-                      <Button
-                        size="lg"
-                        nativeButton={false}
-                        render={<Link href="/signup" />}
-                        className="h-12 rounded-xl px-7 text-base font-semibold shadow-lg"
-                      >
-                        Create Free Account
-                        <ArrowRight className="size-4" />
-                      </Button>
-                    ) : (
-                      <Button
-                        size="lg"
-                        nativeButton={false}
-                        render={<Link href="/applied" />}
-                        className="h-12 rounded-xl px-7 text-base font-semibold shadow-lg"
-                      >
-                        Open Saved Pipeline
-                        <ArrowRight className="size-4" />
-                      </Button>
-                    )}
-                    <Button
-                      size="lg"
-                      variant="outline"
-                      nativeButton={false}
-                      render={<Link href="/jobs" />}
-                      className="h-12 rounded-xl px-6 text-base font-semibold"
-                    >
-                      Launch Workspace
-                      <ArrowUpRight className="size-4" />
-                    </Button>
-                  </div>
+                <div className="flex flex-wrap items-center gap-3">
+                  <Button
+                    size="lg"
+                    nativeButton={false}
+                    render={<Link href={user ? "/jobs" : "/signup"} />}
+                    className="h-11 rounded-xl px-6 text-sm font-semibold"
+                  >
+                    {user ? "Open Live Jobs" : "Create Free Account"}
+                    <ArrowRight className="size-4" />
+                  </Button>
+                  <Button
+                    size="lg"
+                    variant="outline"
+                    nativeButton={false}
+                    render={<Link href="/resume-builder" />}
+                    className="h-11 rounded-xl px-6 text-sm font-semibold"
+                  >
+                    Open Resume Studio
+                  </Button>
                 </div>
               </div>
             </ScrollReveal>
@@ -1186,32 +1606,133 @@ export default function LandingPage() {
         </section>
       </main>
 
-      {/* Footer */}
-      <footer className="border-t border-border/70 py-10">
-        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-5 px-4 text-sm text-muted-foreground sm:flex-row sm:px-6 lg:px-8">
-          <div className="flex items-center gap-2.5">
-            <Compass className="size-5 text-primary" />
-            <span className="font-heading font-semibold text-foreground">
-              Job Pilot
-            </span>
-            <span>· Verified Jobs, AI Fit Scoring &amp; ATS Resume Studio</span>
+      {/* Grounded Multi-Column Footer */}
+      <footer className="border-t border-border/70 bg-muted/15 py-14">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="grid gap-10 sm:grid-cols-2 md:grid-cols-12">
+            <div className="md:col-span-5">
+              <Link href="/" className="inline-flex items-center gap-2.5">
+                <div className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+                  <Compass className="size-4" />
+                </div>
+                <span className="font-heading text-base font-bold tracking-tight text-foreground">
+                  Job Pilot
+                </span>
+              </Link>
+              <p className="mt-3 max-w-sm text-sm leading-relaxed text-muted-foreground">
+                Verified multi-source job search, dual-gauge PDF scoring, and
+                grounded single-column ATS resume engineering.
+              </p>
+              <div className="mt-4 inline-flex items-center gap-2 rounded-full border border-border/70 bg-card px-3 py-1 text-xs text-muted-foreground">
+                <span
+                  className={`size-1.5 rounded-full ${
+                    health.status === "online"
+                      ? "bg-emerald-500"
+                      : "bg-primary"
+                  }`}
+                />
+                {health.status === "online"
+                  ? "Rust + SQLite Backend Online"
+                  : "Guest & Demo Workspace Ready"}
+              </div>
+            </div>
+
+            <div className="md:col-span-2">
+              <div className="font-mono text-xs font-semibold uppercase tracking-wider text-foreground">
+                Workspace
+              </div>
+              <ul className="mt-3.5 space-y-2.5 text-sm text-muted-foreground">
+                <li>
+                  <Link href="/jobs" className="hover:text-foreground">
+                    Find Jobs
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/resume-builder" className="hover:text-foreground">
+                    Resume Studio
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/applied" className="hover:text-foreground">
+                    Applied Tracker
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/history" className="hover:text-foreground">
+                    Run History
+                  </Link>
+                </li>
+              </ul>
+            </div>
+
+            <div className="md:col-span-2">
+              <div className="font-mono text-xs font-semibold uppercase tracking-wider text-foreground">
+                Tools
+              </div>
+              <ul className="mt-3.5 space-y-2.5 text-sm text-muted-foreground">
+                <li>
+                  <Link href="/ats-scanner" className="hover:text-foreground">
+                    ATS Scanner
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/interview-prep" className="hover:text-foreground">
+                    Interview Prep
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/salary-insights" className="hover:text-foreground">
+                    Salary Insights
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/settings" className="hover:text-foreground">
+                    Settings
+                  </Link>
+                </li>
+              </ul>
+            </div>
+
+            <div className="md:col-span-3">
+              <div className="font-mono text-xs font-semibold uppercase tracking-wider text-foreground">
+                Explore
+              </div>
+              <ul className="mt-3.5 space-y-2.5 text-sm text-muted-foreground">
+                <li>
+                  <a href="#workflow" className="hover:text-foreground">
+                    Scroll Walkthrough
+                  </a>
+                </li>
+                <li>
+                  <a href="#templates" className="hover:text-foreground">
+                    10 ATS Templates
+                  </a>
+                </li>
+                <li>
+                  <a href="#platform" className="hover:text-foreground">
+                    Platform Architecture
+                  </a>
+                </li>
+                <li>
+                  <Link href="/login" className="hover:text-foreground">
+                    Sign In
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/signup" className="hover:text-foreground">
+                    Create Account
+                  </Link>
+                </li>
+              </ul>
+            </div>
           </div>
-          <div className="flex flex-wrap items-center justify-center gap-6">
-            <Link href="/jobs" className="hover:text-foreground">
-              Find Jobs
-            </Link>
-            <Link href="/resume-builder" className="hover:text-foreground">
-              Templates
-            </Link>
-            <Link href="/applied" className="hover:text-foreground">
-              Tracker
-            </Link>
-            <Link href="/login" className="hover:text-foreground">
-              Login
-            </Link>
-            <Link href="/signup" className="hover:text-foreground">
-              Get Started
-            </Link>
+
+          <div className="mt-12 flex flex-col items-start justify-between gap-3 border-t border-border/70 pt-6 text-xs text-muted-foreground sm:flex-row sm:items-center">
+            <span>
+              Job Pilot · Next.js, Rust Axum &amp; SQLite · Gemini &amp; Groq
+              Free Tier
+            </span>
+            <span>No fabricated experience · Direct source URLs</span>
           </div>
         </div>
       </footer>
