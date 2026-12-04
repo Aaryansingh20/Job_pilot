@@ -1,4 +1,13 @@
-import { City, Country, State } from "country-state-city";
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import {
+  getGeoLookupIndex,
+  matchesWordBoundaryTerm,
+  parseLocationQuery,
+  scoreLocationMatch,
+  type ParsedLocationQuery,
+} from "@/lib/location-matcher";
 import type { JobListing } from "@/types/job-pilot";
 
 export interface LocationFacet {
@@ -80,6 +89,12 @@ interface CorpusCacheEntry {
 }
 
 const CORPUS_CACHE_TTL_MS = 5 * 60 * 1000;
+const CORPUS_DISK_CACHE_TTL_MS = 30 * 60 * 1000;
+const CORPUS_DISK_CACHE_PATH = path.join(
+  os.tmpdir(),
+  "job-pilot-corpus-v1.json"
+);
+const UPSTASH_CORPUS_KEY = "job-pilot:corpus:v1";
 const MAX_CORPUS_CACHE_ENTRIES = 12;
 const MAX_TARGETED_CACHE_ENTRIES = 24;
 const SOURCE_TIMEOUT_MS = 5000;
@@ -170,6 +185,7 @@ interface TargetedCacheEntry {
 
 const corpusCache = new Map<string, CorpusCacheEntry>();
 const targetedCache = new Map<string, TargetedCacheEntry>();
+let inflightCorpusPromise: Promise<CorpusCacheEntry> | null = null;
 
 const ACCENT_PALETTE = [
   "from-indigo-500 to-blue-600",
@@ -2224,537 +2240,10 @@ function dedupeRawJobs(jobs: RawParsedJob[]): RawParsedJob[] {
   return out;
 }
 
-const LOCATION_AREA_GROUPS: Record<string, string[]> = {
-  "san francisco": [
-    "san francisco",
-    "sf",
-    "bay area",
-    "palo alto",
-    "mountain view",
-    "san jose",
-    "sunnyvale",
-    "menlo park",
-    "redwood city",
-    "oakland",
-    "berkeley",
-    "santa clara",
-    "cupertino",
-    "fremont",
-    "san mateo",
-    "ca",
-  ],
-  "new york": [
-    "new york",
-    "nyc",
-    "manhattan",
-    "brooklyn",
-    "queens",
-    "jersey city",
-    "hoboken",
-    "ny",
-  ],
-  seattle: ["seattle", "bellevue", "redmond", "kirkland", "washington", "wa"],
-  austin: ["austin", "dallas", "houston", "san antonio", "texas", "tx"],
-  boston: ["boston", "cambridge", "somerville", "massachusetts", "ma"],
-  "los angeles": [
-    "los angeles",
-    "la",
-    "santa monica",
-    "venice",
-    "pasadena",
-    "irvine",
-    "san diego",
-    "socal",
-  ],
-  chicago: ["chicago", "evanston", "illinois", "il"],
-  london: [
-    "london",
-    "uk",
-    "united kingdom",
-    "manchester",
-    "edinburgh",
-    "bristol",
-    "oxford",
-    "birmingham",
-    "england",
-    "britain",
-    "great britain",
-  ],
-  berlin: [
-    "berlin",
-    "germany",
-    "deutschland",
-    "munich",
-    "münchen",
-    "hamburg",
-    "frankfurt",
-    "cologne",
-    "köln",
-    "stuttgart",
-  ],
-  paris: ["paris", "france", "lyon", "marseille", "toulouse"],
-  amsterdam: ["amsterdam", "netherlands", "rotterdam", "utrecht", "holland"],
-  dublin: ["dublin", "ireland", "cork", "galway"],
-  toronto: [
-    "toronto",
-    "canada",
-    "vancouver",
-    "montreal",
-    "ottawa",
-    "waterloo",
-    "ontario",
-  ],
-  india: [
-    "india",
-    "bangalore",
-    "bengaluru",
-    "mumbai",
-    "hyderabad",
-    "pune",
-    "delhi",
-    "new delhi",
-    "gurgaon",
-    "gurugram",
-    "noida",
-    "chennai",
-    "kolkata",
-  ],
-  singapore: [
-    "singapore",
-    "apac",
-    "tokyo",
-    "japan",
-    "sydney",
-    "melbourne",
-    "australia",
-    "seoul",
-    "hong kong",
-  ],
-  europe: [
-    "europe",
-    "emea",
-    "eu",
-    "germany",
-    "deutschland",
-    "berlin",
-    "munich",
-    "hamburg",
-    "uk",
-    "united kingdom",
-    "london",
-    "france",
-    "paris",
-    "netherlands",
-    "amsterdam",
-    "spain",
-    "madrid",
-    "barcelona",
-    "italy",
-    "milan",
-    "rome",
-    "poland",
-    "warsaw",
-    "krakow",
-    "portugal",
-    "lisbon",
-    "sweden",
-    "stockholm",
-    "switzerland",
-    "zurich",
-    "ireland",
-    "dublin",
-    "austria",
-    "vienna",
-    "belgium",
-    "brussels",
-    "denmark",
-    "copenhagen",
-    "norway",
-    "oslo",
-    "finland",
-    "helsinki",
-    "czech",
-    "prague",
-  ],
-  usa: [
-    "usa",
-    "us",
-    "united states",
-    "san francisco",
-    "bay area",
-    "new york",
-    "nyc",
-    "seattle",
-    "austin",
-    "boston",
-    "los angeles",
-    "chicago",
-    "denver",
-    "atlanta",
-    "miami",
-    "california",
-    "texas",
-    "washington",
-    "massachusetts",
-    "illinois",
-    "colorado",
-    "palo alto",
-    "mountain view",
-    "san jose",
-    "brooklyn",
-    "manhattan",
-  ],
-};
-
-const LOCATION_ALIAS_TO_GROUP = new Map<string, string[]>();
-for (const [canonical, aliases] of Object.entries(LOCATION_AREA_GROUPS)) {
-  LOCATION_ALIAS_TO_GROUP.set(canonical, aliases);
-  for (const alias of aliases) {
-    if (alias.length >= 2) {
-      const existing = LOCATION_ALIAS_TO_GROUP.get(alias) ?? [];
-      for (const item of aliases) {
-        if (!existing.includes(item)) existing.push(item);
-      }
-      LOCATION_ALIAS_TO_GROUP.set(alias, existing);
-    }
-  }
-}
-
-function matchesWordBoundaryTerm(haystackLower: string, term: string): boolean {
-  const clean = term.trim();
-  if (!clean) return false;
-  const escaped = clean.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const startBoundary = /^[a-z0-9]/i.test(clean) ? "\\b" : "(?<![a-z0-9])";
-  const endBoundary = /[a-z0-9]$/i.test(clean) ? "\\b" : "(?![a-z0-9])";
-  return new RegExp(`${startBoundary}${escaped}${endBoundary}`, "i").test(
-    haystackLower
-  );
-}
-
-function matchesLocationToken(haystackLower: string, token: string): boolean {
-  const cleanToken = token.trim();
-  if (!cleanToken) return false;
-  if (
-    cleanToken === "india" &&
-    /\b(indianapolis|indiana)\b/i.test(haystackLower) &&
-    !/\bindia\b/i.test(haystackLower)
-  ) {
-    return false;
-  }
-  return matchesWordBoundaryTerm(haystackLower, cleanToken);
-}
-
-interface GeoLookupIndex {
-  countryByLower: Map<string, { name: string; isoCode: string }>;
-  countryNameByCode: Map<string, string>;
-  stateByCodeKey: Map<string, { name: string; isoCode: string }>;
-  statesByLower: Map<string, { name: string; isoCode: string; countryCode: string }[]>;
-  citiesByLower: Map<string, { name: string; stateCode: string; countryCode: string }[]>;
-}
-
-let geoLookupCache: GeoLookupIndex | null = null;
-
-function getGeoLookupIndex(): GeoLookupIndex {
-  if (geoLookupCache) return geoLookupCache;
-
-  const countryByLower = new Map<string, { name: string; isoCode: string }>();
-  const countryNameByCode = new Map<string, string>();
-  for (const c of Country.getAllCountries()) {
-    countryNameByCode.set(c.isoCode, c.name);
-    countryByLower.set(c.name.toLowerCase(), { name: c.name, isoCode: c.isoCode });
-    countryByLower.set(c.isoCode.toLowerCase(), { name: c.name, isoCode: c.isoCode });
-  }
-
-  const stateByCodeKey = new Map<string, { name: string; isoCode: string }>();
-  const statesByLower = new Map<
-    string,
-    { name: string; isoCode: string; countryCode: string }[]
-  >();
-  for (const s of State.getAllStates()) {
-    stateByCodeKey.set(`${s.countryCode}:${s.isoCode}`, {
-      name: s.name,
-      isoCode: s.isoCode,
-    });
-    const key = s.name.toLowerCase();
-    const list = statesByLower.get(key) ?? [];
-    list.push({ name: s.name, isoCode: s.isoCode, countryCode: s.countryCode });
-    statesByLower.set(key, list);
-  }
-
-  const citiesByLower = new Map<
-    string,
-    { name: string; stateCode: string; countryCode: string }[]
-  >();
-  for (const city of City.getAllCities()) {
-    const key = city.name.toLowerCase();
-    const list = citiesByLower.get(key) ?? [];
-    list.push({
-      name: city.name,
-      stateCode: city.stateCode,
-      countryCode: city.countryCode,
-    });
-    citiesByLower.set(key, list);
-  }
-
-  geoLookupCache = {
-    countryByLower,
-    countryNameByCode,
-    stateByCodeKey,
-    statesByLower,
-    citiesByLower,
-  };
-  return geoLookupCache;
-}
-
-function addAreaGroupAliases(target: Set<string>, token: string): void {
-  const direct = LOCATION_ALIAS_TO_GROUP.get(token);
-  if (direct) {
-    for (const a of direct) target.add(a);
-    return;
-  }
-  for (const [key, group] of Object.entries(LOCATION_AREA_GROUPS)) {
-    if (
-      token.includes(key) ||
-      group.some((g) => g.length > 3 && token.includes(g))
-    ) {
-      for (const a of group) target.add(a);
-    }
-  }
-}
-
-const STATE_COUNTRY_ALIASES: Record<
-  string,
-  { kind: "state" | "country"; aliases: string[] }
-> = {
-  saxony: { kind: "state", aliases: ["saxony", "sachsen"] },
-  sachsen: { kind: "state", aliases: ["sachsen", "saxony"] },
-  bavaria: { kind: "state", aliases: ["bavaria", "bayern"] },
-  bayern: { kind: "state", aliases: ["bayern", "bavaria"] },
-  hesse: { kind: "state", aliases: ["hesse", "hessen"] },
-  hessen: { kind: "state", aliases: ["hessen", "hesse"] },
-  thuringia: { kind: "state", aliases: ["thuringia", "thüringen"] },
-  "lower saxony": {
-    kind: "state",
-    aliases: ["lower saxony", "niedersachsen"],
-  },
-  "north rhine-westphalia": {
-    kind: "state",
-    aliases: ["north rhine-westphalia", "nordrhein-westfalen"],
-  },
-  deutschland: {
-    kind: "country",
-    aliases: ["deutschland", "germany", "de"],
-  },
-  germany: {
-    kind: "country",
-    aliases: ["germany", "deutschland", "de"],
-  },
-};
-
-interface ResolvedLocationParts {
-  rawQuery: string;
-  cities: string[];
-  states: string[];
-  countries: string[];
-  unknownTokens: string[];
-  areaAliases: string[];
-}
+type ResolvedLocationParts = ParsedLocationQuery;
 
 function resolveLocationParts(locationQuery: string): ResolvedLocationParts {
-  const qLower = locationQuery.trim().toLowerCase();
-  if (!qLower) {
-    return {
-      rawQuery: "",
-      cities: [],
-      states: [],
-      countries: [],
-      unknownTokens: [],
-      areaAliases: [],
-    };
-  }
-
-  const geo = getGeoLookupIndex();
-  const cities = new Set<string>();
-  const states = new Set<string>();
-  const countries = new Set<string>();
-  const unknownTokens = new Set<string>();
-  const areaAliases = new Set<string>();
-
-  const classifyToken = (tok: string): boolean => {
-    const clean = tok.trim();
-    if (clean.length < 2) return false;
-
-    let matchedGeo = false;
-
-    const aliasEntry = STATE_COUNTRY_ALIASES[clean];
-    if (aliasEntry) {
-      matchedGeo = true;
-      const target = aliasEntry.kind === "country" ? countries : states;
-      for (const a of aliasEntry.aliases) target.add(a);
-    }
-
-    if (geo.citiesByLower.has(clean)) {
-      matchedGeo = true;
-      cities.add(clean);
-    }
-
-    const stateMatches = geo.statesByLower.get(clean);
-    if (stateMatches && stateMatches.length > 0) {
-      matchedGeo = true;
-      states.add(clean);
-      for (const st of stateMatches) {
-        states.add(st.name.toLowerCase());
-        if (st.isoCode.length >= 2) states.add(st.isoCode.toLowerCase());
-      }
-    }
-
-    const countryMatch = geo.countryByLower.get(clean);
-    if (countryMatch) {
-      matchedGeo = true;
-      countries.add(clean);
-      countries.add(countryMatch.name.toLowerCase());
-      const isoLower = countryMatch.isoCode.toLowerCase();
-      if (isoLower !== "in") {
-        countries.add(isoLower);
-      }
-    }
-
-    return matchedGeo;
-  };
-
-  const commaParts = qLower
-    .split(",")
-    .map((p) => p.trim())
-    .filter((p) => p.length >= 2);
-
-  for (const part of commaParts) {
-    const matchedDirect = classifyToken(part);
-    const isKnownAreaGroup = LOCATION_ALIAS_TO_GROUP.has(part);
-
-    if (!matchedDirect && !isKnownAreaGroup && /\s+/.test(part)) {
-      const subTokens = part.split(/\s+/).filter((t) => t.length >= 2);
-      for (const sub of subTokens) {
-        if (!classifyToken(sub)) {
-          unknownTokens.add(sub);
-        }
-      }
-    } else if (!matchedDirect) {
-      unknownTokens.add(part);
-    }
-  }
-
-  for (const city of cities) {
-    addAreaGroupAliases(areaAliases, city);
-    const cityEntries = geo.citiesByLower.get(city) ?? [];
-    const countryFiltered =
-      countries.size > 0
-        ? cityEntries.filter((entry) => {
-            const codeLower = entry.countryCode.toLowerCase();
-            const nameLower =
-              geo.countryNameByCode.get(entry.countryCode)?.toLowerCase() ?? "";
-            return countries.has(codeLower) || (nameLower && countries.has(nameLower));
-          })
-        : cityEntries;
-    const entriesToUse =
-      countryFiltered.length > 0 ? countryFiltered : cityEntries;
-    for (const entry of entriesToUse) {
-      const stateInfo = geo.stateByCodeKey.get(
-        `${entry.countryCode}:${entry.stateCode}`
-      );
-      if (!stateInfo) continue;
-      const stateLower = stateInfo.name.toLowerCase();
-      states.add(stateLower);
-      const aliasEntry = STATE_COUNTRY_ALIASES[stateLower];
-      if (aliasEntry && aliasEntry.kind === "state") {
-        for (const a of aliasEntry.aliases) states.add(a);
-      }
-    }
-  }
-  for (const tok of unknownTokens) {
-    addAreaGroupAliases(areaAliases, tok);
-  }
-  if (cities.size === 0 && unknownTokens.size === 0) {
-    addAreaGroupAliases(areaAliases, qLower);
-  }
-
-  return {
-    rawQuery: qLower,
-    cities: Array.from(cities),
-    states: Array.from(states),
-    countries: Array.from(countries),
-    unknownTokens: Array.from(unknownTokens),
-    areaAliases: Array.from(areaAliases),
-  };
-}
-
-function isGlobalRemoteLocation(job: JobListing): boolean {
-  if (job.workMode !== "Remote") return false;
-  const locLower = job.location.toLowerCase();
-  return (
-    locLower.includes("remote") ||
-    locLower.includes("worldwide") ||
-    locLower.includes("anywhere") ||
-    locLower.includes("global") ||
-    locLower === "location not specified"
-  );
-}
-
-function scoreLocationMatch(
-  job: JobListing,
-  parts: ResolvedLocationParts,
-  includeRemote: boolean
-): number | null {
-  if (!parts.rawQuery) return 0;
-  const locLower = job.location.toLowerCase();
-
-  if (matchesLocationToken(locLower, parts.rawQuery)) {
-    return 10;
-  }
-
-  for (const city of parts.cities) {
-    if (locLower.includes(`greater ${city} area`)) {
-      return 9;
-    }
-    if (matchesLocationToken(locLower, city)) {
-      return 10;
-    }
-  }
-
-  for (const tok of parts.unknownTokens) {
-    if (matchesLocationToken(locLower, tok)) {
-      return 9;
-    }
-  }
-
-  for (const state of parts.states) {
-    if (matchesLocationToken(locLower, state)) {
-      return 8;
-    }
-  }
-
-  for (const alias of parts.areaAliases) {
-    if (alias !== parts.rawQuery && matchesLocationToken(locLower, alias)) {
-      return 6;
-    }
-  }
-
-  if (
-    parts.cities.length === 0 &&
-    parts.states.length === 0 &&
-    parts.unknownTokens.length === 0
-  ) {
-    for (const country of parts.countries) {
-      if (matchesLocationToken(locLower, country)) {
-        return 5;
-      }
-    }
-  }
-
-  if (includeRemote && isGlobalRemoteLocation(job)) {
-    return 1;
-  }
-
-  return null;
+  return parseLocationQuery(locationQuery);
 }
 
 function matchesDatePosted(
@@ -3024,7 +2513,8 @@ function rankAndFilterJobs(
       continue;
     }
     const locBoost = scoreLocationMatch(
-      job,
+      job.location,
+      job.workMode,
       locParts,
       filters.includeRemote
     );
@@ -3217,6 +2707,117 @@ function rankAndFilterJobs(
   };
 }
 
+function isValidCorpusEntry(
+  raw: unknown,
+  nowMs: number
+): raw is CorpusCacheEntry {
+  if (!raw || typeof raw !== "object") return false;
+  const candidate = raw as Partial<CorpusCacheEntry>;
+  return (
+    typeof candidate.expiresAt === "number" &&
+    candidate.expiresAt > nowMs &&
+    Array.isArray(candidate.finalized) &&
+    candidate.finalized.length > 0 &&
+    Array.isArray(candidate.sources_queried) &&
+    Array.isArray(candidate.locations) &&
+    typeof candidate.fetched_at === "string"
+  );
+}
+
+function setTier1CorpusCache(cacheKey: string, entry: CorpusCacheEntry): void {
+  if (corpusCache.size >= MAX_CORPUS_CACHE_ENTRIES) {
+    const oldestKey = corpusCache.keys().next().value;
+    if (oldestKey) corpusCache.delete(oldestKey);
+  }
+  corpusCache.set(cacheKey, entry);
+}
+
+async function readDiskCorpusCache(
+  nowMs: number
+): Promise<CorpusCacheEntry | null> {
+  try {
+    const raw = await fs.readFile(CORPUS_DISK_CACHE_PATH, "utf8");
+    const parsed: unknown = JSON.parse(raw);
+    if (isValidCorpusEntry(parsed, nowMs)) {
+      return parsed;
+    }
+  } catch {
+    // Disk cache miss or unreadable; fall through cleanly.
+  }
+  return null;
+}
+
+async function writeDiskCorpusCache(entry: CorpusCacheEntry): Promise<void> {
+  try {
+    await fs.writeFile(CORPUS_DISK_CACHE_PATH, JSON.stringify(entry), "utf8");
+  } catch {
+    // Ignore disk write errors (e.g. read-only filesystem).
+  }
+}
+
+function getUpstashConfig(): { url: string; token: string } | null {
+  const url = process.env.UPSTASH_REDIS_REST_URL?.trim();
+  const token = process.env.UPSTASH_REDIS_REST_TOKEN?.trim();
+  if (!url || !token) return null;
+  return { url: url.replace(/\/+$/, ""), token };
+}
+
+async function readUpstashCorpusCache(
+  nowMs: number
+): Promise<CorpusCacheEntry | null> {
+  const cfg = getUpstashConfig();
+  if (!cfg) return null;
+  try {
+    const res = await fetch(
+      `${cfg.url}/get/${encodeURIComponent(UPSTASH_CORPUS_KEY)}`,
+      {
+        headers: { Authorization: `Bearer ${cfg.token}` },
+        signal: AbortSignal.timeout(3000),
+      }
+    );
+    if (!res.ok) return null;
+    const data = (await res.json()) as { result?: string | null };
+    if (!data?.result) return null;
+    const parsed: unknown = JSON.parse(data.result);
+    if (isValidCorpusEntry(parsed, nowMs)) {
+      return parsed;
+    }
+  } catch {
+    // Upstash Redis miss or network error; fall through cleanly.
+  }
+  return null;
+}
+
+async function writeUpstashCorpusCache(
+  entry: CorpusCacheEntry
+): Promise<void> {
+  const cfg = getUpstashConfig();
+  if (!cfg) return;
+  try {
+    const ttlSeconds = Math.max(
+      60,
+      Math.floor(CORPUS_DISK_CACHE_TTL_MS / 1000)
+    );
+    await fetch(cfg.url, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${cfg.token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify([
+        "SET",
+        UPSTASH_CORPUS_KEY,
+        JSON.stringify(entry),
+        "EX",
+        String(ttlSeconds),
+      ]),
+      signal: AbortSignal.timeout(5000),
+    });
+  } catch {
+    // Ignore Upstash write failures; Tier 1 + disk cache still hold the corpus.
+  }
+}
+
 async function getOrBuildCorpus(nowMs: number): Promise<CorpusCacheEntry> {
   const cacheKey = "global";
   const cached = corpusCache.get(cacheKey);
@@ -3224,68 +2825,104 @@ async function getOrBuildCorpus(nowMs: number): Promise<CorpusCacheEntry> {
     return cached;
   }
 
-  const sourceTasks: { name: string; promise: Promise<RawParsedJob[]> }[] = [
-    { name: "Remotive", promise: fetchRemotive() },
-    { name: "Arbeitnow", promise: fetchArbeitnow() },
-    { name: "Jobicy", promise: fetchJobicy() },
-    { name: "Himalayas", promise: fetchHimalayas() },
-    { name: "RemoteOK", promise: fetchRemoteOK() },
-    { name: "The Muse", promise: fetchTheMuse() },
-    { name: "We Work Remotely", promise: fetchWeWorkRemotely() },
-    { name: "Working Nomads", promise: fetchWorkingNomads() },
-    { name: "GermanTechJobs", promise: fetchGermanTechJobs() },
-    { name: "DevITjobs", promise: fetchDevITJobs() },
-    { name: "Arbeitsagentur", promise: fetchArbeitsagentur("", "") },
-    ...(process.env.ADZUNA_APP_ID && process.env.ADZUNA_APP_KEY
-      ? [{ name: "Adzuna", promise: fetchAdzuna("", "") }]
-      : []),
-    ...(process.env.JOOBLE_KEY
-      ? [{ name: "Jooble", promise: fetchJooble("", "") }]
-      : []),
-    ...GREENHOUSE_BOARDS.map((slug) => ({
-      name: `Greenhouse (${slug})`,
-      promise: fetchGreenhouseBoard(slug),
-    })),
-    ...ASHBY_BOARDS.map((slug) => ({
-      name: `Ashby (${slug})`,
-      promise: fetchAshbyBoard(slug),
-    })),
-    ...LEVER_BOARDS.map((slug) => ({
-      name: `Lever (${slug})`,
-      promise: fetchLeverBoard(slug),
-    })),
-  ];
+  const diskCached = await readDiskCorpusCache(nowMs);
+  if (diskCached) {
+    const memEntry: CorpusCacheEntry = {
+      ...diskCached,
+      expiresAt: Math.min(diskCached.expiresAt, nowMs + CORPUS_CACHE_TTL_MS),
+    };
+    setTier1CorpusCache(cacheKey, memEntry);
+    return memEntry;
+  }
 
-  const settled = await Promise.allSettled(sourceTasks.map((t) => t.promise));
-  const sourcesQueried: string[] = [];
-  const rawJobs: RawParsedJob[] = [];
+  const redisCached = await readUpstashCorpusCache(nowMs);
+  if (redisCached) {
+    const memEntry: CorpusCacheEntry = {
+      ...redisCached,
+      expiresAt: Math.min(redisCached.expiresAt, nowMs + CORPUS_CACHE_TTL_MS),
+    };
+    setTier1CorpusCache(cacheKey, memEntry);
+    void writeDiskCorpusCache(redisCached);
+    return memEntry;
+  }
 
-  settled.forEach((res, idx) => {
-    if (res.status === "fulfilled" && res.value.length > 0) {
-      sourcesQueried.push(sourceTasks[idx].name);
-      rawJobs.push(...res.value);
-    }
+  if (inflightCorpusPromise) {
+    return inflightCorpusPromise;
+  }
+
+  inflightCorpusPromise = (async () => {
+    const sourceTasks: { name: string; promise: Promise<RawParsedJob[]> }[] = [
+      { name: "Remotive", promise: fetchRemotive() },
+      { name: "Arbeitnow", promise: fetchArbeitnow() },
+      { name: "Jobicy", promise: fetchJobicy() },
+      { name: "Himalayas", promise: fetchHimalayas() },
+      { name: "RemoteOK", promise: fetchRemoteOK() },
+      { name: "The Muse", promise: fetchTheMuse() },
+      { name: "We Work Remotely", promise: fetchWeWorkRemotely() },
+      { name: "Working Nomads", promise: fetchWorkingNomads() },
+      { name: "GermanTechJobs", promise: fetchGermanTechJobs() },
+      { name: "DevITjobs", promise: fetchDevITJobs() },
+      { name: "Arbeitsagentur", promise: fetchArbeitsagentur("", "") },
+      ...(process.env.ADZUNA_APP_ID && process.env.ADZUNA_APP_KEY
+        ? [{ name: "Adzuna", promise: fetchAdzuna("", "") }]
+        : []),
+      ...(process.env.JOOBLE_KEY
+        ? [{ name: "Jooble", promise: fetchJooble("", "") }]
+        : []),
+      ...GREENHOUSE_BOARDS.map((slug) => ({
+        name: `Greenhouse (${slug})`,
+        promise: fetchGreenhouseBoard(slug),
+      })),
+      ...ASHBY_BOARDS.map((slug) => ({
+        name: `Ashby (${slug})`,
+        promise: fetchAshbyBoard(slug),
+      })),
+      ...LEVER_BOARDS.map((slug) => ({
+        name: `Lever (${slug})`,
+        promise: fetchLeverBoard(slug),
+      })),
+    ];
+
+    const settled = await Promise.allSettled(
+      sourceTasks.map((t) => t.promise)
+    );
+    const sourcesQueried: string[] = [];
+    const rawJobs: RawParsedJob[] = [];
+
+    settled.forEach((res, idx) => {
+      if (res.status === "fulfilled" && res.value.length > 0) {
+        sourcesQueried.push(sourceTasks[idx].name);
+        rawJobs.push(...res.value);
+      }
+    });
+
+    const deduped = dedupeRawJobs(rawJobs);
+    const finalized = deduped.map((raw) => finalizeJob(raw, nowMs));
+    const locations = computeLocationFacets(finalized);
+
+    const diskEntry: CorpusCacheEntry = {
+      expiresAt: nowMs + CORPUS_DISK_CACHE_TTL_MS,
+      finalized,
+      sources_queried: sourcesQueried,
+      locations,
+      fetched_at: new Date(nowMs).toISOString(),
+    };
+
+    const memEntry: CorpusCacheEntry = {
+      ...diskEntry,
+      expiresAt: nowMs + CORPUS_CACHE_TTL_MS,
+    };
+
+    setTier1CorpusCache(cacheKey, memEntry);
+    void writeDiskCorpusCache(diskEntry);
+    void writeUpstashCorpusCache(diskEntry);
+
+    return memEntry;
+  })().finally(() => {
+    inflightCorpusPromise = null;
   });
 
-  const deduped = dedupeRawJobs(rawJobs);
-  const finalized = deduped.map((raw) => finalizeJob(raw, nowMs));
-  const locations = computeLocationFacets(finalized);
-
-  const entry: CorpusCacheEntry = {
-    expiresAt: nowMs + CORPUS_CACHE_TTL_MS,
-    finalized,
-    sources_queried: sourcesQueried,
-    locations,
-    fetched_at: new Date(nowMs).toISOString(),
-  };
-
-  if (corpusCache.size >= MAX_CORPUS_CACHE_ENTRIES) {
-    const oldestKey = corpusCache.keys().next().value;
-    if (oldestKey) corpusCache.delete(oldestKey);
-  }
-  corpusCache.set(cacheKey, entry);
-
-  return entry;
+  return inflightCorpusPromise;
 }
 
 async function getOrFetchTargetedJobs(
