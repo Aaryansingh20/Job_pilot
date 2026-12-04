@@ -232,7 +232,7 @@ pub fn parse_remotive_body(body: &Value, now: DateTime<Utc>) -> Vec<JobItem> {
         let salary_range = {
             let sal = str_field(item, "salary");
             if sal.is_empty() {
-                "Competitive / Not disclosed".to_string()
+                "Not provided by company".to_string()
             } else {
                 sal
             }
@@ -339,7 +339,7 @@ pub fn parse_arbeitnow_body(body: &Value, now: DateTime<Utc>) -> Vec<JobItem> {
             employment_hint,
             experience_hint: String::new(),
             team_hint: String::new(),
-            salary_range: "Competitive / Not disclosed".to_string(),
+            salary_range: "Not provided by company".to_string(),
             posted_dt,
             source: "Arbeitnow".to_string(),
             source_url,
@@ -1121,8 +1121,10 @@ fn infer_employment_type(hint: &str, title: &str) -> String {
         "Contract".to_string()
     } else if combined.contains("intern") {
         "Internship".to_string()
-    } else {
+    } else if combined.contains("full-time") || combined.contains("full time") || combined.contains("full_time") {
         "Full-time".to_string()
+    } else {
+        "Not specified".to_string()
     }
 }
 
@@ -1141,7 +1143,7 @@ fn infer_experience_level(hint: &str, title: &str, tags: &[String]) -> String {
     } else if combined.contains("junior") || combined.contains("jr.") || combined.contains("entry") || combined.contains("intern") {
         "Entry / Junior".to_string()
     } else {
-        "Mid–Senior".to_string()
+        "Not specified".to_string()
     }
 }
 
@@ -1162,7 +1164,7 @@ fn infer_team(hint: &str, title: &str, tags: &[String]) -> String {
     } else if combined.contains("security") || combined.contains("devops") || combined.contains("sre") {
         "Infrastructure & Security".to_string()
     } else {
-        "Engineering".to_string()
+        "Not specified".to_string()
     }
 }
 
@@ -1251,7 +1253,7 @@ fn format_salary_range(
         }
         (Some(lo), _) => format!("From {prefix}{}{suffix}", format_num(lo)),
         (None, Some(hi)) => format!("Up to {prefix}{}{suffix}", format_num(hi)),
-        (None, None) => "Competitive / Not disclosed".to_string(),
+        (None, None) => "Not provided by company".to_string(),
     }
 }
 
@@ -1530,7 +1532,7 @@ fn truncate_at_word_boundary(text: &str, max_chars: usize) -> String {
     }
 }
 
-fn make_summary(plain: &str, title: &str, company: &str) -> String {
+fn make_summary(plain: &str, _title: &str, _company: &str) -> String {
     let mut meaningful_parts: Vec<&str> = Vec::new();
     for line in plain.lines() {
         let t = line.trim().trim_start_matches('•').trim();
@@ -1558,7 +1560,7 @@ fn make_summary(plain: &str, title: &str, company: &str) -> String {
     };
 
     if flattened.is_empty() {
-        return format!("{title} role at {company}.");
+        return String::new();
     }
 
     let mut chars = flattened.chars();
@@ -1640,32 +1642,16 @@ pub fn extract_job_sections(plain_text: &str) -> (Vec<String>, Vec<String>, Vec<
         }
     }
 
-    // Fallback: classify uncategorized bullets if explicit sections were absent
+    // Fallback: classify uncategorized bullets only when they clearly match real patterns
     if responsibilities.is_empty() || requirements.is_empty() {
         for bullet in uncategorized_bullets {
             let lower = bullet.to_ascii_lowercase();
-            if requirements.is_empty() || is_requirement_like(&lower) {
-                if is_requirement_like(&lower) {
-                    push_unique_item(&mut requirements, &bullet, 6);
-                    continue;
-                }
-            }
-            if is_benefit_like(&lower) {
-                push_unique_item(&mut benefits, &bullet, 5);
-            } else {
-                push_unique_item(&mut responsibilities, &bullet, 6);
-            }
-        }
-    }
-
-    // Second fallback: extract concise sentences from prose if still empty
-    if responsibilities.is_empty() || requirements.is_empty() {
-        for sentence in split_concise_sentences(plain_text) {
-            let lower = sentence.to_ascii_lowercase();
             if is_requirement_like(&lower) {
-                push_unique_item(&mut requirements, &sentence, 5);
+                push_unique_item(&mut requirements, &bullet, 6);
+            } else if is_benefit_like(&lower) {
+                push_unique_item(&mut benefits, &bullet, 5);
             } else if is_responsibility_like(&lower) {
-                push_unique_item(&mut responsibilities, &sentence, 5);
+                push_unique_item(&mut responsibilities, &bullet, 6);
             }
         }
     }
@@ -1849,16 +1835,6 @@ fn is_benefit_like(lower: &str) -> bool {
     ]
     .iter()
     .any(|kw| lower.contains(kw))
-}
-
-fn split_concise_sentences(plain_text: &str) -> Vec<String> {
-    let flat = plain_text.split_whitespace().collect::<Vec<_>>().join(" ");
-    flat.split(". ")
-        .map(|s| s.trim().trim_end_matches('.'))
-        .filter(|s| s.len() >= 30 && s.len() <= 210)
-        .map(|s| format!("{s}."))
-        .take(20)
-        .collect()
 }
 
 #[cfg(test)]
