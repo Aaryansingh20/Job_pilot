@@ -4,12 +4,15 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  Check,
+  Copy,
   FileText,
   FolderOpen,
   History as HistoryIcon,
   Search,
   Sparkles,
   Trash2,
+  X,
 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -26,7 +29,34 @@ import {
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useJobPilot } from "@/lib/job-pilot-store";
-import type { RunHistoryEntry, StoredDocument } from "@/types/job-pilot";
+import type {
+  FitVerdict,
+  RunHistoryEntry,
+  StoredDocument,
+} from "@/types/job-pilot";
+
+const FIT_FILTERS: Array<"All" | FitVerdict> = [
+  "All",
+  "Strong Fit",
+  "Good Fit",
+  "Partial Fit",
+  "Low Fit",
+];
+
+const GLASS_SURFACE_CLASS =
+  "rounded-2xl border border-black/[0.09] bg-white/65 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_18px_42px_-20px_rgba(11,14,13,0.10)] backdrop-blur-[12px] dark:border-white/[0.10] dark:border-t-white/[0.16] dark:border-l-white/[0.14] dark:bg-white/[0.045] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_20px_48px_-20px_rgba(0,0,0,0.55)]";
+
+const GLASS_CARD_STATIC_CLASS =
+  "rounded-2xl border border-black/[0.09] bg-white/65 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_12px_30px_-18px_rgba(11,14,13,0.10)] backdrop-blur-none transition-all duration-200 dark:border-white/[0.10] dark:border-t-white/[0.16] dark:border-l-white/[0.14] dark:bg-white/[0.045] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_16px_36px_-20px_rgba(0,0,0,0.5)]";
+
+const GLASS_PILL_BUTTON_CLASS =
+  "rounded-full border border-black/[0.09] bg-white/60 text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] transition-all duration-200 hover:-translate-y-0.5 hover:border-black/[0.18] hover:bg-white/80 dark:border-white/[0.10] dark:border-t-white/[0.16] dark:bg-white/[0.045] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] dark:hover:border-white/[0.22] dark:hover:bg-white/[0.08]";
+
+const PRIMARY_PILL_CLASS =
+  "group relative overflow-hidden rounded-full bg-[var(--accent,var(--primary))] text-[var(--accent-ink,var(--primary-foreground))] shadow-[0_0_24px_-6px_color-mix(in_srgb,var(--accent,var(--primary))_60%,transparent)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[var(--accent,var(--primary))] hover:shadow-[0_0_32px_-4px_color-mix(in_srgb,var(--accent,var(--primary))_80%,transparent)]";
+
+const GLASS_INNER_PANEL_CLASS =
+  "rounded-2xl border border-black/[0.08] bg-black/[0.025] dark:border-white/[0.10] dark:border-t-white/[0.14] dark:bg-white/[0.03]";
 
 export default function HistoryPage() {
   const router = useRouter();
@@ -41,14 +71,22 @@ export default function HistoryPage() {
 
   const [tab, setTab] = React.useState<"runs" | "documents">("runs");
   const [query, setQuery] = React.useState("");
+  const [fitFilter, setFitFilter] = React.useState<"All" | FitVerdict>("All");
   const [selectedRunId, setSelectedRunId] = React.useState<string | null>(
     history[0]?.id ?? null
   );
   const [selectedDocId, setSelectedDocId] = React.useState<string | null>(
     documents[0]?.id ?? null
   );
+  const [copiedId, setCopiedId] = React.useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = React.useState<string | null>(
+    null
+  );
 
   const filteredRuns = history.filter((run) => {
+    const matchesFit =
+      fitFilter === "All" || run.result.fit_verdict === fitFilter;
+    if (!matchesFit) return false;
     const q = query.trim().toLowerCase();
     if (!q) return true;
     return (
@@ -74,9 +112,39 @@ export default function HistoryPage() {
   const selectedDoc: StoredDocument | undefined =
     filteredDocs.find((d) => d.id === selectedDocId) ?? filteredDocs[0];
 
+  const handleSelectRun = (id: string) => {
+    setSelectedRunId(id);
+    setConfirmDeleteId(null);
+  };
+
+  const handleCopy = async (id: string, text: string) => {
+    if (!text) return;
+    await navigator.clipboard.writeText(text);
+    setCopiedId(id);
+    setTimeout(() => setCopiedId(null), 1600);
+  };
+
+  const handleDeleteRun = (id: string) => {
+    if (confirmDeleteId !== id) {
+      setConfirmDeleteId(id);
+      return;
+    }
+    deleteHistoryEntry(id);
+    setConfirmDeleteId(null);
+    if (selectedRunId === id) {
+      const remaining = filteredRuns.filter((r) => r.id !== id);
+      setSelectedRunId(remaining[0]?.id ?? null);
+    }
+  };
+
   const handleOpenInMain = (run: RunHistoryEntry) => {
     loadRunIntoWorkspace(run);
     router.push("/jobs");
+  };
+
+  const handleRestoreInBuilder = (run: RunHistoryEntry) => {
+    loadRunIntoWorkspace(run);
+    router.push("/resume-builder");
   };
 
   const handleUseDocInMain = (doc: StoredDocument) => {
@@ -87,19 +155,37 @@ export default function HistoryPage() {
     router.push("/jobs");
   };
 
+  const handleUseDocInBuilder = (doc: StoredDocument) => {
+    setWorkspaceDraft((prev) => ({
+      ...prev,
+      resumeText: doc.extracted_text,
+    }));
+    router.push("/resume-builder");
+  };
+
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+      <div
+        className={`${GLASS_SURFACE_CLASS} flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center sm:p-6`}
+      >
         <div className="space-y-1">
           <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">
             History
           </h1>
           <p className="text-sm leading-relaxed text-muted-foreground md:text-base">
-            Browse past fit/chat runs and inspect ingested documents ({health.status === "online" ? "synced with backend" : "local workspace"}).
+            Browse past fit/chat runs and inspect ingested documents (
+            {health.status === "online"
+              ? "synced with backend"
+              : "local workspace"}
+            ).
           </p>
         </div>
-        <Button size="default" nativeButton={false} render={<Link href="/jobs" />}>
-          <Sparkles />
+        <Button
+          className={`h-10 px-4 ${PRIMARY_PILL_CLASS}`}
+          nativeButton={false}
+          render={<Link href="/jobs" />}
+        >
+          <Sparkles className="size-4" />
           New Run in Find Jobs
         </Button>
       </div>
@@ -109,12 +195,18 @@ export default function HistoryPage() {
           value={tab}
           onValueChange={(v) => setTab(v as "runs" | "documents")}
         >
-          <TabsList>
-            <TabsTrigger value="runs">
+          <TabsList className="h-auto rounded-full border border-black/[0.09] bg-white/60 p-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] dark:border-white/[0.10] dark:border-t-white/[0.16] dark:bg-white/[0.045] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
+            <TabsTrigger
+              value="runs"
+              className="rounded-full px-4 py-1.5 text-xs sm:text-sm"
+            >
               <HistoryIcon className="size-4" />
               Past Runs ({history.length})
             </TabsTrigger>
-            <TabsTrigger value="documents">
+            <TabsTrigger
+              value="documents"
+              className="rounded-full px-4 py-1.5 text-xs sm:text-sm"
+            >
               <FileText className="size-4" />
               Ingested Documents ({documents.length})
             </TabsTrigger>
@@ -122,49 +214,106 @@ export default function HistoryPage() {
         </Tabs>
 
         <div className="relative w-full md:w-80">
-          <Search className="pointer-events-none absolute top-3 left-3 size-4 text-muted-foreground" />
+          <Search className="pointer-events-none absolute top-3 left-3.5 size-4 text-muted-foreground" />
           <Input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search runs or filenames..."
-            className="h-10 pl-9 text-sm"
+            className="h-10 rounded-full border-black/[0.09] bg-white/60 pl-10 pr-9 text-sm shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] dark:border-white/[0.10] dark:border-t-white/[0.16] dark:bg-white/[0.045] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
           />
+          {query && (
+            <button
+              type="button"
+              aria-label="Clear search"
+              onClick={() => setQuery("")}
+              className="absolute top-2.5 right-3 rounded-full p-0.5 text-muted-foreground hover:text-foreground"
+            >
+              <X className="size-4" />
+            </button>
+          )}
         </div>
       </div>
+
+      {tab === "runs" && history.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          {FIT_FILTERS.map((verdict) => {
+            const active = fitFilter === verdict;
+            return (
+              <Button
+                key={verdict}
+                type="button"
+                size="sm"
+                variant={active ? "default" : "outline"}
+                className={`h-9 px-3.5 ${
+                  active ? PRIMARY_PILL_CLASS : GLASS_PILL_BUTTON_CLASS
+                }`}
+                onClick={() => setFitFilter(verdict)}
+              >
+                {verdict}
+              </Button>
+            );
+          })}
+        </div>
+      )}
 
       <Tabs value={tab}>
         <TabsContent value="runs">
           {filteredRuns.length === 0 ? (
-            <Card className="border-dashed [--card-spacing:--spacing(6)]">
+            <Card
+              className={`border-dashed [--card-spacing:--spacing(6)] ${GLASS_SURFACE_CLASS}`}
+            >
               <CardContent className="flex flex-col items-center justify-center gap-4 py-14 text-center">
                 <p className="text-base font-medium text-muted-foreground">
-                  No fit/chat runs found.
+                  {history.length === 0
+                    ? "No fit/chat runs found yet."
+                    : "No runs match your current filter."}
                 </p>
-                <Button size="default" nativeButton={false} render={<Link href="/jobs" />}>
-                  Run First Analysis
-                </Button>
+                <div className="flex flex-wrap justify-center gap-2.5">
+                  {history.length > 0 && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className={`h-10 px-4 ${GLASS_PILL_BUTTON_CLASS}`}
+                      onClick={() => {
+                        setQuery("");
+                        setFitFilter("All");
+                      }}
+                    >
+                      Clear Filters
+                    </Button>
+                  )}
+                  <Button
+                    className={`h-10 px-5 ${PRIMARY_PILL_CLASS}`}
+                    nativeButton={false}
+                    render={<Link href="/jobs" />}
+                  >
+                    Run First Analysis
+                  </Button>
+                </div>
               </CardContent>
             </Card>
           ) : (
             <div className="grid gap-6 lg:grid-cols-12">
-              <div className="flex flex-col gap-3.5 p-1 lg:col-span-5">
+              <div className="flex flex-col gap-3.5 p-0.5 lg:col-span-5">
                 {filteredRuns.map((run) => {
                   const isSelected = selectedRun?.id === run.id;
                   return (
                     <Card
                       key={run.id}
-                      className={`cursor-pointer [--card-spacing:--spacing(5)] transition-all ${
+                      className={`cursor-pointer [--card-spacing:--spacing(5)] ${GLASS_CARD_STATIC_CLASS} ${
                         isSelected
-                          ? "ring-2 ring-primary bg-accent/25 shadow-sm"
-                          : "hover:bg-accent/40"
+                          ? "ring-2 ring-[var(--accent,var(--primary))] bg-white/80 dark:bg-white/[0.08]"
+                          : "hover:border-black/[0.18] hover:bg-white/75 dark:hover:border-white/[0.22] dark:hover:bg-white/[0.07]"
                       }`}
-                      onClick={() => setSelectedRunId(run.id)}
+                      onClick={() => handleSelectRun(run.id)}
                     >
                       <CardHeader className="gap-2">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex flex-wrap items-center gap-2">
-                            <Badge variant="secondary">{run.company}</Badge>
-                            <Badge variant="outline">
+                            <Badge variant="secondary" className="rounded-full">
+                              {run.company}
+                            </Badge>
+                            <Badge variant="outline" className="rounded-full">
                               {run.result.fit_verdict}
                             </Badge>
                           </div>
@@ -185,23 +334,32 @@ export default function HistoryPage() {
               </div>
 
               {selectedRun && (
-                <Card className="[--card-spacing:--spacing(6)] lg:col-span-7">
+                <Card
+                  className={`[--card-spacing:--spacing(6)] lg:col-span-7 ${GLASS_SURFACE_CLASS}`}
+                >
                   <CardHeader className="gap-2">
                     <div className="flex flex-wrap items-center gap-2">
-                      <Badge variant="secondary">{selectedRun.company}</Badge>
-                      <Badge>{selectedRun.result.fit_verdict}</Badge>
-                      <Badge variant="outline" className="font-mono">
+                      <Badge variant="secondary" className="rounded-full">
+                        {selectedRun.company}
+                      </Badge>
+                      <Badge className="rounded-full">
+                        {selectedRun.result.fit_verdict}
+                      </Badge>
+                      <Badge
+                        variant="outline"
+                        className="rounded-full font-mono"
+                      >
                         {selectedRun.result.provider_used}
                       </Badge>
                       {typeof selectedRun.result.resume_quality_score ===
                         "number" && (
-                        <Badge variant="outline">
+                        <Badge variant="outline" className="rounded-full">
                           Resume {selectedRun.result.resume_quality_score}/100
                         </Badge>
                       )}
                       {typeof selectedRun.result.job_match_score ===
                         "number" && (
-                        <Badge variant="outline">
+                        <Badge variant="outline" className="rounded-full">
                           Match {selectedRun.result.job_match_score}/100
                         </Badge>
                       )}
@@ -215,18 +373,28 @@ export default function HistoryPage() {
                     </CardDescription>
                     <CardAction>
                       <Button
-                        size="icon-sm"
-                        variant="ghost"
+                        size="sm"
+                        variant={
+                          confirmDeleteId === selectedRun.id
+                            ? "destructive"
+                            : "ghost"
+                        }
+                        className="h-9 rounded-full px-3"
                         aria-label="Delete run"
-                        onClick={() => deleteHistoryEntry(selectedRun.id)}
+                        onClick={() => handleDeleteRun(selectedRun.id)}
                       >
-                        <Trash2 className="text-destructive" />
+                        <Trash2 className="size-4" />
+                        {confirmDeleteId === selectedRun.id
+                          ? "Confirm Delete"
+                          : ""}
                       </Button>
                     </CardAction>
                   </CardHeader>
 
                   <CardContent className="space-y-5">
-                    <div className="rounded-xl border bg-muted/30 p-4 text-sm leading-relaxed">
+                    <div
+                      className={`p-4 text-sm leading-relaxed ${GLASS_INNER_PANEL_CLASS}`}
+                    >
                       <span className="font-semibold text-foreground">
                         Fit Reasoning:{" "}
                       </span>
@@ -236,10 +404,33 @@ export default function HistoryPage() {
                     </div>
 
                     <div className="space-y-2">
-                      <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                        Tailored Resume Snapshot
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                          Tailored Resume Snapshot
+                        </div>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className={`h-8 px-3 text-xs ${GLASS_PILL_BUTTON_CLASS}`}
+                          onClick={() =>
+                            handleCopy(
+                              selectedRun.id,
+                              selectedRun.result.tailored_resume
+                            )
+                          }
+                        >
+                          {copiedId === selectedRun.id ? (
+                            <Check className="size-3.5" />
+                          ) : (
+                            <Copy className="size-3.5" />
+                          )}
+                          {copiedId === selectedRun.id ? "Copied" : "Copy"}
+                        </Button>
                       </div>
-                      <pre className="max-h-72 overflow-auto rounded-xl border bg-muted/40 p-5 font-mono text-sm leading-relaxed whitespace-pre-wrap">
+                      <pre
+                        className={`max-h-72 overflow-auto p-5 font-mono text-sm leading-relaxed whitespace-pre-wrap ${GLASS_INNER_PANEL_CLASS}`}
+                      >
                         {selectedRun.result.tailored_resume}
                       </pre>
                     </div>
@@ -249,10 +440,23 @@ export default function HistoryPage() {
                     <span className="text-sm text-muted-foreground">
                       {selectedRun.messages.length} thread messages
                     </span>
-                    <Button onClick={() => handleOpenInMain(selectedRun)}>
-                      <FolderOpen />
-                      Open in Find Jobs
-                    </Button>
+                    <div className="flex flex-wrap gap-2.5">
+                      <Button
+                        variant="outline"
+                        className={`h-9 px-4 ${GLASS_PILL_BUTTON_CLASS}`}
+                        onClick={() => handleRestoreInBuilder(selectedRun)}
+                      >
+                        <FileText className="size-4" />
+                        Restore in Builder
+                      </Button>
+                      <Button
+                        className={`h-9 px-4 ${PRIMARY_PILL_CLASS}`}
+                        onClick={() => handleOpenInMain(selectedRun)}
+                      >
+                        <FolderOpen className="size-4" />
+                        Open in Find Jobs
+                      </Button>
+                    </div>
                   </CardFooter>
                 </Card>
               )}
@@ -262,29 +466,43 @@ export default function HistoryPage() {
 
         <TabsContent value="documents">
           {filteredDocs.length === 0 ? (
-            <Card className="border-dashed [--card-spacing:--spacing(6)]">
-              <CardContent className="py-14 text-center text-base text-muted-foreground">
-                No ingested documents match your search.
+            <Card
+              className={`border-dashed [--card-spacing:--spacing(6)] ${GLASS_SURFACE_CLASS}`}
+            >
+              <CardContent className="flex flex-col items-center gap-3 py-14 text-center text-base text-muted-foreground">
+                <span>No ingested documents match your search.</span>
+                {query && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className={`h-9 px-4 ${GLASS_PILL_BUTTON_CLASS}`}
+                    onClick={() => setQuery("")}
+                  >
+                    Clear Search
+                  </Button>
+                )}
               </CardContent>
             </Card>
           ) : (
             <div className="grid gap-6 lg:grid-cols-12">
-              <div className="flex flex-col gap-3.5 p-1 lg:col-span-5">
+              <div className="flex flex-col gap-3.5 p-0.5 lg:col-span-5">
                 {filteredDocs.map((doc) => {
                   const isSelected = selectedDoc?.id === doc.id;
                   return (
                     <Card
                       key={doc.id}
-                      className={`cursor-pointer [--card-spacing:--spacing(5)] transition-all ${
+                      className={`cursor-pointer [--card-spacing:--spacing(5)] ${GLASS_CARD_STATIC_CLASS} ${
                         isSelected
-                          ? "ring-2 ring-primary bg-accent/25 shadow-sm"
-                          : "hover:bg-accent/40"
+                          ? "ring-2 ring-[var(--accent,var(--primary))] bg-white/80 dark:bg-white/[0.08]"
+                          : "hover:border-black/[0.18] hover:bg-white/75 dark:hover:border-white/[0.22] dark:hover:bg-white/[0.07]"
                       }`}
                       onClick={() => setSelectedDocId(doc.id)}
                     >
                       <CardHeader className="gap-2">
                         <div className="flex items-center justify-between gap-2">
-                          <Badge variant="outline">{doc.mime_type}</Badge>
+                          <Badge variant="outline" className="rounded-full">
+                            {doc.mime_type}
+                          </Badge>
                           <span className="text-xs font-medium text-muted-foreground">
                             {(doc.size_bytes / 1024).toFixed(1)} KB
                           </span>
@@ -303,27 +521,62 @@ export default function HistoryPage() {
               </div>
 
               {selectedDoc && (
-                <Card className="[--card-spacing:--spacing(6)] lg:col-span-7">
+                <Card
+                  className={`[--card-spacing:--spacing(6)] lg:col-span-7 ${GLASS_SURFACE_CLASS}`}
+                >
                   <CardHeader className="gap-1.5">
-                    <CardTitle className="text-xl">
-                      {selectedDoc.filename}
-                    </CardTitle>
-                    <CardDescription className="text-sm">
-                      {selectedDoc.mime_type} ·{" "}
-                      {(selectedDoc.size_bytes / 1024).toFixed(1)} KB
-                      {selectedDoc.provider_used
-                        ? ` · Parser: ${selectedDoc.provider_used}`
-                        : ""}
-                    </CardDescription>
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="space-y-1">
+                        <CardTitle className="text-xl">
+                          {selectedDoc.filename}
+                        </CardTitle>
+                        <CardDescription className="text-sm">
+                          {selectedDoc.mime_type} ·{" "}
+                          {(selectedDoc.size_bytes / 1024).toFixed(1)} KB
+                          {selectedDoc.provider_used
+                            ? ` · Parser: ${selectedDoc.provider_used}`
+                            : ""}
+                        </CardDescription>
+                      </div>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className={`h-9 shrink-0 px-3.5 ${GLASS_PILL_BUTTON_CLASS}`}
+                        onClick={() =>
+                          handleCopy(selectedDoc.id, selectedDoc.extracted_text)
+                        }
+                      >
+                        {copiedId === selectedDoc.id ? (
+                          <Check className="size-4" />
+                        ) : (
+                          <Copy className="size-4" />
+                        )}
+                        {copiedId === selectedDoc.id ? "Copied" : "Copy Text"}
+                      </Button>
+                    </div>
                   </CardHeader>
                   <CardContent>
-                    <pre className="max-h-96 overflow-auto rounded-xl border bg-muted/40 p-5 font-mono text-sm leading-relaxed whitespace-pre-wrap">
+                    <pre
+                      className={`max-h-96 overflow-auto p-5 font-mono text-sm leading-relaxed whitespace-pre-wrap ${GLASS_INNER_PANEL_CLASS}`}
+                    >
                       {selectedDoc.extracted_text}
                     </pre>
                   </CardContent>
-                  <CardFooter className="justify-end">
-                    <Button onClick={() => handleUseDocInMain(selectedDoc)}>
-                      <Sparkles />
+                  <CardFooter className="flex-wrap justify-end gap-2.5">
+                    <Button
+                      variant="outline"
+                      className={`h-9 px-4 ${GLASS_PILL_BUTTON_CLASS}`}
+                      onClick={() => handleUseDocInBuilder(selectedDoc)}
+                    >
+                      <FileText className="size-4" />
+                      Open in Builder
+                    </Button>
+                    <Button
+                      className={`h-9 px-4 ${PRIMARY_PILL_CLASS}`}
+                      onClick={() => handleUseDocInMain(selectedDoc)}
+                    >
+                      <Sparkles className="size-4" />
                       Load Resume in Find Jobs
                     </Button>
                   </CardFooter>
