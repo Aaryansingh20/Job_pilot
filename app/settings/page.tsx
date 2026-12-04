@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   Check,
   ChevronDown,
+  Loader2,
   Monitor,
   Moon,
   Palette,
@@ -13,6 +14,7 @@ import {
   Save,
   ShieldCheck,
   Sun,
+  Trash2,
 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -35,6 +37,7 @@ import {
   getProviderConfig,
 } from "@/lib/ai-providers";
 import { useJobPilot } from "@/lib/job-pilot-store";
+import { DEFAULT_SETTINGS } from "@/lib/storage";
 import {
   DARK_PRESETS,
   DEFAULT_CUSTOM_ACCENT_HEX,
@@ -52,6 +55,21 @@ import {
   type ThemeMode,
 } from "@/lib/themes";
 import type { ProviderId } from "@/types/job-pilot";
+
+const GLASS_SURFACE_CLASS =
+  "rounded-2xl border border-black/[0.09] bg-white/65 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_18px_42px_-20px_rgba(11,14,13,0.10)] backdrop-blur-[12px] dark:border-white/[0.10] dark:border-t-white/[0.16] dark:border-l-white/[0.14] dark:bg-white/[0.045] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_20px_48px_-20px_rgba(0,0,0,0.55)]";
+
+const GLASS_PILL_BUTTON_CLASS =
+  "rounded-full border border-black/[0.09] bg-white/60 text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] transition-all duration-200 hover:-translate-y-0.5 hover:border-black/[0.18] hover:bg-white/80 dark:border-white/[0.10] dark:border-t-white/[0.16] dark:bg-white/[0.045] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] dark:hover:border-white/[0.22] dark:hover:bg-white/[0.08]";
+
+const PRIMARY_PILL_CLASS =
+  "group relative overflow-hidden rounded-full bg-[var(--accent,var(--primary))] text-[var(--accent-ink,var(--primary-foreground))] shadow-[0_0_24px_-6px_color-mix(in_srgb,var(--accent,var(--primary))_60%,transparent)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[var(--accent,var(--primary))] hover:shadow-[0_0_32px_-4px_color-mix(in_srgb,var(--accent,var(--primary))_80%,transparent)]";
+
+const GLASS_INNER_PANEL_CLASS =
+  "rounded-2xl border border-black/[0.08] bg-black/[0.025] dark:border-white/[0.10] dark:border-t-white/[0.14] dark:bg-white/[0.03]";
+
+const SELECT_BASE_CLASS =
+  "h-9 w-full appearance-none rounded-full border border-black/[0.09] bg-white/60 pl-4 pr-9 text-sm font-medium text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] outline-none transition-all hover:border-black/[0.18] focus:border-[var(--accent,var(--primary))]/60 focus:ring-2 focus:ring-[var(--accent,var(--primary))]/25 dark:border-white/[0.10] dark:border-t-white/[0.16] dark:bg-white/[0.045] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] dark:[color-scheme:dark]";
 
 type ColorHexRowProps = {
   id: string;
@@ -85,7 +103,7 @@ function ColorHexRow({
       <div className="flex items-center gap-2.5 sm:justify-end">
         <label
           aria-label={`${label} color picker`}
-          className="relative flex size-9 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-xl border border-border shadow-sm ring-offset-background transition-transform hover:scale-105 focus-within:ring-2 focus-within:ring-ring"
+          className="relative flex size-9 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-full border border-black/[0.12] shadow-sm ring-offset-background transition-transform hover:scale-105 focus-within:ring-2 focus-within:ring-ring dark:border-white/[0.16]"
           style={{ backgroundColor: value }}
         >
           <input
@@ -113,28 +131,54 @@ function ColorHexRow({
             }
           }}
           onBlur={() => setEditingText(null)}
-          className="h-9 w-28 font-mono text-sm uppercase tracking-wide"
+          className="h-9 w-28 rounded-full border-black/[0.09] bg-white/60 text-center font-mono text-sm uppercase tracking-wide dark:border-white/[0.10] dark:bg-white/[0.045]"
         />
       </div>
     </div>
   );
 }
 
-const SELECT_BASE_CLASS =
-  "h-9 w-full appearance-none rounded-xl border border-input bg-background/80 pl-3.5 pr-9 text-sm font-medium text-foreground shadow-xs outline-none transition-colors hover:border-ring/60 focus:border-ring focus:ring-2 focus:ring-ring/30";
-
 export default function SettingsPage() {
-  const { settings, updateSettings, health, refreshHealth, setWorkspaceDraft } =
-    useJobPilot();
+  const {
+    settings,
+    updateSettings,
+    health,
+    refreshHealth,
+    setWorkspaceDraft,
+    history,
+    deleteHistoryEntry,
+    appliedJobs,
+    deleteAppliedJob,
+  } = useJobPilot();
 
-  const [name, setName] = React.useState(settings.name);
-  const [email, setEmail] = React.useState(settings.email);
-  const [targetRole, setTargetRole] = React.useState(settings.targetRole);
-  const [apiBaseUrl, setApiBaseUrl] = React.useState(settings.apiBaseUrl);
-  const [defaultResumeText, setDefaultResumeText] = React.useState(
-    settings.defaultResumeText
-  );
+  const [formDraft, setFormDraft] = React.useState<{
+    name?: string;
+    email?: string;
+    targetRole?: string;
+    apiBaseUrl?: string;
+    defaultResumeText?: string;
+  }>({});
+  const name = formDraft.name ?? settings.name;
+  const email = formDraft.email ?? settings.email;
+  const targetRole = formDraft.targetRole ?? settings.targetRole;
+  const apiBaseUrl = formDraft.apiBaseUrl ?? settings.apiBaseUrl;
+  const defaultResumeText =
+    formDraft.defaultResumeText ?? settings.defaultResumeText;
+  const setName = (v: string) => setFormDraft((p) => ({ ...p, name: v }));
+  const setEmail = (v: string) => setFormDraft((p) => ({ ...p, email: v }));
+  const setTargetRole = (v: string) =>
+    setFormDraft((p) => ({ ...p, targetRole: v }));
+  const setApiBaseUrl = (v: string) =>
+    setFormDraft((p) => ({ ...p, apiBaseUrl: v }));
+  const setDefaultResumeText = (v: string) =>
+    setFormDraft((p) => ({ ...p, defaultResumeText: v }));
+
   const [saved, setSaved] = React.useState(false);
+  const [checkingHealth, setCheckingHealth] = React.useState(false);
+  const [confirmResetAll, setConfirmResetAll] = React.useState(false);
+  const [resetFeedback, setResetFeedback] = React.useState(false);
+  const [confirmClearData, setConfirmClearData] = React.useState(false);
+  const [clearFeedback, setClearFeedback] = React.useState(false);
 
   const activeProviderConfig = getProviderConfig(settings.defaultProvider);
 
@@ -218,30 +262,82 @@ export default function SettingsPage() {
     }));
   };
 
+  const handleRefreshHealth = async () => {
+    setCheckingHealth(true);
+    try {
+      await refreshHealth();
+    } finally {
+      setCheckingHealth(false);
+    }
+  };
+
+  const handleResetAllSettings = () => {
+    if (!confirmResetAll) {
+      setConfirmResetAll(true);
+      return;
+    }
+    updateSettings(DEFAULT_SETTINGS);
+    setFormDraft({});
+    setConfirmResetAll(false);
+    setResetFeedback(true);
+    setTimeout(() => setResetFeedback(false), 2000);
+  };
+
+  const handleClearWorkspaceData = () => {
+    if (!confirmClearData) {
+      setConfirmClearData(true);
+      return;
+    }
+    history.forEach((run) => deleteHistoryEntry(run.id));
+    appliedJobs.forEach((job) => deleteAppliedJob(job.id));
+    if (typeof window !== "undefined") {
+      try {
+        window.localStorage.removeItem("job_pilot_applied_notes_v1");
+        window.localStorage.removeItem("job_pilot_interview_prep_v1");
+        window.localStorage.removeItem("job_pilot_salary_offers_v1");
+        window.localStorage.removeItem("job_pilot_salary_checklist_v1");
+      } catch {
+        // Ignore storage errors
+      }
+    }
+    setConfirmClearData(false);
+    setClearFeedback(true);
+    setTimeout(() => setClearFeedback(false), 2000);
+  };
+
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-8 pb-8">
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+      <div
+        className={`${GLASS_SURFACE_CLASS} flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center sm:p-6`}
+      >
         <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
+          <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">
+            Settings
+          </h1>
           <p className="text-sm text-muted-foreground">
             Customize appearance, contrast, typography, color palettes, and AI workspace defaults.
           </p>
         </div>
-        <Button variant="outline" nativeButton={false} render={<Link href="/jobs" />}>
+        <Button
+          variant="outline"
+          className={`h-10 px-4 ${GLASS_PILL_BUTTON_CLASS}`}
+          nativeButton={false}
+          render={<Link href="/jobs" />}
+        >
           Back to Find Jobs
         </Button>
       </div>
 
       {/* Appearance Settings Card */}
-      <Card className="overflow-hidden py-0">
-        <CardHeader className="border-b px-6 py-5">
+      <Card className={`overflow-hidden py-0 ${GLASS_SURFACE_CLASS}`}>
+        <CardHeader className="border-b border-black/[0.08] px-6 py-5 dark:border-white/[0.08]">
           <CardTitle className="text-base font-semibold">Appearance</CardTitle>
           <CardDescription className="text-[13px]">
             Control theme mode, visual contrast, font family, and base text scale across the app.
           </CardDescription>
         </CardHeader>
 
-        <CardContent className="divide-y divide-border p-0">
+        <CardContent className="divide-y divide-black/[0.08] p-0 dark:divide-white/[0.08]">
           {/* Theme row */}
           <div className="flex flex-col gap-3 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="space-y-0.5">
@@ -252,7 +348,7 @@ export default function SettingsPage() {
                 Match your system preference or lock Light or Dark mode.
               </p>
             </div>
-            <div className="inline-grid grid-cols-3 gap-1 rounded-xl border border-border/70 bg-muted/60 p-1 sm:min-w-[260px]">
+            <div className="inline-grid grid-cols-3 gap-1 rounded-full border border-black/[0.09] bg-black/[0.04] p-1 sm:min-w-[260px] dark:border-white/[0.10] dark:bg-white/[0.04]">
               {(
                 [
                   { id: "system", label: "System", icon: Monitor },
@@ -272,9 +368,9 @@ export default function SettingsPage() {
                         darkMode: mode.id === "dark",
                       })
                     }
-                    className={`flex items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-sm transition-all duration-150 ${
+                    className={`flex items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-sm transition-all duration-150 ${
                       active
-                        ? "bg-card font-medium text-foreground shadow-sm"
+                        ? "bg-white/90 font-medium text-foreground shadow-sm dark:bg-white/[0.14]"
                         : "text-muted-foreground hover:text-foreground"
                     }`}
                   >
@@ -296,7 +392,7 @@ export default function SettingsPage() {
                 Boost border visibility and secondary text contrast.
               </p>
             </div>
-            <div className="inline-grid grid-cols-2 gap-1 rounded-xl border border-border/70 bg-muted/60 p-1 sm:min-w-[200px]">
+            <div className="inline-grid grid-cols-2 gap-1 rounded-full border border-black/[0.09] bg-black/[0.04] p-1 sm:min-w-[200px] dark:border-white/[0.10] dark:bg-white/[0.04]">
               {(
                 [
                   { id: "default", label: "Default" },
@@ -309,9 +405,9 @@ export default function SettingsPage() {
                     key={option.id}
                     type="button"
                     onClick={() => updateSettings({ contrastMode: option.id })}
-                    className={`rounded-lg px-3 py-1.5 text-sm transition-all duration-150 ${
+                    className={`rounded-full px-3 py-1.5 text-sm transition-all duration-150 ${
                       active
-                        ? "bg-card font-medium text-foreground shadow-sm"
+                        ? "bg-white/90 font-medium text-foreground shadow-sm dark:bg-white/[0.14]"
                         : "text-muted-foreground hover:text-foreground"
                     }`}
                   >
@@ -350,7 +446,7 @@ export default function SettingsPage() {
                   </option>
                 ))}
               </select>
-              <ChevronDown className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <ChevronDown className="pointer-events-none absolute right-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             </div>
           </div>
 
@@ -384,21 +480,21 @@ export default function SettingsPage() {
                   </option>
                 ))}
               </select>
-              <ChevronDown className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <ChevronDown className="pointer-events-none absolute right-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             </div>
           </div>
         </CardContent>
       </Card>
 
       {/* Theme Colors / Dark Theme Card */}
-      <Card className="overflow-hidden py-0">
-        <CardHeader className="flex flex-col gap-3 border-b px-6 py-5 sm:flex-row sm:items-center sm:justify-between">
+      <Card className={`overflow-hidden py-0 ${GLASS_SURFACE_CLASS}`}>
+        <CardHeader className="flex flex-col gap-3 border-b border-black/[0.08] px-6 py-5 sm:flex-row sm:items-center sm:justify-between dark:border-white/[0.08]">
           <div className="space-y-1">
             <div className="flex items-center gap-2.5">
               <CardTitle className="text-base font-semibold">
                 Theme Colors
               </CardTitle>
-              <Badge variant="secondary" className="gap-1.5 font-medium">
+              <Badge variant="secondary" className="gap-1.5 rounded-full font-medium">
                 <Palette className="size-3" />
                 Dark Theme
               </Badge>
@@ -413,15 +509,15 @@ export default function SettingsPage() {
               variant="outline"
               size="sm"
               onClick={handleResetAppearanceColors}
-              className="shrink-0 gap-1.5"
+              className={`h-9 shrink-0 gap-1.5 px-4 ${GLASS_PILL_BUTTON_CLASS}`}
             >
               <RotateCcw className="size-3.5" />
-              Reset Defaults
+              Reset Colors
             </Button>
           )}
         </CardHeader>
 
-        <CardContent className="divide-y divide-border p-0">
+        <CardContent className="divide-y divide-black/[0.08] p-0 dark:divide-white/[0.08]">
           {/* Preset row */}
           <div className="flex flex-col gap-3 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="space-y-0.5">
@@ -458,7 +554,7 @@ export default function SettingsPage() {
                   </option>
                 ))}
               </select>
-              <ChevronDown className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <ChevronDown className="pointer-events-none absolute right-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             </div>
           </div>
 
@@ -490,7 +586,7 @@ export default function SettingsPage() {
           />
         </CardContent>
 
-        <CardFooter className="flex flex-wrap items-center justify-between gap-3 border-t bg-muted/25 px-6 py-3.5">
+        <CardFooter className="flex flex-wrap items-center justify-between gap-3 border-t border-black/[0.08] bg-black/[0.02] px-6 py-3.5 dark:border-white/[0.08] dark:bg-white/[0.02]">
           <span className="text-xs font-medium text-muted-foreground">
             Generated Surface Scale
           </span>
@@ -505,10 +601,10 @@ export default function SettingsPage() {
             ].map((swatch) => (
               <div
                 key={swatch.name}
-                className="flex items-center gap-1.5 rounded-lg border border-border bg-background/60 px-2 py-1 text-[11px] text-muted-foreground"
+                className="flex items-center gap-1.5 rounded-full border border-black/[0.08] bg-white/50 px-2.5 py-1 text-[11px] text-muted-foreground dark:border-white/[0.10] dark:bg-white/[0.04]"
               >
                 <span
-                  className={`size-3 rounded-sm border border-border ${swatch.cls}`}
+                  className={`size-3 rounded-full border border-border ${swatch.cls}`}
                 />
                 {swatch.name}
               </div>
@@ -519,7 +615,7 @@ export default function SettingsPage() {
 
       {/* AI Models, Profile & Status */}
       <div className="grid gap-6 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
+        <Card className={`[--card-spacing:--spacing(6)] lg:col-span-2 ${GLASS_SURFACE_CLASS}`}>
           <form onSubmit={handleSave}>
             <CardHeader>
               <CardTitle>AI Models &amp; Profile</CardTitle>
@@ -537,6 +633,7 @@ export default function SettingsPage() {
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="Your full name"
+                    className="h-10 rounded-full border-black/[0.09] bg-white/60 px-4 dark:border-white/[0.10] dark:bg-white/[0.045]"
                   />
                 </div>
                 <div className="space-y-1.5">
@@ -547,6 +644,7 @@ export default function SettingsPage() {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="you@example.com"
+                    className="h-10 rounded-full border-black/[0.09] bg-white/60 px-4 dark:border-white/[0.10] dark:bg-white/[0.045]"
                   />
                 </div>
               </div>
@@ -559,6 +657,7 @@ export default function SettingsPage() {
                     value={targetRole}
                     onChange={(e) => setTargetRole(e.target.value)}
                     placeholder="e.g. Frontend Engineer"
+                    className="h-10 rounded-full border-black/[0.09] bg-white/60 px-4 dark:border-white/[0.10] dark:bg-white/[0.045]"
                   />
                 </div>
                 <div className="space-y-1.5">
@@ -568,65 +667,73 @@ export default function SettingsPage() {
                     value={apiBaseUrl}
                     onChange={(e) => setApiBaseUrl(e.target.value)}
                     placeholder="http://127.0.0.1:8080"
+                    className="h-10 rounded-full border-black/[0.09] bg-white/60 px-4 dark:border-white/[0.10] dark:bg-white/[0.045]"
                   />
                 </div>
               </div>
 
-              <Separator />
+              <Separator className="bg-black/[0.08] dark:bg-white/[0.08]" />
 
               <div className="space-y-2">
                 <Label>Default AI Provider</Label>
                 <div className="flex flex-wrap gap-2">
-                  {AI_PROVIDERS.map((prov) => (
-                    <Button
-                      key={prov.id}
-                      type="button"
-                      size="sm"
-                      variant={
-                        settings.defaultProvider === prov.id
-                          ? "default"
-                          : "outline"
-                      }
-                      onClick={() => handleSelectDefaultProvider(prov.id)}
-                    >
-                      {prov.name}
-                    </Button>
-                  ))}
+                  {AI_PROVIDERS.map((prov) => {
+                    const active = settings.defaultProvider === prov.id;
+                    return (
+                      <Button
+                        key={prov.id}
+                        type="button"
+                        size="sm"
+                        variant={active ? "default" : "outline"}
+                        className={`h-9 px-4 ${
+                          active ? PRIMARY_PILL_CLASS : GLASS_PILL_BUTTON_CLASS
+                        }`}
+                        onClick={() => handleSelectDefaultProvider(prov.id)}
+                      >
+                        {prov.name}
+                      </Button>
+                    );
+                  })}
                 </div>
               </div>
 
               <div className="space-y-2">
                 <Label>Default Free Model ({activeProviderConfig.name})</Label>
                 <div className="flex flex-wrap gap-2">
-                  {activeProviderConfig.models.map((model) => (
-                    <Button
-                      key={model.id}
-                      type="button"
-                      size="sm"
-                      variant={
-                        (settings.defaultModel || settings.defaultGeminiModel) ===
-                        model.id
-                          ? "default"
-                          : "outline"
-                      }
-                      onClick={() => {
-                        updateSettings({
-                          defaultModel: model.id,
-                          defaultGeminiModel: model.id,
-                        });
-                        setWorkspaceDraft((prev) => ({
-                          ...prev,
-                          geminiModel: model.id,
-                        }));
-                      }}
-                    >
-                      {model.label} ({model.tier})
-                    </Button>
-                  ))}
+                  {activeProviderConfig.models.map((model) => {
+                    const active =
+                      (settings.defaultModel || settings.defaultGeminiModel) ===
+                      model.id;
+                    return (
+                      <Button
+                        key={model.id}
+                        type="button"
+                        size="sm"
+                        variant={active ? "default" : "outline"}
+                        className={`h-9 px-4 ${
+                          active ? PRIMARY_PILL_CLASS : GLASS_PILL_BUTTON_CLASS
+                        }`}
+                        onClick={() => {
+                          updateSettings({
+                            defaultModel: model.id,
+                            defaultGeminiModel: model.id,
+                          });
+                          setWorkspaceDraft((prev) => ({
+                            ...prev,
+                            geminiModel: model.id,
+                          }));
+                        }}
+                      >
+                        {model.label} ({model.tier})
+                      </Button>
+                    );
+                  })}
                 </div>
               </div>
 
-              <div className="flex items-start gap-2.5 rounded-xl border bg-muted/25 p-3.5 text-xs text-muted-foreground">
+              <div
+                className={`flex items-start gap-2.5 p-3.5 text-xs text-muted-foreground ${GLASS_INNER_PANEL_CLASS}`}
+              >
                 <ShieldCheck className="mt-0.5 size-4 shrink-0 text-emerald-500" />
                 <div>
                   <span className="font-semibold text-foreground">
@@ -641,7 +748,7 @@ export default function SettingsPage() {
                 <Textarea
                   id="set-resume"
                   rows={6}
-                  className="font-mono text-xs leading-relaxed"
+                  className="rounded-2xl border-black/[0.09] bg-white/60 p-4 font-mono text-xs leading-relaxed dark:border-white/[0.10] dark:bg-white/[0.045]"
                   value={defaultResumeText}
                   onChange={(e) => setDefaultResumeText(e.target.value)}
                   placeholder="Paste your default resume text here to pre-fill Find Jobs..."
@@ -649,27 +756,32 @@ export default function SettingsPage() {
               </div>
             </CardContent>
 
-            <CardFooter className="mt-4 justify-between">
+            <CardFooter className="mt-4 justify-between gap-3">
               <span className="text-xs text-muted-foreground">
                 Saved locally to browser storage.
               </span>
-              <Button type="submit">
-                {saved ? <Check /> : <Save />}
+              <Button
+                type="submit"
+                className={`h-10 px-5 ${PRIMARY_PILL_CLASS}`}
+              >
+                {saved ? <Check className="size-4" /> : <Save className="size-4" />}
                 {saved ? "Saved!" : "Save Settings"}
               </Button>
             </CardFooter>
           </form>
         </Card>
 
-        <Card>
+        <Card className={`[--card-spacing:--spacing(6)] ${GLASS_SURFACE_CLASS}`}>
           <CardHeader>
             <CardTitle>System Status</CardTitle>
             <CardDescription>
-              Active AI configuration &amp; Rust backend connectivity
+              Active AI configuration, connectivity &amp; workspace resets
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
-            <div className="flex items-center justify-between gap-2 rounded-xl border p-3.5">
+            <div
+              className={`flex items-center justify-between gap-2 p-3.5 ${GLASS_INNER_PANEL_CLASS}`}
+            >
               <div>
                 <div className="text-sm font-medium">Active AI</div>
                 <p className="text-xs text-muted-foreground">
@@ -677,16 +789,19 @@ export default function SettingsPage() {
                   {settings.defaultModel || settings.defaultGeminiModel}
                 </p>
               </div>
-              <Badge>Free Tier</Badge>
+              <Badge className="rounded-full">Free Tier</Badge>
             </div>
 
-            <div className="flex items-center justify-between gap-2 rounded-xl border p-3.5">
+            <div
+              className={`flex items-center justify-between gap-2 p-3.5 ${GLASS_INNER_PANEL_CLASS}`}
+            >
               <div>
                 <div className="text-sm font-medium">Scraper Backend</div>
                 <p className="text-xs text-muted-foreground">{health.message}</p>
               </div>
               <Badge
                 variant={health.status === "online" ? "default" : "secondary"}
+                className="rounded-full"
               >
                 {health.status}
               </Badge>
@@ -696,13 +811,19 @@ export default function SettingsPage() {
               type="button"
               variant="outline"
               size="sm"
-              onClick={() => void refreshHealth()}
+              disabled={checkingHealth}
+              className={`h-9 px-4 ${GLASS_PILL_BUTTON_CLASS}`}
+              onClick={() => void handleRefreshHealth()}
             >
-              <RefreshCw />
-              Check Backend /health
+              {checkingHealth ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : (
+                <RefreshCw className="size-4" />
+              )}
+              {checkingHealth ? "Checking..." : "Check Backend /health"}
             </Button>
 
-            <Separator />
+            <Separator className="bg-black/[0.08] dark:bg-white/[0.08]" />
 
             <div className="space-y-2 text-xs text-muted-foreground">
               <div className="font-medium text-foreground">
@@ -732,6 +853,54 @@ export default function SettingsPage() {
                   {bgHex} / {accentHex}
                 </span>
               </div>
+            </div>
+
+            <Separator className="bg-black/[0.08] dark:bg-white/[0.08]" />
+
+            <div className="space-y-2.5">
+              <div className="text-xs font-medium text-foreground">
+                Reset &amp; Clear Controls
+              </div>
+              <Button
+                type="button"
+                variant={confirmResetAll ? "destructive" : "outline"}
+                size="sm"
+                className={`h-9 w-full px-4 ${
+                  confirmResetAll ? "rounded-full" : GLASS_PILL_BUTTON_CLASS
+                }`}
+                onClick={handleResetAllSettings}
+              >
+                {resetFeedback ? (
+                  <Check className="size-4" />
+                ) : (
+                  <RotateCcw className="size-4" />
+                )}
+                {resetFeedback
+                  ? "Preferences Reset!"
+                  : confirmResetAll
+                  ? "Confirm Reset All Settings?"
+                  : "Reset All Preferences"}
+              </Button>
+              <Button
+                type="button"
+                variant={confirmClearData ? "destructive" : "outline"}
+                size="sm"
+                className={`h-9 w-full px-4 ${
+                  confirmClearData ? "rounded-full" : GLASS_PILL_BUTTON_CLASS
+                }`}
+                onClick={handleClearWorkspaceData}
+              >
+                {clearFeedback ? (
+                  <Check className="size-4" />
+                ) : (
+                  <Trash2 className="size-4" />
+                )}
+                {clearFeedback
+                  ? "Workspace Cleared!"
+                  : confirmClearData
+                  ? "Confirm Clear History & Applied?"
+                  : `Clear Local Data (${history.length + appliedJobs.length})`}
+              </Button>
             </div>
           </CardContent>
         </Card>

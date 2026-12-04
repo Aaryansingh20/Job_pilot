@@ -19,19 +19,12 @@ import {
   ShieldCheck,
   Sparkles,
   Upload,
+  X,
   XCircle,
 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -53,6 +46,28 @@ import {
 import type { FitVerdict, ProviderId } from "@/types/job-pilot";
 
 const TONES = ["Confident", "Concise", "Technical", "Executive"] as const;
+
+// Calm translucent glass tokens matching `/` and `/jobs`
+const GLASS_SURFACE_CLASS =
+  "rounded-2xl border border-black/[0.09] bg-white/65 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_18px_42px_-20px_rgba(11,14,13,0.10)] backdrop-blur-[12px] dark:border-white/[0.10] dark:border-t-white/[0.16] dark:border-l-white/[0.14] dark:bg-white/[0.045] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_20px_48px_-20px_rgba(0,0,0,0.55)]";
+
+const GLASS_INNER_CARD_CLASS =
+  "rounded-xl border border-black/[0.08] bg-white/50 shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] dark:border-white/[0.08] dark:border-t-white/[0.13] dark:bg-white/[0.03] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]";
+
+const GLASS_PILL_BUTTON_CLASS =
+  "h-9 rounded-full border border-black/[0.09] bg-white/60 px-4 text-xs font-medium text-muted-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] transition-[border-color,background-color,color,transform] duration-200 hover:-translate-y-0.5 hover:border-black/[0.18] hover:bg-white/85 hover:text-foreground sm:text-sm dark:border-white/[0.10] dark:border-t-white/[0.16] dark:bg-white/[0.045] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] dark:hover:border-white/[0.22] dark:hover:bg-white/[0.08] dark:hover:text-foreground";
+
+const GLASS_SELECT_CLASS =
+  "flex h-10 w-full min-w-0 cursor-pointer rounded-full border border-black/[0.09] bg-white/60 px-4 text-sm font-medium text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] outline-none transition-[border-color,background-color] duration-150 hover:border-black/[0.18] focus-visible:border-[var(--accent,var(--primary))]/60 focus-visible:ring-2 focus-visible:ring-[var(--accent,var(--primary))]/20 dark:border-white/[0.10] dark:border-t-white/[0.16] dark:bg-white/[0.045] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] dark:hover:border-white/[0.22] dark:[color-scheme:dark]";
+
+const GLASS_INPUT_CLASS =
+  "h-10 rounded-xl border border-black/[0.09] bg-white/60 text-sm shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] transition-[border-color,background-color] duration-150 focus-visible:border-[var(--accent,var(--primary))]/60 dark:border-white/[0.10] dark:bg-white/[0.035] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]";
+
+const GLASS_TEXTAREA_CLASS =
+  "rounded-xl border border-black/[0.09] bg-white/60 text-sm leading-relaxed shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] transition-[border-color,background-color] duration-150 focus-visible:border-[var(--accent,var(--primary))]/60 dark:border-white/[0.10] dark:bg-white/[0.035] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]";
+
+const PRIMARY_PILL_CTA_CLASS =
+  "group relative h-10 overflow-hidden rounded-full border border-transparent bg-[var(--accent,var(--primary))] px-5 text-sm font-medium text-[var(--accent-ink,var(--primary-foreground))] shadow-[0_0_24px_-6px_color-mix(in_srgb,var(--accent,var(--primary))_60%,transparent)] transition-[transform,box-shadow,opacity] duration-200 hover:-translate-y-0.5 hover:bg-[var(--accent,var(--primary))] hover:shadow-[0_0_32px_-4px_color-mix(in_srgb,var(--accent,var(--primary))_80%,transparent)]";
 
 type BuilderResult = {
   model_used: string;
@@ -334,6 +349,72 @@ function formatResumeTextToAtsHtml(
 </html>`;
 }
 
+type TemplateCardProps = {
+  template: ResumeTemplate;
+  isSelected: boolean;
+  onSelect: (id: ResumeTemplateId) => void;
+};
+
+const TemplateCard = React.memo(function TemplateCard({
+  template,
+  isSelected,
+  onSelect,
+}: TemplateCardProps) {
+  return (
+    <button
+      type="button"
+      onClick={() => onSelect(template.id)}
+      aria-pressed={isSelected}
+      className={`group flex flex-col justify-between gap-3.5 rounded-xl border p-4 text-left transition-[border-color,background-color,box-shadow] duration-150 ${
+        isSelected
+          ? "border-[var(--accent,var(--primary))]/50 bg-white/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_10px_28px_-14px_rgba(11,14,13,0.18)] ring-1 ring-[var(--accent,var(--primary))]/30 dark:border-white/30 dark:border-t-white/40 dark:bg-white/[0.09] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_12px_32px_-16px_rgba(0,0,0,0.6)] dark:ring-white/20"
+          : "border-black/[0.08] bg-white/45 shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] hover:border-black/[0.16] hover:bg-white/70 dark:border-white/[0.08] dark:border-t-white/[0.13] dark:bg-white/[0.03] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] dark:hover:border-white/[0.18] dark:hover:bg-white/[0.06]"
+      }`}
+    >
+      <div className="space-y-2">
+        <div className="flex items-start justify-between gap-2.5">
+          <div className="flex items-center gap-2">
+            <span className="text-[15px] font-semibold tracking-tight text-foreground">
+              {template.name}
+            </span>
+            {isSelected && (
+              <CheckCircle2 className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+            )}
+          </div>
+          <span className="shrink-0 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+            ATS {template.atsScore}
+          </span>
+        </div>
+
+        <p className="line-clamp-2 text-[13px] leading-relaxed text-muted-foreground">
+          {template.summary}
+        </p>
+
+        <div className="text-xs text-muted-foreground/90">
+          <span className="font-medium text-foreground/80">Best for:</span>{" "}
+          {template.bestFor}
+        </div>
+      </div>
+
+      <div className="border-t border-black/[0.06] pt-2.5 text-[11px] leading-relaxed text-muted-foreground dark:border-white/[0.07]">
+        <span className="mr-1.5 font-medium text-foreground/70">Flow:</span>
+        {template.sectionOrder.map((sec, i) => (
+          <React.Fragment key={sec}>
+            {i > 0 && (
+              <span aria-hidden="true" className="mx-1 text-muted-foreground/45">
+                ·
+              </span>
+            )}
+            <span>
+              {i + 1}. {sec}
+            </span>
+          </React.Fragment>
+        ))}
+      </div>
+    </button>
+  );
+});
+
 export default function ResumeBuilderPage() {
   const {
     settings,
@@ -399,10 +480,24 @@ export default function ResumeBuilderPage() {
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   const activeProviderConfig = getProviderConfig(provider);
   const selectedTemplate = getResumeTemplateById(selectedTemplateId);
-  const filteredTemplates =
-    templateCategory === "All"
-      ? RESUME_TEMPLATES
-      : RESUME_TEMPLATES.filter((tpl) => tpl.category === templateCategory);
+  const filteredTemplates = React.useMemo(
+    () =>
+      templateCategory === "All"
+        ? RESUME_TEMPLATES
+        : RESUME_TEMPLATES.filter((tpl) => tpl.category === templateCategory),
+    [templateCategory]
+  );
+
+  React.useEffect(() => {
+    if (!showTemplatePreview) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setShowTemplatePreview(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [showTemplatePreview]);
 
   const handleBuild = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -477,9 +572,18 @@ export default function ResumeBuilderPage() {
         });
       }
 
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        throw new Error(data.error || `Failed to generate resume (${res.status})`);
+        const serverError =
+          typeof data?.error === "string" && data.error.trim()
+            ? data.error
+            : `Request failed with status ${res.status}`;
+        if (res.status === 429) {
+          throw new Error(
+            `${serverError} Please wait a moment and try again, or switch AI provider.`
+          );
+        }
+        throw new Error(serverError);
       }
 
       setResult(data as BuilderResult);
@@ -543,7 +647,9 @@ export default function ResumeBuilderPage() {
       });
     } catch (err) {
       setErrorMsg(
-        err instanceof Error ? err.message : "Failed to build resume."
+        err instanceof Error
+          ? err.message
+          : "Failed to build resume. Check your connection or try another AI provider."
       );
     } finally {
       setIsBuilding(false);
@@ -551,9 +657,13 @@ export default function ResumeBuilderPage() {
   };
 
   const handleCopy = async (key: string, text: string) => {
-    await navigator.clipboard.writeText(text);
-    setCopiedKey(key);
-    setTimeout(() => setCopiedKey(null), 1600);
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedKey(key);
+      setTimeout(() => setCopiedKey(null), 1600);
+    } catch {
+      setErrorMsg("Unable to copy to clipboard in this browser context.");
+    }
   };
 
   const handleDownload = (filename: string, text: string) => {
@@ -577,11 +687,7 @@ export default function ResumeBuilderPage() {
       selectedTemplate
     );
 
-    const printWin = window.open(
-      "",
-      "_blank",
-      "width=900,height=1100"
-    );
+    const printWin = window.open("", "_blank", "width=900,height=1100");
     if (printWin) {
       printWin.document.open();
       printWin.document.write(html);
@@ -635,20 +741,24 @@ export default function ResumeBuilderPage() {
 
   return (
     <div className="flex flex-col gap-6 animate-in fade-in slide-in-from-bottom-3 duration-500">
-      <div className="flex flex-col justify-between gap-5 rounded-2xl border bg-gradient-to-br from-card via-card to-muted/40 p-6 md:p-7 sm:flex-row sm:items-center">
-        <div className="space-y-2">
+      {/* Hero Card */}
+      <section
+        className={`${GLASS_SURFACE_CLASS} flex flex-col justify-between gap-5 p-6 md:p-7 sm:flex-row sm:items-center`}
+      >
+        <div className="space-y-2.5">
           <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="secondary" className="gap-1.5 px-2.5 py-0.5 text-xs">
-              <FileText className="size-3.5" /> ATS Resume Studio · 10 Templates
-            </Badge>
-            <Badge className="gap-1.5 border-emerald-500/30 bg-emerald-500/15 px-2.5 py-0.5 text-xs text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-black/[0.08] bg-black/[0.04] px-3 py-1 text-xs font-medium text-foreground/85 dark:border-white/[0.12] dark:bg-white/[0.06]">
+              <FileText className="size-3.5" />
+              ATS Resume Studio · 10 Templates
+            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-300">
               <ShieldCheck className="size-3.5" />
               {selectedTemplate.name} ({selectedTemplate.atsScore})
-            </Badge>
+            </span>
             {(jobTitle || company) && (
-              <Badge variant="outline" className="px-2.5 py-0.5 text-xs">
+              <span className="inline-flex items-center rounded-full border border-black/[0.08] bg-white/50 px-3 py-1 text-xs font-medium text-muted-foreground dark:border-white/[0.10] dark:bg-white/[0.04]">
                 {jobTitle || "Role"} {company ? `@ ${company}` : ""}
-              </Badge>
+              </span>
             )}
           </div>
           <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">
@@ -661,568 +771,624 @@ export default function ResumeBuilderPage() {
 
         <Button
           size="default"
-          variant="outline"
+          variant="ghost"
           nativeButton={false}
           render={<Link href="/jobs" />}
+          className={`${GLASS_PILL_BUTTON_CLASS} h-10 shrink-0 px-5`}
         >
-          <ArrowLeft />
+          <ArrowLeft className="size-4" />
           Back to Jobs
         </Button>
-      </div>
+      </section>
 
       {/* Visual ATS-Friendly 10-Template Gallery */}
-      <Card className="[--card-spacing:--spacing(6)]">
-        <CardHeader className="gap-3">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="space-y-1.5">
-              <div className="flex items-center gap-2">
-                <LayoutTemplate className="size-5 text-primary" />
-                <CardTitle className="text-lg md:text-xl">
-                  Choose an ATS-Friendly Resume Template ({RESUME_TEMPLATES.length})
-                </CardTitle>
-              </div>
-              <CardDescription className="text-sm leading-relaxed">
-                Single-column structures calibrated for Workday, Greenhouse, Lever, and Taleo parsers with 94–99/100 parseability.
-              </CardDescription>
+      <section className={`${GLASS_SURFACE_CLASS} p-6`}>
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-2">
+              <LayoutTemplate className="size-5 text-foreground/85" />
+              <h2 className="text-lg font-semibold tracking-tight md:text-xl">
+                Choose an ATS-Friendly Resume Template ({RESUME_TEMPLATES.length})
+              </h2>
             </div>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={() => setShowTemplatePreview((v) => !v)}
-            >
-              <Eye />
-              {showTemplatePreview ? "Hide Skeleton Preview" : "Preview Selected Layout"}
-            </Button>
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              Single-column structures calibrated for Workday, Greenhouse, Lever, and Taleo parsers with 94–99/100 parseability.
+            </p>
           </div>
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => setShowTemplatePreview(true)}
+            className={`${GLASS_PILL_BUTTON_CLASS} h-9 px-4`}
+          >
+            <Eye className="size-4" />
+            Preview Selected Layout
+          </Button>
+        </div>
 
-          {/* Filterable Categories */}
-          <div className="flex flex-wrap items-center gap-2 pt-2">
-            {RESUME_TEMPLATE_CATEGORIES.map((category) => {
-              const count =
-                category === "All"
-                  ? RESUME_TEMPLATES.length
-                  : RESUME_TEMPLATES.filter((t) => t.category === category).length;
-              const active = templateCategory === category;
-              return (
-                <Button
-                  key={category}
-                  type="button"
-                  size="sm"
-                  variant={active ? "default" : "outline"}
-                  onClick={() => setTemplateCategory(category)}
-                  className="gap-1.5"
-                >
-                  <span>{category}</span>
-                  <span
-                    className={`rounded-full px-1.5 py-0.5 text-xs tabular-nums ${
-                      active
-                        ? "bg-primary-foreground/20 text-primary-foreground"
-                        : "bg-muted text-muted-foreground"
-                    }`}
-                  >
-                    {count}
-                  </span>
-                </Button>
-              );
-            })}
-          </div>
-        </CardHeader>
-
-        <CardContent className="space-y-5">
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {filteredTemplates.map((tpl) => {
-              const isSelected = tpl.id === selectedTemplateId;
-              return (
-                <button
-                  key={tpl.id}
-                  type="button"
-                  onClick={() => setSelectedTemplateId(tpl.id)}
-                  className={`group flex flex-col justify-between gap-4 rounded-xl border p-5 text-left transition-all duration-200 ${
-                    isSelected
-                      ? "border-primary bg-primary/5 ring-2 ring-primary/40 shadow-sm"
-                      : "bg-card hover:border-primary/40 hover:bg-muted/30"
+        {/* Filterable Categories */}
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          {RESUME_TEMPLATE_CATEGORIES.map((category) => {
+            const count =
+              category === "All"
+                ? RESUME_TEMPLATES.length
+                : RESUME_TEMPLATES.filter((t) => t.category === category).length;
+            const active = templateCategory === category;
+            return (
+              <button
+                key={category}
+                type="button"
+                onClick={() => setTemplateCategory(category)}
+                className={`inline-flex h-9 items-center gap-2 rounded-full border px-3.5 text-xs font-medium transition-[border-color,background-color,color] duration-150 sm:text-sm ${
+                  active
+                    ? "border-transparent bg-[var(--accent,var(--primary))] text-[var(--accent-ink,var(--primary-foreground))] shadow-sm"
+                    : "border-black/[0.09] bg-white/50 text-muted-foreground hover:border-black/[0.18] hover:bg-white/80 hover:text-foreground dark:border-white/[0.10] dark:bg-white/[0.04] dark:hover:border-white/[0.20] dark:hover:bg-white/[0.08] dark:hover:text-foreground"
+                }`}
+              >
+                <span>{category}</span>
+                <span
+                  className={`rounded-full px-1.5 py-0.5 text-[11px] tabular-nums ${
+                    active
+                      ? "bg-black/15 text-current dark:bg-black/20"
+                      : "bg-black/[0.06] text-muted-foreground dark:bg-white/[0.08]"
                   }`}
                 >
-                  <div className="space-y-2.5">
-                    <div className="flex items-start justify-between gap-2.5">
-                      <div className="flex items-center gap-2">
-                        <span className="text-base font-semibold text-foreground">
-                          {tpl.name}
-                        </span>
-                        {isSelected && (
-                          <CheckCircle2 className="size-4 shrink-0 text-primary" />
-                        )}
-                      </div>
-                      <Badge className="shrink-0 border-emerald-500/30 bg-emerald-500/15 px-2.5 py-0.5 font-mono text-xs text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300">
-                        ATS {tpl.atsScore}
-                      </Badge>
-                    </div>
-                    <div className="text-xs font-semibold uppercase tracking-wide text-primary">
-                      Best for: {tpl.bestFor}
-                    </div>
-                    <p className="text-sm leading-relaxed text-muted-foreground">
-                      {tpl.summary}
-                    </p>
-                  </div>
-
-                  <div className="space-y-2 border-t pt-3">
-                    <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                      Section Order
-                    </div>
-                    <div className="flex flex-wrap gap-1.5">
-                      {tpl.sectionOrder.map((sec, i) => (
-                        <span
-                          key={sec}
-                          className="rounded-md border bg-muted/40 px-2 py-0.5 text-xs text-foreground/85"
-                        >
-                          {i + 1}. {sec}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-
-          {showTemplatePreview && (
-            <div className="rounded-xl border bg-muted/25 p-5 animate-in fade-in duration-300">
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <span className="text-sm font-semibold">
-                  {selectedTemplate.name} — Single-Column ATS Skeleton
+                  {count}
                 </span>
-                <Badge variant="outline" className="text-xs">
-                  Print Font: {selectedTemplate.printFontFamily === "serif" ? "Classic Serif" : "Clean Sans-Serif"}
-                </Badge>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="mt-5 grid gap-3.5 md:grid-cols-2 xl:grid-cols-3">
+          {filteredTemplates.map((tpl) => (
+            <TemplateCard
+              key={tpl.id}
+              template={tpl}
+              isSelected={tpl.id === selectedTemplateId}
+              onSelect={setSelectedTemplateId}
+            />
+          ))}
+        </div>
+      </section>
+
+      {/* Live Layout Preview Modal */}
+      {showTemplatePreview && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="template-preview-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm animate-in fade-in duration-200"
+          onClick={() => setShowTemplatePreview(false)}
+        >
+          <div
+            className={`${GLASS_SURFACE_CLASS} relative flex max-h-[86vh] w-full max-w-2xl flex-col overflow-hidden p-6`}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-4 border-b border-black/[0.08] pb-4 dark:border-white/[0.08]">
+              <div className="space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3
+                    id="template-preview-title"
+                    className="text-lg font-semibold tracking-tight"
+                  >
+                    {selectedTemplate.name}
+                  </h3>
+                  <span className="rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-xs font-medium text-emerald-700 dark:text-emerald-300">
+                    ATS {selectedTemplate.atsScore}
+                  </span>
+                </div>
+                <p className="text-xs text-muted-foreground sm:text-sm">
+                  Single-Column ATS Skeleton · Print Font:{" "}
+                  {selectedTemplate.printFontFamily === "serif"
+                    ? "Classic Serif"
+                    : "Clean Sans-Serif"}
+                </p>
               </div>
-              <pre className="overflow-x-auto rounded-lg border bg-background p-4 font-mono text-xs leading-relaxed text-muted-foreground sm:text-sm">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                aria-label="Close layout preview"
+                onClick={() => setShowTemplatePreview(false)}
+                className="rounded-full border border-black/[0.08] bg-white/60 hover:bg-white/90 dark:border-white/[0.12] dark:bg-white/[0.06] dark:hover:bg-white/[0.12]"
+              >
+                <X className="size-4" />
+              </Button>
+            </div>
+
+            <div className="mt-4 overflow-y-auto pr-1">
+              <pre className="overflow-x-auto rounded-xl border border-black/[0.08] bg-white/75 p-4 font-mono text-xs leading-relaxed text-foreground/90 sm:text-sm dark:border-white/[0.08] dark:bg-black/35 dark:text-zinc-200">
                 {selectedTemplate.previewSkeleton.join("\n")}
               </pre>
             </div>
-          )}
-        </CardContent>
-      </Card>
+
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-black/[0.08] pt-4 dark:border-white/[0.08]">
+              <span className="text-xs text-muted-foreground">
+                Best for: {selectedTemplate.bestFor}
+              </span>
+              <Button
+                type="button"
+                onClick={() => setShowTemplatePreview(false)}
+                className={`${PRIMARY_PILL_CTA_CLASS} h-9 px-4 text-xs sm:text-sm`}
+              >
+                Use This Template
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {errorMsg && (
-        <div className="flex items-center justify-between gap-3 rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive">
-          <span className="flex items-center gap-2">
+        <div
+          role="alert"
+          className="flex items-center justify-between gap-3 rounded-2xl border border-destructive/35 bg-destructive/10 px-5 py-3.5 text-sm text-destructive backdrop-blur-[8px]"
+        >
+          <span className="flex items-center gap-2.5">
             <AlertCircle className="size-4 shrink-0" />
             {errorMsg}
           </span>
-          <Button size="sm" variant="ghost" onClick={() => setErrorMsg(null)}>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => setErrorMsg(null)}
+            className="h-8 rounded-full px-3 text-xs hover:bg-destructive/15"
+          >
             Dismiss
           </Button>
         </div>
       )}
 
+      {/* Main Builder & Results Split */}
       <div className="grid gap-6 xl:grid-cols-12">
-        <Card className="[--card-spacing:--spacing(6)] xl:col-span-6">
-          <form onSubmit={handleBuild}>
-            <CardHeader className="gap-1.5">
-              <CardTitle className="text-lg">Resume Builder Mode</CardTitle>
-              <CardDescription className="text-sm leading-relaxed">
+        <section className={`${GLASS_SURFACE_CLASS} p-6 xl:col-span-6`}>
+          <form onSubmit={handleBuild} className="flex flex-col gap-5">
+            <div className="space-y-1">
+              <h2 className="text-lg font-semibold tracking-tight">
+                Resume Builder Mode
+              </h2>
+              <p className="text-sm leading-relaxed text-muted-foreground">
                 Building with{" "}
                 <span className="font-medium text-foreground">
                   {selectedTemplate.name}
                 </span>{" "}
                 ({selectedTemplate.atsScore} ATS score).
-              </CardDescription>
-            </CardHeader>
+              </p>
+            </div>
 
-            <CardContent className="flex flex-col gap-5 pt-4">
-              <Tabs
-                value={buildMode}
-                onValueChange={(v) =>
-                  setBuildMode(v as "old-resume" | "scratch")
-                }
-              >
-                <TabsList className="grid w-full grid-cols-2">
-                  <TabsTrigger value="old-resume">
-                    From Old Resume (PDF / Text)
-                  </TabsTrigger>
-                  <TabsTrigger value="scratch">From Scratch</TabsTrigger>
-                </TabsList>
+            <Tabs
+              value={buildMode}
+              onValueChange={(v) =>
+                setBuildMode(v as "old-resume" | "scratch")
+              }
+            >
+              <TabsList className="grid h-10 w-full grid-cols-2 rounded-full border border-black/[0.08] bg-black/[0.04] p-1 dark:border-white/[0.08] dark:bg-white/[0.04]">
+                <TabsTrigger
+                  value="old-resume"
+                  className="rounded-full text-xs font-medium sm:text-sm"
+                >
+                  From Old Resume (PDF / Text)
+                </TabsTrigger>
+                <TabsTrigger
+                  value="scratch"
+                  className="rounded-full text-xs font-medium sm:text-sm"
+                >
+                  From Scratch
+                </TabsTrigger>
+              </TabsList>
 
-                <div className="mt-5 grid gap-4 sm:grid-cols-2">
-                  <div className="space-y-2">
-                    <Label htmlFor="rb-role" className="text-sm font-medium">
-                      Target Job Title
-                    </Label>
-                    <Input
-                      id="rb-role"
-                      className="h-10 text-sm"
-                      value={jobTitle}
-                      onChange={(e) => setJobTitle(e.target.value)}
-                      placeholder="e.g. Frontend Engineer"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="rb-company" className="text-sm font-medium">
-                      Target Company
-                    </Label>
-                    <Input
-                      id="rb-company"
-                      className="h-10 text-sm"
-                      value={company}
-                      onChange={(e) => setCompany(e.target.value)}
-                      placeholder="e.g. Northstar Labs"
-                    />
-                  </div>
+              <div className="mt-5 grid gap-4 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <Label htmlFor="rb-role" className="text-sm font-medium">
+                    Target Job Title
+                  </Label>
+                  <Input
+                    id="rb-role"
+                    className={GLASS_INPUT_CLASS}
+                    value={jobTitle}
+                    onChange={(e) => setJobTitle(e.target.value)}
+                    placeholder="e.g. Frontend Engineer"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="rb-company" className="text-sm font-medium">
+                    Target Company
+                  </Label>
+                  <Input
+                    id="rb-company"
+                    className={GLASS_INPUT_CLASS}
+                    value={company}
+                    onChange={(e) => setCompany(e.target.value)}
+                    placeholder="e.g. Northstar Labs"
+                  />
+                </div>
+              </div>
+
+              <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <Label htmlFor="rb-provider" className="text-sm font-medium">
+                    AI Provider
+                  </Label>
+                  <select
+                    id="rb-provider"
+                    value={provider}
+                    onChange={(e) => {
+                      const next = e.target.value as ProviderId;
+                      setProvider(next);
+                      setModelId(getDefaultModelForProvider(next));
+                    }}
+                    className={GLASS_SELECT_CLASS}
+                  >
+                    {AI_PROVIDERS.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </select>
                 </div>
 
-                <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                  <div className="space-y-2">
-                    <Label htmlFor="rb-provider" className="text-sm font-medium">
-                      AI Provider
-                    </Label>
-                    <select
-                      id="rb-provider"
-                      value={provider}
-                      onChange={(e) => {
-                        const next = e.target.value as ProviderId;
-                        setProvider(next);
-                        setModelId(getDefaultModelForProvider(next));
-                      }}
-                      className="flex h-10 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50"
-                    >
-                      {AI_PROVIDERS.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="rb-model" className="text-sm font-medium">
-                      Model
-                    </Label>
-                    <select
-                      id="rb-model"
-                      value={modelId}
-                      onChange={(e) => setModelId(e.target.value)}
-                      className="flex h-10 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50"
-                    >
-                      {activeProviderConfig.models.map((m) => (
-                        <option key={m.id} value={m.id}>
-                          {m.label} · {m.tier}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+                <div className="space-y-2">
+                  <Label htmlFor="rb-model" className="text-sm font-medium">
+                    Model
+                  </Label>
+                  <select
+                    id="rb-model"
+                    value={modelId}
+                    onChange={(e) => setModelId(e.target.value)}
+                    className={GLASS_SELECT_CLASS}
+                  >
+                    {activeProviderConfig.models.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.label} · {m.tier}
+                      </option>
+                    ))}
+                  </select>
                 </div>
+              </div>
 
-                <div className="mt-4 space-y-2">
-                  <Label className="text-sm font-medium">Cover Letter Tone</Label>
-                  <div className="flex flex-wrap gap-2">
-                    {TONES.map((t) => (
-                      <Button
+              <div className="mt-4 space-y-2">
+                <Label className="text-sm font-medium">Cover Letter Tone</Label>
+                <div className="flex flex-wrap gap-2">
+                  {TONES.map((t) => {
+                    const active = tone === t;
+                    return (
+                      <button
                         key={t}
                         type="button"
-                        size="sm"
-                        variant={tone === t ? "default" : "outline"}
                         onClick={() => setTone(t)}
+                        className={`h-9 rounded-full border px-4 text-xs font-medium transition-[border-color,background-color,color] duration-150 sm:text-sm ${
+                          active
+                            ? "border-transparent bg-[var(--accent,var(--primary))] text-[var(--accent-ink,var(--primary-foreground))] shadow-sm"
+                            : "border-black/[0.09] bg-white/50 text-muted-foreground hover:border-black/[0.18] hover:bg-white/80 hover:text-foreground dark:border-white/[0.10] dark:bg-white/[0.04] dark:hover:border-white/[0.20] dark:hover:bg-white/[0.08] dark:hover:text-foreground"
+                        }`}
                       >
                         {t}
-                      </Button>
-                    ))}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <TabsContent value="old-resume" className="mt-5 space-y-5">
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".pdf,application/pdf,.txt,.md,image/png,image/jpeg,image/webp"
+                  className="hidden"
+                  onChange={(e) =>
+                    setOldResumeFile(e.target.files?.[0] ?? null)
+                  }
+                />
+                <div
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => fileInputRef.current?.click()}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      fileInputRef.current?.click();
+                    }
+                  }}
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    const dropped = e.dataTransfer.files?.[0] ?? null;
+                    if (dropped) setOldResumeFile(dropped);
+                  }}
+                  className="flex cursor-pointer flex-col items-center justify-center gap-2.5 rounded-2xl border border-dashed border-black/[0.16] bg-white/40 px-6 py-8 text-center transition-colors duration-150 hover:border-black/[0.3] hover:bg-white/65 dark:border-white/[0.16] dark:bg-white/[0.025] dark:hover:border-white/[0.3] dark:hover:bg-white/[0.05]"
+                >
+                  {oldResumeFile ? (
+                    <>
+                      <FileCheck2 className="size-8 text-emerald-500" />
+                      <div className="text-base font-medium">
+                        {oldResumeFile.name}
+                      </div>
+                      <p className="text-sm text-muted-foreground">
+                        {(oldResumeFile.size / 1024).toFixed(1)} KB · Click or drop another PDF to replace
+                      </p>
+                    </>
+                  ) : (
+                    <>
+                      <Upload className="size-8 text-muted-foreground" />
+                      <div className="text-base font-medium">
+                        Upload your old resume PDF (or image / TXT / MD)
+                      </div>
+                      <p className="max-w-md text-sm text-muted-foreground">
+                        We&apos;ll extract and rebuild it into the {selectedTemplate.name} ATS template + cover letter
+                      </p>
+                    </>
+                  )}
+                </div>
+
+                {documents.length > 0 && (
+                  <div className="space-y-2">
+                    <Label className="text-sm text-muted-foreground">
+                      Or pick an already uploaded resume:
+                    </Label>
+                    <div className="flex flex-wrap gap-2">
+                      {documents.slice(0, 4).map((doc) => (
+                        <Button
+                          key={doc.id}
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => {
+                            setOldResumeFile(null);
+                            setOldResumeText(doc.extracted_text);
+                          }}
+                          className={`${GLASS_PILL_BUTTON_CLASS} h-9 px-3.5 text-xs`}
+                        >
+                          <FileText className="size-3.5" />
+                          {doc.filename}
+                        </Button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <div className="space-y-2">
+                  <Label htmlFor="rb-old-text" className="text-sm font-medium">
+                    Or Paste Old Resume Text
+                  </Label>
+                  <Textarea
+                    id="rb-old-text"
+                    rows={6}
+                    className={`${GLASS_TEXTAREA_CLASS} font-mono`}
+                    value={oldResumeText}
+                    onChange={(e) => setOldResumeText(e.target.value)}
+                    placeholder="Paste your existing resume content here..."
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label
+                    htmlFor="rb-upgrade-notes"
+                    className="text-sm font-medium"
+                  >
+                    What should we improve? (Optional)
+                  </Label>
+                  <Input
+                    id="rb-upgrade-notes"
+                    className={GLASS_INPUT_CLASS}
+                    value={upgradeNotes}
+                    onChange={(e) => setUpgradeNotes(e.target.value)}
+                    placeholder="e.g. Make bullets stronger, highlight React & TypeScript, keep it 1 page..."
+                  />
+                </div>
+              </TabsContent>
+
+              <TabsContent value="scratch" className="mt-5 space-y-5">
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="space-y-2">
+                    <Label htmlFor="rb-name" className="text-sm font-medium">
+                      Full Name *
+                    </Label>
+                    <Input
+                      id="rb-name"
+                      className={GLASS_INPUT_CLASS}
+                      value={fullName}
+                      onChange={(e) => setFullName(e.target.value)}
+                      placeholder="Your full name"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="rb-email" className="text-sm font-medium">
+                      Email
+                    </Label>
+                    <Input
+                      id="rb-email"
+                      className={GLASS_INPUT_CLASS}
+                      type="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="you@example.com"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="rb-phone" className="text-sm font-medium">
+                      Phone (Optional)
+                    </Label>
+                    <Input
+                      id="rb-phone"
+                      className={GLASS_INPUT_CLASS}
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
+                      placeholder="+1 555-0100"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="rb-location" className="text-sm font-medium">
+                      Location (Optional)
+                    </Label>
+                    <Input
+                      id="rb-location"
+                      className={GLASS_INPUT_CLASS}
+                      value={location}
+                      onChange={(e) => setLocation(e.target.value)}
+                      placeholder="City, Country or Remote"
+                    />
                   </div>
                 </div>
 
-                <TabsContent value="old-resume" className="mt-5 space-y-5">
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept=".pdf,application/pdf,.txt,.md,image/png,image/jpeg,image/webp"
-                    className="hidden"
-                    onChange={(e) =>
-                      setOldResumeFile(e.target.files?.[0] ?? null)
-                    }
+                <div className="space-y-2">
+                  <Label htmlFor="rb-summary" className="text-sm font-medium">
+                    Short Summary / Career Goal
+                  </Label>
+                  <Textarea
+                    id="rb-summary"
+                    rows={3}
+                    className={GLASS_TEXTAREA_CLASS}
+                    value={summary}
+                    onChange={(e) => setSummary(e.target.value)}
+                    placeholder="2–3 lines describing your background and what you build..."
                   />
-                  <div
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => fileInputRef.current?.click()}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") {
-                        e.preventDefault();
-                        fileInputRef.current?.click();
-                      }
-                    }}
-                    onDragOver={(e) => e.preventDefault()}
-                    onDrop={(e) => {
-                      e.preventDefault();
-                      const dropped = e.dataTransfer.files?.[0] ?? null;
-                      if (dropped) setOldResumeFile(dropped);
-                    }}
-                    className="flex cursor-pointer flex-col items-center justify-center gap-2.5 rounded-xl border border-dashed bg-muted/20 px-6 py-8 text-center transition-colors hover:border-primary/50 hover:bg-muted/40"
-                  >
-                    {oldResumeFile ? (
-                      <>
-                        <FileCheck2 className="size-8 text-emerald-500" />
-                        <div className="text-base font-medium">
-                          {oldResumeFile.name}
-                        </div>
-                        <p className="text-sm text-muted-foreground">
-                          {(oldResumeFile.size / 1024).toFixed(1)} KB · Click or drop another PDF to replace
-                        </p>
-                      </>
-                    ) : (
-                      <>
-                        <Upload className="size-8 text-muted-foreground" />
-                        <div className="text-base font-medium">
-                          Upload your old resume PDF (or image / TXT / MD)
-                        </div>
-                        <p className="max-w-md text-sm text-muted-foreground">
-                          We&apos;ll extract and rebuild it into the {selectedTemplate.name} ATS template + cover letter
-                        </p>
-                      </>
-                    )}
-                  </div>
+                </div>
 
-                  {documents.length > 0 && (
-                    <div className="space-y-2">
-                      <Label className="text-sm text-muted-foreground">
-                        Or pick an already uploaded resume:
-                      </Label>
-                      <div className="flex flex-wrap gap-2">
-                        {documents.slice(0, 4).map((doc) => (
-                          <Button
-                            key={doc.id}
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            onClick={() => {
-                              setOldResumeFile(null);
-                              setOldResumeText(doc.extracted_text);
-                            }}
-                          >
-                            <FileText />
-                            {doc.filename}
-                          </Button>
-                        ))}
-                      </div>
-                    </div>
-                  )}
+                <div className="space-y-2">
+                  <Label htmlFor="rb-skills" className="text-sm font-medium">
+                    Skills
+                  </Label>
+                  <Input
+                    id="rb-skills"
+                    className={GLASS_INPUT_CLASS}
+                    value={skills}
+                    onChange={(e) => setSkills(e.target.value)}
+                    placeholder="e.g. TypeScript, React, Next.js, Node.js, SQL"
+                  />
+                </div>
 
+                <div className="space-y-2">
+                  <Label htmlFor="rb-exp" className="text-sm font-medium">
+                    Work Experience &amp; Achievements *
+                  </Label>
+                  <Textarea
+                    id="rb-exp"
+                    rows={5}
+                    className={GLASS_TEXTAREA_CLASS}
+                    value={experience}
+                    onChange={(e) => setExperience(e.target.value)}
+                    placeholder="Role — Company (Dates)&#10;• Key project or measurable achievement..."
+                  />
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-2">
                   <div className="space-y-2">
-                    <Label htmlFor="rb-old-text" className="text-sm font-medium">
-                      Or Paste Old Resume Text
+                    <Label htmlFor="rb-projects" className="text-sm font-medium">
+                      Projects (Optional)
                     </Label>
                     <Textarea
-                      id="rb-old-text"
-                      rows={6}
-                      className="font-mono text-sm leading-relaxed"
-                      value={oldResumeText}
-                      onChange={(e) => setOldResumeText(e.target.value)}
-                      placeholder="Paste your existing resume content here..."
-                    />
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="rb-upgrade-notes" className="text-sm font-medium">
-                      What should we improve? (Optional)
-                    </Label>
-                    <Input
-                      id="rb-upgrade-notes"
-                      className="h-10 text-sm"
-                      value={upgradeNotes}
-                      onChange={(e) => setUpgradeNotes(e.target.value)}
-                      placeholder="e.g. Make bullets stronger, highlight React & TypeScript, keep it 1 page..."
-                    />
-                  </div>
-                </TabsContent>
-
-                <TabsContent value="scratch" className="mt-5 space-y-5">
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <div className="space-y-2">
-                      <Label htmlFor="rb-name" className="text-sm font-medium">
-                        Full Name *
-                      </Label>
-                      <Input
-                        id="rb-name"
-                        className="h-10 text-sm"
-                        value={fullName}
-                        onChange={(e) => setFullName(e.target.value)}
-                        placeholder="Your full name"
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="rb-email" className="text-sm font-medium">
-                        Email
-                      </Label>
-                      <Input
-                        id="rb-email"
-                        className="h-10 text-sm"
-                        type="email"
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        placeholder="you@example.com"
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="rb-phone" className="text-sm font-medium">
-                        Phone (Optional)
-                      </Label>
-                      <Input
-                        id="rb-phone"
-                        className="h-10 text-sm"
-                        value={phone}
-                        onChange={(e) => setPhone(e.target.value)}
-                        placeholder="+1 555-0100"
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="rb-location" className="text-sm font-medium">
-                        Location (Optional)
-                      </Label>
-                      <Input
-                        id="rb-location"
-                        className="h-10 text-sm"
-                        value={location}
-                        onChange={(e) => setLocation(e.target.value)}
-                        placeholder="City, Country or Remote"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="rb-summary" className="text-sm font-medium">
-                      Short Summary / Career Goal
-                    </Label>
-                    <Textarea
-                      id="rb-summary"
+                      id="rb-projects"
                       rows={3}
-                      className="text-sm leading-relaxed"
-                      value={summary}
-                      onChange={(e) => setSummary(e.target.value)}
-                      placeholder="2–3 lines describing your background and what you build..."
+                      className={GLASS_TEXTAREA_CLASS}
+                      value={projects}
+                      onChange={(e) => setProjects(e.target.value)}
+                      placeholder="Notable apps, open-source, or portfolio links..."
                     />
                   </div>
-
                   <div className="space-y-2">
-                    <Label htmlFor="rb-skills" className="text-sm font-medium">
-                      Skills
-                    </Label>
-                    <Input
-                      id="rb-skills"
-                      className="h-10 text-sm"
-                      value={skills}
-                      onChange={(e) => setSkills(e.target.value)}
-                      placeholder="e.g. TypeScript, React, Next.js, Node.js, SQL"
-                    />
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="rb-exp" className="text-sm font-medium">
-                      Work Experience &amp; Achievements *
+                    <Label htmlFor="rb-edu" className="text-sm font-medium">
+                      Education (Optional)
                     </Label>
                     <Textarea
-                      id="rb-exp"
-                      rows={5}
-                      className="text-sm leading-relaxed"
-                      value={experience}
-                      onChange={(e) => setExperience(e.target.value)}
-                      placeholder="Role — Company (Dates)&#10;• Key project or measurable achievement..."
+                      id="rb-edu"
+                      rows={3}
+                      className={GLASS_TEXTAREA_CLASS}
+                      value={education}
+                      onChange={(e) => setEducation(e.target.value)}
+                      placeholder="Degree, University, Graduation year..."
                     />
                   </div>
+                </div>
+              </TabsContent>
+            </Tabs>
 
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <div className="space-y-2">
-                      <Label htmlFor="rb-projects" className="text-sm font-medium">
-                        Projects (Optional)
-                      </Label>
-                      <Textarea
-                        id="rb-projects"
-                        rows={3}
-                        className="text-sm leading-relaxed"
-                        value={projects}
-                        onChange={(e) => setProjects(e.target.value)}
-                        placeholder="Notable apps, open-source, or portfolio links..."
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="rb-edu" className="text-sm font-medium">
-                        Education (Optional)
-                      </Label>
-                      <Textarea
-                        id="rb-edu"
-                        rows={3}
-                        className="text-sm leading-relaxed"
-                        value={education}
-                        onChange={(e) => setEducation(e.target.value)}
-                        placeholder="Degree, University, Graduation year..."
-                      />
-                    </div>
-                  </div>
-                </TabsContent>
-              </Tabs>
+            <div className="space-y-2">
+              <Label htmlFor="rb-jd" className="text-sm font-medium">
+                Target Job Description
+              </Label>
+              <Textarea
+                id="rb-jd"
+                rows={5}
+                className={GLASS_TEXTAREA_CLASS}
+                value={jobDescription}
+                onChange={(e) => setJobDescription(e.target.value)}
+                placeholder="Paste target job description here to score your new resume directly against it..."
+              />
+            </div>
 
-              <div className="space-y-2">
-                <Label htmlFor="rb-jd" className="text-sm font-medium">
-                  Target Job Description
-                </Label>
-                <Textarea
-                  id="rb-jd"
-                  rows={5}
-                  className="text-sm leading-relaxed"
-                  value={jobDescription}
-                  onChange={(e) => setJobDescription(e.target.value)}
-                  placeholder="Paste target job description here to score your new resume directly against it..."
-                />
-              </div>
-            </CardContent>
-
-            <CardFooter className="mt-4 justify-end">
-              <Button type="submit" size="default" disabled={isBuilding}>
+            <div className="flex justify-end pt-1">
+              <Button
+                type="submit"
+                disabled={isBuilding}
+                className={PRIMARY_PILL_CTA_CLASS}
+              >
                 {isBuilding ? (
-                  <Loader2 className="animate-spin" />
+                  <Loader2 className="size-4 animate-spin" />
                 ) : (
-                  <Sparkles />
+                  <Sparkles className="size-4" />
                 )}
                 {isBuilding
                   ? buildMode === "old-resume"
                     ? "Rebuilding ATS Resume..."
-                    : "Building ATS Resume..."
+                    : "Generating Tailored Resume..."
                   : buildMode === "old-resume"
                     ? "Rebuild & Score ATS Resume"
-                    : "Generate & Score ATS Resume"}
+                    : "Generate Tailored Resume"}
               </Button>
-            </CardFooter>
-          </form>
-        </Card>
-
-        <Card className="[--card-spacing:--spacing(6)] xl:col-span-6">
-          <CardHeader>
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="space-y-1">
-                <CardTitle className="text-lg">
-                  Generated ATS Resume &amp; Cover Letter
-                </CardTitle>
-                <CardDescription className="text-sm leading-relaxed">
-                  Formatted to {result?.template_name || selectedTemplate.name} and scored against {jobTitle || "your target role"}.
-                </CardDescription>
-              </div>
-              {result && (
-                <div className="flex flex-wrap items-center gap-2">
-                  <Badge
-                    variant="outline"
-                    className={`text-xs ${verdictClasses(result.fit_verdict)}`}
-                  >
-                    {result.fit_verdict}
-                  </Badge>
-                  <Badge variant="outline" className="font-mono text-xs">
-                    {result.model_used}
-                  </Badge>
-                </div>
-              )}
             </div>
-          </CardHeader>
+          </form>
+        </section>
 
-          <CardContent className="flex flex-col gap-6">
-            {!result ? (
-              <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed py-20 text-center">
+        {/* Results Panel */}
+        <section
+          className={`${GLASS_SURFACE_CLASS} flex flex-col justify-between gap-6 p-6 xl:col-span-6`}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="space-y-1">
+              <h2 className="text-lg font-semibold tracking-tight">
+                Generated ATS Resume &amp; Cover Letter
+              </h2>
+              <p className="text-sm leading-relaxed text-muted-foreground">
+                Formatted to {result?.template_name || selectedTemplate.name} and scored against {jobTitle || "your target role"}.
+              </p>
+            </div>
+            {result && (
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge
+                  variant="outline"
+                  className={`rounded-full px-3 py-0.5 text-xs ${verdictClasses(result.fit_verdict)}`}
+                >
+                  {result.fit_verdict}
+                </Badge>
+                <Badge
+                  variant="outline"
+                  className="rounded-full border-black/[0.08] bg-white/50 px-3 py-0.5 font-mono text-xs dark:border-white/[0.10] dark:bg-white/[0.04]"
+                >
+                  {result.model_used}
+                </Badge>
+              </div>
+            )}
+          </div>
+
+          <div className="flex flex-1 flex-col gap-6">
+            {isBuilding ? (
+              <div
+                className={`${GLASS_INNER_CARD_CLASS} flex flex-1 flex-col items-center justify-center gap-3 py-20 text-center`}
+              >
+                <Loader2 className="size-8 animate-spin text-foreground/75" />
+                <div className="space-y-1.5 px-6">
+                  <p className="text-base font-medium">
+                    Tailoring your {selectedTemplate.name} resume...
+                  </p>
+                  <p className="max-w-md text-sm leading-relaxed text-muted-foreground">
+                    Extracting experience, aligning keywords against the job description, and drafting your cover letter.
+                  </p>
+                </div>
+              </div>
+            ) : !result ? (
+              <div
+                className={`${GLASS_INNER_CARD_CLASS} flex flex-1 flex-col items-center justify-center gap-3 border-dashed py-20 text-center`}
+              >
                 <Sparkles className="size-8 text-muted-foreground" />
                 <div className="space-y-1.5 px-6">
                   <p className="text-base font-medium">
@@ -1237,7 +1403,7 @@ export default function ResumeBuilderPage() {
               <>
                 {/* Dual Score Gauges */}
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="space-y-2.5 rounded-xl border p-5">
+                  <div className={`${GLASS_INNER_CARD_CLASS} space-y-2.5 p-5`}>
                     <div className="flex items-center justify-between">
                       <span className="text-sm font-medium text-muted-foreground">
                         Resume Quality Score
@@ -1248,15 +1414,15 @@ export default function ResumeBuilderPage() {
                         {result.resume_quality_score}/100
                       </span>
                     </div>
-                    <div className="h-2.5 w-full overflow-hidden rounded-full bg-muted">
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-black/[0.08] dark:bg-white/[0.08]">
                       <div
-                        className={`h-full rounded-full transition-all duration-700 ease-out ${barColor(result.resume_quality_score)}`}
+                        className={`h-full rounded-full transition-[width] duration-700 ease-out ${barColor(result.resume_quality_score)}`}
                         style={{ width: `${result.resume_quality_score}%` }}
                       />
                     </div>
                   </div>
 
-                  <div className="space-y-2.5 rounded-xl border p-5">
+                  <div className={`${GLASS_INNER_CARD_CLASS} space-y-2.5 p-5`}>
                     <div className="flex items-center justify-between">
                       <span className="text-sm font-medium text-muted-foreground">
                         Job Description Match
@@ -1267,9 +1433,9 @@ export default function ResumeBuilderPage() {
                         {result.job_match_score}/100
                       </span>
                     </div>
-                    <div className="h-2.5 w-full overflow-hidden rounded-full bg-muted">
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-black/[0.08] dark:bg-white/[0.08]">
                       <div
-                        className={`h-full rounded-full transition-all duration-700 ease-out ${barColor(result.job_match_score)}`}
+                        className={`h-full rounded-full transition-[width] duration-700 ease-out ${barColor(result.job_match_score)}`}
                         style={{ width: `${result.job_match_score}%` }}
                       />
                     </div>
@@ -1278,7 +1444,7 @@ export default function ResumeBuilderPage() {
 
                 {/* Matched & Missing Skills Breakdown */}
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="space-y-3 rounded-xl border p-4">
+                  <div className={`${GLASS_INNER_CARD_CLASS} space-y-3 p-4`}>
                     <div className="text-sm font-semibold text-emerald-700 dark:text-emerald-400">
                       Matched Skills ({result.matched_skills.length})
                     </div>
@@ -1287,18 +1453,21 @@ export default function ResumeBuilderPage() {
                         Add a target job description to score keyword coverage.
                       </p>
                     ) : (
-                      <div className="flex flex-wrap gap-2">
+                      <div className="flex flex-wrap gap-1.5">
                         {result.matched_skills.map((skill) => (
-                          <Badge key={skill} variant="secondary">
-                            <CheckCircle2 className="text-emerald-600 dark:text-emerald-400" />
+                          <span
+                            key={skill}
+                            className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-0.5 text-xs font-medium text-emerald-800 dark:text-emerald-300"
+                          >
+                            <CheckCircle2 className="size-3 text-emerald-600 dark:text-emerald-400" />
                             {skill}
-                          </Badge>
+                          </span>
                         ))}
                       </div>
                     )}
                   </div>
 
-                  <div className="space-y-3 rounded-xl border p-4">
+                  <div className={`${GLASS_INNER_CARD_CLASS} space-y-3 p-4`}>
                     <div className="text-sm font-semibold text-amber-700 dark:text-amber-400">
                       Missing Skills ({result.missing_skills.length})
                     </div>
@@ -1307,12 +1476,15 @@ export default function ResumeBuilderPage() {
                         No missing JD skills detected.
                       </p>
                     ) : (
-                      <div className="flex flex-wrap gap-2">
+                      <div className="flex flex-wrap gap-1.5">
                         {result.missing_skills.map((skill) => (
-                          <Badge key={skill} variant="outline">
-                            <XCircle className="text-rose-500" />
+                          <span
+                            key={skill}
+                            className="inline-flex items-center gap-1.5 rounded-full border border-rose-500/20 bg-rose-500/10 px-2.5 py-0.5 text-xs font-medium text-rose-700 dark:text-rose-300"
+                          >
+                            <XCircle className="size-3 text-rose-500" />
                             {skill}
-                          </Badge>
+                          </span>
                         ))}
                       </div>
                     )}
@@ -1320,14 +1492,16 @@ export default function ResumeBuilderPage() {
                 </div>
 
                 {result.improvement_tips.length > 0 && (
-                  <div className="space-y-2 rounded-xl border bg-muted/25 p-5 text-sm leading-relaxed text-muted-foreground">
+                  <div
+                    className={`${GLASS_INNER_CARD_CLASS} space-y-2 p-5 text-sm leading-relaxed text-muted-foreground`}
+                  >
                     <div className="text-xs font-semibold uppercase tracking-wider text-foreground">
                       ATS &amp; Tailoring Suggestions
                     </div>
                     <ul className="space-y-1.5">
                       {result.improvement_tips.map((tip, idx) => (
                         <li key={idx} className="flex gap-2">
-                          <span className="text-primary">•</span>
+                          <span className="text-foreground/70">•</span>
                           <span>{tip}</span>
                         </li>
                       ))}
@@ -1340,15 +1514,25 @@ export default function ResumeBuilderPage() {
                   onValueChange={(v) => setActiveTab(v as "resume" | "cover")}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-3">
-                    <TabsList>
-                      <TabsTrigger value="resume">Tailored Resume</TabsTrigger>
-                      <TabsTrigger value="cover">Cover Letter</TabsTrigger>
+                    <TabsList className="h-9 rounded-full border border-black/[0.08] bg-black/[0.04] p-1 dark:border-white/[0.08] dark:bg-white/[0.04]">
+                      <TabsTrigger
+                        value="resume"
+                        className="rounded-full px-3.5 text-xs font-medium sm:text-sm"
+                      >
+                        Tailored Resume
+                      </TabsTrigger>
+                      <TabsTrigger
+                        value="cover"
+                        className="rounded-full px-3.5 text-xs font-medium sm:text-sm"
+                      >
+                        Cover Letter
+                      </TabsTrigger>
                     </TabsList>
 
                     <div className="flex flex-wrap gap-2">
                       <Button
-                        size="sm"
-                        variant="outline"
+                        type="button"
+                        variant="ghost"
                         onClick={() =>
                           handleCopy(
                             activeTab,
@@ -1357,13 +1541,18 @@ export default function ResumeBuilderPage() {
                               : result.cover_letter
                           )
                         }
+                        className={`${GLASS_PILL_BUTTON_CLASS} h-9 px-3.5 text-xs`}
                       >
-                        {copiedKey === activeTab ? <Check /> : <Copy />}
+                        {copiedKey === activeTab ? (
+                          <Check className="size-3.5" />
+                        ) : (
+                          <Copy className="size-3.5" />
+                        )}
                         {copiedKey === activeTab ? "Copied" : "Copy"}
                       </Button>
                       <Button
-                        size="sm"
-                        variant="outline"
+                        type="button"
+                        variant="ghost"
                         onClick={() =>
                           handleDownload(
                             `${activeTab}-${(company || "resume").toLowerCase().replace(/\s+/g, "-")}.txt`,
@@ -1372,12 +1561,13 @@ export default function ResumeBuilderPage() {
                               : result.cover_letter
                           )
                         }
+                        className={`${GLASS_PILL_BUTTON_CLASS} h-9 px-3.5 text-xs`}
                       >
-                        <Download />
+                        <Download className="size-3.5" />
                         Export .txt
                       </Button>
                       <Button
-                        size="sm"
+                        type="button"
                         onClick={() =>
                           handlePrintAtsPdf(
                             activeTab,
@@ -1386,36 +1576,37 @@ export default function ResumeBuilderPage() {
                               : result.cover_letter
                           )
                         }
+                        className={`${PRIMARY_PILL_CTA_CLASS} h-9 px-4 text-xs`}
                       >
-                        <Printer />
-                        Download / Print ATS PDF
+                        <Printer className="size-3.5" />
+                        Print / Save PDF
                       </Button>
                     </div>
                   </div>
 
                   <TabsContent value="resume" className="mt-4">
-                    <pre className="max-h-[460px] overflow-auto rounded-xl border bg-muted/40 p-5 font-mono text-sm leading-relaxed whitespace-pre-wrap">
+                    <pre className="max-h-[460px] overflow-auto rounded-xl border border-black/[0.08] bg-white/60 p-5 font-mono text-sm leading-relaxed whitespace-pre-wrap dark:border-white/[0.08] dark:bg-black/30">
                       {result.tailored_resume}
                     </pre>
                   </TabsContent>
 
                   <TabsContent value="cover" className="mt-4">
-                    <pre className="max-h-[460px] overflow-auto rounded-xl border bg-muted/40 p-5 text-sm leading-relaxed whitespace-pre-wrap">
+                    <pre className="max-h-[460px] overflow-auto rounded-xl border border-black/[0.08] bg-white/60 p-5 text-sm leading-relaxed whitespace-pre-wrap dark:border-white/[0.08] dark:bg-black/30">
                       {result.cover_letter}
                     </pre>
                   </TabsContent>
                 </Tabs>
               </>
             )}
-          </CardContent>
+          </div>
 
           {result && (
-            <CardFooter className="flex-wrap justify-between gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-black/[0.08] pt-4 dark:border-white/[0.08]">
               <Button
-                size="sm"
-                variant="outline"
+                variant="ghost"
                 nativeButton={false}
                 render={<Link href="/history" />}
+                className={`${GLASS_PILL_BUTTON_CLASS} h-9 px-4 text-xs`}
               >
                 Saved in History
               </Button>
@@ -1428,14 +1619,18 @@ export default function ResumeBuilderPage() {
                     View in Applied To →
                   </Link>
                 )}
-                <Button size="sm" onClick={handleSaveToApplied}>
-                  <BookmarkCheck />
+                <Button
+                  type="button"
+                  onClick={handleSaveToApplied}
+                  className={`${PRIMARY_PILL_CTA_CLASS} h-9 px-4 text-xs`}
+                >
+                  <BookmarkCheck className="size-3.5" />
                   {savedApplied ? "Saved to Applied To!" : "Save to Applied To"}
                 </Button>
               </div>
-            </CardFooter>
+            </div>
           )}
-        </Card>
+        </section>
       </div>
     </div>
   );
