@@ -83,7 +83,9 @@ const CORPUS_CACHE_TTL_MS = 5 * 60 * 1000;
 const MAX_CORPUS_CACHE_ENTRIES = 12;
 const MAX_TARGETED_CACHE_ENTRIES = 24;
 const SOURCE_TIMEOUT_MS = 5000;
-const LINKEDIN_TIMEOUT_MS = 4000;
+const ARBEITSAGENTUR_TIMEOUT_MS = 15_000;
+const ARBEITSAGENTUR_MAX_RETRIES = 3;
+const ARBEITSAGENTUR_BASE_BACKOFF_MS = 1000;
 const MAX_JOBS_PER_SOURCE = 250;
 const MAX_ATS_BOARD_JOBS = 120;
 const MAX_RETURNED_JOBS = 500;
@@ -1591,165 +1593,82 @@ async function fetchWorkingNomads(): Promise<RawParsedJob[]> {
   return out;
 }
 
-function normalizeLinkedInLocation(location: string): string {
-  const trimmed = location.trim();
-  if (!trimmed) return "";
-  const parts = trimmed
-    .split(",")
-    .map((p) => p.trim())
-    .filter(Boolean);
-  if (parts.length >= 3) {
-    return `${parts[0]}, ${parts[parts.length - 1]}`;
-  }
-  return trimmed;
-}
-
-async function fetchLinkedInGuestPage(
-  keywords: string,
-  normalizedLocation: string,
-  start: number
-): Promise<RawParsedJob[]> {
-  const params = new URLSearchParams({
-    keywords: keywords.trim() || "software engineer",
-    start: String(start),
-  });
-  if (normalizedLocation) {
-    params.set("location", normalizedLocation);
-    params.set("distance", "50");
-  }
-  const url = `https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search?${params.toString()}`;
-
-  try {
-    const html = await fetchTextWithTimeout(
-      url,
-      "LinkedIn",
-      LINKEDIN_TIMEOUT_MS,
-      {
-        "User-Agent": BROWSER_USER_AGENT,
-        "Accept-Language": "en-US,en;q=0.9",
-      }
-    );
-    const cards = html.match(/<li\b[^>]*>[\s\S]*?<\/li>/gi) ?? [];
-    const out: RawParsedJob[] = [];
-
-    for (const card of cards) {
-      if (!card.includes("base-card") && !card.includes("base-search-card")) {
-        continue;
-      }
-      const hrefMatch = card.match(
-        /<a[^>]*class="[^"]*base-card__full-link[^"]*"[^>]*href="([^"]+)"/i
-      );
-      const rawHref = hrefMatch ? decodeEntities(hrefMatch[1]).split("?")[0] : "";
-      const sourceUrl = normalizeHttpsUrl(rawHref);
-
-      const titleMatch = card.match(
-        /<h3[^>]*class="[^"]*base-search-card__title[^"]*"[^>]*>([\s\S]*?)<\/h3>/i
-      );
-      const companyMatch = card.match(
-        /<h4[^>]*class="[^"]*base-search-card__subtitle[^"]*"[^>]*>([\s\S]*?)<\/h4>/i
-      );
-      const locMatch = card.match(
-        /<span[^>]*class="[^"]*job-search-card__location[^"]*"[^>]*>([\s\S]*?)<\/span>/i
-      );
-      const timeMatch = card.match(/<time[^>]*datetime="([^"]+)"/i);
-
-      const title = titleMatch ? stripHtmlToText(titleMatch[1]) : "";
-      const company = companyMatch ? stripHtmlToText(companyMatch[1]) : "";
-      if (!sourceUrl || !title || !company) continue;
-
-      const jobLocation = locMatch
-        ? stripHtmlToText(locMatch[1]) || "Location not specified"
-        : "Location not specified";
-
-      out.push({
-        id: `linkedin-${start}-${out.length}-${sourceUrl.split("/").pop() ?? out.length}`,
-        title,
-        company,
-        location: jobLocation,
-        workMode: inferWorkMode(title, jobLocation, false),
-        employmentType: inferEmploymentType("", title),
-        experienceLevel: inferExperienceLevel("", title, []),
-        team: inferTeam("", title, []),
-        salaryRange: "Not provided by company",
-        postedAtMs: timeMatch ? parseTimestampMs(timeMatch[1]) : null,
-        source: "LinkedIn",
-        sourceUrl,
-        tags: [],
-        rawDescription: "",
-      });
-    }
-    return out;
-  } catch {
-    return [];
-  }
-}
-
-async function fetchLinkedInGuest(
-  keywords: string,
-  location: string,
-  multiPage = false
-): Promise<RawParsedJob[]> {
-  const normalizedLocation = normalizeLinkedInLocation(location);
-  const starts = multiPage ? [0, 25] : [0];
-  const settled = await Promise.allSettled(
-    starts.map((start) =>
-      fetchLinkedInGuestPage(keywords, normalizedLocation, start)
-    )
-  );
-  const seenUrls = new Set<string>();
-  const combined: RawParsedJob[] = [];
-  for (const res of settled) {
-    if (res.status !== "fulfilled") continue;
-    for (const job of res.value) {
-      if (seenUrls.has(job.sourceUrl)) continue;
-      seenUrls.add(job.sourceUrl);
-      combined.push(job);
-    }
-  }
-  return combined;
-}
-
 function extractArbeitsagenturPlace(location: string): string {
   const trimmed = location.trim();
   if (!trimmed) return "";
-  const parts = resolveLocationParts(trimmed);
-  if (parts.cities.length > 0) return parts.cities[0];
-  if (parts.unknownTokens.length > 0) return parts.unknownTokens[0];
-  if (parts.states.length > 0) return parts.states[0];
+
+  const rawSegments = trimmed
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const nonRemoteSegments = rawSegments.filter(
+    (s) => !/^(remote|hybrid|onsite|on-site|anywhere|worldwide)$/i.test(s)
+  );
+  const cleanedLocation = nonRemoteSegments.join(", ");
+  if (!cleanedLocation) return "";
+
+  const parts = resolveLocationParts(cleanedLocation);
+  if (parts.cities.length > 0) {
+    const cityLower = parts.cities[0];
+    const matchedSegment = nonRemoteSegments.find(
+      (seg) => seg.toLowerCase() === cityLower
+    );
+    return matchedSegment ?? cityLower;
+  }
+  if (parts.unknownTokens.length > 0) {
+    const tokLower = parts.unknownTokens[0];
+    const matchedSegment = nonRemoteSegments.find(
+      (seg) => seg.toLowerCase() === tokLower
+    );
+    return matchedSegment ?? tokLower;
+  }
+  if (parts.states.length > 0) {
+    const stateLower = parts.states[0];
+    const matchedSegment = nonRemoteSegments.find(
+      (seg) => seg.toLowerCase() === stateLower
+    );
+    return matchedSegment ?? stateLower;
+  }
   const nonGermanyCountry = parts.countries.find(
     (c) => c !== "germany" && c !== "de" && c !== "deutschland"
   );
   return nonGermanyCountry ?? "";
 }
 
-async function fetchArbeitsagentur(
-  q = "",
-  location = ""
-): Promise<RawParsedJob[]> {
-  const params = new URLSearchParams({
-    size: "50",
-    page: "1",
-  });
-  if (q.trim()) {
-    params.set("was", q.trim());
+function isGermanLocation(location: string): boolean {
+  const trimmed = location.trim();
+  if (!trimmed) return false;
+  const parts = resolveLocationParts(trimmed);
+  if (
+    parts.countries.some(
+      (c) => c === "germany" || c === "de" || c === "deutschland"
+    )
+  ) {
+    return true;
   }
-  const place = extractArbeitsagenturPlace(location);
-  if (place) {
-    params.set("wo", place);
-  }
-
-  const url = `https://rest.arbeitsagentur.de/jobboerse/jobsuche-service/pc/v4/jobs?${params.toString()}`;
-  const body = (await fetchJsonWithTimeout(
-    url,
-    "Arbeitsagentur",
-    SOURCE_TIMEOUT_MS,
-    {
-      "X-API-Key": "jobboerse-jobsuche",
-      "User-Agent": BROWSER_USER_AGENT,
+  const geo = getGeoLookupIndex();
+  for (const city of parts.cities) {
+    const entries = geo.citiesByLower.get(city) ?? [];
+    if (entries.some((e) => e.countryCode === "DE")) {
+      return true;
     }
-  )) as { stellenangebote?: Record<string, unknown>[] };
+  }
+  for (const state of parts.states) {
+    const entries = geo.statesByLower.get(state) ?? [];
+    if (entries.some((e) => e.countryCode === "DE")) {
+      return true;
+    }
+  }
+  return false;
+}
 
-  const items = Array.isArray(body?.stellenangebote) ? body.stellenangebote : [];
+function delayMs(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function parseArbeitsagenturItems(
+  items: Record<string, unknown>[]
+): RawParsedJob[] {
   const out: RawParsedJob[] = [];
 
   for (const item of items.slice(0, MAX_JOBS_PER_SOURCE)) {
@@ -1795,6 +1714,263 @@ async function fetchArbeitsagentur(
     });
   }
   return out;
+}
+
+async function fetchArbeitsagenturQuery(
+  was: string,
+  wo: string
+): Promise<RawParsedJob[]> {
+  const params = new URLSearchParams({
+    size: "50",
+    page: "1",
+    umkreis: "25",
+  });
+  if (was.trim()) {
+    params.set("was", was.trim());
+  }
+  if (wo.trim()) {
+    params.set("wo", wo.trim());
+  }
+
+  const url = `https://rest.arbeitsagentur.de/jobboerse/jobsuche-service/pc/v4/jobs?${params.toString()}`;
+
+  for (let attempt = 0; attempt <= ARBEITSAGENTUR_MAX_RETRIES; attempt += 1) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), ARBEITSAGENTUR_TIMEOUT_MS);
+    try {
+      const res = await fetch(url, {
+        method: "GET",
+        headers: {
+          "X-API-Key": "jobboerse-jobsuche",
+          "User-Agent": BROWSER_USER_AGENT,
+          Accept: "application/json",
+        },
+        signal: controller.signal,
+        cache: "no-store",
+      });
+
+      console.info(
+        `[Arbeitsagentur] GET ${url} -> HTTP ${res.status} (attempt ${attempt + 1})`
+      );
+
+      if (res.status === 429 && attempt < ARBEITSAGENTUR_MAX_RETRIES) {
+        const retryAfterSec = Number(res.headers.get("retry-after"));
+        const backoffMs =
+          Number.isFinite(retryAfterSec) && retryAfterSec > 0
+            ? Math.min(retryAfterSec * 1000, 10_000)
+            : ARBEITSAGENTUR_BASE_BACKOFF_MS * Math.pow(2, attempt);
+        console.warn(
+          `[Arbeitsagentur] HTTP 429 rate-limited; backing off ${backoffMs}ms`
+        );
+        await delayMs(backoffMs);
+        continue;
+      }
+
+      if (!res.ok) {
+        throw new Error(`Arbeitsagentur HTTP ${res.status}`);
+      }
+
+      const body = (await res.json()) as {
+        stellenangebote?: Record<string, unknown>[];
+      };
+      const items = Array.isArray(body?.stellenangebote)
+        ? body.stellenangebote
+        : [];
+      return parseArbeitsagenturItems(items);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  return [];
+}
+
+async function fetchArbeitsagentur(
+  q = "",
+  location = ""
+): Promise<RawParsedJob[]> {
+  const trimmedQ = q.trim();
+  const place = extractArbeitsagenturPlace(location);
+  const queries: string[] = [trimmedQ];
+
+  const isDeveloperOrEmpty =
+    trimmedQ === "" || trimmedQ.toLowerCase() === "developer";
+  if (isDeveloperOrEmpty && place && isGermanLocation(location)) {
+    for (const term of [
+      "Entwickler",
+      "Softwareentwickler",
+      "Softwareentwicklung",
+    ]) {
+      if (!queries.some((existing) => existing.toLowerCase() === term.toLowerCase())) {
+        queries.push(term);
+      }
+    }
+  }
+
+  if (queries.length === 1) {
+    return fetchArbeitsagenturQuery(queries[0], place);
+  }
+
+  const settled = await Promise.allSettled(
+    queries.map((term) => fetchArbeitsagenturQuery(term, place))
+  );
+  const combined: RawParsedJob[] = [];
+  for (const res of settled) {
+    if (res.status === "fulfilled") {
+      combined.push(...res.value);
+    }
+  }
+  return dedupeRawJobs(combined);
+}
+
+function formatAdzunaSalary(minRaw: unknown, maxRaw: unknown): string {
+  const min = typeof minRaw === "number" && Number.isFinite(minRaw) && minRaw > 0 ? Math.round(minRaw) : 0;
+  const max = typeof maxRaw === "number" && Number.isFinite(maxRaw) && maxRaw > 0 ? Math.round(maxRaw) : 0;
+  if (min > 0 && max > 0 && max !== min) {
+    return `€${min.toLocaleString("en-US")} - €${max.toLocaleString("en-US")}`;
+  }
+  if (min > 0) return `€${min.toLocaleString("en-US")}`;
+  if (max > 0) return `€${max.toLocaleString("en-US")}`;
+  return "Not provided by company";
+}
+
+async function fetchAdzuna(q = "", location = ""): Promise<RawParsedJob[]> {
+  const appId = process.env.ADZUNA_APP_ID?.trim();
+  const appKey = process.env.ADZUNA_APP_KEY?.trim();
+  if (!appId || !appKey) {
+    return [];
+  }
+
+  const params = new URLSearchParams({
+    app_id: appId,
+    app_key: appKey,
+    results_per_page: "50",
+  });
+  if (q.trim()) {
+    params.set("what", q.trim());
+  }
+  const place = extractArbeitsagenturPlace(location);
+  if (place) {
+    params.set("where", place);
+  }
+
+  const url = `https://api.adzuna.com/v1/api/jobs/de/search/1?${params.toString()}`;
+  const body = (await fetchJsonWithTimeout(url, "Adzuna")) as {
+    results?: Record<string, unknown>[];
+  };
+  const items = Array.isArray(body?.results) ? body.results : [];
+  const out: RawParsedJob[] = [];
+
+  for (const item of items.slice(0, MAX_JOBS_PER_SOURCE)) {
+    const title = stripHtmlToText(String(item.title ?? ""));
+    const companyObj = (item.company ?? {}) as Record<string, unknown>;
+    const company = stripHtmlToText(String(companyObj.display_name ?? ""));
+    const sourceUrl = firstValidHttpsUrl([item.redirect_url]);
+    if (!sourceUrl || !title || !company) continue;
+
+    const locObj = (item.location ?? {}) as Record<string, unknown>;
+    const jobLocation =
+      stripHtmlToText(String(locObj.display_name ?? "")) || "Germany";
+    const categoryObj = (item.category ?? {}) as Record<string, unknown>;
+    const categoryLabel = stripHtmlToText(String(categoryObj.label ?? ""));
+    const tags = categoryLabel ? [categoryLabel] : [];
+    const contractInfo = [item.contract_time, item.contract_type]
+      .map((v) => String(v ?? "").trim())
+      .filter(Boolean)
+      .join(" ");
+
+    out.push({
+      id: `adzuna-${String(item.id ?? out.length)}`,
+      title,
+      company,
+      location: jobLocation,
+      workMode: inferWorkMode(title, jobLocation, false),
+      employmentType: inferEmploymentType(contractInfo, title),
+      experienceLevel: inferExperienceLevel("", title, tags),
+      team: inferTeam(categoryLabel, title, tags),
+      salaryRange: formatAdzunaSalary(item.salary_min, item.salary_max),
+      postedAtMs: parseTimestampMs(item.created),
+      source: "Adzuna",
+      sourceUrl,
+      tags,
+      rawDescription: stripHtmlToText(String(item.description ?? "")),
+    });
+  }
+  return out;
+}
+
+async function fetchJooble(q = "", location = ""): Promise<RawParsedJob[]> {
+  const joobleKey = process.env.JOOBLE_KEY?.trim();
+  if (!joobleKey) {
+    return [];
+  }
+
+  const place = extractArbeitsagenturPlace(location);
+  const url = `https://jooble.org/api/${encodeURIComponent(joobleKey)}`;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), SOURCE_TIMEOUT_MS);
+
+  try {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+        "User-Agent": USER_AGENT,
+      },
+      body: JSON.stringify({
+        keywords: q.trim() || "software developer",
+        location: place || location.trim() || "Germany",
+        page: "1",
+        resultonpage: "50",
+      }),
+      signal: controller.signal,
+      cache: "no-store",
+    });
+
+    if (!res.ok) {
+      throw new Error(`Jooble HTTP ${res.status}`);
+    }
+
+    const body = (await res.json()) as {
+      jobs?: Record<string, unknown>[];
+    };
+    const items = Array.isArray(body?.jobs) ? body.jobs : [];
+    const out: RawParsedJob[] = [];
+
+    for (const item of items.slice(0, MAX_JOBS_PER_SOURCE)) {
+      const title = stripHtmlToText(String(item.title ?? ""));
+      const company =
+        stripHtmlToText(String(item.company ?? "")) ||
+        stripHtmlToText(String(item.source ?? ""));
+      const sourceUrl = firstValidHttpsUrl([item.link]);
+      if (!sourceUrl || !title || !company) continue;
+
+      const jobLocation =
+        stripHtmlToText(String(item.location ?? "")) || "Germany";
+      const salary = stripHtmlToText(String(item.salary ?? ""));
+
+      out.push({
+        id: `jooble-${String(item.id ?? out.length)}`,
+        title,
+        company,
+        location: jobLocation,
+        workMode: inferWorkMode(title, jobLocation, false),
+        employmentType: inferEmploymentType(String(item.type ?? ""), title),
+        experienceLevel: inferExperienceLevel("", title, []),
+        team: inferTeam("", title, []),
+        salaryRange: salary || "Not provided by company",
+        postedAtMs: parseTimestampMs(item.updated),
+        source: "Jooble",
+        sourceUrl,
+        tags: [],
+        rawDescription: stripHtmlToText(String(item.snippet ?? "")),
+      });
+    }
+    return out;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 function extractSalaryNumeric(salaryRange: string): number {
@@ -2836,10 +3012,12 @@ async function getOrBuildCorpus(nowMs: number): Promise<CorpusCacheEntry> {
     { name: "We Work Remotely", promise: fetchWeWorkRemotely() },
     { name: "Working Nomads", promise: fetchWorkingNomads() },
     { name: "Arbeitsagentur", promise: fetchArbeitsagentur("", "") },
-    {
-      name: "LinkedIn",
-      promise: fetchLinkedInGuest("software engineer", ""),
-    },
+    ...(process.env.ADZUNA_APP_ID && process.env.ADZUNA_APP_KEY
+      ? [{ name: "Adzuna", promise: fetchAdzuna("", "") }]
+      : []),
+    ...(process.env.JOOBLE_KEY
+      ? [{ name: "Jooble", promise: fetchJooble("", "") }]
+      : []),
     ...GREENHOUSE_BOARDS.map((slug) => ({
       name: `Greenhouse (${slug})`,
       promise: fetchGreenhouseBoard(slug),
@@ -2909,11 +3087,19 @@ async function getOrFetchTargetedJobs(
       name: "Arbeitsagentur (targeted)",
       promise: fetchArbeitsagentur(q, location),
     });
+    if (process.env.ADZUNA_APP_ID && process.env.ADZUNA_APP_KEY) {
+      tasks.push({
+        name: "Adzuna (targeted)",
+        promise: fetchAdzuna(q, location),
+      });
+    }
+    if (process.env.JOOBLE_KEY) {
+      tasks.push({
+        name: "Jooble (targeted)",
+        promise: fetchJooble(q, location),
+      });
+    }
   }
-  tasks.push({
-    name: "LinkedIn (targeted)",
-    promise: fetchLinkedInGuest(q || "software engineer", location, true),
-  });
 
   const settled = await Promise.allSettled(tasks.map((t) => t.promise));
   const sourcesQueried: string[] = [];
