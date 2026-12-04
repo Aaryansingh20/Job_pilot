@@ -82,6 +82,7 @@ export function AmbientOrbBackground({
     <div
       aria-hidden="true"
       className="pointer-events-none absolute inset-0 -z-10 overflow-hidden"
+      style={{ contain: "strict", transform: "translateZ(0)" }}
     >
       {/* Rising Moon Orb: 1000px sphere + optional 0.2x rAF scroll parallax + 16s gentle float */}
       <div
@@ -101,11 +102,13 @@ export function AmbientOrbBackground({
           style={{
             animationDuration: "16s",
             borderRadius: "50%",
-            filter: "blur(26px)",
             transform: "translateZ(0)",
-            willChange: "transform",
-            background: `radial-gradient(circle at 50% 0%, color-mix(in srgb, ${g1} 72%, transparent) 0%, color-mix(in srgb, ${g2} 38%, transparent) 45%, color-mix(in srgb, ${g3} 14%, transparent) 100%)`,
-            boxShadow: `inset 0 1px 0 rgb(255 255 255 / 0.22), inset 0 18px 48px color-mix(in srgb, ${g1} 22%, transparent)`,
+            willChange: "transform, opacity",
+            background: [
+              `radial-gradient(circle at 50% 4%, color-mix(in srgb, ${g1} 68%, transparent) 0%, color-mix(in srgb, ${g1} 44%, transparent) 18%, color-mix(in srgb, ${g2} 28%, transparent) 38%, color-mix(in srgb, ${g3} 12%, transparent) 58%, color-mix(in srgb, ${g3} 3%, transparent) 74%, transparent 88%)`,
+              `radial-gradient(circle at 50% 50%, transparent 46%, color-mix(in srgb, ${g1} 16%, transparent) 49%, transparent 54%)`,
+            ].join(", "),
+            boxShadow: `0 0 64px -12px color-mix(in srgb, ${g1} 28%, transparent), inset 0 1px 0 rgb(255 255 255 / 0.18), inset 0 24px 64px color-mix(in srgb, ${g1} 20%, transparent)`,
             maskImage: "linear-gradient(to bottom, #000 35%, transparent 80%)",
             WebkitMaskImage:
               "linear-gradient(to bottom, #000 35%, transparent 80%)",
