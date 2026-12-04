@@ -54,6 +54,7 @@ import {
 } from "@/lib/ai-providers";
 import { fetchLiveJobs } from "@/lib/backend-client";
 import { useJobPilot } from "@/lib/job-pilot-store";
+import { matchesLocationFilter as matchesUniversalLocationFilter } from "@/lib/location-matcher";
 import type {
   ChatResponse,
   FitVerdict,
@@ -180,66 +181,6 @@ const FALLBACK_LOCATION_HUBS = [
   "Toronto, Canada",
   "United States",
   "Europe",
-];
-
-const LOCATION_ALIAS_GROUPS: string[][] = [
-  [
-    "san francisco",
-    "sf",
-    "bay area",
-    "palo alto",
-    "mountain view",
-    "san jose",
-    "menlo park",
-    "oakland",
-  ],
-  ["new york", "nyc", "manhattan", "brooklyn", "queens"],
-  ["london", "uk", "united kingdom", "manchester", "edinburgh", "cambridge"],
-  ["berlin", "germany", "munich", "hamburg", "frankfurt", "deutschland"],
-  [
-    "india",
-    "bengaluru",
-    "bangalore",
-    "mumbai",
-    "hyderabad",
-    "pune",
-    "delhi",
-    "gurgaon",
-    "noida",
-  ],
-  ["toronto", "canada", "vancouver", "montreal", "ottawa", "waterloo"],
-  [
-    "europe",
-    "emea",
-    "eu",
-    "uk",
-    "germany",
-    "france",
-    "netherlands",
-    "spain",
-    "poland",
-    "ireland",
-    "sweden",
-    "berlin",
-    "london",
-    "paris",
-    "amsterdam",
-  ],
-  [
-    "united states",
-    "usa",
-    "us",
-    "san francisco",
-    "new york",
-    "austin",
-    "seattle",
-    "boston",
-    "chicago",
-    "los angeles",
-    "denver",
-    "california",
-    "texas",
-  ],
 ];
 
 const PAGE_SIZE = 40;
@@ -688,83 +629,6 @@ function getVerifyDomain(url: string): string {
   }
 }
 
-function isWorldwideRemoteJob(job: LiveJobListing): boolean {
-  const loc = job.location.toLowerCase();
-  return (
-    job.workMode === "Remote" ||
-    loc.includes("remote") ||
-    loc.includes("worldwide") ||
-    loc.includes("anywhere")
-  );
-}
-
-const BROAD_LOCATION_TOKENS = new Set([
-  "germany",
-  "deutschland",
-  "de",
-  "saxony",
-  "sachsen",
-  "bavaria",
-  "bayern",
-  "baden-württemberg",
-  "baden-wuerttemberg",
-  "hesse",
-  "hessen",
-  "north rhine-westphalia",
-  "nordrhein-westfalen",
-  "usa",
-  "us",
-  "united states",
-  "uk",
-  "united kingdom",
-  "gb",
-  "england",
-  "scotland",
-  "wales",
-  "canada",
-  "ca",
-  "ontario",
-  "on",
-  "bc",
-  "quebec",
-  "qc",
-  "india",
-  "in",
-  "france",
-  "fr",
-  "spain",
-  "es",
-  "italy",
-  "it",
-  "netherlands",
-  "nl",
-  "poland",
-  "pl",
-  "ireland",
-  "ie",
-  "austria",
-  "at",
-  "switzerland",
-  "ch",
-  "australia",
-  "au",
-  "europe",
-  "eu",
-  "emea",
-  "north america",
-  "apac",
-  "latam",
-  "worldwide",
-  "global",
-  "ny",
-  "tx",
-  "fl",
-  "wa",
-  "ma",
-  "il",
-  "california",
-]);
-
 function isNonRemoteLocationQuery(value: string): boolean {
   const q = value.trim().toLowerCase();
   if (!q) return false;
@@ -780,118 +644,17 @@ function isNonRemoteLocationQuery(value: string): boolean {
   return true;
 }
 
-const STATE_ALIAS_GROUPS: string[][] = [
-  ["saxony", "sachsen"],
-  ["bavaria", "bayern"],
-  ["hesse", "hessen"],
-  ["baden-württemberg", "baden-wuerttemberg"],
-  ["north rhine-westphalia", "nordrhein-westfalen"],
-  ["lower saxony", "niedersachsen"],
-  ["rhineland-palatinate", "rheinland-pfalz"],
-  ["thuringia", "thüringen", "thueringen"],
-];
-
-function matchesLocationTerm(jobLoc: string, term: string): boolean {
-  const normalized = term.trim();
-  if (!normalized) return false;
-  const escaped = normalized.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return new RegExp(`(^|[^a-z0-9])${escaped}([^a-z0-9]|$)`, "i").test(jobLoc);
-}
-
 function matchesLocationFilter(
   job: LiveJobListing,
   locationQuery: string,
   includeRemote: boolean
 ): boolean {
-  const q = locationQuery.trim().toLowerCase();
-  if (!q || q === "anywhere (all locations)") return true;
-
-  if (q === "remote · worldwide" || q === "remote worldwide" || q === "remote") {
-    return isWorldwideRemoteJob(job);
-  }
-
-  const jobLoc = job.location.toLowerCase();
-  if (matchesLocationTerm(jobLoc, q)) return true;
-
-  const commaParts = q
-    .split(",")
-    .map((p) => p.trim())
-    .filter((p) => p.length >= 2);
-
-  if (commaParts.length >= 3) {
-    const city = commaParts[0];
-    const state = commaParts[1];
-    const regionalTerms = new Set<string>([city, `greater ${city} area`, state]);
-    for (const group of STATE_ALIAS_GROUPS) {
-      if (group.includes(state)) {
-        for (const alias of group) {
-          regionalTerms.add(alias);
-        }
-      }
-    }
-    if (Array.from(regionalTerms).some((term) => matchesLocationTerm(jobLoc, term))) {
-      return true;
-    }
-  }
-
-  const qTerms = q
-    .split(/[,\s/]+/)
-    .map((t) => t.trim())
-    .filter((t) => t.length >= 2);
-
-  const specificCommaParts = commaParts.filter(
-    (part) => !BROAD_LOCATION_TOKENS.has(part)
+  return matchesUniversalLocationFilter(
+    job.location,
+    job.workMode,
+    locationQuery,
+    includeRemote
   );
-  const specificTerms = qTerms.filter(
-    (term) => !BROAD_LOCATION_TOKENS.has(term)
-  );
-
-  if (commaParts.length > 1) {
-    if (specificCommaParts.length > 0) {
-      if (specificCommaParts.some((part) => matchesLocationTerm(jobLoc, part))) {
-        return true;
-      }
-    } else if (commaParts.some((part) => matchesLocationTerm(jobLoc, part))) {
-      return true;
-    }
-  } else if (specificTerms.length > 0 && specificTerms.length < qTerms.length) {
-    if (specificTerms.every((term) => matchesLocationTerm(jobLoc, term))) {
-      return true;
-    }
-  }
-
-  const hasSpecificNonAliasCity =
-    specificCommaParts.length > 0 &&
-    !specificCommaParts.some((part) =>
-      LOCATION_ALIAS_GROUPS.some((group) => group.includes(part))
-    );
-
-  if (!hasSpecificNonAliasCity) {
-    for (const group of LOCATION_ALIAS_GROUPS) {
-      const queryInGroup = group.some(
-        (alias) =>
-          q === alias || matchesLocationTerm(q, alias) || qTerms.includes(alias)
-      );
-      if (queryInGroup) {
-        if (group.some((alias) => matchesLocationTerm(jobLoc, alias))) {
-          return true;
-        }
-      }
-    }
-  }
-
-  if (
-    qTerms.length > 0 &&
-    qTerms.every((term) => matchesLocationTerm(jobLoc, term))
-  ) {
-    return true;
-  }
-
-  if (includeRemote && isWorldwideRemoteJob(job)) {
-    return true;
-  }
-
-  return false;
 }
 
 function parsePostedAgeMinutes(postedAgo: string): number {
@@ -1089,6 +852,271 @@ async function fetchGlobalLocationSuggestions(
   }
 }
 
+const JOBS_UI_STATE_STORAGE_KEY = "job_pilot_jobs_ui_state_v1";
+
+type PersistedJobsUiState = {
+  q: string;
+  location: string;
+  include_remote: boolean;
+  work_mode: string[];
+  date_posted: DatePostedFilter;
+  experience: string[];
+  employment_type: string[];
+  salary_only: boolean;
+  source: string;
+  sort: SortOption;
+  job_id: string | null;
+  visible_count: number;
+  filters_open: boolean;
+};
+
+const VALID_WORK_MODES = new Set(["Remote", "Hybrid", "On-site"]);
+const VALID_DATE_POSTED = new Set<DatePostedFilter>(["any", "24h", "7d", "30d"]);
+const VALID_EXPERIENCE = new Set(["entry", "mid", "senior", "lead"]);
+const VALID_EMPLOYMENT_TYPES = new Set([
+  "full-time",
+  "contract",
+  "part-time",
+  "internship",
+]);
+const VALID_SORT_OPTIONS = new Set<SortOption>(["relevance", "newest", "salary"]);
+
+function parseListParam(raw: string | null, validSet: Set<string>): string[] {
+  if (!raw) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const part of raw.split(",")) {
+    const trimmed = part.trim();
+    if (trimmed && validSet.has(trimmed) && !seen.has(trimmed)) {
+      seen.add(trimmed);
+      out.push(trimmed);
+    }
+  }
+  return out;
+}
+
+function parsePositiveInt(raw: string | null, fallback: number): number {
+  if (!raw) return fallback;
+  const parsed = Number.parseInt(raw, 10);
+  if (!Number.isFinite(parsed) || parsed < fallback) return fallback;
+  return parsed;
+}
+
+function sanitizeStoredStringArray(
+  value: unknown,
+  validSet: Set<string>
+): string[] {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of value) {
+    if (typeof item === "string") {
+      const trimmed = item.trim();
+      if (trimmed && validSet.has(trimmed) && !seen.has(trimmed)) {
+        seen.add(trimmed);
+        out.push(trimmed);
+      }
+    }
+  }
+  return out;
+}
+
+function readStoredJobsUiState(): Partial<PersistedJobsUiState> | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(JOBS_UI_STATE_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return null;
+    }
+    return parsed as Partial<PersistedJobsUiState>;
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredJobsUiState(state: PersistedJobsUiState): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(
+      JOBS_UI_STATE_STORAGE_KEY,
+      JSON.stringify(state)
+    );
+  } catch {
+    // Ignore storage quota / privacy mode errors
+  }
+}
+
+function resolveInitialJobsUiState(
+  params: {
+    has: (name: string) => boolean;
+    get: (name: string) => string | null;
+  },
+  stored: Partial<PersistedJobsUiState> | null
+): PersistedJobsUiState {
+  const hasUrlLocation = params.has("location");
+  const q = params.has("q")
+    ? (params.get("q") ?? "")
+    : typeof stored?.q === "string"
+      ? stored.q
+      : "";
+  const location = hasUrlLocation
+    ? (params.get("location") ?? "")
+    : typeof stored?.location === "string"
+      ? stored.location
+      : "";
+
+  let include_remote: boolean;
+  if (params.has("include_remote")) {
+    include_remote = params.get("include_remote") !== "false";
+  } else if (hasUrlLocation) {
+    const trimmed = location.trim();
+    include_remote = !trimmed || !isNonRemoteLocationQuery(trimmed);
+  } else if (typeof stored?.include_remote === "boolean") {
+    include_remote = stored.include_remote;
+  } else {
+    const trimmed = location.trim();
+    include_remote = !trimmed || !isNonRemoteLocationQuery(trimmed);
+  }
+
+  const work_mode = params.has("work_mode")
+    ? parseListParam(params.get("work_mode"), VALID_WORK_MODES)
+    : sanitizeStoredStringArray(stored?.work_mode, VALID_WORK_MODES);
+
+  const rawUrlDate = params.get("date_posted") as DatePostedFilter | null;
+  const date_posted: DatePostedFilter = params.has("date_posted")
+    ? rawUrlDate && VALID_DATE_POSTED.has(rawUrlDate)
+      ? rawUrlDate
+      : "any"
+    : stored?.date_posted && VALID_DATE_POSTED.has(stored.date_posted)
+      ? stored.date_posted
+      : "any";
+
+  const experience = params.has("experience")
+    ? parseListParam(params.get("experience"), VALID_EXPERIENCE)
+    : sanitizeStoredStringArray(stored?.experience, VALID_EXPERIENCE);
+
+  const employment_type = params.has("employment_type")
+    ? parseListParam(params.get("employment_type"), VALID_EMPLOYMENT_TYPES)
+    : sanitizeStoredStringArray(
+        stored?.employment_type,
+        VALID_EMPLOYMENT_TYPES
+      );
+
+  const salary_only = params.has("salary_only")
+    ? params.get("salary_only") === "true"
+    : Boolean(stored?.salary_only);
+
+  const source = params.has("source")
+    ? params.get("source")?.trim() || "All Sources"
+    : typeof stored?.source === "string" && stored.source.trim()
+      ? stored.source.trim()
+      : "All Sources";
+
+  const rawUrlSort = params.get("sort") as SortOption | null;
+  const sort: SortOption = params.has("sort")
+    ? rawUrlSort && VALID_SORT_OPTIONS.has(rawUrlSort)
+      ? rawUrlSort
+      : "newest"
+    : stored?.sort && VALID_SORT_OPTIONS.has(stored.sort)
+      ? stored.sort
+      : "newest";
+
+  const job_id = params.has("job_id")
+    ? params.get("job_id")?.trim() || null
+    : typeof stored?.job_id === "string" && stored.job_id.trim()
+      ? stored.job_id.trim()
+      : null;
+
+  const visible_count = params.has("visible_count")
+    ? parsePositiveInt(params.get("visible_count"), PAGE_SIZE)
+    : typeof stored?.visible_count === "number" &&
+        Number.isFinite(stored.visible_count) &&
+        stored.visible_count >= PAGE_SIZE
+      ? Math.floor(stored.visible_count)
+      : PAGE_SIZE;
+
+  const filters_open = params.has("filters_open")
+    ? params.get("filters_open") === "true"
+    : Boolean(stored?.filters_open);
+
+  return {
+    q,
+    location,
+    include_remote,
+    work_mode,
+    date_posted,
+    experience,
+    employment_type,
+    salary_only,
+    source,
+    sort,
+    job_id,
+    visible_count,
+    filters_open,
+  };
+}
+
+function buildJobsSearchParams(state: PersistedJobsUiState): URLSearchParams {
+  const params = new URLSearchParams();
+  if (state.q.trim()) params.set("q", state.q.trim());
+  if (state.location.trim()) params.set("location", state.location.trim());
+  if (!state.include_remote) {
+    params.set("include_remote", "false");
+  } else if (
+    state.location.trim() &&
+    isNonRemoteLocationQuery(state.location)
+  ) {
+    params.set("include_remote", "true");
+  }
+  if (state.work_mode.length > 0) {
+    params.set("work_mode", state.work_mode.join(","));
+  }
+  if (state.date_posted !== "any") {
+    params.set("date_posted", state.date_posted);
+  }
+  if (state.experience.length > 0) {
+    params.set("experience", state.experience.join(","));
+  }
+  if (state.employment_type.length > 0) {
+    params.set("employment_type", state.employment_type.join(","));
+  }
+  if (state.salary_only) {
+    params.set("salary_only", "true");
+  }
+  if (state.source && state.source !== "All Sources") {
+    params.set("source", state.source);
+  }
+  if (state.sort !== "newest") {
+    params.set("sort", state.sort);
+  }
+  if (state.job_id) {
+    params.set("job_id", state.job_id);
+  }
+  if (state.visible_count > PAGE_SIZE) {
+    params.set("visible_count", String(state.visible_count));
+  }
+  if (state.filters_open) {
+    params.set("filters_open", "true");
+  }
+  return params;
+}
+
+function syncJobsUrlParams(state: PersistedJobsUiState): string {
+  if (typeof window === "undefined") return "";
+  const params = buildJobsSearchParams(state);
+  const qs = params.toString();
+  const target = qs
+    ? `${window.location.pathname}?${qs}`
+    : window.location.pathname;
+  const current = `${window.location.pathname}${window.location.search}`;
+  if (current !== target) {
+    window.history.replaceState(null, "", target);
+  }
+  return qs;
+}
+
 async function fetchJobs(
   apiBaseUrl: string,
   query: string,
@@ -1232,7 +1260,10 @@ function JobsWorkspace() {
     [setStoredSelectedJob]
   );
 
-  const [searchInput, setSearchInput] = React.useState("");
+  const [hasHydratedUiState, setHasHydratedUiState] = React.useState(false);
+  const [searchInput, setSearchInput] = React.useState(
+    () => searchParams.get("q") ?? ""
+  );
   const initialUrlLocation = searchParams.get("location") ?? "";
   const [locationInput, setLocationInput] = React.useState(initialUrlLocation);
   const [isLocationDropdownOpen, setIsLocationDropdownOpen] =
@@ -1306,7 +1337,11 @@ function JobsWorkspace() {
     null
   );
   const searchSeqRef = React.useRef(0);
-  const lastUrlQueryRef = React.useRef<string | null>(null);
+  const hasInitializedRef = React.useRef(false);
+  const lastSyncedSearchRef = React.useRef<string | null>(null);
+  const restoredJobIdRef = React.useRef<string | null>(
+    searchParams.get("job_id")?.trim() || null
+  );
 
   React.useEffect(() => {
     const handleOutside = (e: MouseEvent) => {
@@ -1377,6 +1412,8 @@ function JobsWorkspace() {
       filterOverrides?: Partial<JobSearchFilters> & {
         workMode?: string[];
         syncLocationState?: boolean;
+        preserveVisibleCount?: number;
+        preserveJobId?: string | null;
       }
     ) => {
       const q = (queryOverride ?? searchInput).trim();
@@ -1410,7 +1447,7 @@ function JobsWorkspace() {
       };
 
       setActiveQuery(q || "All Latest Jobs");
-      setVisibleCount(PAGE_SIZE);
+      setVisibleCount(filterOverrides?.preserveVisibleCount ?? PAGE_SIZE);
       setMobileView("list");
       setIsPostingExpanded(false);
       setAnalysisResult(null);
@@ -1447,13 +1484,19 @@ function JobsWorkspace() {
       setSearchBatchKey((k) => k + 1);
       setIsLoadingJobs(false);
 
-      if (resolvedJobs[0]) {
-        setSelectedJob(resolvedJobs[0]);
+      const preferredJob = filterOverrides?.preserveJobId
+        ? resolvedJobs.find((j) => j.id === filterOverrides.preserveJobId)
+        : undefined;
+      const nextSelectedJob = preferredJob ?? resolvedJobs[0] ?? null;
+      restoredJobIdRef.current = null;
+
+      if (nextSelectedJob) {
+        setSelectedJob(nextSelectedJob);
         setWorkspaceDraft((prev) => ({
           ...prev,
-          role: resolvedJobs[0].title,
-          company: resolvedJobs[0].company,
-          jobDescription: resolvedJobs[0].fullDescription,
+          role: nextSelectedJob.title,
+          company: nextSelectedJob.company,
+          jobDescription: nextSelectedJob.fullDescription,
         }));
         rightPaneRef.current?.scrollTo({ top: 0, behavior: "smooth" });
       } else {
@@ -1477,32 +1520,100 @@ function JobsWorkspace() {
     ]
   );
 
-  // Auto-run search from Landing Page ?q=... / ?location=... or initial mount
-  const urlQuery = searchParams.get("q");
-  const urlLocation = searchParams.get("location");
+  // Hydrate initial state from URL searchParams first, falling back to localStorage,
+  // and re-sync if external URL navigation changes searchParams.
+  const currentSearchString = searchParams.toString();
   React.useEffect(() => {
-    const normalized = urlQuery ?? "";
-    const normalizedLocation = (urlLocation ?? "").trim();
-    const urlKey = `${urlQuery ?? ""}\u0000${urlLocation ?? ""}`;
-    if (lastUrlQueryRef.current === urlKey && jobs.length > 0) return;
+    if (
+      hasInitializedRef.current &&
+      lastSyncedSearchRef.current === currentSearchString
+    ) {
+      return;
+    }
+
+    hasInitializedRef.current = true;
+    const stored = readStoredJobsUiState();
+    const resolved = resolveInitialJobsUiState(searchParams, stored);
+
+    setSearchInput(resolved.q);
+    setLocationInput(resolved.location);
+    setIncludeRemoteFilter(resolved.include_remote);
+    if (
+      resolved.location.trim() &&
+      resolved.include_remote !== !isNonRemoteLocationQuery(resolved.location)
+    ) {
+      userToggledRemoteRef.current = true;
+    } else {
+      userToggledRemoteRef.current = false;
+    }
+    setWorkModeFilter(resolved.work_mode);
+    setDatePostedFilter(resolved.date_posted);
+    setExperienceFilter(resolved.experience);
+    setEmploymentTypeFilter(resolved.employment_type);
+    setSalaryOnlyFilter(resolved.salary_only);
+    setSourceFilter(resolved.source);
+    setSortOption(resolved.sort);
+    setVisibleCount(resolved.visible_count);
+    setIsFiltersOpen(resolved.filters_open);
+    restoredJobIdRef.current = resolved.job_id;
+    lastSyncedSearchRef.current = currentSearchString;
+    setHasHydratedUiState(true);
 
     const timer = setTimeout(() => {
-      lastUrlQueryRef.current = urlKey;
-      if (urlLocation !== null) {
-        const nextIncludeRemote =
-          !normalizedLocation || !isNonRemoteLocationQuery(normalizedLocation);
-        void handleSearchJobs(normalized, {
-          location: normalizedLocation,
-          includeRemote: nextIncludeRemote,
-          syncLocationState: true,
-        });
-        return;
-      }
-      void handleSearchJobs(normalized);
+      void handleSearchJobs(resolved.q, {
+        location: resolved.location,
+        includeRemote: resolved.include_remote,
+        datePosted: resolved.date_posted,
+        experience: resolved.experience,
+        employmentType: resolved.employment_type,
+        salaryOnly: resolved.salary_only,
+        source: resolved.source,
+        sort: resolved.sort,
+        workMode: resolved.work_mode,
+        preserveVisibleCount: resolved.visible_count,
+        preserveJobId: resolved.job_id,
+      });
     }, 0);
 
     return () => clearTimeout(timer);
-  }, [urlQuery, urlLocation]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [currentSearchString]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Dual-persist all filters, query, sort, selected job, and UI progress to URL + localStorage.
+  React.useEffect(() => {
+    if (!hasHydratedUiState) return;
+    const persistedState: PersistedJobsUiState = {
+      q: searchInput,
+      location: locationInput,
+      include_remote: includeRemoteFilter,
+      work_mode: workModeFilter,
+      date_posted: datePostedFilter,
+      experience: experienceFilter,
+      employment_type: employmentTypeFilter,
+      salary_only: salaryOnlyFilter,
+      source: sourceFilter,
+      sort: sortOption,
+      job_id: selectedJob?.id ?? restoredJobIdRef.current ?? null,
+      visible_count: visibleCount,
+      filters_open: isFiltersOpen,
+    };
+    writeStoredJobsUiState(persistedState);
+    lastSyncedSearchRef.current = syncJobsUrlParams(persistedState);
+  }, [
+    hasHydratedUiState,
+    searchInput,
+    locationInput,
+    includeRemoteFilter,
+    workModeFilter,
+    datePostedFilter,
+    experienceFilter,
+    employmentTypeFilter,
+    salaryOnlyFilter,
+    sourceFilter,
+    sortOption,
+    selectedJob?.id,
+    visibleCount,
+    isFiltersOpen,
+  ]);
 
   const handleClearSearch = () => {
     setSearchInput("");
@@ -1618,6 +1729,7 @@ function JobsWorkspace() {
 
   const handleSelectJob = React.useCallback(
     (job: LiveJobListing) => {
+      restoredJobIdRef.current = null;
       setSelectedJob(job);
       setIsPostingExpanded(false);
       setAnalysisResult(null);
