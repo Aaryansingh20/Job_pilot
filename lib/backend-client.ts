@@ -306,30 +306,66 @@ export async function authLogout(
   }
 }
 
+export type LocationFacet = {
+  label: string;
+  count: number;
+};
+
+export type JobSearchFilters = {
+  q?: string;
+  location?: string;
+  include_remote?: boolean;
+  work_mode?: string;
+  date_posted?: string;
+  experience?: string;
+  employment_type?: string;
+  salary_only?: boolean;
+  source?: string;
+  sort?: string;
+  limit?: number;
+};
+
 export type LiveJobsResponse = {
   jobs: JobListing[];
+  total: number;
+  total_corpus: number;
+  locations: LocationFacet[];
   live: boolean;
   origin: "live" | "preview";
   sources_queried: string[];
   cached_fallback?: boolean;
+  fetched_at?: string;
 };
 
 type JobsEndpointPayload =
   | {
       jobs?: Record<string, unknown>[];
       data?: Record<string, unknown>[];
+      total?: number;
+      total_corpus?: number;
+      locations?: LocationFacet[];
       sources_queried?: unknown[];
       cached_fallback?: boolean;
+      fetched_at?: string;
     }
   | Record<string, unknown>[];
 
 function parseJobsPayload(raw: JobsEndpointPayload): {
   items: Record<string, unknown>[];
+  total?: number;
+  total_corpus?: number;
+  locations: LocationFacet[];
   sources_queried: string[];
   cached_fallback: boolean;
+  fetched_at?: string;
 } {
   if (Array.isArray(raw)) {
-    return { items: raw, sources_queried: [], cached_fallback: false };
+    return {
+      items: raw,
+      locations: [],
+      sources_queried: [],
+      cached_fallback: false,
+    };
   }
   const items = Array.isArray(raw.jobs)
     ? raw.jobs
@@ -339,22 +375,68 @@ function parseJobsPayload(raw: JobsEndpointPayload): {
   const sources_queried = Array.isArray(raw.sources_queried)
     ? raw.sources_queried.map(String).filter(Boolean)
     : [];
+  const locations = Array.isArray(raw.locations)
+    ? raw.locations
+        .filter(
+          (loc): loc is LocationFacet =>
+            Boolean(loc) &&
+            typeof loc.label === "string" &&
+            typeof loc.count === "number"
+        )
+        .map((loc) => ({ label: loc.label, count: loc.count }))
+    : [];
   return {
     items,
+    total: typeof raw.total === "number" ? raw.total : undefined,
+    total_corpus:
+      typeof raw.total_corpus === "number" ? raw.total_corpus : undefined,
+    locations,
     sources_queried,
     cached_fallback: Boolean(raw.cached_fallback),
+    fetched_at: typeof raw.fetched_at === "string" ? raw.fetched_at : undefined,
   };
 }
 
 export async function fetchLiveJobs(
   apiBaseUrl: string,
-  q = "",
-  workMode = "All"
+  filtersOrQ?: JobSearchFilters | string,
+  workModeArg = "All"
 ): Promise<LiveJobsResponse> {
+  const filters: JobSearchFilters =
+    typeof filtersOrQ === "string"
+      ? { q: filtersOrQ, work_mode: workModeArg }
+      : filtersOrQ ?? {};
+
+  const q = (filters.q ?? "").trim();
+  const workMode = (filters.work_mode ?? "All").trim() || "All";
+  const location = (filters.location ?? "").trim();
+
   const base = normalizeBaseUrl(apiBaseUrl);
   const params = new URLSearchParams();
-  if (q.trim()) params.set("q", q.trim());
+  if (q) params.set("q", q);
+  if (location) params.set("location", location);
+  if (filters.include_remote === false) params.set("include_remote", "false");
   if (workMode && workMode !== "All") params.set("work_mode", workMode);
+  if (filters.date_posted && filters.date_posted !== "any") {
+    params.set("date_posted", filters.date_posted);
+  }
+  if (filters.experience && filters.experience !== "all") {
+    params.set("experience", filters.experience);
+  }
+  if (filters.employment_type && filters.employment_type !== "all") {
+    params.set("employment_type", filters.employment_type);
+  }
+  if (filters.salary_only) params.set("salary_only", "true");
+  if (filters.source && filters.source !== "all") {
+    params.set("source", filters.source);
+  }
+  if (filters.sort && filters.sort !== "relevance") {
+    params.set("sort", filters.sort);
+  }
+  if (typeof filters.limit === "number" && Number.isFinite(filters.limit)) {
+    params.set("limit", String(filters.limit));
+  }
+
   const qs = params.toString();
   const suffix = qs ? `?${qs}` : "";
 
@@ -369,12 +451,17 @@ export async function fetchLiveJobs(
       const raw = (await res.json()) as JobsEndpointPayload;
       const parsed = parseJobsPayload(raw);
       if (parsed.items.length > 0) {
+        const jobs = parsed.items.map((item, idx) => normalizeJobRecord(item, idx));
         return {
-          jobs: parsed.items.map((item, idx) => normalizeJobRecord(item, idx)),
+          jobs,
+          total: parsed.total ?? jobs.length,
+          total_corpus: parsed.total_corpus ?? jobs.length,
+          locations: parsed.locations,
           live: true,
           origin: "live",
           sources_queried: parsed.sources_queried,
           cached_fallback: parsed.cached_fallback,
+          fetched_at: parsed.fetched_at,
         };
       }
     }
@@ -387,18 +474,23 @@ export async function fetchLiveJobs(
     const res = await fetchWithTimeout(
       `/api/jobs${suffix}`,
       { method: "GET" },
-      9000
+      10000
     );
     if (res.ok) {
       const raw = (await res.json()) as JobsEndpointPayload;
       const parsed = parseJobsPayload(raw);
-      if (parsed.items.length > 0) {
+      const jobs = parsed.items.map((item, idx) => normalizeJobRecord(item, idx));
+      if (jobs.length > 0 || parsed.sources_queried.length > 0) {
         return {
-          jobs: parsed.items.map((item, idx) => normalizeJobRecord(item, idx)),
+          jobs,
+          total: parsed.total ?? jobs.length,
+          total_corpus: parsed.total_corpus ?? jobs.length,
+          locations: parsed.locations,
           live: true,
           origin: "live",
           sources_queried: parsed.sources_queried,
           cached_fallback: parsed.cached_fallback,
+          fetched_at: parsed.fetched_at,
         };
       }
     }
@@ -406,11 +498,29 @@ export async function fetchLiveJobs(
     // Pipeline failed; fall back to offline preview catalog
   }
 
-  const fallback = searchJobsPreview(q).filter(
-    (j) => workMode === "All" || j.workMode === workMode
-  );
+  const allPreview = searchJobsPreview("");
+  const fallback = searchJobsPreview(q).filter((j) => {
+    if (workMode !== "All" && j.workMode !== workMode) return false;
+    if (
+      location &&
+      !j.location.toLowerCase().includes(location.toLowerCase()) &&
+      !(filters.include_remote !== false && j.workMode === "Remote")
+    ) {
+      return false;
+    }
+    if (
+      filters.salary_only &&
+      (!j.salaryRange || j.salaryRange === "Not provided by company")
+    ) {
+      return false;
+    }
+    return true;
+  });
   return {
     jobs: fallback,
+    total: fallback.length,
+    total_corpus: allPreview.length,
+    locations: [],
     live: false,
     origin: "preview",
     sources_queried: [],

@@ -1,8 +1,29 @@
 import type { JobListing } from "@/types/job-pilot";
 
+export interface LocationFacet {
+  label: string;
+  count: number;
+}
+
+export interface JobPipelineFilters {
+  q?: string;
+  workMode?: string;
+  location?: string;
+  includeRemote?: boolean;
+  datePosted?: string;
+  experience?: string;
+  employmentType?: string;
+  salaryOnly?: boolean;
+  source?: string;
+  sort?: string;
+  limit?: number;
+}
+
 export interface JobPipelineResult {
   jobs: JobListing[];
   total: number;
+  total_corpus: number;
+  locations: LocationFacet[];
   sources_queried: string[];
   pipeline: "multi-source-nlp";
   fetched_at: string;
@@ -26,29 +47,61 @@ interface RawParsedJob {
   rawExcerpt?: string;
 }
 
+interface FinalizedJob {
+  job: JobListing;
+  postedAtMs: number | null;
+  salaryNumeric: number;
+}
+
 interface ScoredJob {
   job: JobListing;
   postedAtMs: number | null;
+  salaryNumeric: number;
   relevance: number;
+  locationBoost: number;
   freshness: number;
 }
 
-interface CacheEntry {
+interface CorpusCacheEntry {
   expiresAt: number;
-  result: JobPipelineResult;
+  finalized: FinalizedJob[];
+  sources_queried: string[];
+  locations: LocationFacet[];
+  fetched_at: string;
 }
 
-const CACHE_TTL_MS = 2 * 60 * 1000;
-const MAX_CACHE_ENTRIES = 50;
-const SOURCE_TIMEOUT_MS = 4500;
-const MAX_JOBS_PER_SOURCE = 35;
+const CORPUS_CACHE_TTL_MS = 5 * 60 * 1000;
+const MAX_CORPUS_CACHE_ENTRIES = 12;
+const SOURCE_TIMEOUT_MS = 5000;
+const MAX_JOBS_PER_SOURCE = 250;
+const MAX_ATS_BOARD_JOBS = 120;
+const MAX_RETURNED_JOBS = 500;
 const MAX_DESCRIPTION_CHARS = 8000;
 const USER_AGENT = "JobPilot/1.0 (+https://github.com/job-pilot)";
 
-const GREENHOUSE_BOARDS = ["figma", "vercel", "stripe", "supabase"] as const;
-const LEVER_BOARDS = ["linear"] as const;
+const GREENHOUSE_BOARDS = [
+  "figma",
+  "vercel",
+  "stripe",
+  "supabase",
+  "databricks",
+  "anthropic",
+  "airbnb",
+  "cloudflare",
+  "coinbase",
+  "discord",
+  "notion",
+  "gitlab",
+  "datadog",
+  "robinhood",
+  "brex",
+  "scaleai",
+  "duolingo",
+  "gusto",
+] as const;
+const LEVER_BOARDS = ["linear", "netlify", "plaid", "mistral"] as const;
 
-const responseCache = new Map<string, CacheEntry>();
+const corpusCache = new Map<string, CorpusCacheEntry>();
 
 const ACCENT_PALETTE = [
   "from-indigo-500 to-blue-600",
@@ -779,10 +832,8 @@ async function fetchJsonWithTimeout(
   }
 }
 
-async function fetchRemotive(q: string): Promise<RawParsedJob[]> {
-  const url = q
-    ? `https://remotive.com/api/remote-jobs?search=${encodeURIComponent(q)}&limit=${MAX_JOBS_PER_SOURCE}`
-    : `https://remotive.com/api/remote-jobs?limit=${MAX_JOBS_PER_SOURCE}`;
+async function fetchRemotive(): Promise<RawParsedJob[]> {
+  const url = `https://remotive.com/api/remote-jobs?limit=${MAX_JOBS_PER_SOURCE}`;
   const body = (await fetchJsonWithTimeout(url, "Remotive")) as {
     jobs?: Record<string, unknown>[];
   };
@@ -826,15 +877,15 @@ async function fetchRemotive(q: string): Promise<RawParsedJob[]> {
   return out;
 }
 
-async function fetchArbeitnow(): Promise<RawParsedJob[]> {
+async function fetchArbeitnowPage(page: number): Promise<RawParsedJob[]> {
   const body = (await fetchJsonWithTimeout(
-    "https://www.arbeitnow.com/api/job-board-api",
-    "Arbeitnow"
+    `https://www.arbeitnow.com/api/job-board-api?page=${page}`,
+    `Arbeitnow:p${page}`
   )) as { data?: Record<string, unknown>[] };
   const items = Array.isArray(body?.data) ? body.data : [];
   const out: RawParsedJob[] = [];
 
-  for (const item of items.slice(0, MAX_JOBS_PER_SOURCE)) {
+  for (const item of items) {
     const sourceUrl = normalizeHttpsUrl(item.url);
     const title = stripHtmlToText(String(item.title ?? ""));
     const company = stripHtmlToText(String(item.company_name ?? ""));
@@ -855,7 +906,7 @@ async function fetchArbeitnow(): Promise<RawParsedJob[]> {
     }
 
     out.push({
-      id: `arbeitnow-${String(item.slug ?? out.length)}`,
+      id: `arbeitnow-${String(item.slug ?? `${page}-${out.length}`)}`,
       title,
       company,
       location,
@@ -874,9 +925,23 @@ async function fetchArbeitnow(): Promise<RawParsedJob[]> {
   return out;
 }
 
+async function fetchArbeitnow(): Promise<RawParsedJob[]> {
+  const pages = [1, 2, 3, 4];
+  const settled = await Promise.allSettled(
+    pages.map((p) => fetchArbeitnowPage(p))
+  );
+  const out: RawParsedJob[] = [];
+  for (const res of settled) {
+    if (res.status === "fulfilled") {
+      out.push(...res.value);
+    }
+  }
+  return out.slice(0, MAX_JOBS_PER_SOURCE);
+}
+
 async function fetchJobicy(): Promise<RawParsedJob[]> {
   const body = (await fetchJsonWithTimeout(
-    `https://jobicy.com/api/v2/remote-jobs?count=${MAX_JOBS_PER_SOURCE}`,
+    "https://jobicy.com/api/v2/remote-jobs?count=50",
     "Jobicy"
   )) as { jobs?: Record<string, unknown>[] };
   const items = Array.isArray(body?.jobs) ? body.jobs : [];
@@ -930,15 +995,15 @@ async function fetchJobicy(): Promise<RawParsedJob[]> {
   return out;
 }
 
-async function fetchHimalayas(): Promise<RawParsedJob[]> {
+async function fetchHimalayasOffset(offset: number): Promise<RawParsedJob[]> {
   const body = (await fetchJsonWithTimeout(
-    `https://himalayas.app/jobs/api?limit=${MAX_JOBS_PER_SOURCE}`,
-    "Himalayas"
+    `https://himalayas.app/jobs/api?limit=50&offset=${offset}`,
+    `Himalayas:${offset}`
   )) as { jobs?: Record<string, unknown>[] };
   const items = Array.isArray(body?.jobs) ? body.jobs : [];
   const out: RawParsedJob[] = [];
 
-  for (const item of items.slice(0, MAX_JOBS_PER_SOURCE)) {
+  for (const item of items) {
     const sourceUrl = firstValidHttpsUrl([
       item.applicationLink,
       item.guid,
@@ -984,7 +1049,8 @@ async function fetchHimalayas(): Promise<RawParsedJob[]> {
 
     const guid = String(item.guid ?? "");
     const rawId =
-      guid.replace(/\/+$/, "").split("/").pop() || String(item.id ?? out.length);
+      guid.replace(/\/+$/, "").split("/").pop() ||
+      String(item.id ?? `${offset}-${out.length}`);
 
     out.push({
       id: `himalayas-${rawId}`,
@@ -1008,6 +1074,20 @@ async function fetchHimalayas(): Promise<RawParsedJob[]> {
     });
   }
   return out;
+}
+
+async function fetchHimalayas(): Promise<RawParsedJob[]> {
+  const offsets = [0, 50, 100, 150];
+  const settled = await Promise.allSettled(
+    offsets.map((offset) => fetchHimalayasOffset(offset))
+  );
+  const out: RawParsedJob[] = [];
+  for (const res of settled) {
+    if (res.status === "fulfilled") {
+      out.push(...res.value);
+    }
+  }
+  return out.slice(0, MAX_JOBS_PER_SOURCE);
 }
 
 async function fetchRemoteOK(): Promise<RawParsedJob[]> {
@@ -1060,6 +1140,85 @@ async function fetchRemoteOK(): Promise<RawParsedJob[]> {
   return out;
 }
 
+async function fetchTheMusePage(page: number): Promise<RawParsedJob[]> {
+  const url = `https://www.themuse.com/api/public/jobs?page=${page}`;
+  const body = (await fetchJsonWithTimeout(url, `TheMuse:p${page}`)) as {
+    results?: Record<string, unknown>[];
+  };
+  const items = Array.isArray(body?.results) ? body.results : [];
+  const out: RawParsedJob[] = [];
+
+  for (const item of items) {
+    const refs = (item.refs ?? {}) as Record<string, unknown>;
+    const sourceUrl = normalizeHttpsUrl(refs.landing_page);
+    const title = stripHtmlToText(String(item.name ?? ""));
+    const companyObj = (item.company ?? {}) as Record<string, unknown>;
+    const company = stripHtmlToText(String(companyObj.name ?? ""));
+    if (!sourceUrl || !title || !company) continue;
+
+    const locList = Array.isArray(item.locations)
+      ? (item.locations as { name?: string }[])
+          .map((l) => String(l?.name ?? "").trim())
+          .filter(Boolean)
+      : [];
+    const location =
+      locList.length > 0 ? locList.join(", ") : "Location not specified";
+
+    const levels = Array.isArray(item.levels)
+      ? (item.levels as { name?: string }[])
+          .map((l) => String(l?.name ?? "").trim())
+          .filter(Boolean)
+      : [];
+    const categories = Array.isArray(item.categories)
+      ? (item.categories as { name?: string }[])
+          .map((c) => String(c?.name ?? "").trim())
+          .filter(Boolean)
+      : [];
+    const rawTags = Array.isArray(item.tags)
+      ? (item.tags as { name?: string }[])
+          .map((t) => String(t?.name ?? "").trim())
+          .filter(Boolean)
+      : [];
+    const tags = Array.from(new Set([...categories, ...rawTags])).filter(Boolean);
+    const contents = String(item.contents ?? "");
+    const isRemoteLoc =
+      location.toLowerCase().includes("remote") ||
+      location.toLowerCase().includes("flexible");
+
+    out.push({
+      id: `themuse-${String(item.id ?? `${page}-${out.length}`)}`,
+      title,
+      company,
+      location,
+      workMode: inferWorkMode(title, location, isRemoteLoc, contents),
+      employmentType: inferEmploymentType("", title),
+      experienceLevel: inferExperienceLevel(levels[0] ?? "", title, tags),
+      team: inferTeam(categories[0] ?? "", title, tags),
+      salaryRange: "Not provided by company",
+      postedAtMs: parseTimestampMs(item.publication_date),
+      source: "The Muse",
+      sourceUrl,
+      tags,
+      rawDescription: contents,
+    });
+  }
+  return out;
+}
+
+async function fetchTheMuse(): Promise<RawParsedJob[]> {
+  const pages = [0, 1, 2, 3];
+  const settled = await Promise.allSettled(
+    pages.map((page) => fetchTheMusePage(page))
+  );
+  const out: RawParsedJob[] = [];
+  for (const res of settled) {
+    if (res.status === "fulfilled") {
+      out.push(...res.value);
+    }
+  }
+  return out.slice(0, MAX_JOBS_PER_SOURCE);
+}
+
 async function fetchGreenhouseBoard(boardSlug: string): Promise<RawParsedJob[]> {
   const url = `https://boards-api.greenhouse.io/v1/boards/${encodeURIComponent(boardSlug)}/jobs?content=true`;
   const body = (await fetchJsonWithTimeout(url, `Greenhouse:${boardSlug}`)) as {
@@ -1069,7 +1228,7 @@ async function fetchGreenhouseBoard(boardSlug: string): Promise<RawParsedJob[]> 
   const companyName = boardSlug.charAt(0).toUpperCase() + boardSlug.slice(1);
   const out: RawParsedJob[] = [];
 
-  for (const item of items.slice(0, 20)) {
+  for (const item of items.slice(0, MAX_ATS_BOARD_JOBS)) {
     const sourceUrl = normalizeHttpsUrl(item.absolute_url);
     const title = stripHtmlToText(String(item.title ?? ""));
     if (!sourceUrl || !title) continue;
@@ -1110,7 +1269,7 @@ async function fetchLeverBoard(boardSlug: string): Promise<RawParsedJob[]> {
   const companyName = boardSlug.charAt(0).toUpperCase() + boardSlug.slice(1);
   const out: RawParsedJob[] = [];
 
-  for (const raw of body.slice(0, 20)) {
+  for (const raw of body.slice(0, MAX_ATS_BOARD_JOBS)) {
     if (!raw || typeof raw !== "object") continue;
     const item = raw as Record<string, unknown>;
     const sourceUrl = normalizeHttpsUrl(item.hostedUrl ?? item.applyUrl);
@@ -1157,10 +1316,30 @@ async function fetchLeverBoard(boardSlug: string): Promise<RawParsedJob[]> {
   return out;
 }
 
-function finalizeJob(raw: RawParsedJob, nowMs: number): {
-  job: JobListing;
-  postedAtMs: number | null;
-} {
+function extractSalaryNumeric(salaryRange: string): number {
+  if (!salaryRange || salaryRange === "Not provided by company") return 0;
+  const matches = Array.from(
+    salaryRange.matchAll(/(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)\s*(k)?/gi)
+  );
+  const values: number[] = [];
+  for (const m of matches) {
+    const num = Number(m[1].replace(/,/g, ""));
+    if (!Number.isFinite(num) || num <= 0) continue;
+    const scaled = m[2] ? num * 1000 : num;
+    values.push(scaled);
+  }
+  if (values.length === 0) return 0;
+  let peak = Math.max(...values);
+  const lower = salaryRange.toLowerCase();
+  if (lower.includes("/hr") || lower.includes("per hour")) {
+    peak *= 2080;
+  } else if (lower.includes("/mo") || lower.includes("per month")) {
+    peak *= 12;
+  }
+  return Math.round(peak);
+}
+
+function finalizeJob(raw: RawParsedJob, nowMs: number): FinalizedJob {
   const fullDescription = cleanDescription(raw.rawDescription);
   const excerptClean = raw.rawExcerpt ? cleanDescription(raw.rawExcerpt) : "";
   const summary =
@@ -1206,7 +1385,11 @@ function finalizeJob(raw: RawParsedJob, nowMs: number): {
     fullDescription,
   };
 
-  return { job, postedAtMs: raw.postedAtMs };
+  return {
+    job,
+    postedAtMs: raw.postedAtMs,
+    salaryNumeric: extractSalaryNumeric(salaryRange),
+  };
 }
 
 function tokenize(text: string): string[] {
@@ -1234,37 +1417,439 @@ function dedupeRawJobs(jobs: RawParsedJob[]): RawParsedJob[] {
   return out;
 }
 
-function rankJobs(
-  finalized: { job: JobListing; postedAtMs: number | null }[],
-  q: string,
-  workMode: string,
-  nowMs: number
-): JobListing[] {
-  const modeLower = workMode.trim().toLowerCase();
-  const filterByMode = modeLower !== "" && modeLower !== "all";
-  const modeFiltered = filterByMode
-    ? finalized.filter((item) => item.job.workMode.toLowerCase() === modeLower)
-    : finalized;
+const LOCATION_AREA_GROUPS: Record<string, string[]> = {
+  "san francisco": [
+    "san francisco",
+    "sf",
+    "bay area",
+    "palo alto",
+    "mountain view",
+    "san jose",
+    "sunnyvale",
+    "menlo park",
+    "redwood city",
+    "oakland",
+    "berkeley",
+    "santa clara",
+    "cupertino",
+    "fremont",
+    "san mateo",
+    "ca",
+  ],
+  "new york": [
+    "new york",
+    "nyc",
+    "manhattan",
+    "brooklyn",
+    "queens",
+    "jersey city",
+    "hoboken",
+    "ny",
+  ],
+  seattle: ["seattle", "bellevue", "redmond", "kirkland", "washington", "wa"],
+  austin: ["austin", "dallas", "houston", "san antonio", "texas", "tx"],
+  boston: ["boston", "cambridge", "somerville", "massachusetts", "ma"],
+  "los angeles": [
+    "los angeles",
+    "la",
+    "santa monica",
+    "venice",
+    "pasadena",
+    "irvine",
+    "san diego",
+    "socal",
+  ],
+  chicago: ["chicago", "evanston", "illinois", "il"],
+  london: [
+    "london",
+    "uk",
+    "united kingdom",
+    "manchester",
+    "edinburgh",
+    "bristol",
+    "oxford",
+    "birmingham",
+    "england",
+    "britain",
+    "great britain",
+  ],
+  berlin: [
+    "berlin",
+    "germany",
+    "deutschland",
+    "munich",
+    "münchen",
+    "hamburg",
+    "frankfurt",
+    "cologne",
+    "köln",
+    "stuttgart",
+  ],
+  paris: ["paris", "france", "lyon", "marseille", "toulouse"],
+  amsterdam: ["amsterdam", "netherlands", "rotterdam", "utrecht", "holland"],
+  dublin: ["dublin", "ireland", "cork", "galway"],
+  toronto: [
+    "toronto",
+    "canada",
+    "vancouver",
+    "montreal",
+    "ottawa",
+    "waterloo",
+    "ontario",
+  ],
+  india: [
+    "india",
+    "bangalore",
+    "bengaluru",
+    "mumbai",
+    "hyderabad",
+    "pune",
+    "delhi",
+    "new delhi",
+    "gurgaon",
+    "gurugram",
+    "noida",
+    "chennai",
+    "kolkata",
+  ],
+  singapore: [
+    "singapore",
+    "apac",
+    "tokyo",
+    "japan",
+    "sydney",
+    "melbourne",
+    "australia",
+    "seoul",
+    "hong kong",
+  ],
+  europe: [
+    "europe",
+    "emea",
+    "eu",
+    "germany",
+    "deutschland",
+    "berlin",
+    "munich",
+    "hamburg",
+    "uk",
+    "united kingdom",
+    "london",
+    "france",
+    "paris",
+    "netherlands",
+    "amsterdam",
+    "spain",
+    "madrid",
+    "barcelona",
+    "italy",
+    "milan",
+    "rome",
+    "poland",
+    "warsaw",
+    "krakow",
+    "portugal",
+    "lisbon",
+    "sweden",
+    "stockholm",
+    "switzerland",
+    "zurich",
+    "ireland",
+    "dublin",
+    "austria",
+    "vienna",
+    "belgium",
+    "brussels",
+    "denmark",
+    "copenhagen",
+    "norway",
+    "oslo",
+    "finland",
+    "helsinki",
+    "czech",
+    "prague",
+  ],
+  usa: [
+    "usa",
+    "us",
+    "united states",
+    "san francisco",
+    "bay area",
+    "new york",
+    "nyc",
+    "seattle",
+    "austin",
+    "boston",
+    "los angeles",
+    "chicago",
+    "denver",
+    "atlanta",
+    "miami",
+    "california",
+    "texas",
+    "washington",
+    "massachusetts",
+    "illinois",
+    "colorado",
+    "palo alto",
+    "mountain view",
+    "san jose",
+    "brooklyn",
+    "manhattan",
+  ],
+};
 
-  const qLower = q.trim().toLowerCase();
-  const queryTokens = Array.from(new Set(tokenize(qLower)));
+const LOCATION_ALIAS_TO_GROUP = new Map<string, string[]>();
+for (const [canonical, aliases] of Object.entries(LOCATION_AREA_GROUPS)) {
+  LOCATION_ALIAS_TO_GROUP.set(canonical, aliases);
+  for (const alias of aliases) {
+    if (alias.length >= 2) {
+      const existing = LOCATION_ALIAS_TO_GROUP.get(alias) ?? [];
+      for (const item of aliases) {
+        if (!existing.includes(item)) existing.push(item);
+      }
+      LOCATION_ALIAS_TO_GROUP.set(alias, existing);
+    }
+  }
+}
 
-  if (queryTokens.length === 0) {
-    return modeFiltered
-      .slice()
-      .sort((a, b) => {
-        if (a.postedAtMs && b.postedAtMs) return b.postedAtMs - a.postedAtMs;
-        if (a.postedAtMs) return -1;
-        if (b.postedAtMs) return 1;
-        return a.job.title.localeCompare(b.job.title);
-      })
-      .map((s) => s.job);
+function matchesLocationToken(haystackLower: string, token: string): boolean {
+  if (token.length <= 3) {
+    const escaped = token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return new RegExp(`\\b${escaped}\\b`, "i").test(haystackLower);
+  }
+  return haystackLower.includes(token);
+}
+
+function resolveLocationAliases(locationQuery: string): string[] {
+  const qLower = locationQuery.trim().toLowerCase();
+  if (!qLower) return [];
+  const aliases = new Set<string>([qLower]);
+  const direct = LOCATION_ALIAS_TO_GROUP.get(qLower);
+  if (direct) {
+    for (const a of direct) aliases.add(a);
+  } else {
+    for (const [key, group] of Object.entries(LOCATION_AREA_GROUPS)) {
+      if (qLower.includes(key) || group.some((g) => g.length > 3 && qLower.includes(g))) {
+        for (const a of group) aliases.add(a);
+      }
+    }
+  }
+  return Array.from(aliases);
+}
+
+function isGlobalRemoteLocation(job: JobListing): boolean {
+  if (job.workMode !== "Remote") return false;
+  const locLower = job.location.toLowerCase();
+  return (
+    locLower.includes("remote") ||
+    locLower.includes("worldwide") ||
+    locLower.includes("anywhere") ||
+    locLower.includes("global") ||
+    locLower === "location not specified"
+  );
+}
+
+function scoreLocationMatch(
+  job: JobListing,
+  locationQuery: string,
+  aliases: string[],
+  includeRemote: boolean
+): number | null {
+  if (!locationQuery) return 0;
+  const locLower = job.location.toLowerCase();
+
+  if (matchesLocationToken(locLower, locationQuery)) {
+    return 10;
   }
 
-  // Compute document frequency across corpus for TF-IDF weighting
-  const totalDocs = Math.max(1, modeFiltered.length);
+  for (const alias of aliases) {
+    if (alias !== locationQuery && matchesLocationToken(locLower, alias)) {
+      return 6;
+    }
+  }
+
+  if (includeRemote && isGlobalRemoteLocation(job)) {
+    return 1;
+  }
+
+  return null;
+}
+
+function matchesDatePosted(
+  postedAtMs: number | null,
+  datePosted: string,
+  nowMs: number
+): boolean {
+  const d = datePosted.trim().toLowerCase();
+  if (!d || d === "any" || d === "all") return true;
+  if (!postedAtMs) return false;
+  const ageMs = nowMs - postedAtMs;
+  if (d === "24h" || d === "1d") return ageMs <= 86_400_000;
+  if (d === "7d" || d === "week") return ageMs <= 7 * 86_400_000;
+  if (d === "30d" || d === "month") return ageMs <= 30 * 86_400_000;
+  return true;
+}
+
+function matchesExperience(job: JobListing, experience: string): boolean {
+  const exp = experience.trim().toLowerCase();
+  if (!exp || exp === "all" || exp === "any") return true;
+  const combined = `${job.experienceLevel} ${job.title}`.toLowerCase();
+  if (exp === "entry") {
+    return (
+      combined.includes("entry") ||
+      combined.includes("junior") ||
+      combined.includes("intern") ||
+      combined.includes("jr.") ||
+      combined.includes("graduate")
+    );
+  }
+  if (exp === "mid") {
+    return (
+      combined.includes("mid") ||
+      combined.includes("intermediate") ||
+      /\bii\b/.test(combined)
+    );
+  }
+  if (exp === "senior") {
+    return (
+      combined.includes("senior") ||
+      combined.includes("sr.") ||
+      combined.includes("sr ") ||
+      combined.includes("staff") ||
+      combined.includes("principal")
+    );
+  }
+  if (exp === "lead") {
+    return (
+      combined.includes("lead") ||
+      combined.includes("manager") ||
+      combined.includes("management") ||
+      combined.includes("head of") ||
+      combined.includes("director") ||
+      combined.includes("vp") ||
+      combined.includes("principal")
+    );
+  }
+  return combined.includes(exp);
+}
+
+function matchesEmploymentType(job: JobListing, employmentType: string): boolean {
+  const emp = employmentType.trim().toLowerCase();
+  if (!emp || emp === "all" || emp === "any") return true;
+  const val = job.employmentType.toLowerCase();
+  if (emp === "full-time" || emp === "full time") {
+    return val.includes("full-time") || val.includes("full time");
+  }
+  if (emp === "part-time" || emp === "part time") {
+    return val.includes("part-time") || val.includes("part time");
+  }
+  if (emp === "contract") {
+    return val.includes("contract") || val.includes("freelance");
+  }
+  if (emp === "internship" || emp === "intern") {
+    return val.includes("intern");
+  }
+  return val.includes(emp);
+}
+
+function computeLocationFacets(finalized: FinalizedJob[]): LocationFacet[] {
+  const counts = new Map<string, number>();
+  for (const { job } of finalized) {
+    const rawLoc = job.location.trim();
+    if (!rawLoc || rawLoc.toLowerCase() === "location not specified") continue;
+    const lower = rawLoc.toLowerCase();
+    const normalized =
+      lower === "remote · worldwide" ||
+      lower === "anywhere" ||
+      lower === "worldwide" ||
+      lower === "remote"
+        ? "Remote"
+        : rawLoc.split(";")[0].trim();
+    if (!normalized) continue;
+    counts.set(normalized, (counts.get(normalized) ?? 0) + 1);
+  }
+  return Array.from(counts.entries())
+    .map(([label, count]) => ({ label, count }))
+    .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label))
+    .slice(0, 20);
+}
+
+function rankAndFilterJobs(
+  finalized: FinalizedJob[],
+  filters: Required<Omit<JobPipelineFilters, "limit">> & { limit: number },
+  nowMs: number
+): { jobs: JobListing[]; total: number } {
+  const modeLower = filters.workMode.trim().toLowerCase();
+  const filterByMode = modeLower !== "" && modeLower !== "all";
+  const locLower = filters.location.trim().toLowerCase();
+  const locAliases = resolveLocationAliases(locLower);
+  const sourceLower = filters.source.trim().toLowerCase();
+  const filterBySource = sourceLower !== "" && sourceLower !== "all";
+
+  const filtered: { item: FinalizedJob; locationBoost: number }[] = [];
+  for (const item of finalized) {
+    const { job, postedAtMs, salaryNumeric } = item;
+    if (filterByMode && job.workMode.toLowerCase() !== modeLower) continue;
+    if (!matchesDatePosted(postedAtMs, filters.datePosted, nowMs)) continue;
+    if (!matchesExperience(job, filters.experience)) continue;
+    if (!matchesEmploymentType(job, filters.employmentType)) continue;
+    if (
+      filters.salaryOnly &&
+      salaryNumeric <= 0 &&
+      job.salaryRange === "Not provided by company"
+    ) {
+      continue;
+    }
+    if (
+      filterBySource &&
+      job.source.toLowerCase() !== sourceLower &&
+      !job.source.toLowerCase().includes(sourceLower)
+    ) {
+      continue;
+    }
+    const locBoost = scoreLocationMatch(
+      job,
+      locLower,
+      locAliases,
+      filters.includeRemote
+    );
+    if (locBoost === null) continue;
+    filtered.push({ item, locationBoost: locBoost });
+  }
+
+  const qLower = filters.q.trim().toLowerCase();
+  const queryTokens = Array.from(new Set(tokenize(qLower)));
+  const sortMode = filters.sort.trim().toLowerCase() || "relevance";
+
+  if (queryTokens.length === 0) {
+    const sorted = filtered.slice().sort((a, b) => {
+      if (sortMode === "salary") {
+        if (b.item.salaryNumeric !== a.item.salaryNumeric) {
+          return b.item.salaryNumeric - a.item.salaryNumeric;
+        }
+      }
+      if (sortMode !== "newest" && b.locationBoost !== a.locationBoost) {
+        return b.locationBoost - a.locationBoost;
+      }
+      if (a.item.postedAtMs && b.item.postedAtMs) {
+        return b.item.postedAtMs - a.item.postedAtMs;
+      }
+      if (a.item.postedAtMs) return -1;
+      if (b.item.postedAtMs) return 1;
+      return a.item.job.title.localeCompare(b.item.job.title);
+    });
+    return {
+      jobs: sorted.slice(0, filters.limit).map((s) => s.item.job),
+      total: sorted.length,
+    };
+  }
+
+  // Compute document frequency across filtered corpus for TF-IDF weighting
+  const totalDocs = Math.max(1, filtered.length);
   const docFreq = new Map<string, number>();
-  const docTexts = modeFiltered.map(({ job }) => {
+  const docTexts = filtered.map(({ item }) => {
+    const { job } = item;
     const title = job.title.toLowerCase();
     const tags = job.tags.join(" ").toLowerCase();
     const company = job.company.toLowerCase();
@@ -1288,8 +1873,9 @@ function rankJobs(
   }
 
   const scored: ScoredJob[] = [];
-  for (let i = 0; i < modeFiltered.length; i += 1) {
-    const { job, postedAtMs } = modeFiltered[i];
+  for (let i = 0; i < filtered.length; i += 1) {
+    const { item, locationBoost } = filtered[i];
+    const { job, postedAtMs, salaryNumeric } = item;
     const fields = docTexts[i];
 
     let relevance = 0;
@@ -1316,41 +1902,66 @@ function rankJobs(
       : 30;
     const freshness = 1 / (1 + ageDays / 7);
 
-    scored.push({ job, postedAtMs, relevance, freshness });
+    scored.push({
+      job,
+      postedAtMs,
+      salaryNumeric,
+      relevance,
+      locationBoost,
+      freshness,
+    });
   }
 
   const maxRel = Math.max(1, ...scored.map((s) => s.relevance));
+  const maxLoc = Math.max(1, ...scored.map((s) => s.locationBoost));
   scored.sort((a, b) => {
-    const scoreA = (a.relevance / maxRel) * 0.75 + a.freshness * 0.25;
-    const scoreB = (b.relevance / maxRel) * 0.75 + b.freshness * 0.25;
+    if (sortMode === "newest") {
+      if (a.postedAtMs && b.postedAtMs && a.postedAtMs !== b.postedAtMs) {
+        return b.postedAtMs - a.postedAtMs;
+      }
+      if (a.postedAtMs && !b.postedAtMs) return -1;
+      if (!a.postedAtMs && b.postedAtMs) return 1;
+    } else if (sortMode === "salary") {
+      if (b.salaryNumeric !== a.salaryNumeric) {
+        return b.salaryNumeric - a.salaryNumeric;
+      }
+    }
+    const locWeight = locLower ? 0.2 : 0;
+    const relWeight = locLower ? 0.6 : 0.75;
+    const freshWeight = locLower ? 0.2 : 0.25;
+    const scoreA =
+      (a.relevance / maxRel) * relWeight +
+      (a.locationBoost / maxLoc) * locWeight +
+      a.freshness * freshWeight;
+    const scoreB =
+      (b.relevance / maxRel) * relWeight +
+      (b.locationBoost / maxLoc) * locWeight +
+      b.freshness * freshWeight;
     if (Math.abs(scoreB - scoreA) > 0.001) return scoreB - scoreA;
     if (a.postedAtMs && b.postedAtMs) return b.postedAtMs - a.postedAtMs;
     return a.job.title.localeCompare(b.job.title);
   });
 
-  return scored.map((s) => s.job);
+  return {
+    jobs: scored.slice(0, filters.limit).map((s) => s.job),
+    total: scored.length,
+  };
 }
 
-export async function runMultiSourceJobPipeline(
-  q = "",
-  workMode = "All"
-): Promise<JobPipelineResult> {
-  const cleanQ = q.trim();
-  const cleanMode = workMode.trim() || "All";
-  const cacheKey = `${cleanQ.toLowerCase()}::${cleanMode.toLowerCase()}`;
-  const nowMs = Date.now();
-
-  const cached = responseCache.get(cacheKey);
+async function getOrBuildCorpus(nowMs: number): Promise<CorpusCacheEntry> {
+  const cacheKey = "global";
+  const cached = corpusCache.get(cacheKey);
   if (cached && cached.expiresAt > nowMs) {
-    return cached.result;
+    return cached;
   }
 
   const sourceTasks: { name: string; promise: Promise<RawParsedJob[]> }[] = [
-    { name: "Remotive", promise: fetchRemotive(cleanQ) },
+    { name: "Remotive", promise: fetchRemotive() },
     { name: "Arbeitnow", promise: fetchArbeitnow() },
     { name: "Jobicy", promise: fetchJobicy() },
     { name: "Himalayas", promise: fetchHimalayas() },
     { name: "RemoteOK", promise: fetchRemoteOK() },
+    { name: "The Muse", promise: fetchTheMuse() },
     ...GREENHOUSE_BOARDS.map((slug) => ({
       name: `Greenhouse (${slug})`,
       promise: fetchGreenhouseBoard(slug),
@@ -1374,24 +1985,62 @@ export async function runMultiSourceJobPipeline(
 
   const deduped = dedupeRawJobs(rawJobs);
   const finalized = deduped.map((raw) => finalizeJob(raw, nowMs));
-  const ranked = rankJobs(finalized, cleanQ, cleanMode, nowMs);
+  const locations = computeLocationFacets(finalized);
 
-  const result: JobPipelineResult = {
-    jobs: ranked,
-    total: ranked.length,
+  const entry: CorpusCacheEntry = {
+    expiresAt: nowMs + CORPUS_CACHE_TTL_MS,
+    finalized,
     sources_queried: sourcesQueried,
-    pipeline: "multi-source-nlp",
+    locations,
     fetched_at: new Date(nowMs).toISOString(),
   };
 
-  if (responseCache.size >= MAX_CACHE_ENTRIES) {
-    const oldestKey = responseCache.keys().next().value;
-    if (oldestKey) responseCache.delete(oldestKey);
+  if (corpusCache.size >= MAX_CORPUS_CACHE_ENTRIES) {
+    const oldestKey = corpusCache.keys().next().value;
+    if (oldestKey) corpusCache.delete(oldestKey);
   }
-  responseCache.set(cacheKey, {
-    expiresAt: nowMs + CACHE_TTL_MS,
-    result,
-  });
+  corpusCache.set(cacheKey, entry);
 
-  return result;
+  return entry;
+}
+
+export async function runMultiSourceJobPipeline(
+  filtersOrQ?: JobPipelineFilters | string,
+  workModeArg?: string
+): Promise<JobPipelineResult> {
+  const rawFilters: JobPipelineFilters =
+    typeof filtersOrQ === "string"
+      ? { q: filtersOrQ, workMode: workModeArg }
+      : filtersOrQ ?? {};
+
+  const normalizedFilters = {
+    q: (rawFilters.q ?? "").trim(),
+    workMode: (rawFilters.workMode ?? "All").trim() || "All",
+    location: (rawFilters.location ?? "").trim(),
+    includeRemote: rawFilters.includeRemote ?? true,
+    datePosted: (rawFilters.datePosted ?? "any").trim() || "any",
+    experience: (rawFilters.experience ?? "all").trim() || "all",
+    employmentType: (rawFilters.employmentType ?? "all").trim() || "all",
+    salaryOnly: Boolean(rawFilters.salaryOnly),
+    source: (rawFilters.source ?? "all").trim() || "all",
+    sort: (rawFilters.sort ?? "relevance").trim() || "relevance",
+    limit: Math.min(
+      MAX_RETURNED_JOBS,
+      Math.max(1, Number(rawFilters.limit) || MAX_RETURNED_JOBS)
+    ),
+  };
+
+  const nowMs = Date.now();
+  const corpus = await getOrBuildCorpus(nowMs);
+  const ranked = rankAndFilterJobs(corpus.finalized, normalizedFilters, nowMs);
+
+  return {
+    jobs: ranked.jobs,
+    total: ranked.total,
+    total_corpus: corpus.finalized.length,
+    locations: corpus.locations,
+    sources_queried: corpus.sources_queried,
+    pipeline: "multi-source-nlp",
+    fetched_at: corpus.fetched_at,
+  };
 }
