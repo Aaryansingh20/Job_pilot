@@ -8,11 +8,13 @@ import {
   AlertCircle,
   ArrowLeft,
   ArrowRight,
+  ArrowUpDown,
   Bookmark,
   BookmarkCheck,
   BriefcaseBusiness,
   Check,
   CheckCircle2,
+  ChevronDown,
   ChevronUp,
   Clock,
   Copy,
@@ -24,11 +26,13 @@ import {
   Globe,
   Layers,
   Loader2,
+  MapPin,
   PenLine,
   Radio,
   RefreshCw,
   Rocket,
   Search,
+  SlidersHorizontal,
   Sparkles,
   Upload,
   X,
@@ -64,6 +68,31 @@ type LiveJobListing = Omit<JobListing, "source"> & {
 
 type JobsOrigin = "live" | "preview";
 type MobileView = "list" | "details";
+type DatePostedFilter = "any" | "24h" | "7d" | "30d";
+type ExperienceFilter = "all" | "entry" | "mid" | "senior" | "lead";
+type EmploymentTypeFilter =
+  | "all"
+  | "full-time"
+  | "contract"
+  | "part-time"
+  | "internship";
+type SortOption = "relevance" | "newest" | "salary";
+
+type JobSearchFilters = {
+  location?: string;
+  includeRemote?: boolean;
+  datePosted?: string;
+  experience?: string;
+  employmentType?: string;
+  salaryOnly?: boolean;
+  source?: string;
+  sort?: string;
+};
+
+type LocationFacet = {
+  label: string;
+  count: number;
+};
 
 type AnalysisResult = ChatResponse & {
   resume_quality_score: number;
@@ -87,6 +116,123 @@ const WORK_MODE_OPTIONS: Array<"All" | JobListing["workMode"]> = [
   "Hybrid",
   "On-site",
 ];
+
+const DATE_POSTED_OPTIONS: Array<{ id: DatePostedFilter; label: string }> = [
+  { id: "any", label: "Any time" },
+  { id: "24h", label: "Past 24h" },
+  { id: "7d", label: "Past 7 days" },
+  { id: "30d", label: "Past 30 days" },
+];
+
+const EXPERIENCE_OPTIONS: Array<{ id: ExperienceFilter; label: string }> = [
+  { id: "all", label: "All" },
+  { id: "entry", label: "Entry / Junior" },
+  { id: "mid", label: "Mid-level" },
+  { id: "senior", label: "Senior" },
+  { id: "lead", label: "Lead / Staff" },
+];
+
+const EMPLOYMENT_TYPE_OPTIONS: Array<{
+  id: EmploymentTypeFilter;
+  label: string;
+}> = [
+  { id: "all", label: "All" },
+  { id: "full-time", label: "Full-time" },
+  { id: "contract", label: "Contract" },
+  { id: "part-time", label: "Part-time" },
+  { id: "internship", label: "Internship" },
+];
+
+const SOURCE_BOARD_OPTIONS = [
+  "All Sources",
+  "Remotive",
+  "Arbeitnow",
+  "Jobicy",
+  "Himalayas",
+  "RemoteOK",
+  "Greenhouse",
+  "Lever",
+  "The Muse",
+];
+
+const SORT_OPTIONS: Array<{ id: SortOption; label: string }> = [
+  { id: "relevance", label: "Relevance" },
+  { id: "newest", label: "Newest First" },
+  { id: "salary", label: "Highest Salary" },
+];
+
+const FALLBACK_LOCATION_HUBS = [
+  "San Francisco, CA",
+  "New York, NY",
+  "London, UK",
+  "Berlin, Germany",
+  "Bengaluru, India",
+  "Toronto, Canada",
+  "United States",
+  "Europe",
+];
+
+const LOCATION_ALIAS_GROUPS: string[][] = [
+  [
+    "san francisco",
+    "sf",
+    "bay area",
+    "palo alto",
+    "mountain view",
+    "san jose",
+    "menlo park",
+    "oakland",
+  ],
+  ["new york", "nyc", "manhattan", "brooklyn", "queens"],
+  ["london", "uk", "united kingdom", "manchester", "edinburgh", "cambridge"],
+  ["berlin", "germany", "munich", "hamburg", "frankfurt", "deutschland"],
+  [
+    "india",
+    "bengaluru",
+    "bangalore",
+    "mumbai",
+    "hyderabad",
+    "pune",
+    "delhi",
+    "gurgaon",
+    "noida",
+  ],
+  ["toronto", "canada", "vancouver", "montreal", "ottawa", "waterloo"],
+  [
+    "europe",
+    "emea",
+    "eu",
+    "uk",
+    "germany",
+    "france",
+    "netherlands",
+    "spain",
+    "poland",
+    "ireland",
+    "sweden",
+    "berlin",
+    "london",
+    "paris",
+    "amsterdam",
+  ],
+  [
+    "united states",
+    "usa",
+    "us",
+    "san francisco",
+    "new york",
+    "austin",
+    "seattle",
+    "boston",
+    "chicago",
+    "los angeles",
+    "denver",
+    "california",
+    "texas",
+  ],
+];
+
+const PAGE_SIZE = 40;
 
 const ANALYZE_STEPS = [
   "Reading resume document & extracting key experience",
@@ -531,22 +677,196 @@ function getVerifyDomain(url: string): string {
   }
 }
 
+function isWorldwideRemoteJob(job: LiveJobListing): boolean {
+  const loc = job.location.toLowerCase();
+  return (
+    job.workMode === "Remote" ||
+    loc.includes("remote") ||
+    loc.includes("worldwide") ||
+    loc.includes("anywhere")
+  );
+}
+
+function matchesLocationFilter(
+  job: LiveJobListing,
+  locationQuery: string,
+  includeRemote: boolean
+): boolean {
+  const q = locationQuery.trim().toLowerCase();
+  if (!q || q === "anywhere (all locations)") return true;
+
+  if (q === "remote · worldwide" || q === "remote worldwide" || q === "remote") {
+    return isWorldwideRemoteJob(job);
+  }
+
+  const jobLoc = job.location.toLowerCase();
+  if (jobLoc.includes(q)) return true;
+
+  const qTerms = q
+    .split(/[,\s/]+/)
+    .map((t) => t.trim())
+    .filter((t) => t.length >= 2);
+
+  for (const group of LOCATION_ALIAS_GROUPS) {
+    const queryInGroup = group.some(
+      (alias) => q === alias || q.includes(alias) || qTerms.includes(alias)
+    );
+    if (queryInGroup) {
+      if (group.some((alias) => jobLoc.includes(alias))) {
+        return true;
+      }
+    }
+  }
+
+  if (qTerms.length > 0 && qTerms.every((term) => jobLoc.includes(term))) {
+    return true;
+  }
+
+  if (includeRemote && isWorldwideRemoteJob(job)) {
+    return true;
+  }
+
+  return false;
+}
+
+function parsePostedAgeMinutes(postedAgo: string): number {
+  const raw = postedAgo.trim().toLowerCase();
+  if (!raw || raw === "just now" || raw === "today") return 0;
+  if (raw === "yesterday") return 24 * 60;
+  const match = raw.match(/^(\d+)\s*(m|min|h|hr|d|w|mo)/i);
+  if (!match) {
+    const parsedDate = Date.parse(postedAgo);
+    if (!Number.isNaN(parsedDate)) {
+      return Math.max(0, Math.round((Date.now() - parsedDate) / 60000));
+    }
+    return 7 * 24 * 60;
+  }
+  const num = Number(match[1]);
+  const unit = match[2].toLowerCase();
+  if (unit === "m" || unit === "min") return num;
+  if (unit === "h" || unit === "hr") return num * 60;
+  if (unit === "d") return num * 1440;
+  if (unit === "w") return num * 10080;
+  if (unit === "mo") return num * 43200;
+  return 7 * 24 * 60;
+}
+
+function matchesDatePosted(postedAgo: string, datePosted: DatePostedFilter): boolean {
+  if (datePosted === "any") return true;
+  const mins = parsePostedAgeMinutes(postedAgo);
+  if (datePosted === "24h") return mins <= 24 * 60;
+  if (datePosted === "7d") return mins <= 7 * 24 * 60;
+  if (datePosted === "30d") return mins <= 30 * 24 * 60;
+  return true;
+}
+
+function matchesExperience(job: LiveJobListing, experience: ExperienceFilter): boolean {
+  if (experience === "all") return true;
+  const hay = `${job.experienceLevel} ${job.title}`.toLowerCase();
+  if (experience === "entry") {
+    return /\b(entry|junior|jr\.?|associate|intern|internship|grad|graduate)\b/.test(
+      hay
+    );
+  }
+  if (experience === "mid") {
+    return /\b(mid|mid-level|intermediate|ii)\b/.test(hay);
+  }
+  if (experience === "senior") {
+    return /\b(senior|sr\.?|iii)\b/.test(hay);
+  }
+  if (experience === "lead") {
+    return /\b(lead|staff|principal|architect|director|head|vp)\b/.test(hay);
+  }
+  return true;
+}
+
+function matchesEmploymentType(
+  job: LiveJobListing,
+  employmentType: EmploymentTypeFilter
+): boolean {
+  if (employmentType === "all") return true;
+  const hay = `${job.employmentType} ${job.title}`.toLowerCase();
+  if (employmentType === "full-time") {
+    return /full[- ]?time/.test(hay);
+  }
+  if (employmentType === "contract") {
+    return /\b(contract|contractor|freelance|consulting)\b/.test(hay);
+  }
+  if (employmentType === "part-time") {
+    return /part[- ]?time/.test(hay);
+  }
+  if (employmentType === "internship") {
+    return /\b(intern|internship)\b/.test(hay);
+  }
+  return true;
+}
+
+function matchesSourceBoard(job: LiveJobListing, sourceBoard: string): boolean {
+  if (!sourceBoard || sourceBoard === "All Sources") return true;
+  return job.source.toLowerCase().includes(sourceBoard.toLowerCase());
+}
+
+function extractSalaryNumeric(salaryRange?: string | null): number {
+  if (isSalaryMissing(salaryRange)) return 0;
+  const text = (salaryRange ?? "").toLowerCase();
+  const matches = [...text.matchAll(/(\d+(?:[.,]\d+)?)\s*(k)?/g)];
+  let maxVal = 0;
+  for (const m of matches) {
+    const rawNum = Number(m[1].replace(/,/g, ""));
+    if (Number.isNaN(rawNum)) continue;
+    const val = m[2] === "k" ? rawNum * 1000 : rawNum;
+    if (val > maxVal) maxVal = val;
+  }
+  return maxVal;
+}
+
+function normalizeLocationsPayload(raw: unknown): LocationFacet[] {
+  if (!Array.isArray(raw)) return [];
+  const out: LocationFacet[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object") continue;
+    const rec = item as Record<string, unknown>;
+    const label = String(rec.label ?? rec.name ?? rec.location ?? "").trim();
+    const count = Number(rec.count ?? 0);
+    if (label) {
+      out.push({ label, count: Number.isFinite(count) ? count : 0 });
+    }
+  }
+  return out;
+}
+
+type FetchLiveJobsCompatible = (
+  apiBaseUrl: string,
+  q?: string,
+  workMode?: string,
+  filters?: JobSearchFilters
+) => Promise<
+  Awaited<ReturnType<typeof fetchLiveJobs>> & {
+    origin?: JobsOrigin;
+    sources_queried?: string[];
+    cached_fallback?: boolean;
+    total?: number;
+    total_corpus?: number;
+    locations?: unknown;
+  }
+>;
+
 async function fetchJobs(
   apiBaseUrl: string,
-  query: string
+  query: string,
+  workMode = "All",
+  filters?: JobSearchFilters
 ): Promise<{
   jobs: LiveJobListing[];
   origin: JobsOrigin;
   sourcesQueried: string[];
   cachedFallback: boolean;
+  total: number;
+  totalCorpus: number;
+  locations: LocationFacet[];
 }> {
-  const result = (await fetchLiveJobs(apiBaseUrl, query)) as Awaited<
-    ReturnType<typeof fetchLiveJobs>
-  > & {
-    origin?: JobsOrigin;
-    sources_queried?: string[];
-    cached_fallback?: boolean;
-  };
+  const callFetchLiveJobs = fetchLiveJobs as unknown as FetchLiveJobsCompatible;
+  const result = await callFetchLiveJobs(apiBaseUrl, query, workMode, filters);
 
   const origin: JobsOrigin =
     result.origin ?? (result.live ? "live" : "preview");
@@ -554,12 +874,26 @@ async function fetchJobs(
     ? result.sources_queried.map(String).filter(Boolean)
     : [];
   const cachedFallback = Boolean(result.cached_fallback);
+  const jobs = result.jobs as LiveJobListing[];
+  const total =
+    typeof result.total === "number" && Number.isFinite(result.total)
+      ? result.total
+      : jobs.length;
+  const totalCorpus =
+    typeof result.total_corpus === "number" &&
+    Number.isFinite(result.total_corpus)
+      ? result.total_corpus
+      : Math.max(total, jobs.length);
+  const locations = normalizeLocationsPayload(result.locations);
 
   return {
-    jobs: result.jobs as LiveJobListing[],
+    jobs,
     origin,
     sourcesQueried,
     cachedFallback,
+    total,
+    totalCorpus,
+    locations,
   };
 }
 
@@ -635,16 +969,34 @@ function JobsWorkspace() {
   );
 
   const [searchInput, setSearchInput] = React.useState("");
+  const [locationInput, setLocationInput] = React.useState("");
+  const [isLocationDropdownOpen, setIsLocationDropdownOpen] =
+    React.useState(false);
   const [activeQuery, setActiveQuery] = React.useState<string | null>(null);
   const [jobs, setJobs] = React.useState<LiveJobListing[]>([]);
   const [jobsOrigin, setJobsOrigin] = React.useState<JobsOrigin>("preview");
   const [sourcesQueried, setSourcesQueried] = React.useState<string[]>([]);
   const [cachedFallback, setCachedFallback] = React.useState(false);
+  const [totalCorpus, setTotalCorpus] = React.useState(0);
+  const [liveLocations, setLiveLocations] = React.useState<LocationFacet[]>([]);
   const [isLoadingJobs, setIsLoadingJobs] = React.useState(false);
   const [searchBatchKey, setSearchBatchKey] = React.useState(0);
   const [workModeFilter, setWorkModeFilter] = React.useState<
     "All" | JobListing["workMode"]
   >("All");
+  const [isFiltersOpen, setIsFiltersOpen] = React.useState(false);
+  const [datePostedFilter, setDatePostedFilter] =
+    React.useState<DatePostedFilter>("any");
+  const [experienceFilter, setExperienceFilter] =
+    React.useState<ExperienceFilter>("all");
+  const [employmentTypeFilter, setEmploymentTypeFilter] =
+    React.useState<EmploymentTypeFilter>("all");
+  const [sourceFilter, setSourceFilter] = React.useState("All Sources");
+  const [salaryOnlyFilter, setSalaryOnlyFilter] = React.useState(false);
+  const [includeRemoteFilter, setIncludeRemoteFilter] = React.useState(true);
+  const [sortOption, setSortOption] = React.useState<SortOption>("relevance");
+  const [isSortDropdownOpen, setIsSortDropdownOpen] = React.useState(false);
+  const [visibleCount, setVisibleCount] = React.useState(PAGE_SIZE);
   const [mobileView, setMobileView] = React.useState<MobileView>("list");
 
   const [resumeMode, setResumeMode] = React.useState<"upload" | "paste">(
@@ -669,8 +1021,51 @@ function JobsWorkspace() {
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   const rightPaneRef = React.useRef<HTMLDivElement>(null);
   const analyzerSectionRef = React.useRef<HTMLDivElement>(null);
+  const locationDropdownRef = React.useRef<HTMLDivElement>(null);
+  const sortDropdownRef = React.useRef<HTMLDivElement>(null);
+  const locationDebounceRef = React.useRef<ReturnType<typeof setTimeout> | null>(
+    null
+  );
   const searchSeqRef = React.useRef(0);
   const lastUrlQueryRef = React.useRef<string | null>(null);
+
+  React.useEffect(() => {
+    const handleOutside = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (
+        locationDropdownRef.current &&
+        !locationDropdownRef.current.contains(target)
+      ) {
+        setIsLocationDropdownOpen(false);
+      }
+      if (
+        sortDropdownRef.current &&
+        !sortDropdownRef.current.contains(target)
+      ) {
+        setIsSortDropdownOpen(false);
+      }
+    };
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setIsLocationDropdownOpen(false);
+        setIsSortDropdownOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("keydown", handleKey);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("keydown", handleKey);
+    };
+  }, []);
+
+  React.useEffect(() => {
+    return () => {
+      if (locationDebounceRef.current) {
+        clearTimeout(locationDebounceRef.current);
+      }
+    };
+  }, []);
 
   React.useEffect(() => {
     if (!isAnalyzing) return;
@@ -694,7 +1089,12 @@ function JobsWorkspace() {
   };
 
   const handleSearchJobs = React.useCallback(
-    async (queryOverride?: string) => {
+    async (
+      queryOverride?: string,
+      filterOverrides?: Partial<JobSearchFilters> & {
+        workMode?: "All" | JobListing["workMode"];
+      }
+    ) => {
       const q = (queryOverride ?? searchInput).trim();
       const seq = ++searchSeqRef.current;
 
@@ -702,8 +1102,24 @@ function JobsWorkspace() {
         setSearchInput(queryOverride);
       }
 
+      const nextWorkMode = filterOverrides?.workMode ?? workModeFilter;
+      const nextFilters: JobSearchFilters = {
+        location:
+          filterOverrides?.location !== undefined
+            ? filterOverrides.location
+            : locationInput.trim() || undefined,
+        includeRemote: filterOverrides?.includeRemote ?? includeRemoteFilter,
+        datePosted: filterOverrides?.datePosted ?? datePostedFilter,
+        experience: filterOverrides?.experience ?? experienceFilter,
+        employmentType:
+          filterOverrides?.employmentType ?? employmentTypeFilter,
+        salaryOnly: filterOverrides?.salaryOnly ?? salaryOnlyFilter,
+        source: filterOverrides?.source ?? sourceFilter,
+        sort: filterOverrides?.sort ?? sortOption,
+      };
+
       setActiveQuery(q || "All Latest Jobs");
-      setWorkModeFilter("All");
+      setVisibleCount(PAGE_SIZE);
       setMobileView("list");
       setIsPostingExpanded(false);
       setAnalysisResult(null);
@@ -716,7 +1132,14 @@ function JobsWorkspace() {
         origin,
         sourcesQueried: nextSources,
         cachedFallback: nextCached,
-      } = await fetchJobs(settings.apiBaseUrl, q);
+        totalCorpus: nextCorpus,
+        locations: nextLocations,
+      } = await fetchJobs(
+        settings.apiBaseUrl,
+        q,
+        nextWorkMode,
+        nextFilters
+      );
 
       if (seq !== searchSeqRef.current) return;
 
@@ -724,6 +1147,10 @@ function JobsWorkspace() {
       setJobsOrigin(origin);
       setSourcesQueried(nextSources);
       setCachedFallback(nextCached);
+      setTotalCorpus(nextCorpus);
+      if (nextLocations.length > 0) {
+        setLiveLocations(nextLocations);
+      }
       setSearchBatchKey((k) => k + 1);
       setIsLoadingJobs(false);
 
@@ -740,7 +1167,21 @@ function JobsWorkspace() {
         setSelectedJob(null);
       }
     },
-    [searchInput, setSelectedJob, setWorkspaceDraft, settings.apiBaseUrl]
+    [
+      datePostedFilter,
+      employmentTypeFilter,
+      experienceFilter,
+      includeRemoteFilter,
+      locationInput,
+      salaryOnlyFilter,
+      searchInput,
+      setSelectedJob,
+      setWorkspaceDraft,
+      settings.apiBaseUrl,
+      sortOption,
+      sourceFilter,
+      workModeFilter,
+    ]
   );
 
   // Auto-run search from Landing Page ?q=... or initial mount
@@ -755,6 +1196,59 @@ function JobsWorkspace() {
   const handleClearSearch = () => {
     setSearchInput("");
     void handleSearchJobs("");
+  };
+
+  const handleLocationInputChange = (value: string) => {
+    setLocationInput(value);
+    setVisibleCount(PAGE_SIZE);
+    setIsLocationDropdownOpen(true);
+    if (locationDebounceRef.current) {
+      clearTimeout(locationDebounceRef.current);
+    }
+    locationDebounceRef.current = setTimeout(() => {
+      void handleSearchJobs(undefined, {
+        location: value.trim() || undefined,
+      });
+    }, 350);
+  };
+
+  const handleSelectLocation = (value: string) => {
+    if (locationDebounceRef.current) {
+      clearTimeout(locationDebounceRef.current);
+    }
+    setLocationInput(value);
+    setVisibleCount(PAGE_SIZE);
+    setIsLocationDropdownOpen(false);
+    void handleSearchJobs(undefined, {
+      location: value.trim() || undefined,
+    });
+  };
+
+  const handleClearAllFilters = () => {
+    if (locationDebounceRef.current) {
+      clearTimeout(locationDebounceRef.current);
+    }
+    setLocationInput("");
+    setWorkModeFilter("All");
+    setDatePostedFilter("any");
+    setExperienceFilter("all");
+    setEmploymentTypeFilter("all");
+    setSourceFilter("All Sources");
+    setSalaryOnlyFilter(false);
+    setIncludeRemoteFilter(true);
+    setSortOption("relevance");
+    setVisibleCount(PAGE_SIZE);
+    void handleSearchJobs(undefined, {
+      workMode: "All",
+      location: "",
+      includeRemote: true,
+      datePosted: "any",
+      experience: "all",
+      employmentType: "all",
+      salaryOnly: false,
+      source: "All Sources",
+      sort: "relevance",
+    });
   };
 
   const handleSelectJob = React.useCallback(
@@ -997,32 +1491,121 @@ function JobsWorkspace() {
     [selectedJob]
   );
 
+  const baseFilteredJobs = React.useMemo(() => {
+    return jobs.filter((job) => {
+      if (!matchesLocationFilter(job, locationInput, includeRemoteFilter)) {
+        return false;
+      }
+      if (!matchesDatePosted(job.postedAgo, datePostedFilter)) return false;
+      if (!matchesExperience(job, experienceFilter)) return false;
+      if (!matchesEmploymentType(job, employmentTypeFilter)) return false;
+      if (!matchesSourceBoard(job, sourceFilter)) return false;
+      if (salaryOnlyFilter && isSalaryMissing(job.salaryRange)) return false;
+      return true;
+    });
+  }, [
+    datePostedFilter,
+    employmentTypeFilter,
+    experienceFilter,
+    includeRemoteFilter,
+    jobs,
+    locationInput,
+    salaryOnlyFilter,
+    sourceFilter,
+  ]);
+
   const workModeCounts = React.useMemo(() => {
     return {
-      All: jobs.length,
-      Remote: jobs.filter((j) => j.workMode === "Remote").length,
-      Hybrid: jobs.filter((j) => j.workMode === "Hybrid").length,
-      "On-site": jobs.filter((j) => j.workMode === "On-site").length,
+      All: baseFilteredJobs.length,
+      Remote: baseFilteredJobs.filter((j) => j.workMode === "Remote").length,
+      Hybrid: baseFilteredJobs.filter((j) => j.workMode === "Hybrid").length,
+      "On-site": baseFilteredJobs.filter((j) => j.workMode === "On-site")
+        .length,
     };
-  }, [jobs]);
+  }, [baseFilteredJobs]);
 
-  const visibleJobs = jobs.filter(
-    (job) => workModeFilter === "All" || job.workMode === workModeFilter
+  const visibleJobs = React.useMemo(() => {
+    const filtered = baseFilteredJobs.filter(
+      (job) => workModeFilter === "All" || job.workMode === workModeFilter
+    );
+    if (sortOption === "newest") {
+      return [...filtered].sort(
+        (a, b) =>
+          parsePostedAgeMinutes(a.postedAgo) -
+          parsePostedAgeMinutes(b.postedAgo)
+      );
+    }
+    if (sortOption === "salary") {
+      return [...filtered].sort(
+        (a, b) =>
+          extractSalaryNumeric(b.salaryRange) -
+          extractSalaryNumeric(a.salaryRange)
+      );
+    }
+    return filtered;
+  }, [baseFilteredJobs, sortOption, workModeFilter]);
+
+  const paginatedJobs = React.useMemo(
+    () => visibleJobs.slice(0, visibleCount),
+    [visibleCount, visibleJobs]
   );
+
+  const remainingCount = Math.max(0, visibleJobs.length - paginatedJobs.length);
+
+  const activeFilterCount =
+    (datePostedFilter !== "any" ? 1 : 0) +
+    (experienceFilter !== "all" ? 1 : 0) +
+    (employmentTypeFilter !== "all" ? 1 : 0) +
+    (sourceFilter !== "All Sources" ? 1 : 0) +
+    (salaryOnlyFilter ? 1 : 0) +
+    (locationInput.trim().length > 0 && !includeRemoteFilter ? 1 : 0);
+
+  const locationDropdownItems = React.useMemo(() => {
+    const merged: LocationFacet[] = [];
+    const seen = new Set<string>();
+
+    for (const item of liveLocations) {
+      const key = item.label.trim().toLowerCase();
+      if (!key || seen.has(key)) continue;
+      if (key.includes("anywhere") || key === "remote · worldwide") continue;
+      seen.add(key);
+      merged.push(item);
+    }
+
+    for (const hub of FALLBACK_LOCATION_HUBS) {
+      const key = hub.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      merged.push({ label: hub, count: 0 });
+    }
+
+    const q = locationInput.trim().toLowerCase();
+    if (!q) return merged.slice(0, 12);
+    return merged
+      .filter((item) => item.label.toLowerCase().includes(q))
+      .slice(0, 12);
+  }, [liveLocations, locationInput]);
 
   const selectedVerifyUrl = selectedJob ? getVerifyUrl(selectedJob) : "";
   const selectedVerifyDomain = selectedVerifyUrl
     ? getVerifyDomain(selectedVerifyUrl)
     : "";
 
+  const sortText =
+    sortOption === "newest"
+      ? "Sorted newest-first"
+      : sortOption === "salary"
+        ? "Sorted by highest salary"
+        : "Sorted by relevance";
+
   const sourceFreshnessText =
     jobsOrigin === "live"
       ? cachedFallback
-        ? "Cached live scraper snapshot · Sorted newest-first"
+        ? `Cached live scraper snapshot · ${sortText}`
         : sourcesQueried.length > 0
-          ? `Live from ${sourcesQueried.join(", ")} · Sorted newest-first`
-          : "Live multi-board scraper · Sorted newest-first"
-      : "Offline preview catalog · Built-in sample roles";
+          ? `Live from ${sourcesQueried.join(", ")} · ${sortText}`
+          : `Live multi-board scraper · ${sortText}`
+      : `Offline preview catalog · ${sortText}`;
 
   return (
     <div className="relative flex min-w-0 w-full flex-col gap-5 sm:gap-6">
@@ -1094,7 +1677,7 @@ function JobsWorkspace() {
 
       {/* Search Hero & Multi-Provider AI Selector */}
       <div
-        className={`${GLASS_SURFACE_CLASS} min-w-0 rounded-2xl p-4 backdrop-blur-[8px] sm:p-6 animate-in fade-in duration-500`}
+        className={`${GLASS_SURFACE_CLASS} relative z-20 min-w-0 rounded-2xl p-4 backdrop-blur-[8px] sm:p-6 animate-in fade-in duration-500`}
       >
         <div className="flex min-w-0 flex-col gap-5">
           <div className="flex min-w-0 flex-col justify-between gap-4 xl:flex-row xl:items-end">
@@ -1192,11 +1775,12 @@ function JobsWorkspace() {
           <form
             onSubmit={(e) => {
               e.preventDefault();
+              setIsLocationDropdownOpen(false);
               void handleSearchJobs();
             }}
-            className="flex min-w-0 flex-col gap-2.5 sm:flex-row sm:items-center"
+            className="flex min-w-0 flex-col gap-2.5 lg:flex-row lg:items-center"
           >
-            <div className="flex h-10 min-w-0 flex-1 items-center gap-2.5 rounded-full border border-black/[0.09] bg-white/60 px-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.85)] transition-[background-color,border-color,box-shadow,transform,opacity] duration-200 focus-within:border-[var(--accent,var(--primary))]/55 focus-within:ring-2 focus-within:ring-[var(--accent,var(--primary))]/20 dark:border-white/[0.10] dark:border-t-white/[0.16] dark:bg-white/[0.045] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] dark:focus-within:border-[var(--accent,var(--primary))]/55">
+            <div className="flex h-10 min-w-0 flex-[1.2] items-center gap-2.5 rounded-full border border-black/[0.09] bg-white/60 px-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.85)] transition-[background-color,border-color,box-shadow,transform,opacity] duration-200 focus-within:border-[var(--accent,var(--primary))]/55 focus-within:ring-2 focus-within:ring-[var(--accent,var(--primary))]/20 dark:border-white/[0.10] dark:border-t-white/[0.16] dark:bg-white/[0.045] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] dark:focus-within:border-[var(--accent,var(--primary))]/55">
               <Search className="size-4 shrink-0 text-muted-foreground" />
               <input
                 type="text"
@@ -1217,10 +1801,114 @@ function JobsWorkspace() {
                 </button>
               )}
             </div>
-            <div className="flex items-center gap-2 sm:shrink-0">
+
+            {/* LinkedIn-Style Location Picker + Smart Area Autocomplete */}
+            <div ref={locationDropdownRef} className="relative min-w-0 flex-1">
+              <div className="flex h-10 min-w-0 items-center gap-2.5 rounded-full border border-black/[0.09] bg-white/60 px-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.85)] transition-[background-color,border-color,box-shadow,transform,opacity] duration-200 focus-within:border-[var(--accent,var(--primary))]/55 focus-within:ring-2 focus-within:ring-[var(--accent,var(--primary))]/20 dark:border-white/[0.10] dark:border-t-white/[0.16] dark:bg-white/[0.045] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] dark:focus-within:border-[var(--accent,var(--primary))]/55">
+                <MapPin className="size-4 shrink-0 text-muted-foreground" />
+                <input
+                  type="text"
+                  value={locationInput}
+                  onFocus={() => setIsLocationDropdownOpen(true)}
+                  onChange={(e) => handleLocationInputChange(e.target.value)}
+                  aria-label="Filter by location"
+                  aria-expanded={isLocationDropdownOpen}
+                  placeholder="City, country, or Remote (e.g. San Francisco, London, India)..."
+                  className="min-w-0 flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground/80 focus:outline-none"
+                />
+                {locationInput && (
+                  <button
+                    type="button"
+                    aria-label="Clear location"
+                    onClick={() => handleSelectLocation("")}
+                    className="shrink-0 rounded-full p-1 text-muted-foreground transition-colors hover:bg-black/[0.06] hover:text-foreground dark:hover:bg-white/[0.08]"
+                  >
+                    <X className="size-3.5" />
+                  </button>
+                )}
+              </div>
+
+              {isLocationDropdownOpen && (
+                <div
+                  role="listbox"
+                  aria-label="Suggested locations"
+                  className="custom-scrollbar absolute left-0 right-0 top-full z-40 mt-2 max-h-72 overflow-y-auto rounded-2xl border border-black/[0.10] bg-white/95 p-1.5 shadow-2xl backdrop-blur-xl animate-in fade-in slide-in-from-top-1 duration-150 dark:border-white/[0.14] dark:bg-neutral-950/95"
+                >
+                  <button
+                    type="button"
+                    role="option"
+                    aria-selected={!locationInput.trim()}
+                    onClick={() => handleSelectLocation("")}
+                    className="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs font-medium text-foreground transition-colors hover:bg-black/[0.05] dark:hover:bg-white/[0.08] sm:text-sm"
+                  >
+                    <span className="flex items-center gap-2">
+                      <Globe className="size-3.5 text-[var(--accent,var(--primary))]" />
+                      <span>Anywhere (All Locations)</span>
+                    </span>
+                    {!locationInput.trim() && (
+                      <Check className="size-3.5 text-[var(--accent,var(--primary))]" />
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    role="option"
+                    aria-selected={
+                      locationInput.trim().toLowerCase() ===
+                      "remote · worldwide"
+                    }
+                    onClick={() => handleSelectLocation("Remote · Worldwide")}
+                    className="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs font-medium text-foreground transition-colors hover:bg-black/[0.05] dark:hover:bg-white/[0.08] sm:text-sm"
+                  >
+                    <span className="flex items-center gap-2">
+                      <Radio className="size-3.5 text-emerald-500" />
+                      <span>Remote · Worldwide</span>
+                    </span>
+                    {locationInput.trim().toLowerCase() ===
+                      "remote · worldwide" && (
+                      <Check className="size-3.5 text-[var(--accent,var(--primary))]" />
+                    )}
+                  </button>
+
+                  {locationDropdownItems.length > 0 && (
+                    <div className="my-1 border-t border-black/[0.07] pt-1 dark:border-white/[0.08]">
+                      <p className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                        Top Hubs &amp; Live Areas
+                      </p>
+                      {locationDropdownItems.map((loc) => {
+                        const isSelected =
+                          locationInput.trim().toLowerCase() ===
+                          loc.label.toLowerCase();
+                        return (
+                          <button
+                            key={loc.label}
+                            type="button"
+                            role="option"
+                            aria-selected={isSelected}
+                            onClick={() => handleSelectLocation(loc.label)}
+                            className="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs text-foreground transition-colors hover:bg-black/[0.05] dark:hover:bg-white/[0.08] sm:text-sm"
+                          >
+                            <span className="flex min-w-0 items-center gap-2">
+                              <MapPin className="size-3.5 shrink-0 text-muted-foreground" />
+                              <span className="truncate">{loc.label}</span>
+                            </span>
+                            {loc.count > 0 && (
+                              <span className="shrink-0 rounded-full border border-black/[0.08] bg-black/[0.04] px-2 py-0.5 text-[11px] font-medium text-muted-foreground dark:border-white/[0.10] dark:bg-white/[0.06]">
+                                {loc.count}
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2 lg:shrink-0">
               <Button
                 type="submit"
-                className={`${PRIMARY_PILL_SHIMMER_CLASS} h-10 flex-1 px-5 text-sm font-semibold sm:flex-initial`}
+                className={`${PRIMARY_PILL_SHIMMER_CLASS} h-10 flex-1 px-5 text-sm font-semibold lg:flex-initial`}
                 disabled={isLoadingJobs}
               >
                 <ShimmerSweep />
@@ -1234,7 +1922,7 @@ function JobsWorkspace() {
               <Button
                 type="button"
                 variant="ghost"
-                className={`${GLASS_CONTROL_CLASS} h-10 flex-1 px-4 text-sm font-medium sm:flex-initial`}
+                className={`${GLASS_CONTROL_CLASS} h-10 flex-1 px-4 text-sm font-medium lg:flex-initial`}
                 disabled={isLoadingJobs}
                 onClick={() => void handleSearchJobs("")}
               >
@@ -1246,28 +1934,290 @@ function JobsWorkspace() {
             </div>
           </form>
 
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <span className="text-xs font-medium text-muted-foreground">
-              Popular:
-            </span>
-            {ROLE_CHIPS.map((chip) => {
-              const isActive =
-                activeQuery?.toLowerCase() === chip.toLowerCase();
-              return (
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <span className="text-xs font-medium text-muted-foreground">
+                Popular:
+              </span>
+              {ROLE_CHIPS.map((chip) => {
+                const isActive =
+                  activeQuery?.toLowerCase() === chip.toLowerCase();
+                return (
+                  <button
+                    key={chip}
+                    type="button"
+                    onClick={() => void handleSearchJobs(chip)}
+                    className={`inline-flex h-8 items-center px-3.5 text-xs font-medium ${
+                      isActive ? PRIMARY_PILL_SHIMMER_CLASS : GLASS_PILL_CLASS
+                    }`}
+                  >
+                    {isActive && <ShimmerSweep />}
+                    <span className="relative z-10">{chip}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Filters & Sort Controls */}
+            <div className="flex shrink-0 items-center gap-2">
+              <button
+                type="button"
+                aria-expanded={isFiltersOpen}
+                onClick={() => setIsFiltersOpen((prev) => !prev)}
+                className={`inline-flex h-8 items-center gap-1.5 px-3.5 text-xs font-medium ${
+                  isFiltersOpen || activeFilterCount > 0
+                    ? PRIMARY_PILL_SHIMMER_CLASS
+                    : GLASS_PILL_CLASS
+                }`}
+              >
+                {(isFiltersOpen || activeFilterCount > 0) && <ShimmerSweep />}
+                <SlidersHorizontal className="relative z-10 size-3.5" />
+                <span className="relative z-10">
+                  Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ""}
+                </span>
+              </button>
+
+              <div ref={sortDropdownRef} className="relative">
                 <button
-                  key={chip}
                   type="button"
-                  onClick={() => void handleSearchJobs(chip)}
-                  className={`inline-flex h-8 items-center px-3.5 text-xs font-medium ${
-                    isActive ? PRIMARY_PILL_SHIMMER_CLASS : GLASS_PILL_CLASS
-                  }`}
+                  aria-expanded={isSortDropdownOpen}
+                  onClick={() => setIsSortDropdownOpen((prev) => !prev)}
+                  className={`inline-flex h-8 items-center gap-1.5 px-3.5 text-xs font-medium ${GLASS_PILL_CLASS}`}
                 >
-                  {isActive && <ShimmerSweep />}
-                  <span className="relative z-10">{chip}</span>
+                  <ArrowUpDown className="size-3.5" />
+                  <span>
+                    {SORT_OPTIONS.find((s) => s.id === sortOption)?.label ??
+                      "Relevance"}
+                  </span>
+                  <ChevronDown className="size-3 opacity-70" />
                 </button>
-              );
-            })}
+                {isSortDropdownOpen && (
+                  <div
+                    role="menu"
+                    aria-label="Sort jobs"
+                    className="absolute right-0 top-full z-40 mt-2 w-44 rounded-2xl border border-black/[0.10] bg-white/95 p-1.5 shadow-xl backdrop-blur-xl animate-in fade-in slide-in-from-top-1 duration-150 dark:border-white/[0.14] dark:bg-neutral-950/95"
+                  >
+                    {SORT_OPTIONS.map((opt) => {
+                      const active = sortOption === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setSortOption(opt.id);
+                            setVisibleCount(PAGE_SIZE);
+                            setIsSortDropdownOpen(false);
+                            void handleSearchJobs(undefined, { sort: opt.id });
+                          }}
+                          className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-medium text-foreground transition-colors hover:bg-black/[0.05] dark:hover:bg-white/[0.08]"
+                        >
+                          <span>{opt.label}</span>
+                          {active && (
+                            <Check className="size-3.5 text-[var(--accent,var(--primary))]" />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
+
+          {/* Progressive Glass Filter Drawer */}
+          {isFiltersOpen && (
+            <div className="rounded-2xl border border-black/[0.08] bg-white/55 p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] animate-in fade-in slide-in-from-top-2 duration-200 dark:border-white/[0.10] dark:bg-white/[0.035] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="space-y-1.5">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    Date Posted
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {DATE_POSTED_OPTIONS.map((opt) => {
+                      const active = datePostedFilter === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => {
+                            setDatePostedFilter(opt.id);
+                            setVisibleCount(PAGE_SIZE);
+                            void handleSearchJobs(undefined, {
+                              datePosted: opt.id,
+                            });
+                          }}
+                          className={`inline-flex h-7 items-center px-2.5 text-[11px] font-medium ${
+                            active
+                              ? PRIMARY_PILL_SHIMMER_CLASS
+                              : GLASS_PILL_CLASS
+                          }`}
+                        >
+                          {active && <ShimmerSweep />}
+                          <span className="relative z-10">{opt.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    Experience Level
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {EXPERIENCE_OPTIONS.map((opt) => {
+                      const active = experienceFilter === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => {
+                            setExperienceFilter(opt.id);
+                            setVisibleCount(PAGE_SIZE);
+                            void handleSearchJobs(undefined, {
+                              experience: opt.id,
+                            });
+                          }}
+                          className={`inline-flex h-7 items-center px-2.5 text-[11px] font-medium ${
+                            active
+                              ? PRIMARY_PILL_SHIMMER_CLASS
+                              : GLASS_PILL_CLASS
+                          }`}
+                        >
+                          {active && <ShimmerSweep />}
+                          <span className="relative z-10">{opt.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    Employment Type
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {EMPLOYMENT_TYPE_OPTIONS.map((opt) => {
+                      const active = employmentTypeFilter === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => {
+                            setEmploymentTypeFilter(opt.id);
+                            setVisibleCount(PAGE_SIZE);
+                            void handleSearchJobs(undefined, {
+                              employmentType: opt.id,
+                            });
+                          }}
+                          className={`inline-flex h-7 items-center px-2.5 text-[11px] font-medium ${
+                            active
+                              ? PRIMARY_PILL_SHIMMER_CLASS
+                              : GLASS_PILL_CLASS
+                          }`}
+                        >
+                          {active && <ShimmerSweep />}
+                          <span className="relative z-10">{opt.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label
+                    htmlFor="source-board-select"
+                    className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground"
+                  >
+                    Source Board
+                  </Label>
+                  <select
+                    id="source-board-select"
+                    value={sourceFilter}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setSourceFilter(val);
+                      setVisibleCount(PAGE_SIZE);
+                      void handleSearchJobs(undefined, { source: val });
+                    }}
+                    className={`${GLASS_SELECT_CLASS} h-8 text-xs`}
+                  >
+                    {SOURCE_BOARD_OPTIONS.map((board) => (
+                      <option
+                        key={board}
+                        value={board}
+                        className="bg-background text-foreground"
+                      >
+                        {board}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-black/[0.07] pt-3 dark:border-white/[0.08]">
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={salaryOnlyFilter}
+                    onClick={() => {
+                      const next = !salaryOnlyFilter;
+                      setSalaryOnlyFilter(next);
+                      setVisibleCount(PAGE_SIZE);
+                      void handleSearchJobs(undefined, { salaryOnly: next });
+                    }}
+                    className={`inline-flex h-8 items-center gap-2 px-3.5 text-xs font-medium ${
+                      salaryOnlyFilter
+                        ? PRIMARY_PILL_SHIMMER_CLASS
+                        : GLASS_PILL_CLASS
+                    }`}
+                  >
+                    {salaryOnlyFilter && <ShimmerSweep />}
+                    <span className="relative z-10">Salary Listed Only</span>
+                  </button>
+
+                  {locationInput.trim().length > 0 && (
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={includeRemoteFilter}
+                      onClick={() => {
+                        const next = !includeRemoteFilter;
+                        setIncludeRemoteFilter(next);
+                        setVisibleCount(PAGE_SIZE);
+                        void handleSearchJobs(undefined, {
+                          includeRemote: next,
+                        });
+                      }}
+                      className={`inline-flex h-8 items-center gap-2 px-3.5 text-xs font-medium ${
+                        includeRemoteFilter
+                          ? PRIMARY_PILL_SHIMMER_CLASS
+                          : GLASS_PILL_CLASS
+                      }`}
+                    >
+                      {includeRemoteFilter && <ShimmerSweep />}
+                      <span className="relative z-10">
+                        Include Worldwide Remote
+                      </span>
+                    </button>
+                  )}
+                </div>
+
+                {activeFilterCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleClearAllFilters}
+                    className={`${GLASS_PILL_CLASS} inline-flex h-8 items-center gap-1.5 px-3.5 text-xs font-medium`}
+                  >
+                    <X className="size-3.5" />
+                    <span>Clear All Filters</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
@@ -1342,7 +2292,11 @@ function JobsWorkspace() {
             <div className="min-w-0 flex-1 space-y-0.5">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="font-heading text-base font-semibold text-foreground sm:text-lg">
-                  Latest Jobs ({visibleJobs.length})
+                  Latest Jobs (
+                  {totalCorpus > visibleJobs.length
+                    ? `${visibleJobs.length.toLocaleString()} of ${totalCorpus.toLocaleString()}+ indexed`
+                    : visibleJobs.length.toLocaleString()}
+                  )
                 </h2>
                 {isLoadingJobs && (
                   <Loader2 className="size-4 animate-spin text-primary" />
@@ -1352,6 +2306,7 @@ function JobsWorkspace() {
                   {activeQuery === "All Latest Jobs"
                     ? "All latest openings"
                     : `Results for "${activeQuery}"`}
+                  {locationInput.trim() ? ` · ${locationInput.trim()}` : ""}
                 </span>
               </div>
               <p className="text-xs break-words text-muted-foreground sm:text-sm">
@@ -1368,7 +2323,10 @@ function JobsWorkspace() {
                     type="button"
                     size="sm"
                     variant="ghost"
-                    onClick={() => setWorkModeFilter(mode)}
+                    onClick={() => {
+                      setWorkModeFilter(mode);
+                      setVisibleCount(PAGE_SIZE);
+                    }}
                     className={`h-8 px-3 text-xs font-medium ${
                       isActive ? PRIMARY_PILL_SHIMMER_CLASS : GLASS_PILL_CLASS
                     }`}
@@ -1440,28 +2398,46 @@ function JobsWorkspace() {
                   <Card className={`${GLASS_SURFACE_CLASS} min-w-0 border-dashed p-6`}>
                     <div className="flex flex-col items-center gap-3 py-8 text-center">
                       <p className="text-base font-medium">
-                        No {workModeFilter} jobs matched this query
+                        No jobs matched your active filters
                       </p>
                       <Button
                         size="sm"
                         variant="ghost"
                         className={`${GLASS_CONTROL_CLASS} h-9 px-4 text-xs font-medium`}
-                        onClick={() => setWorkModeFilter("All")}
+                        onClick={handleClearAllFilters}
                       >
-                        Show All Work Modes
+                        Clear All Filters
                       </Button>
                     </div>
                   </Card>
                 ) : (
-                  visibleJobs.map((job, idx) => (
-                    <JobListCard
-                      key={job.id}
-                      job={job}
-                      idx={idx}
-                      isSelected={selectedJob?.id === job.id}
-                      onSelect={handleSelectJob}
-                    />
-                  ))
+                  <>
+                    {paginatedJobs.map((job, idx) => (
+                      <JobListCard
+                        key={job.id}
+                        job={job}
+                        idx={idx}
+                        isSelected={selectedJob?.id === job.id}
+                        onSelect={handleSelectJob}
+                      />
+                    ))}
+                    {remainingCount > 0 && (
+                      <div className="flex justify-center pt-1 pb-2">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() =>
+                            setVisibleCount((prev) => prev + PAGE_SIZE)
+                          }
+                          className={`${GLASS_CONTROL_CLASS} h-9 px-4 text-xs font-medium`}
+                        >
+                          Show {Math.min(PAGE_SIZE, remainingCount)} more jobs (
+                          {remainingCount.toLocaleString()} remaining)
+                        </Button>
+                      </div>
+                    )}
+                  </>
                 )}
               </div>
             </div>
