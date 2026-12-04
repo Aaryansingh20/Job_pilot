@@ -35,14 +35,14 @@ function AppHeader() {
   const { health, appliedJobs } = useJobPilot();
 
   return (
-    <header className="sticky top-0 z-20 flex h-14 w-full min-w-0 shrink-0 items-center justify-between gap-2 overflow-x-clip border-b border-black/[0.08] bg-white/70 px-3 backdrop-blur-[8px] [transform:translateZ(0)] sm:px-4 dark:border-white/[0.09] dark:bg-white/[0.03]">
-      <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
+    <header className="sticky top-0 z-30 flex h-14 w-full min-w-0 shrink-0 items-center justify-between gap-3 border-b border-black/[0.06] bg-white/60 px-3 backdrop-blur-[8px] sm:px-5 dark:border-white/[0.08] dark:bg-white/[0.02]">
+      <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-hidden">
         <SidebarTrigger className="-ml-1 shrink-0" />
         <Separator
           orientation="vertical"
           className="mr-1 shrink-0 data-[orientation=vertical]:h-4 sm:mr-2"
         />
-        <Breadcrumb className="min-w-0 overflow-hidden">
+        <Breadcrumb className="min-w-0 overflow-x-hidden">
           <BreadcrumbList className="flex-nowrap">
             <BreadcrumbItem className="hidden shrink-0 sm:inline-flex">
               <BreadcrumbLink render={<Link href="/" />}>
@@ -59,13 +59,13 @@ function AppHeader() {
         </Breadcrumb>
       </div>
 
-      <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+      <div className="flex shrink-0 items-center gap-2">
         <Badge
           variant="outline"
-          className="hidden gap-1.5 rounded-full border-black/[0.09] bg-white/60 font-normal sm:inline-flex dark:border-white/[0.10] dark:bg-white/[0.04]"
+          className="hidden h-8 items-center gap-1.5 rounded-full border-black/[0.08] bg-white/70 px-3 text-xs font-medium text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.85)] sm:inline-flex dark:border-white/[0.10] dark:bg-white/[0.05] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
         >
           <span className="size-1.5 rounded-full bg-emerald-500" />
-          {health.status === "online" ? "Backend + AI" : "Gemini & Groq Free"}
+          {health.status === "online" ? "Live / AI" : "Gemini & Groq Free"}
         </Badge>
 
         <Button
@@ -73,9 +73,9 @@ function AppHeader() {
           size="sm"
           nativeButton={false}
           render={<Link href="/applied" />}
-          className="hidden h-8 rounded-full border border-black/[0.09] bg-white/70 px-3 text-xs font-medium text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.85)] transition-[transform,background-color,border-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-black/[0.18] hover:bg-white/90 md:inline-flex dark:border-white/[0.10] dark:bg-white/[0.05] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] dark:hover:border-white/[0.20] dark:hover:bg-white/[0.09]"
+          className="hidden h-8 rounded-full border border-black/[0.08] bg-white/70 px-3 text-xs font-medium text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.85)] transition-[transform,background-color,border-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-black/[0.16] hover:bg-white/90 md:inline-flex dark:border-white/[0.10] dark:bg-white/[0.05] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] dark:hover:border-white/[0.20] dark:hover:bg-white/[0.09]"
         >
-          <BriefcaseBusiness />
+          <BriefcaseBusiness className="size-3.5 text-muted-foreground" />
           Applied ({appliedJobs.length})
         </Button>
 
@@ -86,7 +86,7 @@ function AppHeader() {
           nativeButton={false}
           aria-label="Create Resume"
           render={<Link href="/resume-builder" />}
-          className="group relative h-8 overflow-hidden rounded-xl bg-[var(--accent,var(--primary))] px-3 text-xs font-semibold text-[var(--accent-ink,var(--primary-foreground))] shadow-[0_0_20px_-6px_color-mix(in_srgb,var(--accent,var(--primary))_60%,transparent)] transition-[transform,box-shadow] duration-300 hover:-translate-y-0.5 hover:bg-[var(--accent,var(--primary))] hover:shadow-[0_0_28px_-4px_color-mix(in_srgb,var(--accent,var(--primary))_80%,transparent)] sm:px-3.5"
+          className="group relative h-8 overflow-hidden rounded-full bg-[var(--accent,var(--primary))] px-3.5 text-xs font-semibold text-[var(--accent-ink,var(--primary-foreground))] shadow-[0_0_20px_-6px_color-mix(in_srgb,var(--accent,var(--primary))_60%,transparent)] transition-[transform,box-shadow] duration-300 hover:-translate-y-0.5 hover:bg-[var(--accent,var(--primary))] hover:shadow-[0_0_28px_-4px_color-mix(in_srgb,var(--accent,var(--primary))_80%,transparent)] sm:px-4"
         >
           <span
             aria-hidden="true"

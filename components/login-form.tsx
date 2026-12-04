@@ -20,7 +20,6 @@ import {
   FieldError,
   FieldGroup,
   FieldLabel,
-  FieldSeparator,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { useJobPilot } from "@/lib/job-pilot-store";
@@ -31,8 +30,23 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export const AUTH_GLASS_CARD_CLASS =
   "rounded-[16px] border border-black/[0.08] bg-white/75 shadow-[0_20px_50px_-20px_rgba(11,14,13,0.16)] ring-0 backdrop-blur-[12px] dark:border-white/[0.12] dark:bg-white/[0.05] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_20px_50px_-20px_rgba(0,0,0,0.65)] [--card-spacing:--spacing(5)] sm:[--card-spacing:--spacing(6)]";
 
-export const AUTH_SEPARATOR_CLASS =
-  "[&_[data-slot=field-separator-content]]:rounded-full [&_[data-slot=field-separator-content]]:bg-background/85 [&_[data-slot=field-separator-content]]:px-2.5 [&_[data-slot=field-separator-content]]:text-xs [&_[data-slot=field-separator-content]]:backdrop-blur-sm";
+export function AuthOrDivider({
+  label = "Or continue with",
+}: {
+  label?: string;
+}) {
+  return (
+    <div
+      role="separator"
+      aria-label={label}
+      className="flex items-center gap-3"
+    >
+      <span className="h-px flex-1 bg-black/10 dark:bg-white/[0.12]" />
+      <span className="text-xs text-muted-foreground">{label}</span>
+      <span className="h-px flex-1 bg-black/10 dark:bg-white/[0.12]" />
+    </div>
+  );
+}
 
 function GoogleLogoIcon() {
   return (
@@ -290,9 +304,7 @@ export function LoginForm({
                 <GoogleContinueButton from="/login" />
               </Field>
 
-              <FieldSeparator className={AUTH_SEPARATOR_CLASS}>
-                Or continue with
-              </FieldSeparator>
+              <AuthOrDivider />
 
               <Field data-invalid={emailInvalid || undefined}>
                 <FieldLabel htmlFor="login-email">Email</FieldLabel>

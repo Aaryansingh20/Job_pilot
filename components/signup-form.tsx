@@ -8,7 +8,7 @@ import { cn } from "cn";
 
 import {
   AUTH_GLASS_CARD_CLASS,
-  AUTH_SEPARATOR_CLASS,
+  AuthOrDivider,
   GoogleContinueButton,
   GoogleMissingEnvCallout,
   GoogleOAuthHandler,
@@ -27,7 +27,6 @@ import {
   FieldError,
   FieldGroup,
   FieldLabel,
-  FieldSeparator,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { useJobPilot } from "@/lib/job-pilot-store";
@@ -157,9 +156,7 @@ export function SignupForm({
                 <GoogleContinueButton from="/signup" />
               </Field>
 
-              <FieldSeparator className={AUTH_SEPARATOR_CLASS}>
-                Or continue with
-              </FieldSeparator>
+              <AuthOrDivider />
 
               <Field data-invalid={nameInvalid || undefined}>
                 <FieldLabel htmlFor="signup-name">Full Name</FieldLabel>

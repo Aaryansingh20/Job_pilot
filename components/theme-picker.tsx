@@ -44,7 +44,7 @@ export function ThemePicker() {
 
   React.useEffect(() => {
     if (!open) return;
-    const handlePointerDown = (e: MouseEvent) => {
+    const handlePointerDown = (e: PointerEvent) => {
       if (
         containerRef.current &&
         !containerRef.current.contains(e.target as Node)
@@ -57,10 +57,10 @@ export function ThemePicker() {
         setOpen(false);
       }
     };
-    window.addEventListener("mousedown", handlePointerDown);
+    window.addEventListener("pointerdown", handlePointerDown);
     window.addEventListener("keydown", handleKeyDown);
     return () => {
-      window.removeEventListener("mousedown", handlePointerDown);
+      window.removeEventListener("pointerdown", handlePointerDown);
       window.removeEventListener("keydown", handleKeyDown);
     };
   }, [open]);
@@ -140,7 +140,7 @@ export function ThemePicker() {
         <div
           role="dialog"
           aria-label="Theme settings"
-          className="animate-popover-in absolute right-0 z-50 mt-2 w-80 origin-top-right rounded-2xl border border-border/80 bg-popover/95 p-4 text-popover-foreground shadow-2xl backdrop-blur-xl dark:border-white/12"
+          className="animate-popover-in absolute right-0 z-50 mt-2 w-80 max-w-[calc(100vw-2rem)] origin-top-right rounded-2xl border border-border/80 bg-popover/95 p-4 text-popover-foreground shadow-2xl backdrop-blur-xl dark:border-white/12"
         >
           <div className="space-y-4">
             <div className="space-y-2">
