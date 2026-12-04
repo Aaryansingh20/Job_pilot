@@ -1222,7 +1222,7 @@ function JobsWorkspace() {
             </div>
 
             {/* Multi-Provider + Model Controls */}
-            <div className="grid w-full min-w-0 gap-2.5 sm:grid-cols-2 xl:w-[400px] xl:shrink-0">
+            <div className="grid w-full min-w-0 gap-2.5 sm:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] xl:w-[460px] xl:shrink-0">
               <div className="min-w-0 space-y-1">
                 <Label
                   htmlFor="ai-provider-select"
@@ -1477,7 +1477,7 @@ function JobsWorkspace() {
           </div>
 
           {/* Sticky Mobile & Tablet View Switcher (< lg) */}
-          <div className="sticky top-14 z-10 -mx-1 bg-background/70 px-1 py-2 backdrop-blur-[12px] lg:hidden">
+          <div className="sticky top-14 z-10 py-1.5 lg:hidden">
             <div
               role="tablist"
               aria-label="Jobs workspace view"
@@ -1565,7 +1565,7 @@ function JobsWorkspace() {
                           animationDelay: `${Math.min(idx * 45, 320)}ms`,
                           animationFillMode: "both",
                         }}
-                        className={`min-w-0 cursor-pointer gap-2.5 p-3.5 text-left [--card-spacing:--spacing(3.5)] backdrop-blur-[12px] transition-all duration-200 animate-in fade-in slide-in-from-bottom-2 sm:p-4 sm:[--card-spacing:--spacing(4)] ${
+                        className={`min-w-0 shrink-0 cursor-pointer gap-2.5 p-3.5 text-left [--card-spacing:--spacing(3.5)] backdrop-blur-[12px] transition-all duration-200 animate-in fade-in slide-in-from-bottom-2 sm:p-4 sm:[--card-spacing:--spacing(4)] ${
                           isSelected
                             ? "border-[var(--accent,var(--primary))]/55 bg-white/85 shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_0_24px_-10px_color-mix(in_srgb,var(--accent,var(--primary))_35%,transparent)] dark:border-[var(--accent,var(--primary))]/55 dark:border-t-white/[0.20] dark:bg-white/[0.085] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_0_24px_-10px_color-mix(in_srgb,var(--accent,var(--primary))_35%,transparent)]"
                             : "border-black/[0.09] bg-white/65 shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] hover:-translate-y-0.5 hover:border-black/[0.18] hover:bg-white/80 dark:border-white/[0.10] dark:border-t-white/[0.16] dark:bg-white/[0.045] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] dark:hover:border-white/[0.22] dark:hover:bg-white/[0.07]"
