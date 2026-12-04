@@ -1026,23 +1026,6 @@ async function fetchGlobalLocationSuggestions(
   }
 }
 
-type FetchLiveJobsCompatible = (
-  apiBaseUrl: string,
-  q?: string,
-  workMode?: string,
-  filters?: JobSearchFilters
-) => Promise<
-  Awaited<ReturnType<typeof fetchLiveJobs>> & {
-    origin?: JobsOrigin;
-    sources_queried?: string[];
-    cached_fallback?: boolean;
-    total?: number;
-    total_corpus?: number;
-    locations?: unknown;
-    relaxed_suggestions?: unknown;
-  }
->;
-
 async function fetchJobs(
   apiBaseUrl: string,
   query: string,
@@ -1058,8 +1041,18 @@ async function fetchJobs(
   locations: LocationFacet[];
   relaxedSuggestions: RelaxedSuggestion[];
 }> {
-  const callFetchLiveJobs = fetchLiveJobs as unknown as FetchLiveJobsCompatible;
-  const result = await callFetchLiveJobs(apiBaseUrl, query, workMode, filters);
+  const result = await fetchLiveJobs(apiBaseUrl, {
+    q: query,
+    work_mode: workMode,
+    location: filters?.location,
+    include_remote: filters?.includeRemote,
+    date_posted: filters?.datePosted,
+    experience: filters?.experience,
+    employment_type: filters?.employmentType,
+    salary_only: filters?.salaryOnly,
+    source: filters?.source,
+    sort: filters?.sort,
+  });
 
   const origin: JobsOrigin =
     result.origin ?? (result.live ? "live" : "preview");
@@ -1166,7 +1159,8 @@ function JobsWorkspace() {
   );
 
   const [searchInput, setSearchInput] = React.useState("");
-  const [locationInput, setLocationInput] = React.useState("");
+  const initialUrlLocation = searchParams.get("location") ?? "";
+  const [locationInput, setLocationInput] = React.useState(initialUrlLocation);
   const [isLocationDropdownOpen, setIsLocationDropdownOpen] =
     React.useState(false);
   const [activeQuery, setActiveQuery] = React.useState<string | null>(null);
@@ -1196,7 +1190,10 @@ function JobsWorkspace() {
     React.useState<EmploymentTypeFilter>("all");
   const [sourceFilter, setSourceFilter] = React.useState("All Sources");
   const [salaryOnlyFilter, setSalaryOnlyFilter] = React.useState(false);
-  const [includeRemoteFilter, setIncludeRemoteFilter] = React.useState(true);
+  const [includeRemoteFilter, setIncludeRemoteFilter] = React.useState(() => {
+    const trimmed = initialUrlLocation.trim();
+    return !trimmed || !isNonRemoteLocationQuery(trimmed);
+  });
   const userToggledRemoteRef = React.useRef(false);
   const [sortOption, setSortOption] = React.useState<SortOption>("newest");
   const [isSortDropdownOpen, setIsSortDropdownOpen] = React.useState(false);
@@ -1307,6 +1304,7 @@ function JobsWorkspace() {
       queryOverride?: string,
       filterOverrides?: Partial<JobSearchFilters> & {
         workMode?: "All" | JobListing["workMode"];
+        syncLocationState?: boolean;
       }
     ) => {
       const q = (queryOverride ?? searchInput).trim();
@@ -1314,6 +1312,13 @@ function JobsWorkspace() {
 
       if (queryOverride !== undefined) {
         setSearchInput(queryOverride);
+      }
+      if (filterOverrides?.syncLocationState) {
+        setLocationInput(filterOverrides.location ?? "");
+        if (filterOverrides.includeRemote !== undefined) {
+          userToggledRemoteRef.current = false;
+          setIncludeRemoteFilter(filterOverrides.includeRemote);
+        }
       }
 
       const nextWorkMode = filterOverrides?.workMode ?? workModeFilter;
@@ -1400,14 +1405,32 @@ function JobsWorkspace() {
     ]
   );
 
-  // Auto-run search from Landing Page ?q=... or initial mount
+  // Auto-run search from Landing Page ?q=... / ?location=... or initial mount
   const urlQuery = searchParams.get("q");
+  const urlLocation = searchParams.get("location");
   React.useEffect(() => {
     const normalized = urlQuery ?? "";
-    if (lastUrlQueryRef.current === urlQuery && jobs.length > 0) return;
-    lastUrlQueryRef.current = urlQuery;
-    void handleSearchJobs(normalized);
-  }, [urlQuery]); // eslint-disable-line react-hooks/exhaustive-deps
+    const normalizedLocation = (urlLocation ?? "").trim();
+    const urlKey = `${urlQuery ?? ""}\u0000${urlLocation ?? ""}`;
+    if (lastUrlQueryRef.current === urlKey && jobs.length > 0) return;
+
+    const timer = setTimeout(() => {
+      lastUrlQueryRef.current = urlKey;
+      if (urlLocation !== null) {
+        const nextIncludeRemote =
+          !normalizedLocation || !isNonRemoteLocationQuery(normalizedLocation);
+        void handleSearchJobs(normalized, {
+          location: normalizedLocation,
+          includeRemote: nextIncludeRemote,
+          syncLocationState: true,
+        });
+        return;
+      }
+      void handleSearchJobs(normalized);
+    }, 0);
+
+    return () => clearTimeout(timer);
+  }, [urlQuery, urlLocation]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleClearSearch = () => {
     setSearchInput("");
@@ -2314,6 +2337,9 @@ function JobsWorkspace() {
           <form
             onSubmit={(e) => {
               e.preventDefault();
+              if (locationDebounceRef.current) {
+                clearTimeout(locationDebounceRef.current);
+              }
               setIsLocationDropdownOpen(false);
               void handleSearchJobs();
             }}
