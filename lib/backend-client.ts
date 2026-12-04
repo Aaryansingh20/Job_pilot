@@ -311,6 +311,13 @@ export type LocationFacet = {
   count: number;
 };
 
+export type RelaxedSuggestion = {
+  label: string;
+  filterKey: string;
+  filterValue: string;
+  count: number;
+};
+
 export type JobSearchFilters = {
   q?: string;
   location?: string;
@@ -335,6 +342,7 @@ export type LiveJobsResponse = {
   sources_queried: string[];
   cached_fallback?: boolean;
   fetched_at?: string;
+  relaxed_suggestions?: RelaxedSuggestion[];
 };
 
 type JobsEndpointPayload =
@@ -347,6 +355,7 @@ type JobsEndpointPayload =
       sources_queried?: unknown[];
       cached_fallback?: boolean;
       fetched_at?: string;
+      relaxed_suggestions?: RelaxedSuggestion[];
     }
   | Record<string, unknown>[];
 
@@ -358,6 +367,7 @@ function parseJobsPayload(raw: JobsEndpointPayload): {
   sources_queried: string[];
   cached_fallback: boolean;
   fetched_at?: string;
+  relaxed_suggestions?: RelaxedSuggestion[];
 } {
   if (Array.isArray(raw)) {
     return {
@@ -385,6 +395,16 @@ function parseJobsPayload(raw: JobsEndpointPayload): {
         )
         .map((loc) => ({ label: loc.label, count: loc.count }))
     : [];
+  const relaxed_suggestions = Array.isArray(raw.relaxed_suggestions)
+    ? raw.relaxed_suggestions.filter(
+        (s): s is RelaxedSuggestion =>
+          Boolean(s) &&
+          typeof s.label === "string" &&
+          typeof s.filterKey === "string" &&
+          typeof s.filterValue === "string" &&
+          typeof s.count === "number"
+      )
+    : undefined;
   return {
     items,
     total: typeof raw.total === "number" ? raw.total : undefined,
@@ -394,6 +414,7 @@ function parseJobsPayload(raw: JobsEndpointPayload): {
     sources_queried,
     cached_fallback: Boolean(raw.cached_fallback),
     fetched_at: typeof raw.fetched_at === "string" ? raw.fetched_at : undefined,
+    relaxed_suggestions,
   };
 }
 
@@ -462,6 +483,7 @@ export async function fetchLiveJobs(
           sources_queried: parsed.sources_queried,
           cached_fallback: parsed.cached_fallback,
           fetched_at: parsed.fetched_at,
+          relaxed_suggestions: parsed.relaxed_suggestions,
         };
       }
     }
@@ -491,6 +513,7 @@ export async function fetchLiveJobs(
           sources_queried: parsed.sources_queried,
           cached_fallback: parsed.cached_fallback,
           fetched_at: parsed.fetched_at,
+          relaxed_suggestions: parsed.relaxed_suggestions,
         };
       }
     }
