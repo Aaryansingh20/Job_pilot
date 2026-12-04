@@ -82,8 +82,8 @@ type JobSearchFilters = {
   location?: string;
   includeRemote?: boolean;
   datePosted?: string;
-  experience?: string;
-  employmentType?: string;
+  experience?: string[];
+  employmentType?: string[];
   salaryOnly?: boolean;
   source?: string;
   sort?: string;
@@ -780,6 +780,25 @@ function isNonRemoteLocationQuery(value: string): boolean {
   return true;
 }
 
+const STATE_ALIAS_GROUPS: string[][] = [
+  ["saxony", "sachsen"],
+  ["bavaria", "bayern"],
+  ["hesse", "hessen"],
+  ["baden-württemberg", "baden-wuerttemberg"],
+  ["north rhine-westphalia", "nordrhein-westfalen"],
+  ["lower saxony", "niedersachsen"],
+  ["rhineland-palatinate", "rheinland-pfalz"],
+  ["thuringia", "thüringen", "thueringen"],
+];
+
+function matchesLocationTerm(jobLoc: string, term: string): boolean {
+  if (term.length <= 3) {
+    const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return new RegExp(`\\b${escaped}\\b`).test(jobLoc);
+  }
+  return jobLoc.includes(term);
+}
+
 function matchesLocationFilter(
   job: LiveJobListing,
   locationQuery: string,
@@ -799,6 +818,22 @@ function matchesLocationFilter(
     .split(",")
     .map((p) => p.trim())
     .filter((p) => p.length >= 2);
+
+  if (commaParts.length >= 3) {
+    const city = commaParts[0];
+    const state = commaParts[1];
+    const regionalTerms = new Set<string>([city, `greater ${city} area`, state]);
+    for (const group of STATE_ALIAS_GROUPS) {
+      if (group.includes(state)) {
+        for (const alias of group) {
+          regionalTerms.add(alias);
+        }
+      }
+    }
+    if (Array.from(regionalTerms).some((term) => matchesLocationTerm(jobLoc, term))) {
+      return true;
+    }
+  }
 
   const qTerms = q
     .split(/[,\s/]+/)
@@ -887,7 +922,19 @@ function matchesDatePosted(postedAgo: string, datePosted: DatePostedFilter): boo
   return true;
 }
 
-function matchesExperience(job: LiveJobListing, experience: ExperienceFilter): boolean {
+function toggleMultiFilterValue(current: string[], value: string): string[] {
+  if (value === "All" || value === "all") return [];
+  return current.includes(value)
+    ? current.filter((item) => item !== value)
+    : [...current, value];
+}
+
+function matchesWorkMode(job: LiveJobListing, workModes: string[]): boolean {
+  if (workModes.length === 0) return true;
+  return workModes.includes(job.workMode);
+}
+
+function matchesSingleExperience(job: LiveJobListing, experience: string): boolean {
   if (experience === "all") return true;
   const hay = `${job.experienceLevel} ${job.title}`.toLowerCase();
   if (experience === "entry") {
@@ -907,9 +954,14 @@ function matchesExperience(job: LiveJobListing, experience: ExperienceFilter): b
   return true;
 }
 
-function matchesEmploymentType(
+function matchesExperience(job: LiveJobListing, experiences: string[]): boolean {
+  if (experiences.length === 0) return true;
+  return experiences.some((exp) => matchesSingleExperience(job, exp));
+}
+
+function matchesSingleEmploymentType(
   job: LiveJobListing,
-  employmentType: EmploymentTypeFilter
+  employmentType: string
 ): boolean {
   if (employmentType === "all") return true;
   const hay = `${job.employmentType} ${job.title}`.toLowerCase();
@@ -926,6 +978,14 @@ function matchesEmploymentType(
     return /\b(intern|internship)\b/.test(hay);
   }
   return true;
+}
+
+function matchesEmploymentType(
+  job: LiveJobListing,
+  employmentTypes: string[]
+): boolean {
+  if (employmentTypes.length === 0) return true;
+  return employmentTypes.some((type) => matchesSingleEmploymentType(job, type));
 }
 
 function matchesSourceBoard(job: LiveJobListing, sourceBoard: string): boolean {
@@ -1029,7 +1089,7 @@ async function fetchGlobalLocationSuggestions(
 async function fetchJobs(
   apiBaseUrl: string,
   query: string,
-  workMode = "All",
+  workMode: string[] = [],
   filters?: JobSearchFilters
 ): Promise<{
   jobs: LiveJobListing[];
@@ -1041,14 +1101,25 @@ async function fetchJobs(
   locations: LocationFacet[];
   relaxedSuggestions: RelaxedSuggestion[];
 }> {
+  const serializedWorkMode =
+    workMode.length > 0 ? workMode.join(",") : undefined;
+  const serializedExperience =
+    filters?.experience && filters.experience.length > 0
+      ? filters.experience.join(",")
+      : undefined;
+  const serializedEmploymentType =
+    filters?.employmentType && filters.employmentType.length > 0
+      ? filters.employmentType.join(",")
+      : undefined;
+
   const result = await fetchLiveJobs(apiBaseUrl, {
     q: query,
-    work_mode: workMode,
+    work_mode: serializedWorkMode,
     location: filters?.location,
     include_remote: filters?.includeRemote,
     date_posted: filters?.datePosted,
-    experience: filters?.experience,
-    employment_type: filters?.employmentType,
+    experience: serializedExperience,
+    employment_type: serializedEmploymentType,
     salary_only: filters?.salaryOnly,
     source: filters?.source,
     sort: filters?.sort,
@@ -1178,16 +1249,14 @@ function JobsWorkspace() {
   >([]);
   const [isLoadingJobs, setIsLoadingJobs] = React.useState(false);
   const [searchBatchKey, setSearchBatchKey] = React.useState(0);
-  const [workModeFilter, setWorkModeFilter] = React.useState<
-    "All" | JobListing["workMode"]
-  >("All");
+  const [workModeFilter, setWorkModeFilter] = React.useState<string[]>([]);
   const [isFiltersOpen, setIsFiltersOpen] = React.useState(false);
   const [datePostedFilter, setDatePostedFilter] =
     React.useState<DatePostedFilter>("any");
-  const [experienceFilter, setExperienceFilter] =
-    React.useState<ExperienceFilter>("all");
-  const [employmentTypeFilter, setEmploymentTypeFilter] =
-    React.useState<EmploymentTypeFilter>("all");
+  const [experienceFilter, setExperienceFilter] = React.useState<string[]>([]);
+  const [employmentTypeFilter, setEmploymentTypeFilter] = React.useState<
+    string[]
+  >([]);
   const [sourceFilter, setSourceFilter] = React.useState("All Sources");
   const [salaryOnlyFilter, setSalaryOnlyFilter] = React.useState(false);
   const [includeRemoteFilter, setIncludeRemoteFilter] = React.useState(() => {
@@ -1303,7 +1372,7 @@ function JobsWorkspace() {
     async (
       queryOverride?: string,
       filterOverrides?: Partial<JobSearchFilters> & {
-        workMode?: "All" | JobListing["workMode"];
+        workMode?: string[];
         syncLocationState?: boolean;
       }
     ) => {
@@ -1522,22 +1591,22 @@ function JobsWorkspace() {
     }
     userToggledRemoteRef.current = false;
     setLocationInput("");
-    setWorkModeFilter("All");
+    setWorkModeFilter([]);
     setDatePostedFilter("any");
-    setExperienceFilter("all");
-    setEmploymentTypeFilter("all");
+    setExperienceFilter([]);
+    setEmploymentTypeFilter([]);
     setSourceFilter("All Sources");
     setSalaryOnlyFilter(false);
     setIncludeRemoteFilter(true);
     setSortOption("newest");
     setVisibleCount(PAGE_SIZE);
     void handleSearchJobs(undefined, {
-      workMode: "All",
+      workMode: [],
       location: "",
       includeRemote: true,
       datePosted: "any",
-      experience: "all",
-      employmentType: "all",
+      experience: [],
+      employmentType: [],
       salaryOnly: false,
       source: "All Sources",
       sort: "newest",
@@ -1828,8 +1897,8 @@ function JobsWorkspace() {
   }, [baseFilteredJobs]);
 
   const visibleJobs = React.useMemo(() => {
-    const filtered = baseFilteredJobs.filter(
-      (job) => workModeFilter === "All" || job.workMode === workModeFilter
+    const filtered = baseFilteredJobs.filter((job) =>
+      matchesWorkMode(job, workModeFilter)
     );
     if (sortOption === "newest") {
       return [...filtered].sort(
@@ -1857,8 +1926,8 @@ function JobsWorkspace() {
 
   const activeFilterCount =
     (datePostedFilter !== "any" ? 1 : 0) +
-    (experienceFilter !== "all" ? 1 : 0) +
-    (employmentTypeFilter !== "all" ? 1 : 0) +
+    (experienceFilter.length > 0 ? 1 : 0) +
+    (employmentTypeFilter.length > 0 ? 1 : 0) +
     (sourceFilter !== "All Sources" ? 1 : 0) +
     (salaryOnlyFilter ? 1 : 0) +
     (locationInput.trim().length > 0 && !includeRemoteFilter ? 1 : 0);
@@ -1870,11 +1939,11 @@ function JobsWorkspace() {
       location?: string;
       includeRemote?: boolean;
       datePosted?: DatePostedFilter;
-      experience?: ExperienceFilter;
-      employmentType?: EmploymentTypeFilter;
+      experience?: string[];
+      employmentType?: string[];
       source?: string;
       salaryOnly?: boolean;
-      workMode?: "All" | JobListing["workMode"];
+      workMode?: string[];
     }) => {
       const nextLoc = overrides.location ?? locationInput;
       const nextRemote = overrides.includeRemote ?? includeRemoteFilter;
@@ -1892,9 +1961,7 @@ function JobsWorkspace() {
         if (!matchesEmploymentType(job, nextEmp)) return false;
         if (!matchesSourceBoard(job, nextSource)) return false;
         if (nextSalary && isSalaryMissing(job.salaryRange)) return false;
-        if (nextWorkMode !== "All" && job.workMode !== nextWorkMode) {
-          return false;
-        }
+        if (!matchesWorkMode(job, nextWorkMode)) return false;
         return true;
       }).length;
     };
@@ -1909,12 +1976,12 @@ function JobsWorkspace() {
       candidates.push(item);
     };
 
-    if (employmentTypeFilter !== "all") {
+    if (employmentTypeFilter.length > 0) {
       pushCandidate({
         label: "Include All Job Types",
         filterKey: "employmentType",
         filterValue: "all",
-        count: countWithOverrides({ employmentType: "all" }),
+        count: countWithOverrides({ employmentType: [] }),
       });
     }
 
@@ -1961,21 +2028,21 @@ function JobsWorkspace() {
       });
     }
 
-    if (experienceFilter !== "all") {
+    if (experienceFilter.length > 0) {
       pushCandidate({
         label: "Include All Experience Levels",
         filterKey: "experience",
         filterValue: "all",
-        count: countWithOverrides({ experience: "all" }),
+        count: countWithOverrides({ experience: [] }),
       });
     }
 
-    if (workModeFilter !== "All") {
+    if (workModeFilter.length > 0) {
       pushCandidate({
         label: "Include All Work Modes",
         filterKey: "workMode",
         filterValue: "All",
-        count: countWithOverrides({ workMode: "All" }),
+        count: countWithOverrides({ workMode: [] }),
       });
     }
 
@@ -2049,7 +2116,13 @@ function JobsWorkspace() {
   const handleApplyRelaxedFilter = (filterKey: string, filterValue: string) => {
     setVisibleCount(PAGE_SIZE);
     if (filterKey === "employmentType") {
-      const next = filterValue as EmploymentTypeFilter;
+      const next =
+        filterValue === "all" || filterValue === ""
+          ? []
+          : filterValue
+              .split(",")
+              .map((v) => v.trim())
+              .filter(Boolean);
       setEmploymentTypeFilter(next);
       void handleSearchJobs(undefined, { employmentType: next });
       return;
@@ -2061,13 +2134,25 @@ function JobsWorkspace() {
       return;
     }
     if (filterKey === "experience") {
-      const next = filterValue as ExperienceFilter;
+      const next =
+        filterValue === "all" || filterValue === ""
+          ? []
+          : filterValue
+              .split(",")
+              .map((v) => v.trim())
+              .filter(Boolean);
       setExperienceFilter(next);
       void handleSearchJobs(undefined, { experience: next });
       return;
     }
     if (filterKey === "workMode") {
-      const next = filterValue as "All" | JobListing["workMode"];
+      const next =
+        filterValue === "All" || filterValue === "all" || filterValue === ""
+          ? []
+          : filterValue
+              .split(",")
+              .map((v) => v.trim())
+              .filter(Boolean);
       setWorkModeFilter(next);
       void handleSearchJobs(undefined, { workMode: next });
       return;
@@ -2640,16 +2725,24 @@ function JobsWorkspace() {
                   </p>
                   <div className="flex flex-wrap gap-1.5">
                     {EXPERIENCE_OPTIONS.map((opt) => {
-                      const active = experienceFilter === opt.id;
+                      const active =
+                        opt.id === "all"
+                          ? experienceFilter.length === 0
+                          : experienceFilter.includes(opt.id);
                       return (
                         <button
                           key={opt.id}
                           type="button"
+                          aria-pressed={active}
                           onClick={() => {
-                            setExperienceFilter(opt.id);
+                            const next = toggleMultiFilterValue(
+                              experienceFilter,
+                              opt.id
+                            );
+                            setExperienceFilter(next);
                             setVisibleCount(PAGE_SIZE);
                             void handleSearchJobs(undefined, {
-                              experience: opt.id,
+                              experience: next,
                             });
                           }}
                           className={`inline-flex h-7 items-center px-2.5 text-[11px] font-medium ${
@@ -2672,16 +2765,24 @@ function JobsWorkspace() {
                   </p>
                   <div className="flex flex-wrap gap-1.5">
                     {EMPLOYMENT_TYPE_OPTIONS.map((opt) => {
-                      const active = employmentTypeFilter === opt.id;
+                      const active =
+                        opt.id === "all"
+                          ? employmentTypeFilter.length === 0
+                          : employmentTypeFilter.includes(opt.id);
                       return (
                         <button
                           key={opt.id}
                           type="button"
+                          aria-pressed={active}
                           onClick={() => {
-                            setEmploymentTypeFilter(opt.id);
+                            const next = toggleMultiFilterValue(
+                              employmentTypeFilter,
+                              opt.id
+                            );
+                            setEmploymentTypeFilter(next);
                             setVisibleCount(PAGE_SIZE);
                             void handleSearchJobs(undefined, {
-                              employmentType: opt.id,
+                              employmentType: next,
                             });
                           }}
                           className={`inline-flex h-7 items-center px-2.5 text-[11px] font-medium ${
@@ -2890,15 +2991,20 @@ function JobsWorkspace() {
 
             <div className="flex min-w-0 flex-wrap items-center gap-1.5">
               {WORK_MODE_OPTIONS.map((mode) => {
-                const isActive = workModeFilter === mode;
+                const isActive =
+                  mode === "All"
+                    ? workModeFilter.length === 0
+                    : workModeFilter.includes(mode);
                 return (
                   <Button
                     key={mode}
                     type="button"
                     size="sm"
                     variant="ghost"
+                    aria-pressed={isActive}
                     onClick={() => {
-                      setWorkModeFilter(mode);
+                      const next = toggleMultiFilterValue(workModeFilter, mode);
+                      setWorkModeFilter(next);
                       setVisibleCount(PAGE_SIZE);
                     }}
                     className={`h-8 px-3 text-xs font-medium ${
