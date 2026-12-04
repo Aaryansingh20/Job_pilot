@@ -882,7 +882,8 @@ function extractTagsFromText(
 async function fetchJsonWithTimeout(
   url: string,
   source: string,
-  timeoutMs = SOURCE_TIMEOUT_MS
+  timeoutMs = SOURCE_TIMEOUT_MS,
+  extraHeaders: Record<string, string> = {}
 ): Promise<unknown> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -892,6 +893,7 @@ async function fetchJsonWithTimeout(
       headers: {
         "User-Agent": USER_AGENT,
         Accept: "application/json",
+        ...extraHeaders,
       },
       signal: controller.signal,
       cache: "no-store",
@@ -1667,6 +1669,91 @@ async function fetchLinkedInGuest(
   }
 }
 
+function extractArbeitsagenturPlace(location: string): string {
+  const trimmed = location.trim();
+  if (!trimmed) return "";
+  const parts = resolveLocationParts(trimmed);
+  if (parts.cities.length > 0) return parts.cities[0];
+  if (parts.unknownTokens.length > 0) return parts.unknownTokens[0];
+  if (parts.states.length > 0) return parts.states[0];
+  const nonGermanyCountry = parts.countries.find(
+    (c) => c !== "germany" && c !== "de" && c !== "deutschland"
+  );
+  return nonGermanyCountry ?? "";
+}
+
+async function fetchArbeitsagentur(
+  q = "",
+  location = ""
+): Promise<RawParsedJob[]> {
+  const params = new URLSearchParams({
+    size: "50",
+    page: "1",
+  });
+  if (q.trim()) {
+    params.set("was", q.trim());
+  }
+  const place = extractArbeitsagenturPlace(location);
+  if (place) {
+    params.set("wo", place);
+  }
+
+  const url = `https://rest.arbeitsagentur.de/jobboerse/jobsuche-service/pc/v4/jobs?${params.toString()}`;
+  const body = (await fetchJsonWithTimeout(
+    url,
+    "Arbeitsagentur",
+    SOURCE_TIMEOUT_MS,
+    { "X-API-Key": "jobboerse-jobsuche" }
+  )) as { stellenangebote?: Record<string, unknown>[] };
+
+  const items = Array.isArray(body?.stellenangebote) ? body.stellenangebote : [];
+  const out: RawParsedJob[] = [];
+
+  for (const item of items.slice(0, MAX_JOBS_PER_SOURCE)) {
+    const title = stripHtmlToText(String(item.titel ?? item.beruf ?? ""));
+    const company = stripHtmlToText(String(item.arbeitgeber ?? ""));
+    const refnr = String(item.refnr ?? "").trim();
+    const fallbackUrl = refnr
+      ? `https://www.arbeitsagentur.de/jobsuche/jobdetail/${encodeURIComponent(refnr)}`
+      : null;
+    const sourceUrl = firstValidHttpsUrl([item.externeUrl, fallbackUrl]);
+    if (!sourceUrl || !title || !company) continue;
+
+    const arbeitsort = (item.arbeitsort ?? {}) as Record<string, unknown>;
+    const ort = String(arbeitsort.ort ?? "").trim();
+    const region = String(arbeitsort.region ?? "").trim();
+    const rawLand = String(arbeitsort.land ?? "").trim();
+    const land =
+      !rawLand || rawLand.toLowerCase() === "deutschland" ? "Germany" : rawLand;
+    const jobLocation =
+      [ort || region, land].filter(Boolean).join(", ") || "Germany";
+
+    const beruf = stripHtmlToText(String(item.beruf ?? ""));
+    const tags =
+      beruf && beruf.toLowerCase() !== title.toLowerCase() ? [beruf] : [];
+
+    out.push({
+      id: `arbeitsagentur-${refnr || out.length}`,
+      title,
+      company,
+      location: jobLocation,
+      workMode: inferWorkMode(title, jobLocation, Boolean(item.homeoffice)),
+      employmentType: inferEmploymentType("", title),
+      experienceLevel: inferExperienceLevel("", title, tags),
+      team: inferTeam("", title, tags),
+      salaryRange: "Not provided by company",
+      postedAtMs: parseTimestampMs(
+        item.aktuelleVeroeffentlichungsdatum ?? item.modifikationsTimestamp
+      ),
+      source: "Arbeitsagentur",
+      sourceUrl,
+      tags,
+      rawDescription: beruf ? `${title} — ${beruf}` : "",
+    });
+  }
+  return out;
+}
+
 function extractSalaryNumeric(salaryRange: string): number {
   if (!salaryRange || salaryRange === "Not provided by company") return 0;
   const matches = Array.from(
@@ -2050,80 +2137,142 @@ function addAreaGroupAliases(target: Set<string>, token: string): void {
   }
 }
 
-function resolveLocationAliases(locationQuery: string): string[] {
+const STATE_COUNTRY_ALIASES: Record<
+  string,
+  { kind: "state" | "country"; aliases: string[] }
+> = {
+  saxony: { kind: "state", aliases: ["saxony", "sachsen"] },
+  sachsen: { kind: "state", aliases: ["sachsen", "saxony"] },
+  bavaria: { kind: "state", aliases: ["bavaria", "bayern"] },
+  bayern: { kind: "state", aliases: ["bayern", "bavaria"] },
+  hesse: { kind: "state", aliases: ["hesse", "hessen"] },
+  hessen: { kind: "state", aliases: ["hessen", "hesse"] },
+  thuringia: { kind: "state", aliases: ["thuringia", "thüringen"] },
+  "lower saxony": {
+    kind: "state",
+    aliases: ["lower saxony", "niedersachsen"],
+  },
+  "north rhine-westphalia": {
+    kind: "state",
+    aliases: ["north rhine-westphalia", "nordrhein-westfalen"],
+  },
+  deutschland: {
+    kind: "country",
+    aliases: ["deutschland", "germany", "de"],
+  },
+  germany: {
+    kind: "country",
+    aliases: ["germany", "deutschland", "de"],
+  },
+};
+
+interface ResolvedLocationParts {
+  rawQuery: string;
+  cities: string[];
+  states: string[];
+  countries: string[];
+  unknownTokens: string[];
+  areaAliases: string[];
+}
+
+function resolveLocationParts(locationQuery: string): ResolvedLocationParts {
   const qLower = locationQuery.trim().toLowerCase();
-  if (!qLower) return [];
-  const aliases = new Set<string>([qLower]);
-  const parts = qLower
+  if (!qLower) {
+    return {
+      rawQuery: "",
+      cities: [],
+      states: [],
+      countries: [],
+      unknownTokens: [],
+      areaAliases: [],
+    };
+  }
+
+  const geo = getGeoLookupIndex();
+  const cities = new Set<string>();
+  const states = new Set<string>();
+  const countries = new Set<string>();
+  const unknownTokens = new Set<string>();
+  const areaAliases = new Set<string>();
+
+  const classifyToken = (tok: string): boolean => {
+    const clean = tok.trim();
+    if (clean.length < 2) return false;
+
+    let matchedGeo = false;
+
+    const aliasEntry = STATE_COUNTRY_ALIASES[clean];
+    if (aliasEntry) {
+      matchedGeo = true;
+      const target = aliasEntry.kind === "country" ? countries : states;
+      for (const a of aliasEntry.aliases) target.add(a);
+    }
+
+    if (geo.citiesByLower.has(clean)) {
+      matchedGeo = true;
+      cities.add(clean);
+    }
+
+    const stateMatches = geo.statesByLower.get(clean);
+    if (stateMatches && stateMatches.length > 0) {
+      matchedGeo = true;
+      states.add(clean);
+      for (const st of stateMatches) {
+        states.add(st.name.toLowerCase());
+        if (st.isoCode.length >= 2) states.add(st.isoCode.toLowerCase());
+      }
+    }
+
+    const countryMatch = geo.countryByLower.get(clean);
+    if (countryMatch) {
+      matchedGeo = true;
+      countries.add(clean);
+      countries.add(countryMatch.name.toLowerCase());
+      countries.add(countryMatch.isoCode.toLowerCase());
+    }
+
+    return matchedGeo;
+  };
+
+  const commaParts = qLower
     .split(",")
     .map((p) => p.trim())
     .filter((p) => p.length >= 2);
-  for (const part of parts) {
-    aliases.add(part);
-    addAreaGroupAliases(aliases, part);
-  }
-  addAreaGroupAliases(aliases, qLower);
 
-  const geo = getGeoLookupIndex();
-  const primary = parts[0] ?? qLower;
-  const secondary = parts.slice(1);
+  for (const part of commaParts) {
+    const matchedDirect = classifyToken(part);
+    const isKnownAreaGroup = LOCATION_ALIAS_TO_GROUP.has(part);
 
-  const countryMatch = geo.countryByLower.get(primary);
-  if (countryMatch) {
-    aliases.add(countryMatch.name.toLowerCase());
-    aliases.add(countryMatch.isoCode.toLowerCase());
-  }
-
-  const stateMatches = geo.statesByLower.get(primary) ?? [];
-  for (const st of stateMatches) {
-    const countryName = geo.countryNameByCode.get(st.countryCode) ?? "";
-    const countryLower = countryName.toLowerCase();
-    const countryCodeLower = st.countryCode.toLowerCase();
-    if (
-      secondary.length > 0 &&
-      !secondary.some(
-        (sec) => countryLower.includes(sec) || countryCodeLower === sec
-      )
-    ) {
-      continue;
+    if (!matchedDirect && !isKnownAreaGroup && /\s+/.test(part)) {
+      const subTokens = part.split(/\s+/).filter((t) => t.length >= 2);
+      for (const sub of subTokens) {
+        if (!classifyToken(sub)) {
+          unknownTokens.add(sub);
+        }
+      }
+    } else if (!matchedDirect) {
+      unknownTokens.add(part);
     }
-    aliases.add(st.name.toLowerCase());
-    if (st.isoCode.length >= 2) aliases.add(st.isoCode.toLowerCase());
-    if (countryLower) aliases.add(countryLower);
-    aliases.add(countryCodeLower);
   }
 
-  const cityMatches = geo.citiesByLower.get(primary) ?? [];
-  for (const city of cityMatches) {
-    const stateObj = geo.stateByCodeKey.get(
-      `${city.countryCode}:${city.stateCode}`
-    );
-    const stateLower = stateObj?.name.toLowerCase() ?? "";
-    const stateCodeLower = stateObj?.isoCode.toLowerCase() ?? "";
-    const countryLower = (
-      geo.countryNameByCode.get(city.countryCode) ?? ""
-    ).toLowerCase();
-    const countryCodeLower = city.countryCode.toLowerCase();
-    if (
-      secondary.length > 0 &&
-      !secondary.some(
-        (sec) =>
-          (stateLower && stateLower.includes(sec)) ||
-          (stateCodeLower && stateCodeLower === sec) ||
-          (countryLower && countryLower.includes(sec)) ||
-          countryCodeLower === sec
-      )
-    ) {
-      continue;
-    }
-    aliases.add(city.name.toLowerCase());
-    if (stateLower) aliases.add(stateLower);
-    if (stateCodeLower.length >= 2) aliases.add(stateCodeLower);
-    if (countryLower) aliases.add(countryLower);
-    aliases.add(countryCodeLower);
+  for (const city of cities) {
+    addAreaGroupAliases(areaAliases, city);
+  }
+  for (const tok of unknownTokens) {
+    addAreaGroupAliases(areaAliases, tok);
+  }
+  if (cities.size === 0 && unknownTokens.size === 0) {
+    addAreaGroupAliases(areaAliases, qLower);
   }
 
-  return Array.from(aliases);
+  return {
+    rawQuery: qLower,
+    cities: Array.from(cities),
+    states: Array.from(states),
+    countries: Array.from(countries),
+    unknownTokens: Array.from(unknownTokens),
+    areaAliases: Array.from(areaAliases),
+  };
 }
 
 function isGlobalRemoteLocation(job: JobListing): boolean {
@@ -2140,29 +2289,43 @@ function isGlobalRemoteLocation(job: JobListing): boolean {
 
 function scoreLocationMatch(
   job: JobListing,
-  locationQuery: string,
-  aliases: string[],
+  parts: ResolvedLocationParts,
   includeRemote: boolean
 ): number | null {
-  if (!locationQuery) return 0;
+  if (!parts.rawQuery) return 0;
   const locLower = job.location.toLowerCase();
 
-  if (matchesLocationToken(locLower, locationQuery)) {
+  if (matchesLocationToken(locLower, parts.rawQuery)) {
     return 10;
   }
 
-  const primaryPart = locationQuery.split(",")[0]?.trim() ?? "";
-  if (
-    primaryPart &&
-    primaryPart !== locationQuery &&
-    matchesLocationToken(locLower, primaryPart)
-  ) {
-    return 9;
+  for (const city of parts.cities) {
+    if (matchesLocationToken(locLower, city)) {
+      return 10;
+    }
   }
 
-  for (const alias of aliases) {
-    if (alias !== locationQuery && matchesLocationToken(locLower, alias)) {
+  for (const tok of parts.unknownTokens) {
+    if (matchesLocationToken(locLower, tok)) {
+      return 9;
+    }
+  }
+
+  for (const alias of parts.areaAliases) {
+    if (alias !== parts.rawQuery && matchesLocationToken(locLower, alias)) {
       return 6;
+    }
+  }
+
+  for (const state of parts.states) {
+    if (matchesLocationToken(locLower, state)) {
+      return 5;
+    }
+  }
+
+  for (const country of parts.countries) {
+    if (matchesLocationToken(locLower, country)) {
+      return 5;
     }
   }
 
@@ -2298,7 +2461,7 @@ function rankAndFilterJobs(
   const modeLower = filters.workMode.trim().toLowerCase();
   const filterByMode = modeLower !== "" && modeLower !== "all";
   const locLower = filters.location.trim().toLowerCase();
-  const locAliases = resolveLocationAliases(locLower);
+  const locParts = resolveLocationParts(locLower);
   const sourceLower = filters.source.trim().toLowerCase();
   const filterBySource = sourceLower !== "" && sourceLower !== "all";
 
@@ -2325,8 +2488,7 @@ function rankAndFilterJobs(
     }
     const locBoost = scoreLocationMatch(
       job,
-      locLower,
-      locAliases,
+      locParts,
       filters.includeRemote
     );
     if (locBoost === null) continue;
@@ -2335,7 +2497,7 @@ function rankAndFilterJobs(
 
   const qLower = filters.q.trim().toLowerCase();
   const queryTokens = Array.from(new Set(tokenize(qLower)));
-  const sortMode = filters.sort.trim().toLowerCase() || "relevance";
+  const sortMode = filters.sort.trim().toLowerCase() || "newest";
 
   if (queryTokens.length === 0) {
     const sorted = filtered.slice().sort((a, b) => {
@@ -2348,10 +2510,18 @@ function rankAndFilterJobs(
         return b.locationBoost - a.locationBoost;
       }
       if (a.item.postedAtMs && b.item.postedAtMs) {
-        return b.item.postedAtMs - a.item.postedAtMs;
+        if (b.item.postedAtMs !== a.item.postedAtMs) {
+          return b.item.postedAtMs - a.item.postedAtMs;
+        }
+        if (b.locationBoost !== a.locationBoost) {
+          return b.locationBoost - a.locationBoost;
+        }
       }
       if (a.item.postedAtMs) return -1;
       if (b.item.postedAtMs) return 1;
+      if (b.locationBoost !== a.locationBoost) {
+        return b.locationBoost - a.locationBoost;
+      }
       return a.item.job.title.localeCompare(b.item.job.title);
     });
     return {
@@ -2483,6 +2653,7 @@ async function getOrBuildCorpus(nowMs: number): Promise<CorpusCacheEntry> {
     { name: "The Muse", promise: fetchTheMuse() },
     { name: "We Work Remotely", promise: fetchWeWorkRemotely() },
     { name: "Working Nomads", promise: fetchWorkingNomads() },
+    { name: "Arbeitsagentur", promise: fetchArbeitsagentur("", "") },
     {
       name: "LinkedIn",
       promise: fetchLinkedInGuest("software engineer", ""),
@@ -2550,6 +2721,12 @@ async function getOrFetchTargetedJobs(
   }
   if (location) {
     tasks.push({ name: "The Muse (location)", promise: fetchTheMuse(location) });
+  }
+  if (q || location) {
+    tasks.push({
+      name: "Arbeitsagentur (targeted)",
+      promise: fetchArbeitsagentur(q, location),
+    });
   }
   tasks.push({
     name: "LinkedIn (targeted)",
@@ -2732,17 +2909,25 @@ export async function runMultiSourceJobPipeline(
       ? { q: filtersOrQ, workMode: workModeArg }
       : filtersOrQ ?? {};
 
+  const locationTrimmed = (rawFilters.location ?? "").trim();
+  const locationLower = locationTrimmed.toLowerCase();
+  const isRemoteLocationQuery =
+    locationLower === "remote" ||
+    locationLower === "anywhere" ||
+    locationLower === "worldwide";
+  const defaultIncludeRemote = !locationTrimmed || isRemoteLocationQuery;
+
   const normalizedFilters: NormalizedPipelineFilters = {
     q: (rawFilters.q ?? "").trim(),
     workMode: (rawFilters.workMode ?? "All").trim() || "All",
-    location: (rawFilters.location ?? "").trim(),
-    includeRemote: rawFilters.includeRemote ?? true,
+    location: locationTrimmed,
+    includeRemote: rawFilters.includeRemote ?? defaultIncludeRemote,
     datePosted: (rawFilters.datePosted ?? "any").trim() || "any",
     experience: (rawFilters.experience ?? "all").trim() || "all",
     employmentType: (rawFilters.employmentType ?? "all").trim() || "all",
     salaryOnly: Boolean(rawFilters.salaryOnly),
     source: (rawFilters.source ?? "all").trim() || "all",
-    sort: (rawFilters.sort ?? "relevance").trim() || "relevance",
+    sort: (rawFilters.sort ?? "newest").trim() || "newest",
     limit: Math.min(
       MAX_RETURNED_JOBS,
       Math.max(1, Number(rawFilters.limit) || MAX_RETURNED_JOBS)
