@@ -2420,12 +2420,28 @@ for (const [canonical, aliases] of Object.entries(LOCATION_AREA_GROUPS)) {
   }
 }
 
+function matchesWordBoundaryTerm(haystackLower: string, term: string): boolean {
+  const clean = term.trim();
+  if (!clean) return false;
+  const escaped = clean.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const startBoundary = /^[a-z0-9]/i.test(clean) ? "\\b" : "(?<![a-z0-9])";
+  const endBoundary = /[a-z0-9]$/i.test(clean) ? "\\b" : "(?![a-z0-9])";
+  return new RegExp(`${startBoundary}${escaped}${endBoundary}`, "i").test(
+    haystackLower
+  );
+}
+
 function matchesLocationToken(haystackLower: string, token: string): boolean {
-  if (token.length <= 3) {
-    const escaped = token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    return new RegExp(`\\b${escaped}\\b`, "i").test(haystackLower);
+  const cleanToken = token.trim();
+  if (!cleanToken) return false;
+  if (
+    cleanToken === "india" &&
+    /\b(indianapolis|indiana)\b/i.test(haystackLower) &&
+    !/\bindia\b/i.test(haystackLower)
+  ) {
+    return false;
   }
-  return haystackLower.includes(token);
+  return matchesWordBoundaryTerm(haystackLower, cleanToken);
 }
 
 interface GeoLookupIndex {
@@ -2597,7 +2613,10 @@ function resolveLocationParts(locationQuery: string): ResolvedLocationParts {
       matchedGeo = true;
       countries.add(clean);
       countries.add(countryMatch.name.toLowerCase());
-      countries.add(countryMatch.isoCode.toLowerCase());
+      const isoLower = countryMatch.isoCode.toLowerCase();
+      if (isoLower !== "in") {
+        countries.add(isoLower);
+      }
     }
 
     return matchedGeo;
@@ -2709,7 +2728,7 @@ function scoreLocationMatch(
 
   for (const state of parts.states) {
     if (matchesLocationToken(locLower, state)) {
-      return 7;
+      return 8;
     }
   }
 
@@ -2875,14 +2894,37 @@ function withFreshPostedAgo(
   };
 }
 
+const GENERIC_ROLE_TOKENS = new Set([
+  "engineer",
+  "engineering",
+  "developer",
+  "developing",
+  "programmer",
+  "designer",
+  "manager",
+  "lead",
+  "architect",
+  "specialist",
+  "analyst",
+  "consultant",
+  "coordinator",
+  "intern",
+  "internship",
+  "senior",
+  "junior",
+  "staff",
+  "principal",
+  "mid",
+]);
+
 const QUERY_SYNONYMS: Record<string, string[]> = {
-  developer: ["engineer", "swe", "programmer", "entwickler"],
+  developer: ["engineer", "swe", "programmer", "entwickler", "software engineer"],
   dev: ["developer", "engineer", "swe", "entwickler"],
   engineer: ["developer", "swe", "programmer", "entwickler"],
   swe: ["software engineer", "software developer", "developer", "engineer"],
   programmer: ["developer", "engineer", "coder"],
-  frontend: ["front-end", "front end", "ui"],
-  "front-end": ["frontend", "front end"],
+  frontend: ["front-end", "front end", "ui engineer", "react", "ui"],
+  "front-end": ["frontend", "front end", "ui engineer", "react"],
   backend: ["back-end", "back end", "server-side"],
   "back-end": ["backend", "back end"],
   fullstack: ["full-stack", "full stack"],
@@ -2941,11 +2983,7 @@ function expandQuerySynonyms(
 }
 
 function matchesQueryTerm(haystackLower: string, term: string): boolean {
-  if (term.length <= 3) {
-    const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    return new RegExp(`\\b${escaped}\\b`, "i").test(haystackLower);
-  }
-  return haystackLower.includes(term);
+  return matchesWordBoundaryTerm(haystackLower, term);
 }
 
 function rankAndFilterJobs(
@@ -3058,12 +3096,46 @@ function rankAndFilterJobs(
     idf.set(token, Math.log(1 + (totalDocs - df + 0.5) / (df + 0.5)));
   }
   const synonymTerms = expandQuerySynonyms(queryTokens, qLower);
+  const specialtyTokens = queryTokens.filter(
+    (t) => !GENERIC_ROLE_TOKENS.has(t)
+  );
+  const specialtySet = new Set(specialtyTokens);
+  const specialtyCheckTerms =
+    specialtyTokens.length > 0
+      ? [
+          ...specialtyTokens,
+          ...synonymTerms
+            .filter((s) => specialtySet.has(s.sourceToken))
+            .map((s) => s.synonym),
+        ]
+      : [];
+  const genericCheckTerms =
+    specialtyTokens.length === 0
+      ? [...queryTokens, ...synonymTerms.map((s) => s.synonym)]
+      : [];
 
   const scored: ScoredJob[] = [];
   for (let i = 0; i < filtered.length; i += 1) {
     const { item, locationBoost } = filtered[i];
     const { job, postedAtMs, salaryNumeric } = item;
     const fields = docTexts[i];
+
+    if (specialtyCheckTerms.length > 0) {
+      const matchesSpecialty = specialtyCheckTerms.some(
+        (term) =>
+          matchesQueryTerm(fields.title, term) ||
+          matchesQueryTerm(fields.tags, term) ||
+          matchesQueryTerm(fields.summary, term)
+      );
+      if (!matchesSpecialty) continue;
+    } else if (genericCheckTerms.length > 0) {
+      const matchesGenericInTitleOrTags = genericCheckTerms.some(
+        (term) =>
+          matchesQueryTerm(fields.title, term) ||
+          matchesQueryTerm(fields.tags, term)
+      );
+      if (!matchesGenericInTitleOrTags) continue;
+    }
 
     let relevance = 0;
     if (fields.title.includes(qLower)) relevance += 8;
