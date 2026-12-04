@@ -156,6 +156,7 @@ const SOURCE_BOARD_OPTIONS = [
   "All Sources",
   "Remotive",
   "Arbeitnow",
+  "Arbeitsagentur",
   "Jobicy",
   "Himalayas",
   "RemoteOK",
@@ -287,7 +288,7 @@ const COMPANY_LOGO_MAP: Array<{
   { key: "typefully", src: "/logos/typefully.png" },
 ];
 
-const BOARD_LOGO_MAP: Record<string, string> = {
+const BOARD_LOGO_MAP: Record<string, string | null> = {
   greenhouse: "/logos/boards/greenhouse.png",
   lever: "/logos/boards/lever.png",
   wellfound: "/logos/boards/wellfound.png",
@@ -296,6 +297,7 @@ const BOARD_LOGO_MAP: Record<string, string> = {
   linkedin: "/logos/boards/linkedin.png",
   remotive: "/logos/boards/remotive.png",
   arbeitnow: "/logos/boards/arbeitnow.png",
+  arbeitsagentur: null,
   himalayas: "/logos/boards/himalayas.png",
   jobicy: "/logos/boards/jobicy.png",
   remoteok: "/logos/boards/remoteok.png",
@@ -318,7 +320,7 @@ function resolveCompanyLogo(company: string) {
 function resolveBoardLogo(source: string): string | null {
   const normalized = source.toLowerCase().replace(/[^a-z0-9]/g, "");
   if (!normalized) return null;
-  if (BOARD_LOGO_MAP[normalized]) return BOARD_LOGO_MAP[normalized];
+  if (normalized in BOARD_LOGO_MAP) return BOARD_LOGO_MAP[normalized];
   const matchedKey = Object.keys(BOARD_LOGO_MAP).find((key) =>
     normalized.includes(key)
   );
@@ -696,6 +698,88 @@ function isWorldwideRemoteJob(job: LiveJobListing): boolean {
   );
 }
 
+const BROAD_LOCATION_TOKENS = new Set([
+  "germany",
+  "deutschland",
+  "de",
+  "saxony",
+  "sachsen",
+  "bavaria",
+  "bayern",
+  "baden-württemberg",
+  "baden-wuerttemberg",
+  "hesse",
+  "hessen",
+  "north rhine-westphalia",
+  "nordrhein-westfalen",
+  "usa",
+  "us",
+  "united states",
+  "uk",
+  "united kingdom",
+  "gb",
+  "england",
+  "scotland",
+  "wales",
+  "canada",
+  "ca",
+  "ontario",
+  "on",
+  "bc",
+  "quebec",
+  "qc",
+  "india",
+  "in",
+  "france",
+  "fr",
+  "spain",
+  "es",
+  "italy",
+  "it",
+  "netherlands",
+  "nl",
+  "poland",
+  "pl",
+  "ireland",
+  "ie",
+  "austria",
+  "at",
+  "switzerland",
+  "ch",
+  "australia",
+  "au",
+  "europe",
+  "eu",
+  "emea",
+  "north america",
+  "apac",
+  "latam",
+  "worldwide",
+  "global",
+  "ny",
+  "tx",
+  "fl",
+  "wa",
+  "ma",
+  "il",
+  "california",
+]);
+
+function isNonRemoteLocationQuery(value: string): boolean {
+  const q = value.trim().toLowerCase();
+  if (!q) return false;
+  if (
+    q === "remote" ||
+    q === "remote worldwide" ||
+    q === "remote · worldwide" ||
+    q === "anywhere" ||
+    q === "anywhere (all locations)"
+  ) {
+    return false;
+  }
+  return true;
+}
+
 function matchesLocationFilter(
   job: LiveJobListing,
   locationQuery: string,
@@ -711,18 +795,52 @@ function matchesLocationFilter(
   const jobLoc = job.location.toLowerCase();
   if (jobLoc.includes(q)) return true;
 
+  const commaParts = q
+    .split(",")
+    .map((p) => p.trim())
+    .filter((p) => p.length >= 2);
+
   const qTerms = q
     .split(/[,\s/]+/)
     .map((t) => t.trim())
     .filter((t) => t.length >= 2);
 
-  for (const group of LOCATION_ALIAS_GROUPS) {
-    const queryInGroup = group.some(
-      (alias) => q === alias || q.includes(alias) || qTerms.includes(alias)
-    );
-    if (queryInGroup) {
-      if (group.some((alias) => jobLoc.includes(alias))) {
+  const specificCommaParts = commaParts.filter(
+    (part) => !BROAD_LOCATION_TOKENS.has(part)
+  );
+  const specificTerms = qTerms.filter(
+    (term) => !BROAD_LOCATION_TOKENS.has(term)
+  );
+
+  if (commaParts.length > 1) {
+    if (specificCommaParts.length > 0) {
+      if (specificCommaParts.some((part) => jobLoc.includes(part))) {
         return true;
+      }
+    } else if (commaParts.some((part) => jobLoc.includes(part))) {
+      return true;
+    }
+  } else if (specificTerms.length > 0 && specificTerms.length < qTerms.length) {
+    if (specificTerms.every((term) => jobLoc.includes(term))) {
+      return true;
+    }
+  }
+
+  const hasSpecificNonAliasCity =
+    specificCommaParts.length > 0 &&
+    !specificCommaParts.some((part) =>
+      LOCATION_ALIAS_GROUPS.some((group) => group.includes(part))
+    );
+
+  if (!hasSpecificNonAliasCity) {
+    for (const group of LOCATION_ALIAS_GROUPS) {
+      const queryInGroup = group.some(
+        (alias) => q === alias || q.includes(alias) || qTerms.includes(alias)
+      );
+      if (queryInGroup) {
+        if (group.some((alias) => jobLoc.includes(alias))) {
+          return true;
+        }
       }
     }
   }
@@ -742,7 +860,7 @@ function parsePostedAgeMinutes(postedAgo: string): number {
   const raw = postedAgo.trim().toLowerCase();
   if (!raw || raw === "just now" || raw === "today") return 0;
   if (raw === "yesterday") return 24 * 60;
-  const match = raw.match(/^(\d+)\s*(m|min|h|hr|d|w|mo)/i);
+  const match = raw.match(/^(\d+)\s*(mo|min|m|hr|h|d|w)/i);
   if (!match) {
     const parsedDate = Date.parse(postedAgo);
     if (!Number.isNaN(parsedDate)) {
@@ -1079,7 +1197,8 @@ function JobsWorkspace() {
   const [sourceFilter, setSourceFilter] = React.useState("All Sources");
   const [salaryOnlyFilter, setSalaryOnlyFilter] = React.useState(false);
   const [includeRemoteFilter, setIncludeRemoteFilter] = React.useState(true);
-  const [sortOption, setSortOption] = React.useState<SortOption>("relevance");
+  const userToggledRemoteRef = React.useRef(false);
+  const [sortOption, setSortOption] = React.useState<SortOption>("newest");
   const [isSortDropdownOpen, setIsSortDropdownOpen] = React.useState(false);
   const [visibleCount, setVisibleCount] = React.useState(PAGE_SIZE);
   const [mobileView, setMobileView] = React.useState<MobileView>("list");
@@ -1296,6 +1415,17 @@ function JobsWorkspace() {
   };
 
   const handleLocationInputChange = (value: string) => {
+    const trimmed = value.trim();
+    let nextIncludeRemote = includeRemoteFilter;
+    if (!trimmed || !isNonRemoteLocationQuery(trimmed)) {
+      userToggledRemoteRef.current = false;
+      nextIncludeRemote = true;
+      setIncludeRemoteFilter(true);
+    } else if (!userToggledRemoteRef.current) {
+      nextIncludeRemote = false;
+      setIncludeRemoteFilter(false);
+    }
+
     setLocationInput(value);
     setVisibleCount(PAGE_SIZE);
     setIsLocationDropdownOpen(true);
@@ -1305,7 +1435,6 @@ function JobsWorkspace() {
     }
     locationAutocompleteAbortRef.current?.abort();
 
-    const trimmed = value.trim();
     if (trimmed.length < 2) {
       setGlobalLocations([]);
     } else {
@@ -1327,7 +1456,8 @@ function JobsWorkspace() {
     }
     locationDebounceRef.current = setTimeout(() => {
       void handleSearchJobs(undefined, {
-        location: trimmed || undefined,
+        location: trimmed,
+        includeRemote: nextIncludeRemote,
       });
     }, 350);
   };
@@ -1340,14 +1470,26 @@ function JobsWorkspace() {
       clearTimeout(locationAutocompleteDebounceRef.current);
     }
     locationAutocompleteAbortRef.current?.abort();
-    if (!value.trim()) {
+    const trimmed = value.trim();
+    if (!trimmed) {
       setGlobalLocations([]);
     }
+    let nextIncludeRemote = includeRemoteFilter;
+    if (!trimmed || !isNonRemoteLocationQuery(trimmed)) {
+      userToggledRemoteRef.current = false;
+      nextIncludeRemote = true;
+      setIncludeRemoteFilter(true);
+    } else if (!userToggledRemoteRef.current) {
+      nextIncludeRemote = false;
+      setIncludeRemoteFilter(false);
+    }
+
     setLocationInput(value);
     setVisibleCount(PAGE_SIZE);
     setIsLocationDropdownOpen(false);
     void handleSearchJobs(undefined, {
-      location: value.trim() || undefined,
+      location: trimmed,
+      includeRemote: nextIncludeRemote,
     });
   };
 
@@ -1355,6 +1497,7 @@ function JobsWorkspace() {
     if (locationDebounceRef.current) {
       clearTimeout(locationDebounceRef.current);
     }
+    userToggledRemoteRef.current = false;
     setLocationInput("");
     setWorkModeFilter("All");
     setDatePostedFilter("any");
@@ -1363,7 +1506,7 @@ function JobsWorkspace() {
     setSourceFilter("All Sources");
     setSalaryOnlyFilter(false);
     setIncludeRemoteFilter(true);
-    setSortOption("relevance");
+    setSortOption("newest");
     setVisibleCount(PAGE_SIZE);
     void handleSearchJobs(undefined, {
       workMode: "All",
@@ -1374,7 +1517,7 @@ function JobsWorkspace() {
       employmentType: "all",
       salaryOnly: false,
       source: "All Sources",
-      sort: "relevance",
+      sort: "newest",
     });
   };
 
@@ -1908,13 +2051,27 @@ function JobsWorkspace() {
     }
     if (filterKey === "includeRemote") {
       const next = filterValue === "true";
+      userToggledRemoteRef.current = next;
       setIncludeRemoteFilter(next);
       void handleSearchJobs(undefined, { includeRemote: next });
       return;
     }
     if (filterKey === "location") {
+      const trimmed = filterValue.trim();
+      let nextIncludeRemote = includeRemoteFilter;
+      if (!trimmed || !isNonRemoteLocationQuery(trimmed)) {
+        userToggledRemoteRef.current = false;
+        nextIncludeRemote = true;
+        setIncludeRemoteFilter(true);
+      } else if (!userToggledRemoteRef.current) {
+        nextIncludeRemote = false;
+        setIncludeRemoteFilter(false);
+      }
       setLocationInput(filterValue);
-      void handleSearchJobs(undefined, { location: filterValue });
+      void handleSearchJobs(undefined, {
+        location: trimmed,
+        includeRemote: nextIncludeRemote,
+      });
       return;
     }
     if (filterKey === "salaryOnly") {
@@ -2575,6 +2732,7 @@ function JobsWorkspace() {
                       aria-checked={includeRemoteFilter}
                       onClick={() => {
                         const next = !includeRemoteFilter;
+                        userToggledRemoteRef.current = next;
                         setIncludeRemoteFilter(next);
                         setVisibleCount(PAGE_SIZE);
                         void handleSearchJobs(undefined, {
