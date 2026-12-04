@@ -792,11 +792,10 @@ const STATE_ALIAS_GROUPS: string[][] = [
 ];
 
 function matchesLocationTerm(jobLoc: string, term: string): boolean {
-  if (term.length <= 3) {
-    const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    return new RegExp(`\\b${escaped}\\b`).test(jobLoc);
-  }
-  return jobLoc.includes(term);
+  const normalized = term.trim();
+  if (!normalized) return false;
+  const escaped = normalized.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`(^|[^a-z0-9])${escaped}([^a-z0-9]|$)`, "i").test(jobLoc);
 }
 
 function matchesLocationFilter(
@@ -812,7 +811,7 @@ function matchesLocationFilter(
   }
 
   const jobLoc = job.location.toLowerCase();
-  if (jobLoc.includes(q)) return true;
+  if (matchesLocationTerm(jobLoc, q)) return true;
 
   const commaParts = q
     .split(",")
@@ -849,14 +848,14 @@ function matchesLocationFilter(
 
   if (commaParts.length > 1) {
     if (specificCommaParts.length > 0) {
-      if (specificCommaParts.some((part) => jobLoc.includes(part))) {
+      if (specificCommaParts.some((part) => matchesLocationTerm(jobLoc, part))) {
         return true;
       }
-    } else if (commaParts.some((part) => jobLoc.includes(part))) {
+    } else if (commaParts.some((part) => matchesLocationTerm(jobLoc, part))) {
       return true;
     }
   } else if (specificTerms.length > 0 && specificTerms.length < qTerms.length) {
-    if (specificTerms.every((term) => jobLoc.includes(term))) {
+    if (specificTerms.every((term) => matchesLocationTerm(jobLoc, term))) {
       return true;
     }
   }
@@ -870,17 +869,21 @@ function matchesLocationFilter(
   if (!hasSpecificNonAliasCity) {
     for (const group of LOCATION_ALIAS_GROUPS) {
       const queryInGroup = group.some(
-        (alias) => q === alias || q.includes(alias) || qTerms.includes(alias)
+        (alias) =>
+          q === alias || matchesLocationTerm(q, alias) || qTerms.includes(alias)
       );
       if (queryInGroup) {
-        if (group.some((alias) => jobLoc.includes(alias))) {
+        if (group.some((alias) => matchesLocationTerm(jobLoc, alias))) {
           return true;
         }
       }
     }
   }
 
-  if (qTerms.length > 0 && qTerms.every((term) => jobLoc.includes(term))) {
+  if (
+    qTerms.length > 0 &&
+    qTerms.every((term) => matchesLocationTerm(jobLoc, term))
+  ) {
     return true;
   }
 
