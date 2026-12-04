@@ -92,6 +92,15 @@ type JobSearchFilters = {
 type LocationFacet = {
   label: string;
   count: number;
+  type?: string;
+  countryCode?: string;
+};
+
+type RelaxedSuggestion = {
+  label: string;
+  filterKey: string;
+  filterValue: string;
+  count: number;
 };
 
 type AnalysisResult = ChatResponse & {
@@ -835,6 +844,70 @@ function normalizeLocationsPayload(raw: unknown): LocationFacet[] {
   return out;
 }
 
+function normalizeRelaxedSuggestions(raw: unknown): RelaxedSuggestion[] {
+  if (!Array.isArray(raw)) return [];
+  const out: RelaxedSuggestion[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object") continue;
+    const rec = item as Record<string, unknown>;
+    const label = String(rec.label ?? "").trim();
+    const filterKey = String(rec.filterKey ?? "").trim();
+    const filterValue = String(rec.filterValue ?? "").trim();
+    const count = Number(rec.count ?? 0);
+    if (label && filterKey) {
+      out.push({
+        label,
+        filterKey,
+        filterValue,
+        count: Number.isFinite(count) ? count : 0,
+      });
+    }
+  }
+  return out;
+}
+
+async function fetchGlobalLocationSuggestions(
+  query: string,
+  signal?: AbortSignal
+): Promise<LocationFacet[]> {
+  const q = query.trim();
+  if (q.length < 2) return [];
+  try {
+    const res = await fetch(
+      `/api/locations?q=${encodeURIComponent(q)}`,
+      { signal }
+    );
+    if (!res.ok) return [];
+    const data: unknown = await res.json();
+    const list = Array.isArray(data)
+      ? data
+      : data && typeof data === "object"
+        ? (data as Record<string, unknown>).locations ??
+          (data as Record<string, unknown>).results ??
+          []
+        : [];
+    if (!Array.isArray(list)) return [];
+    const out: LocationFacet[] = [];
+    for (const item of list) {
+      if (!item || typeof item !== "object") continue;
+      const rec = item as Record<string, unknown>;
+      const label = String(rec.label ?? rec.name ?? "").trim();
+      if (!label) continue;
+      const count = Number(rec.count ?? 0);
+      out.push({
+        label,
+        count: Number.isFinite(count) ? count : 0,
+        type: typeof rec.type === "string" ? rec.type : undefined,
+        countryCode:
+          typeof rec.countryCode === "string" ? rec.countryCode : undefined,
+      });
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
 type FetchLiveJobsCompatible = (
   apiBaseUrl: string,
   q?: string,
@@ -848,6 +921,7 @@ type FetchLiveJobsCompatible = (
     total?: number;
     total_corpus?: number;
     locations?: unknown;
+    relaxed_suggestions?: unknown;
   }
 >;
 
@@ -864,6 +938,7 @@ async function fetchJobs(
   total: number;
   totalCorpus: number;
   locations: LocationFacet[];
+  relaxedSuggestions: RelaxedSuggestion[];
 }> {
   const callFetchLiveJobs = fetchLiveJobs as unknown as FetchLiveJobsCompatible;
   const result = await callFetchLiveJobs(apiBaseUrl, query, workMode, filters);
@@ -885,6 +960,9 @@ async function fetchJobs(
       ? result.total_corpus
       : Math.max(total, jobs.length);
   const locations = normalizeLocationsPayload(result.locations);
+  const relaxedSuggestions = normalizeRelaxedSuggestions(
+    result.relaxed_suggestions
+  );
 
   return {
     jobs,
@@ -894,6 +972,7 @@ async function fetchJobs(
     total,
     totalCorpus,
     locations,
+    relaxedSuggestions,
   };
 }
 
@@ -979,6 +1058,12 @@ function JobsWorkspace() {
   const [cachedFallback, setCachedFallback] = React.useState(false);
   const [totalCorpus, setTotalCorpus] = React.useState(0);
   const [liveLocations, setLiveLocations] = React.useState<LocationFacet[]>([]);
+  const [globalLocations, setGlobalLocations] = React.useState<LocationFacet[]>(
+    []
+  );
+  const [relaxedSuggestions, setRelaxedSuggestions] = React.useState<
+    RelaxedSuggestion[]
+  >([]);
   const [isLoadingJobs, setIsLoadingJobs] = React.useState(false);
   const [searchBatchKey, setSearchBatchKey] = React.useState(0);
   const [workModeFilter, setWorkModeFilter] = React.useState<
@@ -1026,6 +1111,12 @@ function JobsWorkspace() {
   const locationDebounceRef = React.useRef<ReturnType<typeof setTimeout> | null>(
     null
   );
+  const locationAutocompleteDebounceRef = React.useRef<ReturnType<
+    typeof setTimeout
+  > | null>(null);
+  const locationAutocompleteAbortRef = React.useRef<AbortController | null>(
+    null
+  );
   const searchSeqRef = React.useRef(0);
   const lastUrlQueryRef = React.useRef<string | null>(null);
 
@@ -1064,6 +1155,10 @@ function JobsWorkspace() {
       if (locationDebounceRef.current) {
         clearTimeout(locationDebounceRef.current);
       }
+      if (locationAutocompleteDebounceRef.current) {
+        clearTimeout(locationAutocompleteDebounceRef.current);
+      }
+      locationAutocompleteAbortRef.current?.abort();
     };
   }, []);
 
@@ -1134,6 +1229,7 @@ function JobsWorkspace() {
         cachedFallback: nextCached,
         totalCorpus: nextCorpus,
         locations: nextLocations,
+        relaxedSuggestions: nextRelaxed,
       } = await fetchJobs(
         settings.apiBaseUrl,
         q,
@@ -1148,6 +1244,7 @@ function JobsWorkspace() {
       setSourcesQueried(nextSources);
       setCachedFallback(nextCached);
       setTotalCorpus(nextCorpus);
+      setRelaxedSuggestions(nextRelaxed);
       if (nextLocations.length > 0) {
         setLiveLocations(nextLocations);
       }
@@ -1202,12 +1299,35 @@ function JobsWorkspace() {
     setLocationInput(value);
     setVisibleCount(PAGE_SIZE);
     setIsLocationDropdownOpen(true);
+
+    if (locationAutocompleteDebounceRef.current) {
+      clearTimeout(locationAutocompleteDebounceRef.current);
+    }
+    locationAutocompleteAbortRef.current?.abort();
+
+    const trimmed = value.trim();
+    if (trimmed.length < 2) {
+      setGlobalLocations([]);
+    } else {
+      const controller = new AbortController();
+      locationAutocompleteAbortRef.current = controller;
+      locationAutocompleteDebounceRef.current = setTimeout(() => {
+        void fetchGlobalLocationSuggestions(trimmed, controller.signal).then(
+          (suggestions) => {
+            if (!controller.signal.aborted) {
+              setGlobalLocations(suggestions);
+            }
+          }
+        );
+      }, 150);
+    }
+
     if (locationDebounceRef.current) {
       clearTimeout(locationDebounceRef.current);
     }
     locationDebounceRef.current = setTimeout(() => {
       void handleSearchJobs(undefined, {
-        location: value.trim() || undefined,
+        location: trimmed || undefined,
       });
     }, 350);
   };
@@ -1215,6 +1335,13 @@ function JobsWorkspace() {
   const handleSelectLocation = (value: string) => {
     if (locationDebounceRef.current) {
       clearTimeout(locationDebounceRef.current);
+    }
+    if (locationAutocompleteDebounceRef.current) {
+      clearTimeout(locationAutocompleteDebounceRef.current);
+    }
+    locationAutocompleteAbortRef.current?.abort();
+    if (!value.trim()) {
+      setGlobalLocations([]);
     }
     setLocationInput(value);
     setVisibleCount(PAGE_SIZE);
@@ -1486,6 +1613,16 @@ function JobsWorkspace() {
     handleSaveToApplied();
   };
 
+  const handleApplyAndTrack = () => {
+    if (!selectedJob) return;
+    if (!isBookmarked) {
+      handleSaveToApplied();
+    }
+    if (selectedVerifyUrl && typeof window !== "undefined") {
+      window.open(selectedVerifyUrl, "_blank", "noopener,noreferrer");
+    }
+  };
+
   const responsibilityItems = React.useMemo(
     () => (selectedJob ? getResponsibilityItems(selectedJob) : []),
     [selectedJob]
@@ -1560,11 +1697,251 @@ function JobsWorkspace() {
     (salaryOnlyFilter ? 1 : 0) +
     (locationInput.trim().length > 0 && !includeRemoteFilter ? 1 : 0);
 
+  const zeroMatchRelaxations = React.useMemo<RelaxedSuggestion[]>(() => {
+    if (visibleJobs.length > 0) return [];
+
+    const countWithOverrides = (overrides: {
+      location?: string;
+      includeRemote?: boolean;
+      datePosted?: DatePostedFilter;
+      experience?: ExperienceFilter;
+      employmentType?: EmploymentTypeFilter;
+      source?: string;
+      salaryOnly?: boolean;
+      workMode?: "All" | JobListing["workMode"];
+    }) => {
+      const nextLoc = overrides.location ?? locationInput;
+      const nextRemote = overrides.includeRemote ?? includeRemoteFilter;
+      const nextDate = overrides.datePosted ?? datePostedFilter;
+      const nextExp = overrides.experience ?? experienceFilter;
+      const nextEmp = overrides.employmentType ?? employmentTypeFilter;
+      const nextSource = overrides.source ?? sourceFilter;
+      const nextSalary = overrides.salaryOnly ?? salaryOnlyFilter;
+      const nextWorkMode = overrides.workMode ?? workModeFilter;
+
+      return jobs.filter((job) => {
+        if (!matchesLocationFilter(job, nextLoc, nextRemote)) return false;
+        if (!matchesDatePosted(job.postedAgo, nextDate)) return false;
+        if (!matchesExperience(job, nextExp)) return false;
+        if (!matchesEmploymentType(job, nextEmp)) return false;
+        if (!matchesSourceBoard(job, nextSource)) return false;
+        if (nextSalary && isSalaryMissing(job.salaryRange)) return false;
+        if (nextWorkMode !== "All" && job.workMode !== nextWorkMode) {
+          return false;
+        }
+        return true;
+      }).length;
+    };
+
+    const candidates: RelaxedSuggestion[] = [];
+    const seenKeys = new Set<string>();
+
+    const pushCandidate = (item: RelaxedSuggestion) => {
+      const key = `${item.filterKey}:${item.filterValue}`;
+      if (seenKeys.has(key)) return;
+      seenKeys.add(key);
+      candidates.push(item);
+    };
+
+    if (employmentTypeFilter !== "all") {
+      pushCandidate({
+        label: "Include All Job Types",
+        filterKey: "employmentType",
+        filterValue: "all",
+        count: countWithOverrides({ employmentType: "all" }),
+      });
+    }
+
+    if (datePostedFilter === "24h") {
+      const count7d = countWithOverrides({ datePosted: "7d" });
+      if (count7d > 0) {
+        pushCandidate({
+          label: "Expand to Past 7 days",
+          filterKey: "datePosted",
+          filterValue: "7d",
+          count: count7d,
+        });
+      } else {
+        pushCandidate({
+          label: "Expand to Any time",
+          filterKey: "datePosted",
+          filterValue: "any",
+          count: countWithOverrides({ datePosted: "any" }),
+        });
+      }
+    } else if (datePostedFilter === "7d") {
+      const count30d = countWithOverrides({ datePosted: "30d" });
+      if (count30d > 0) {
+        pushCandidate({
+          label: "Expand to Past 30 days",
+          filterKey: "datePosted",
+          filterValue: "30d",
+          count: count30d,
+        });
+      } else {
+        pushCandidate({
+          label: "Expand to Any time",
+          filterKey: "datePosted",
+          filterValue: "any",
+          count: countWithOverrides({ datePosted: "any" }),
+        });
+      }
+    } else if (datePostedFilter === "30d") {
+      pushCandidate({
+        label: "Expand to Any time",
+        filterKey: "datePosted",
+        filterValue: "any",
+        count: countWithOverrides({ datePosted: "any" }),
+      });
+    }
+
+    if (experienceFilter !== "all") {
+      pushCandidate({
+        label: "Include All Experience Levels",
+        filterKey: "experience",
+        filterValue: "all",
+        count: countWithOverrides({ experience: "all" }),
+      });
+    }
+
+    if (workModeFilter !== "All") {
+      pushCandidate({
+        label: "Include All Work Modes",
+        filterKey: "workMode",
+        filterValue: "All",
+        count: countWithOverrides({ workMode: "All" }),
+      });
+    }
+
+    if (locationInput.trim() && !includeRemoteFilter) {
+      pushCandidate({
+        label: "Include Worldwide Remote",
+        filterKey: "includeRemote",
+        filterValue: "true",
+        count: countWithOverrides({ includeRemote: true }),
+      });
+    }
+
+    if (locationInput.trim()) {
+      pushCandidate({
+        label: "Anywhere (All Locations)",
+        filterKey: "location",
+        filterValue: "",
+        count: countWithOverrides({ location: "" }),
+      });
+    }
+
+    if (salaryOnlyFilter) {
+      pushCandidate({
+        label: "Include Unlisted Salaries",
+        filterKey: "salaryOnly",
+        filterValue: "false",
+        count: countWithOverrides({ salaryOnly: false }),
+      });
+    }
+
+    if (sourceFilter !== "All Sources") {
+      pushCandidate({
+        label: "Include All Sources",
+        filterKey: "source",
+        filterValue: "All Sources",
+        count: countWithOverrides({ source: "All Sources" }),
+      });
+    }
+
+    // Merge optional server-computed relaxed_suggestions from /api/jobs
+    for (const srv of relaxedSuggestions) {
+      const key = `${srv.filterKey}:${srv.filterValue}`;
+      const existing = candidates.find(
+        (c) => `${c.filterKey}:${c.filterValue}` === key
+      );
+      if (existing) {
+        existing.count = Math.max(existing.count, srv.count);
+      } else {
+        pushCandidate(srv);
+      }
+    }
+
+    return candidates
+      .filter((c) => c.count > 0 || candidates.length <= 3)
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 6);
+  }, [
+    datePostedFilter,
+    employmentTypeFilter,
+    experienceFilter,
+    includeRemoteFilter,
+    jobs,
+    locationInput,
+    relaxedSuggestions,
+    salaryOnlyFilter,
+    sourceFilter,
+    visibleJobs.length,
+    workModeFilter,
+  ]);
+
+  const handleApplyRelaxedFilter = (filterKey: string, filterValue: string) => {
+    setVisibleCount(PAGE_SIZE);
+    if (filterKey === "employmentType") {
+      const next = filterValue as EmploymentTypeFilter;
+      setEmploymentTypeFilter(next);
+      void handleSearchJobs(undefined, { employmentType: next });
+      return;
+    }
+    if (filterKey === "datePosted") {
+      const next = filterValue as DatePostedFilter;
+      setDatePostedFilter(next);
+      void handleSearchJobs(undefined, { datePosted: next });
+      return;
+    }
+    if (filterKey === "experience") {
+      const next = filterValue as ExperienceFilter;
+      setExperienceFilter(next);
+      void handleSearchJobs(undefined, { experience: next });
+      return;
+    }
+    if (filterKey === "workMode") {
+      const next = filterValue as "All" | JobListing["workMode"];
+      setWorkModeFilter(next);
+      void handleSearchJobs(undefined, { workMode: next });
+      return;
+    }
+    if (filterKey === "includeRemote") {
+      const next = filterValue === "true";
+      setIncludeRemoteFilter(next);
+      void handleSearchJobs(undefined, { includeRemote: next });
+      return;
+    }
+    if (filterKey === "location") {
+      setLocationInput(filterValue);
+      void handleSearchJobs(undefined, { location: filterValue });
+      return;
+    }
+    if (filterKey === "salaryOnly") {
+      const next = filterValue === "true";
+      setSalaryOnlyFilter(next);
+      void handleSearchJobs(undefined, { salaryOnly: next });
+      return;
+    }
+    if (filterKey === "source") {
+      setSourceFilter(filterValue);
+      void handleSearchJobs(undefined, { source: filterValue });
+    }
+  };
+
   const locationDropdownItems = React.useMemo(() => {
     const merged: LocationFacet[] = [];
     const seen = new Set<string>();
 
     for (const item of liveLocations) {
+      const key = item.label.trim().toLowerCase();
+      if (!key || seen.has(key)) continue;
+      if (key.includes("anywhere") || key === "remote · worldwide") continue;
+      seen.add(key);
+      merged.push(item);
+    }
+
+    for (const item of globalLocations) {
       const key = item.label.trim().toLowerCase();
       if (!key || seen.has(key)) continue;
       if (key.includes("anywhere") || key === "remote · worldwide") continue;
@@ -1581,10 +1958,15 @@ function JobsWorkspace() {
 
     const q = locationInput.trim().toLowerCase();
     if (!q) return merged.slice(0, 12);
-    return merged
-      .filter((item) => item.label.toLowerCase().includes(q))
-      .slice(0, 12);
-  }, [liveLocations, locationInput]);
+    const matching = merged.filter((item) =>
+      item.label.toLowerCase().includes(q)
+    );
+    // Keep live corpus facets (count > 0) ahead of global suggestions, then global matches
+    return [
+      ...matching.filter((item) => item.count > 0),
+      ...matching.filter((item) => item.count === 0),
+    ].slice(0, 14);
+  }, [globalLocations, liveLocations, locationInput]);
 
   const selectedVerifyUrl = selectedJob ? getVerifyUrl(selectedJob) : "";
   const selectedVerifyDomain = selectedVerifyUrl
@@ -1808,10 +2190,13 @@ function JobsWorkspace() {
                 <MapPin className="size-4 shrink-0 text-muted-foreground" />
                 <input
                   type="text"
+                  role="combobox"
                   value={locationInput}
                   onFocus={() => setIsLocationDropdownOpen(true)}
                   onChange={(e) => handleLocationInputChange(e.target.value)}
                   aria-label="Filter by location"
+                  aria-autocomplete="list"
+                  aria-controls="jobs-location-listbox"
                   aria-expanded={isLocationDropdownOpen}
                   placeholder="City, country, or Remote (e.g. San Francisco, London, India)..."
                   className="min-w-0 flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground/80 focus:outline-none"
@@ -1830,6 +2215,7 @@ function JobsWorkspace() {
 
               {isLocationDropdownOpen && (
                 <div
+                  id="jobs-location-listbox"
                   role="listbox"
                   aria-label="Suggested locations"
                   className="custom-scrollbar absolute left-0 right-0 top-full z-40 mt-2 max-h-72 overflow-y-auto rounded-2xl border border-black/[0.10] bg-white/95 p-1.5 shadow-2xl backdrop-blur-xl animate-in fade-in slide-in-from-top-1 duration-150 dark:border-white/[0.14] dark:bg-neutral-950/95"
@@ -1891,11 +2277,15 @@ function JobsWorkspace() {
                               <MapPin className="size-3.5 shrink-0 text-muted-foreground" />
                               <span className="truncate">{loc.label}</span>
                             </span>
-                            {loc.count > 0 && (
+                            {loc.count > 0 ? (
                               <span className="shrink-0 rounded-full border border-black/[0.08] bg-black/[0.04] px-2 py-0.5 text-[11px] font-medium text-muted-foreground dark:border-white/[0.10] dark:bg-white/[0.06]">
                                 {loc.count}
                               </span>
-                            )}
+                            ) : loc.type ? (
+                              <span className="shrink-0 rounded-full border border-black/[0.06] bg-black/[0.03] px-2 py-0.5 text-[10px] font-medium capitalize text-muted-foreground/80 dark:border-white/[0.08] dark:bg-white/[0.04]">
+                                {loc.type}
+                              </span>
+                            ) : null}
                           </button>
                         );
                       })}
@@ -2395,19 +2785,70 @@ function JobsWorkspace() {
                 className="custom-scrollbar flex min-w-0 flex-1 flex-col gap-2.5 p-0.5 lg:overflow-y-auto lg:pr-2.5"
               >
                 {visibleJobs.length === 0 ? (
-                  <Card className={`${GLASS_SURFACE_CLASS} min-w-0 border-dashed p-6`}>
-                    <div className="flex flex-col items-center gap-3 py-8 text-center">
-                      <p className="text-base font-medium">
-                        No jobs matched your active filters
-                      </p>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className={`${GLASS_CONTROL_CLASS} h-9 px-4 text-xs font-medium`}
-                        onClick={handleClearAllFilters}
-                      >
-                        Clear All Filters
-                      </Button>
+                  <Card className={`${GLASS_SURFACE_CLASS} min-w-0 border-dashed p-5 sm:p-6`}>
+                    <div className="flex flex-col items-center gap-4 py-4 text-center">
+                      <div className="flex size-11 items-center justify-center rounded-2xl border border-black/[0.08] bg-white/60 text-muted-foreground dark:border-white/[0.10] dark:bg-white/[0.06]">
+                        <SlidersHorizontal className="size-5" />
+                      </div>
+                      <div className="space-y-1">
+                        <p className="font-heading text-base font-semibold text-foreground">
+                          No jobs matched your active filters
+                        </p>
+                        <p className="text-xs leading-relaxed text-muted-foreground">
+                          Relax one filter below to immediately recover matching roles.
+                        </p>
+                      </div>
+
+                      {zeroMatchRelaxations.length > 0 && (
+                        <div className="flex w-full flex-col gap-2 pt-1">
+                          <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                            Relax 1 Filter
+                          </span>
+                          <div className="flex flex-wrap items-center justify-center gap-2">
+                            {zeroMatchRelaxations.map((rel) => (
+                              <button
+                                key={`${rel.filterKey}:${rel.filterValue}`}
+                                type="button"
+                                onClick={() =>
+                                  handleApplyRelaxedFilter(
+                                    rel.filterKey,
+                                    rel.filterValue
+                                  )
+                                }
+                                className={`${GLASS_PILL_CLASS} inline-flex h-8 items-center gap-1.5 px-3 text-xs font-medium text-foreground`}
+                              >
+                                <span>{rel.label}</span>
+                                {rel.count > 0 && (
+                                  <span className="rounded-full bg-[var(--accent,var(--primary))]/15 px-1.5 py-0.5 text-[10px] font-semibold text-[var(--accent,var(--primary))]">
+                                    {rel.count}
+                                  </span>
+                                )}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className={`${GLASS_CONTROL_CLASS} h-9 px-4 text-xs font-medium`}
+                          onClick={handleClearAllFilters}
+                        >
+                          Clear All Filters
+                        </Button>
+                        {searchInput.trim() && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className={`${GLASS_CONTROL_CLASS} h-9 px-4 text-xs font-medium`}
+                            onClick={handleClearSearch}
+                          >
+                            Browse All Roles
+                          </Button>
+                        )}
+                      </div>
                     </div>
                   </Card>
                 ) : (
@@ -2576,6 +3017,53 @@ function JobsWorkspace() {
                           <span>Verify Posting ↗</span>
                         </a>
                       </div>
+
+                      {/* Primary Apply & Track + Mark as Applied Actions */}
+                      <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+                        <Button
+                          type="button"
+                          onClick={handleApplyAndTrack}
+                          title={`Open ${selectedVerifyDomain} in a new tab and track in Applied To`}
+                          className={`${PRIMARY_PILL_SHIMMER_CLASS} h-9 gap-1.5 px-4 text-xs font-semibold sm:text-sm`}
+                        >
+                          <ShimmerSweep />
+                          <ExternalLink className="relative z-10 size-3.5" />
+                          <span className="relative z-10">Apply &amp; Track ↗</span>
+                        </Button>
+
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          onClick={handleToggleBookmark}
+                          aria-pressed={isBookmarked}
+                          className={`${GLASS_CONTROL_CLASS} h-9 gap-1.5 px-3.5 text-xs font-medium sm:text-sm ${
+                            isBookmarked
+                              ? "border-emerald-500/40 bg-emerald-500/12 text-emerald-700 dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-300"
+                              : ""
+                          }`}
+                        >
+                          {isBookmarked ? (
+                            <>
+                              <Check className="size-3.5" />
+                              <span>Applied ✓</span>
+                            </>
+                          ) : (
+                            <>
+                              <CheckCircle2 className="size-3.5" />
+                              <span>Mark as Applied</span>
+                            </>
+                          )}
+                        </Button>
+
+                        {isBookmarked && (
+                          <Link
+                            href="/applied"
+                            className="inline-flex h-9 items-center gap-1 rounded-full px-2.5 text-xs font-medium text-emerald-700 underline-offset-4 hover:underline dark:text-emerald-300"
+                          >
+                            View in Applied To →
+                          </Link>
+                        )}
+                      </div>
                     </div>
 
                     {/* Restrained Overview + Numbered Responsibilities */}
@@ -2697,6 +3185,52 @@ function JobsWorkspace() {
                               <Sparkles className="size-3.5 text-[var(--accent,var(--primary))]" />
                               <span>Analyze PDF Fit</span>
                             </Button>
+
+                            <Button
+                              type="button"
+                              onClick={handleApplyAndTrack}
+                              title={`Open ${selectedVerifyDomain} in a new tab and track in Applied To`}
+                              className={`${PRIMARY_PILL_SHIMMER_CLASS} h-9 gap-1.5 px-4 text-xs font-semibold sm:text-sm`}
+                            >
+                              <ShimmerSweep />
+                              <ExternalLink className="relative z-10 size-3.5" />
+                              <span className="relative z-10">
+                                Apply &amp; Track ↗
+                              </span>
+                            </Button>
+
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              onClick={handleToggleBookmark}
+                              aria-pressed={isBookmarked}
+                              className={`${GLASS_CONTROL_CLASS} h-9 gap-1.5 px-3.5 text-xs font-medium sm:text-sm ${
+                                isBookmarked
+                                  ? "border-emerald-500/40 bg-emerald-500/12 text-emerald-700 dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-300"
+                                  : ""
+                              }`}
+                            >
+                              {isBookmarked ? (
+                                <>
+                                  <Check className="size-3.5" />
+                                  <span>Applied ✓</span>
+                                </>
+                              ) : (
+                                <>
+                                  <CheckCircle2 className="size-3.5" />
+                                  <span>Mark as Applied</span>
+                                </>
+                              )}
+                            </Button>
+
+                            {isBookmarked && (
+                              <Link
+                                href="/applied"
+                                className="inline-flex h-9 items-center gap-1 rounded-full px-2.5 text-xs font-medium text-emerald-700 underline-offset-4 hover:underline dark:text-emerald-300"
+                              >
+                                View in Applied To →
+                              </Link>
+                            )}
 
                             <Button
                               variant="ghost"
