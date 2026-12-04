@@ -4,8 +4,15 @@
  * Fetches job postings from free / optional-key public APIs:
  * 1. Arbeitsagentur Jobsuche API (no key required)
  * 2. Arbeitnow Job Board API (no key required)
- * 3. Adzuna Germany API (optional: ADZUNA_APP_ID + ADZUNA_APP_KEY)
- * 4. Jooble API (optional: JOOBLE_KEY)
+ * 3. GermanTechJobs jobsLight API (no key required)
+ * 4. DevITjobs jobsLight API (no key required)
+ * 5. Himalayas Jobs API (no key required)
+ * 6. Remotive Remote Jobs API (no key required)
+ * 7. Greenhouse German/EU Company Boards (no key required)
+ * 8. Ashby German/EU Company Boards (no key required)
+ * 9. Lever EU Company Boards (no key required)
+ * 10. Adzuna Germany API (optional: ADZUNA_APP_ID + ADZUNA_APP_KEY)
+ * 11. Jooble API (optional: JOOBLE_KEY)
  *
  * No scraping of LinkedIn, Indeed, Glassdoor, or StepStone is performed.
  */
@@ -16,7 +23,33 @@ if (typeof window !== "undefined") {
   );
 }
 
-export type JobSourceId = "arbeitsagentur" | "arbeitnow" | "adzuna" | "jooble";
+export type GreenhouseBoardSlug =
+  | "staffbase"
+  | "personio"
+  | "celonis"
+  | "n26"
+  | "getyourguide"
+  | "sennder"
+  | "adjust"
+  | "contentful"
+  | "sumup";
+
+export type AshbyBoardSlug = "deepl" | "traderepublic" | "n8n" | "raycast";
+
+export type LeverBoardSlug = "mistral" | "framer";
+
+export type JobSourceId =
+  | "arbeitsagentur"
+  | "arbeitnow"
+  | "germantechjobs"
+  | "devitjobs"
+  | "himalayas"
+  | "remotive"
+  | `greenhouse:${GreenhouseBoardSlug}`
+  | `ashby:${AshbyBoardSlug}`
+  | `lever:${LeverBoardSlug}`
+  | "adzuna"
+  | "jooble";
 
 export interface NormalizedJob {
   title: string;
@@ -199,6 +232,45 @@ export function resolveSearchKeywords(rawQuery?: string | null): {
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function getCityMatchTerms(city: string): string[] {
+  const lower = city.trim().toLowerCase();
+  if (!lower) {
+    return [];
+  }
+  if (lower === "dresden") {
+    return ["dresden", "saxony", "sachsen"];
+  }
+  return [lower];
+}
+
+function matchesCityLocation(locationText: string, city: string): boolean {
+  const normalized = locationText.trim().toLowerCase();
+  if (!normalized) {
+    return false;
+  }
+  return getCityMatchTerms(city).some((term) => normalized.includes(term));
+}
+
+function matchesStrictCity(locationText: string, city: string): boolean {
+  const normalized = locationText.trim().toLowerCase();
+  const cityLower = city.trim().toLowerCase();
+  if (!normalized || !cityLower) {
+    return false;
+  }
+  return normalized.includes(cityLower);
+}
+
+function formatEpochOrIsoDate(value?: number | string): string {
+  if (typeof value === "number" && Number.isFinite(value)) {
+    const ms = value > 1e12 ? value : value * 1000;
+    return new Date(ms).toISOString();
+  }
+  if (typeof value === "string") {
+    return value.trim();
+  }
+  return "";
 }
 
 function redactUrlForLog(rawUrl: string): string {
@@ -696,8 +768,432 @@ function deduplicateJobs(jobs: NormalizedJob[]): NormalizedJob[] {
   return result;
 }
 
+interface SourceFetchResult {
+  jobs: NormalizedJob[];
+  status: SourceStatus;
+}
+
 /**
- * Aggregates jobs across all 4 free/optional-key sources with 30-minute caching.
+ * Fetches a single JSON endpoint with timeout/429-backoff and standardized error reporting.
+ */
+async function fetchSingleJsonSource<T>(
+  source: JobSourceId,
+  url: string,
+  mapJobs: (payload: T) => NormalizedJob[]
+): Promise<SourceFetchResult> {
+  try {
+    const res = await fetchWithTimeoutAndBackoff(source, url, {
+      method: "GET",
+      headers: {
+        "User-Agent": USER_AGENT,
+        Accept: "application/json",
+      },
+      cache: "no-store",
+    });
+
+    if (!res.ok) {
+      return {
+        jobs: [],
+        status: {
+          source,
+          ok: false,
+          status: "error",
+          count: 0,
+          error: `HTTP ${res.status}`,
+        },
+      };
+    }
+
+    const payload = (await res.json()) as T;
+    const jobs = mapJobs(payload);
+    return {
+      jobs,
+      status: {
+        source,
+        ok: true,
+        status: "ok",
+        count: jobs.length,
+        error: null,
+      },
+    };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    return {
+      jobs: [],
+      status: {
+        source,
+        ok: false,
+        status: "error",
+        count: 0,
+        error: message,
+      },
+    };
+  }
+}
+
+interface JobsLightItem {
+  name?: string;
+  title?: string;
+  company?: string;
+  actualCity?: string;
+  city?: string;
+  location?: string;
+  state?: string;
+  address?: string;
+  jobUrl?: string;
+  url?: string;
+  slug?: string;
+  publishedAt?: string;
+  activeFrom?: string;
+  createdAt?: string;
+}
+
+type JobsLightResponse = JobsLightItem[] | { jobs?: JobsLightItem[] };
+
+function resolveJobsLightUrl(item: JobsLightItem, baseUrl: string): string {
+  const raw = (item.jobUrl ?? item.url ?? "").trim();
+  if (raw.startsWith("http://") || raw.startsWith("https://")) {
+    return raw;
+  }
+  if (raw) {
+    return `${baseUrl}${raw.startsWith("/") ? "" : "/"}${raw}`;
+  }
+  const slug = (item.slug ?? "").trim();
+  return slug ? `${baseUrl}/jobs/${encodeURIComponent(slug)}` : "";
+}
+
+async function fetchJobsLightBoard(
+  source: "germantechjobs" | "devitjobs",
+  apiUrl: string,
+  baseUrl: string,
+  city: string
+): Promise<SourceFetchResult> {
+  return fetchSingleJsonSource<JobsLightResponse>(source, apiUrl, (payload) => {
+    const items = Array.isArray(payload)
+      ? payload
+      : Array.isArray(payload?.jobs)
+        ? payload.jobs
+        : [];
+
+    const jobs: NormalizedJob[] = [];
+    for (const item of items) {
+      const locationParts = [
+        item.actualCity,
+        item.city,
+        item.location,
+        item.state,
+        item.address,
+      ]
+        .map((part) => (part ?? "").trim())
+        .filter(Boolean);
+
+      const locationText = locationParts.join(", ");
+      if (!matchesCityLocation(locationText, city)) {
+        continue;
+      }
+
+      const displayLocation =
+        (item.actualCity ?? item.city ?? item.location ?? "").trim() ||
+        locationText;
+
+      jobs.push({
+        title: (item.name ?? item.title ?? "").trim(),
+        company: (item.company ?? "").trim(),
+        location: displayLocation,
+        url: resolveJobsLightUrl(item, baseUrl),
+        source,
+        postedDate: (
+          item.publishedAt ??
+          item.activeFrom ??
+          item.createdAt ??
+          ""
+        ).trim(),
+      });
+    }
+    return jobs;
+  });
+}
+
+interface HimalayasJobItem {
+  title?: string;
+  companyName?: string;
+  company?: string;
+  location?: string;
+  locationRestrictions?: string[];
+  applicationLink?: string;
+  guid?: string;
+  url?: string;
+  pubDate?: number | string;
+}
+
+interface HimalayasResponse {
+  jobs?: HimalayasJobItem[];
+}
+
+async function fetchHimalayas(city: string): Promise<SourceFetchResult> {
+  return fetchSingleJsonSource<HimalayasResponse>(
+    "himalayas",
+    "https://himalayas.app/jobs/api?limit=50",
+    (payload) => {
+      const items = Array.isArray(payload?.jobs) ? payload.jobs : [];
+      const jobs: NormalizedJob[] = [];
+
+      for (const item of items) {
+        const restrictions = Array.isArray(item.locationRestrictions)
+          ? item.locationRestrictions.map((loc) => loc.trim()).filter(Boolean)
+          : [];
+        const locationText = [item.location ?? "", ...restrictions]
+          .filter(Boolean)
+          .join(", ");
+
+        if (!matchesCityLocation(locationText, city)) {
+          continue;
+        }
+
+        jobs.push({
+          title: (item.title ?? "").trim(),
+          company: (item.companyName ?? item.company ?? "").trim(),
+          location: locationText || city,
+          url: (item.applicationLink ?? item.url ?? item.guid ?? "").trim(),
+          source: "himalayas",
+          postedDate: formatEpochOrIsoDate(item.pubDate),
+        });
+      }
+
+      return jobs;
+    }
+  );
+}
+
+interface RemotiveJobItem {
+  title?: string;
+  company_name?: string;
+  candidate_required_location?: string;
+  url?: string;
+  publication_date?: string;
+}
+
+interface RemotiveResponse {
+  jobs?: RemotiveJobItem[];
+}
+
+async function fetchRemotive(
+  query: string,
+  city: string
+): Promise<SourceFetchResult> {
+  const url = `https://remotive.com/api/remote-jobs?search=${encodeURIComponent(
+    query
+  )}`;
+  return fetchSingleJsonSource<RemotiveResponse>("remotive", url, (payload) => {
+    const items = Array.isArray(payload?.jobs) ? payload.jobs : [];
+    const jobs: NormalizedJob[] = [];
+
+    for (const item of items) {
+      const location = (item.candidate_required_location ?? "").trim();
+      if (!matchesStrictCity(location, city)) {
+        continue;
+      }
+
+      jobs.push({
+        title: (item.title ?? "").trim(),
+        company: (item.company_name ?? "").trim(),
+        location,
+        url: (item.url ?? "").trim(),
+        source: "remotive",
+        postedDate: (item.publication_date ?? "").trim(),
+      });
+    }
+
+    return jobs;
+  });
+}
+
+const GREENHOUSE_BOARDS: ReadonlyArray<{
+  slug: GreenhouseBoardSlug;
+  company: string;
+}> = [
+  { slug: "staffbase", company: "Staffbase" },
+  { slug: "personio", company: "Personio" },
+  { slug: "celonis", company: "Celonis" },
+  { slug: "n26", company: "N26" },
+  { slug: "getyourguide", company: "GetYourGuide" },
+  { slug: "sennder", company: "sennder" },
+  { slug: "adjust", company: "Adjust" },
+  { slug: "contentful", company: "Contentful" },
+  { slug: "sumup", company: "SumUp" },
+];
+
+interface GreenhouseJobItem {
+  title?: string;
+  location?: { name?: string };
+  absolute_url?: string;
+  updated_at?: string;
+  first_published?: string;
+}
+
+interface GreenhouseResponse {
+  jobs?: GreenhouseJobItem[];
+}
+
+async function fetchGreenhouseBoard(
+  slug: GreenhouseBoardSlug,
+  company: string,
+  city: string
+): Promise<SourceFetchResult> {
+  const source: JobSourceId = `greenhouse:${slug}`;
+  const url = `https://boards-api.greenhouse.io/v1/boards/${encodeURIComponent(
+    slug
+  )}/jobs`;
+
+  return fetchSingleJsonSource<GreenhouseResponse>(source, url, (payload) => {
+    const items = Array.isArray(payload?.jobs) ? payload.jobs : [];
+    const jobs: NormalizedJob[] = [];
+
+    for (const item of items) {
+      const location = (item.location?.name ?? "").trim();
+      if (!matchesCityLocation(location, city)) {
+        continue;
+      }
+
+      jobs.push({
+        title: (item.title ?? "").trim(),
+        company,
+        location,
+        url: (item.absolute_url ?? "").trim(),
+        source,
+        postedDate: (item.updated_at ?? item.first_published ?? "").trim(),
+      });
+    }
+
+    return jobs;
+  });
+}
+
+const ASHBY_BOARDS: ReadonlyArray<{
+  slug: AshbyBoardSlug;
+  company: string;
+}> = [
+  { slug: "deepl", company: "DeepL" },
+  { slug: "traderepublic", company: "Trade Republic" },
+  { slug: "n8n", company: "n8n" },
+  { slug: "raycast", company: "Raycast" },
+];
+
+interface AshbyJobItem {
+  title?: string;
+  location?: string;
+  secondaryLocations?: Array<{ location?: string }>;
+  jobUrl?: string;
+  applyUrl?: string;
+  publishedAt?: string;
+}
+
+interface AshbyResponse {
+  jobs?: AshbyJobItem[];
+}
+
+async function fetchAshbyBoard(
+  slug: AshbyBoardSlug,
+  company: string,
+  city: string
+): Promise<SourceFetchResult> {
+  const source: JobSourceId = `ashby:${slug}`;
+  const url = `https://api.ashbyhq.com/posting-api/job-board/${encodeURIComponent(
+    slug
+  )}`;
+
+  return fetchSingleJsonSource<AshbyResponse>(source, url, (payload) => {
+    const items = Array.isArray(payload?.jobs) ? payload.jobs : [];
+    const jobs: NormalizedJob[] = [];
+
+    for (const item of items) {
+      const secondary = Array.isArray(item.secondaryLocations)
+        ? item.secondaryLocations
+            .map((entry) => (entry.location ?? "").trim())
+            .filter(Boolean)
+        : [];
+      const allLocations = [(item.location ?? "").trim(), ...secondary]
+        .filter(Boolean)
+        .join(", ");
+
+      if (!matchesCityLocation(allLocations, city)) {
+        continue;
+      }
+
+      jobs.push({
+        title: (item.title ?? "").trim(),
+        company,
+        location: (item.location ?? "").trim() || allLocations,
+        url: (item.jobUrl ?? item.applyUrl ?? "").trim(),
+        source,
+        postedDate: (item.publishedAt ?? "").trim(),
+      });
+    }
+
+    return jobs;
+  });
+}
+
+const LEVER_BOARDS: ReadonlyArray<{
+  slug: LeverBoardSlug;
+  company: string;
+}> = [
+  { slug: "mistral", company: "Mistral AI" },
+  { slug: "framer", company: "Framer" },
+];
+
+interface LeverJobItem {
+  text?: string;
+  categories?: {
+    location?: string;
+    allLocations?: string[];
+  };
+  hostedUrl?: string;
+  applyUrl?: string;
+  createdAt?: number | string;
+}
+
+async function fetchLeverBoard(
+  slug: LeverBoardSlug,
+  company: string,
+  city: string
+): Promise<SourceFetchResult> {
+  const source: JobSourceId = `lever:${slug}`;
+  const url = `https://api.lever.co/v0/postings/${encodeURIComponent(
+    slug
+  )}?mode=json`;
+
+  return fetchSingleJsonSource<LeverJobItem[]>(source, url, (payload) => {
+    const items = Array.isArray(payload) ? payload : [];
+    const jobs: NormalizedJob[] = [];
+
+    for (const item of items) {
+      const allLocs = Array.isArray(item.categories?.allLocations)
+        ? item.categories.allLocations.map((loc) => loc.trim()).filter(Boolean)
+        : [];
+      const primaryLoc = (item.categories?.location ?? "").trim();
+      const locationText = [primaryLoc, ...allLocs].filter(Boolean).join(", ");
+
+      if (!matchesCityLocation(locationText, city)) {
+        continue;
+      }
+
+      jobs.push({
+        title: (item.text ?? "").trim(),
+        company,
+        location: primaryLoc || locationText,
+        url: (item.hostedUrl ?? item.applyUrl ?? "").trim(),
+        source,
+        postedDate: formatEpochOrIsoDate(item.createdAt),
+      });
+    }
+
+    return jobs;
+  });
+}
+
+/**
+ * Aggregates jobs across all free/optional-key sources and ATS boards with 30-minute caching.
  */
 export async function searchFreeJobs(params?: {
   q?: string | null;
@@ -712,19 +1208,37 @@ export async function searchFreeJobs(params?: {
     return cached.data;
   }
 
-  const [arbeitsagentur, arbeitnow, adzuna, jooble] = await Promise.all([
+  const results = await Promise.all([
     fetchArbeitsagentur(keywords, city),
     fetchArbeitnow(city),
+    fetchJobsLightBoard(
+      "germantechjobs",
+      "https://germantechjobs.de/api/jobsLight",
+      "https://germantechjobs.de",
+      city
+    ),
+    fetchJobsLightBoard(
+      "devitjobs",
+      "https://devitjobs.com/api/jobsLight",
+      "https://devitjobs.com",
+      city
+    ),
+    fetchHimalayas(city),
+    fetchRemotive(query, city),
+    ...GREENHOUSE_BOARDS.map((board) =>
+      fetchGreenhouseBoard(board.slug, board.company, city)
+    ),
+    ...ASHBY_BOARDS.map((board) =>
+      fetchAshbyBoard(board.slug, board.company, city)
+    ),
+    ...LEVER_BOARDS.map((board) =>
+      fetchLeverBoard(board.slug, board.company, city)
+    ),
     fetchAdzuna(keywords, city),
     fetchJooble(keywords, city),
   ]);
 
-  const rawJobs = [
-    ...arbeitsagentur.jobs,
-    ...arbeitnow.jobs,
-    ...adzuna.jobs,
-    ...jooble.jobs,
-  ];
+  const rawJobs = results.flatMap((entry) => entry.jobs);
   const deduplicated = deduplicateJobs(rawJobs);
 
   const result: AggregatedJobSearchResult = {
@@ -734,12 +1248,7 @@ export async function searchFreeJobs(params?: {
       raw: rawJobs.length,
       deduplicated: deduplicated.length,
     },
-    sources: [
-      arbeitsagentur.status,
-      arbeitnow.status,
-      adzuna.status,
-      jooble.status,
-    ],
+    sources: results.map((entry) => entry.status),
     jobs: deduplicated,
   };
 
