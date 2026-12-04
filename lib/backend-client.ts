@@ -418,41 +418,63 @@ function parseJobsPayload(raw: JobsEndpointPayload): {
   };
 }
 
+export type ExtraJobSearchFilters = JobSearchFilters & {
+  includeRemote?: boolean;
+  datePosted?: string;
+  experience?: string;
+  employmentType?: string;
+  salaryOnly?: boolean;
+};
+
 export async function fetchLiveJobs(
   apiBaseUrl: string,
-  filtersOrQ?: JobSearchFilters | string,
-  workModeArg = "All"
+  filtersOrQ?: ExtraJobSearchFilters | string,
+  workModeArg = "All",
+  extraFilters?: ExtraJobSearchFilters
 ): Promise<LiveJobsResponse> {
-  const filters: JobSearchFilters =
+  const filters: ExtraJobSearchFilters =
     typeof filtersOrQ === "string"
-      ? { q: filtersOrQ, work_mode: workModeArg }
-      : filtersOrQ ?? {};
+      ? { ...(extraFilters ?? {}), q: filtersOrQ, work_mode: workModeArg }
+      : { ...(extraFilters ?? {}), ...(filtersOrQ ?? {}) };
 
   const q = (filters.q ?? "").trim();
   const workMode = (filters.work_mode ?? "All").trim() || "All";
   const location = (filters.location ?? "").trim();
+  const includeRemote = filters.include_remote ?? filters.includeRemote;
+  const datePosted = (filters.date_posted ?? filters.datePosted ?? "").trim();
+  const experience = (filters.experience ?? "").trim();
+  const employmentType = (
+    filters.employment_type ??
+    filters.employmentType ??
+    ""
+  ).trim();
+  const salaryOnly = Boolean(filters.salary_only ?? filters.salaryOnly);
+  const source = (filters.source ?? "").trim();
+  const sort = (filters.sort ?? "").trim();
 
   const base = normalizeBaseUrl(apiBaseUrl);
   const params = new URLSearchParams();
   if (q) params.set("q", q);
   if (location) params.set("location", location);
-  if (filters.include_remote === false) params.set("include_remote", "false");
+  if (typeof includeRemote === "boolean") {
+    params.set("include_remote", String(includeRemote));
+  }
   if (workMode && workMode !== "All") params.set("work_mode", workMode);
-  if (filters.date_posted && filters.date_posted !== "any") {
-    params.set("date_posted", filters.date_posted);
+  if (datePosted && datePosted !== "any") {
+    params.set("date_posted", datePosted);
   }
-  if (filters.experience && filters.experience !== "all") {
-    params.set("experience", filters.experience);
+  if (experience && experience !== "all") {
+    params.set("experience", experience);
   }
-  if (filters.employment_type && filters.employment_type !== "all") {
-    params.set("employment_type", filters.employment_type);
+  if (employmentType && employmentType !== "all") {
+    params.set("employment_type", employmentType);
   }
-  if (filters.salary_only) params.set("salary_only", "true");
-  if (filters.source && filters.source !== "all") {
-    params.set("source", filters.source);
+  if (salaryOnly) params.set("salary_only", "true");
+  if (source && source !== "all") {
+    params.set("source", source);
   }
-  if (filters.sort && filters.sort !== "relevance") {
-    params.set("sort", filters.sort);
+  if (sort && sort !== "relevance") {
+    params.set("sort", sort);
   }
   if (typeof filters.limit === "number" && Number.isFinite(filters.limit)) {
     params.set("limit", String(filters.limit));
@@ -521,18 +543,19 @@ export async function fetchLiveJobs(
     // Pipeline failed; fall back to offline preview catalog
   }
 
+  const effectiveIncludeRemote = includeRemote ?? location.length === 0;
   const allPreview = searchJobsPreview("");
   const fallback = searchJobsPreview(q).filter((j) => {
     if (workMode !== "All" && j.workMode !== workMode) return false;
     if (
       location &&
       !j.location.toLowerCase().includes(location.toLowerCase()) &&
-      !(filters.include_remote !== false && j.workMode === "Remote")
+      !(effectiveIncludeRemote && j.workMode === "Remote")
     ) {
       return false;
     }
     if (
-      filters.salary_only &&
+      salaryOnly &&
       (!j.salaryRange || j.salaryRange === "Not provided by company")
     ) {
       return false;

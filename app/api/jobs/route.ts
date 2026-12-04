@@ -7,7 +7,10 @@ export async function GET(request: NextRequest) {
     const q = searchParams.get("q") ?? "";
     const location = searchParams.get("location") ?? "";
     const includeRemoteParam = searchParams.get("include_remote");
-    const includeRemote = includeRemoteParam !== "false";
+    const includeRemote =
+      includeRemoteParam === null
+        ? location.trim().length === 0
+        : includeRemoteParam !== "false";
     const workMode = searchParams.get("work_mode") ?? "All";
     const datePosted = searchParams.get("date_posted") ?? "any";
     const experience = searchParams.get("experience") ?? "all";
