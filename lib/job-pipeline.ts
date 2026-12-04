@@ -15,12 +15,12 @@ export interface RelaxedSuggestion {
 
 export interface JobPipelineFilters {
   q?: string;
-  workMode?: string;
+  workMode?: string | string[];
   location?: string;
   includeRemote?: boolean;
   datePosted?: string;
-  experience?: string;
-  employmentType?: string;
+  experience?: string | string[];
+  employmentType?: string | string[];
   salaryOnly?: boolean;
   source?: string;
   sort?: string;
@@ -1591,16 +1591,31 @@ async function fetchWorkingNomads(): Promise<RawParsedJob[]> {
   return out;
 }
 
-async function fetchLinkedInGuest(
+function normalizeLinkedInLocation(location: string): string {
+  const trimmed = location.trim();
+  if (!trimmed) return "";
+  const parts = trimmed
+    .split(",")
+    .map((p) => p.trim())
+    .filter(Boolean);
+  if (parts.length >= 3) {
+    return `${parts[0]}, ${parts[parts.length - 1]}`;
+  }
+  return trimmed;
+}
+
+async function fetchLinkedInGuestPage(
   keywords: string,
-  location: string
+  normalizedLocation: string,
+  start: number
 ): Promise<RawParsedJob[]> {
   const params = new URLSearchParams({
     keywords: keywords.trim() || "software engineer",
-    start: "0",
+    start: String(start),
   });
-  if (location.trim()) {
-    params.set("location", location.trim());
+  if (normalizedLocation) {
+    params.set("location", normalizedLocation);
+    params.set("distance", "50");
   }
   const url = `https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search?${params.toString()}`;
 
@@ -1647,7 +1662,7 @@ async function fetchLinkedInGuest(
         : "Location not specified";
 
       out.push({
-        id: `linkedin-${out.length}-${sourceUrl.split("/").pop() ?? out.length}`,
+        id: `linkedin-${start}-${out.length}-${sourceUrl.split("/").pop() ?? out.length}`,
         title,
         company,
         location: jobLocation,
@@ -1667,6 +1682,31 @@ async function fetchLinkedInGuest(
   } catch {
     return [];
   }
+}
+
+async function fetchLinkedInGuest(
+  keywords: string,
+  location: string,
+  multiPage = false
+): Promise<RawParsedJob[]> {
+  const normalizedLocation = normalizeLinkedInLocation(location);
+  const starts = multiPage ? [0, 25] : [0];
+  const settled = await Promise.allSettled(
+    starts.map((start) =>
+      fetchLinkedInGuestPage(keywords, normalizedLocation, start)
+    )
+  );
+  const seenUrls = new Set<string>();
+  const combined: RawParsedJob[] = [];
+  for (const res of settled) {
+    if (res.status !== "fulfilled") continue;
+    for (const job of res.value) {
+      if (seenUrls.has(job.sourceUrl)) continue;
+      seenUrls.add(job.sourceUrl);
+      combined.push(job);
+    }
+  }
+  return combined;
 }
 
 function extractArbeitsagenturPlace(location: string): string {
@@ -1703,7 +1743,10 @@ async function fetchArbeitsagentur(
     url,
     "Arbeitsagentur",
     SOURCE_TIMEOUT_MS,
-    { "X-API-Key": "jobboerse-jobsuche" }
+    {
+      "X-API-Key": "jobboerse-jobsuche",
+      "User-Agent": BROWSER_USER_AGENT,
+    }
   )) as { stellenangebote?: Record<string, unknown>[] };
 
   const items = Array.isArray(body?.stellenangebote) ? body.stellenangebote : [];
@@ -2257,6 +2300,30 @@ function resolveLocationParts(locationQuery: string): ResolvedLocationParts {
 
   for (const city of cities) {
     addAreaGroupAliases(areaAliases, city);
+    const cityEntries = geo.citiesByLower.get(city) ?? [];
+    const countryFiltered =
+      countries.size > 0
+        ? cityEntries.filter((entry) => {
+            const codeLower = entry.countryCode.toLowerCase();
+            const nameLower =
+              geo.countryNameByCode.get(entry.countryCode)?.toLowerCase() ?? "";
+            return countries.has(codeLower) || (nameLower && countries.has(nameLower));
+          })
+        : cityEntries;
+    const entriesToUse =
+      countryFiltered.length > 0 ? countryFiltered : cityEntries;
+    for (const entry of entriesToUse) {
+      const stateInfo = geo.stateByCodeKey.get(
+        `${entry.countryCode}:${entry.stateCode}`
+      );
+      if (!stateInfo) continue;
+      const stateLower = stateInfo.name.toLowerCase();
+      states.add(stateLower);
+      const aliasEntry = STATE_COUNTRY_ALIASES[stateLower];
+      if (aliasEntry && aliasEntry.kind === "state") {
+        for (const a of aliasEntry.aliases) states.add(a);
+      }
+    }
   }
   for (const tok of unknownTokens) {
     addAreaGroupAliases(areaAliases, tok);
@@ -2300,6 +2367,9 @@ function scoreLocationMatch(
   }
 
   for (const city of parts.cities) {
+    if (locLower.includes(`greater ${city} area`)) {
+      return 9;
+    }
     if (matchesLocationToken(locLower, city)) {
       return 10;
     }
@@ -2311,21 +2381,27 @@ function scoreLocationMatch(
     }
   }
 
+  for (const state of parts.states) {
+    if (matchesLocationToken(locLower, state)) {
+      return 7;
+    }
+  }
+
   for (const alias of parts.areaAliases) {
     if (alias !== parts.rawQuery && matchesLocationToken(locLower, alias)) {
       return 6;
     }
   }
 
-  for (const state of parts.states) {
-    if (matchesLocationToken(locLower, state)) {
-      return 5;
-    }
-  }
-
-  for (const country of parts.countries) {
-    if (matchesLocationToken(locLower, country)) {
-      return 5;
+  if (
+    parts.cities.length === 0 &&
+    parts.states.length === 0 &&
+    parts.unknownTokens.length === 0
+  ) {
+    for (const country of parts.countries) {
+      if (matchesLocationToken(locLower, country)) {
+        return 5;
+      }
     }
   }
 
@@ -2351,10 +2427,19 @@ function matchesDatePosted(
   return true;
 }
 
-function matchesExperience(job: JobListing, experience: string): boolean {
-  const exp = experience.trim().toLowerCase();
-  if (!exp || exp === "all" || exp === "any") return true;
-  const combined = `${job.experienceLevel} ${job.title}`.toLowerCase();
+function parseMultiFilterValues(raw: string | string[] | undefined): string[] {
+  if (!raw) return [];
+  const items = Array.isArray(raw) ? raw : raw.split(",");
+  return Array.from(
+    new Set(
+      items
+        .map((s) => s.trim().toLowerCase())
+        .filter((s) => s.length > 0 && s !== "all" && s !== "any")
+    )
+  );
+}
+
+function matchesSingleExperience(combined: string, exp: string): boolean {
   if (exp === "entry") {
     return (
       combined.includes("entry") ||
@@ -2394,10 +2479,14 @@ function matchesExperience(job: JobListing, experience: string): boolean {
   return combined.includes(exp);
 }
 
-function matchesEmploymentType(job: JobListing, employmentType: string): boolean {
-  const emp = employmentType.trim().toLowerCase();
-  if (!emp || emp === "all" || emp === "any") return true;
-  const val = job.employmentType.toLowerCase();
+function matchesExperience(job: JobListing, experience: string): boolean {
+  const values = parseMultiFilterValues(experience);
+  if (values.length === 0) return true;
+  const combined = `${job.experienceLevel} ${job.title}`.toLowerCase();
+  return values.some((exp) => matchesSingleExperience(combined, exp));
+}
+
+function matchesSingleEmploymentType(val: string, emp: string): boolean {
   if (emp === "full-time" || emp === "full time") {
     return val.includes("full-time") || val.includes("full time");
   }
@@ -2411,6 +2500,13 @@ function matchesEmploymentType(job: JobListing, employmentType: string): boolean
     return val.includes("intern");
   }
   return val.includes(emp);
+}
+
+function matchesEmploymentType(job: JobListing, employmentType: string): boolean {
+  const values = parseMultiFilterValues(employmentType);
+  if (values.length === 0) return true;
+  const val = job.employmentType.toLowerCase();
+  return values.some((emp) => matchesSingleEmploymentType(val, emp));
 }
 
 function computeLocationFacets(finalized: FinalizedJob[]): LocationFacet[] {
@@ -2453,13 +2549,85 @@ function withFreshPostedAgo(
   };
 }
 
+const QUERY_SYNONYMS: Record<string, string[]> = {
+  developer: ["engineer", "swe", "programmer", "entwickler"],
+  dev: ["developer", "engineer", "swe", "entwickler"],
+  engineer: ["developer", "swe", "programmer", "entwickler"],
+  swe: ["software engineer", "software developer", "developer", "engineer"],
+  programmer: ["developer", "engineer", "coder"],
+  frontend: ["front-end", "front end", "ui"],
+  "front-end": ["frontend", "front end"],
+  backend: ["back-end", "back end", "server-side"],
+  "back-end": ["backend", "back end"],
+  fullstack: ["full-stack", "full stack"],
+  "full-stack": ["fullstack", "full stack"],
+  devops: ["sre", "site reliability", "platform engineer", "infrastructure"],
+  sre: ["devops", "site reliability", "platform engineer"],
+  ml: ["machine learning", "ai", "data scientist"],
+  ai: ["artificial intelligence", "machine learning", "ml"],
+  qa: ["quality assurance", "test engineer", "sdet", "testing"],
+  pm: ["product manager", "project manager"],
+  ux: ["user experience", "product designer", "ui/ux"],
+  ui: ["user interface", "frontend", "ui/ux"],
+  ios: ["swift", "mobile"],
+  android: ["kotlin", "mobile"],
+  mobile: ["ios", "android", "react native", "flutter"],
+  intern: ["internship", "working student", "werkstudent", "trainee"],
+  internship: ["intern", "working student", "werkstudent"],
+};
+
+function expandQuerySynonyms(
+  queryTokens: string[],
+  qLower: string
+): { synonym: string; sourceToken: string }[] {
+  const exactSet = new Set(queryTokens);
+  const seen = new Set<string>();
+  const out: { synonym: string; sourceToken: string }[] = [];
+
+  for (const token of queryTokens) {
+    const syns = QUERY_SYNONYMS[token];
+    if (!syns) continue;
+    for (const syn of syns) {
+      if (exactSet.has(syn) || seen.has(syn)) continue;
+      seen.add(syn);
+      out.push({ synonym: syn, sourceToken: token });
+    }
+  }
+
+  if (qLower.includes("front end") && !exactSet.has("frontend") && !seen.has("frontend")) {
+    seen.add("frontend");
+    out.push({ synonym: "frontend", sourceToken: "front" });
+    if (!seen.has("front-end")) {
+      seen.add("front-end");
+      out.push({ synonym: "front-end", sourceToken: "front" });
+    }
+  }
+  if (qLower.includes("full stack") && !exactSet.has("fullstack") && !seen.has("fullstack")) {
+    seen.add("fullstack");
+    out.push({ synonym: "fullstack", sourceToken: "full" });
+    if (!seen.has("full-stack")) {
+      seen.add("full-stack");
+      out.push({ synonym: "full-stack", sourceToken: "full" });
+    }
+  }
+
+  return out;
+}
+
+function matchesQueryTerm(haystackLower: string, term: string): boolean {
+  if (term.length <= 3) {
+    const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return new RegExp(`\\b${escaped}\\b`, "i").test(haystackLower);
+  }
+  return haystackLower.includes(term);
+}
+
 function rankAndFilterJobs(
   finalized: FinalizedJob[],
-  filters: Required<Omit<JobPipelineFilters, "limit">> & { limit: number },
+  filters: NormalizedPipelineFilters,
   nowMs: number
 ): { jobs: JobListing[]; total: number } {
-  const modeLower = filters.workMode.trim().toLowerCase();
-  const filterByMode = modeLower !== "" && modeLower !== "all";
+  const modeValues = parseMultiFilterValues(filters.workMode);
   const locLower = filters.location.trim().toLowerCase();
   const locParts = resolveLocationParts(locLower);
   const sourceLower = filters.source.trim().toLowerCase();
@@ -2468,7 +2636,12 @@ function rankAndFilterJobs(
   const filtered: { item: FinalizedJob; locationBoost: number }[] = [];
   for (const item of finalized) {
     const { job, postedAtMs, salaryNumeric } = item;
-    if (filterByMode && job.workMode.toLowerCase() !== modeLower) continue;
+    if (
+      modeValues.length > 0 &&
+      !modeValues.includes(job.workMode.toLowerCase())
+    ) {
+      continue;
+    }
     if (!matchesDatePosted(postedAtMs, filters.datePosted, nowMs)) continue;
     if (!matchesExperience(job, filters.experience)) continue;
     if (!matchesEmploymentType(job, filters.employmentType)) continue;
@@ -2558,6 +2731,7 @@ function rankAndFilterJobs(
     const df = docFreq.get(token) ?? 0;
     idf.set(token, Math.log(1 + (totalDocs - df + 0.5) / (df + 0.5)));
   }
+  const synonymTerms = expandQuerySynonyms(queryTokens, qLower);
 
   const scored: ScoredJob[] = [];
   for (let i = 0; i < filtered.length; i += 1) {
@@ -2580,6 +2754,14 @@ function rankAndFilterJobs(
       if (fields.location.includes(token)) relevance += 1.5 * weight;
       if (fields.summary.includes(token)) relevance += 1.2 * weight;
       if (fields.desc.includes(token)) relevance += 1.0 * weight;
+    }
+
+    for (const { synonym, sourceToken } of synonymTerms) {
+      const weight = (idf.get(sourceToken) ?? 1) * 0.6;
+      if (matchesQueryTerm(fields.title, synonym)) relevance += 4.0 * weight;
+      if (matchesQueryTerm(fields.tags, synonym)) relevance += 3.0 * weight;
+      if (matchesQueryTerm(fields.summary, synonym)) relevance += 1.2 * weight;
+      if (matchesQueryTerm(fields.desc, synonym)) relevance += 1.0 * weight;
     }
 
     if (relevance <= 0) continue;
@@ -2730,7 +2912,7 @@ async function getOrFetchTargetedJobs(
   }
   tasks.push({
     name: "LinkedIn (targeted)",
-    promise: fetchLinkedInGuest(q || "software engineer", location),
+    promise: fetchLinkedInGuest(q || "software engineer", location, true),
   });
 
   const settled = await Promise.allSettled(tasks.map((t) => t.promise));
@@ -2785,9 +2967,27 @@ function mergeFinalizedJobs(
   return out;
 }
 
-type NormalizedPipelineFilters = Required<Omit<JobPipelineFilters, "limit">> & {
+type NormalizedPipelineFilters = {
+  q: string;
+  workMode: string;
+  location: string;
+  includeRemote: boolean;
+  datePosted: string;
+  experience: string;
+  employmentType: string;
+  salaryOnly: boolean;
+  source: string;
+  sort: string;
   limit: number;
 };
+
+function normalizePipelineMultiFilter(
+  raw: string | string[] | undefined,
+  fallback: string
+): string {
+  const values = parseMultiFilterValues(raw);
+  return values.length > 0 ? values.join(",") : fallback;
+}
 
 function computeRelaxedSuggestions(
   finalized: FinalizedJob[],
@@ -2801,7 +3001,7 @@ function computeRelaxedSuggestions(
     patch: Partial<NormalizedPipelineFilters>;
   }[] = [];
 
-  if (filters.employmentType.toLowerCase() !== "all") {
+  if (parseMultiFilterValues(filters.employmentType).length > 0) {
     candidates.push({
       label: "Include All Job Types",
       filterKey: "employment_type",
@@ -2835,7 +3035,7 @@ function computeRelaxedSuggestions(
     });
   }
 
-  if (filters.experience.toLowerCase() !== "all") {
+  if (parseMultiFilterValues(filters.experience).length > 0) {
     candidates.push({
       label: "Include All Experience Levels",
       filterKey: "experience",
@@ -2844,7 +3044,7 @@ function computeRelaxedSuggestions(
     });
   }
 
-  if (filters.workMode.toLowerCase() !== "all") {
+  if (parseMultiFilterValues(filters.workMode).length > 0) {
     candidates.push({
       label: "Include All Work Modes",
       filterKey: "work_mode",
@@ -2919,12 +3119,15 @@ export async function runMultiSourceJobPipeline(
 
   const normalizedFilters: NormalizedPipelineFilters = {
     q: (rawFilters.q ?? "").trim(),
-    workMode: (rawFilters.workMode ?? "All").trim() || "All",
+    workMode: normalizePipelineMultiFilter(rawFilters.workMode, "All"),
     location: locationTrimmed,
     includeRemote: rawFilters.includeRemote ?? defaultIncludeRemote,
     datePosted: (rawFilters.datePosted ?? "any").trim() || "any",
-    experience: (rawFilters.experience ?? "all").trim() || "all",
-    employmentType: (rawFilters.employmentType ?? "all").trim() || "all",
+    experience: normalizePipelineMultiFilter(rawFilters.experience, "all"),
+    employmentType: normalizePipelineMultiFilter(
+      rawFilters.employmentType,
+      "all"
+    ),
     salaryOnly: Boolean(rawFilters.salaryOnly),
     source: (rawFilters.source ?? "all").trim() || "all",
     sort: (rawFilters.sort ?? "newest").trim() || "newest",

@@ -11,10 +11,11 @@ export async function GET(request: NextRequest) {
       includeRemoteParam === null
         ? location.trim().length === 0
         : includeRemoteParam !== "false";
-    const workMode = searchParams.get("work_mode") ?? "All";
+    const workMode = searchParams.getAll("work_mode").join(",") || "All";
     const datePosted = searchParams.get("date_posted") ?? "any";
-    const experience = searchParams.get("experience") ?? "all";
-    const employmentType = searchParams.get("employment_type") ?? "all";
+    const experience = searchParams.getAll("experience").join(",") || "all";
+    const employmentType =
+      searchParams.getAll("employment_type").join(",") || "all";
     const salaryOnly = searchParams.get("salary_only") === "true";
     const source = searchParams.get("source") ?? "all";
     const sort = searchParams.get("sort") ?? "relevance";

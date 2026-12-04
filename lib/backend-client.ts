@@ -322,10 +322,10 @@ export type JobSearchFilters = {
   q?: string;
   location?: string;
   include_remote?: boolean;
-  work_mode?: string;
+  work_mode?: string | string[];
   date_posted?: string;
-  experience?: string;
-  employment_type?: string;
+  experience?: string | string[];
+  employment_type?: string | string[];
   salary_only?: boolean;
   source?: string;
   sort?: string;
@@ -420,11 +420,21 @@ function parseJobsPayload(raw: JobsEndpointPayload): {
 
 export type ExtraJobSearchFilters = JobSearchFilters & {
   includeRemote?: boolean;
+  workMode?: string | string[];
   datePosted?: string;
-  experience?: string;
-  employmentType?: string;
+  experience?: string | string[];
+  employmentType?: string | string[];
   salaryOnly?: boolean;
 };
+
+function serializeMultiFilter(value?: string | string[]): string {
+  if (!value) return "";
+  const parts = Array.isArray(value) ? value : value.split(",");
+  const tokens = parts
+    .map((s) => s.trim().toLowerCase())
+    .filter((s) => s.length > 0 && s !== "all" && s !== "any");
+  return Array.from(new Set(tokens)).join(",");
+}
 
 export async function fetchLiveJobs(
   apiBaseUrl: string,
@@ -438,16 +448,14 @@ export async function fetchLiveJobs(
       : { ...(extraFilters ?? {}), ...(filtersOrQ ?? {}) };
 
   const q = (filters.q ?? "").trim();
-  const workMode = (filters.work_mode ?? "All").trim() || "All";
+  const workMode = serializeMultiFilter(filters.work_mode ?? filters.workMode);
   const location = (filters.location ?? "").trim();
   const includeRemote = filters.include_remote ?? filters.includeRemote;
   const datePosted = (filters.date_posted ?? filters.datePosted ?? "").trim();
-  const experience = (filters.experience ?? "").trim();
-  const employmentType = (
-    filters.employment_type ??
-    filters.employmentType ??
-    ""
-  ).trim();
+  const experience = serializeMultiFilter(filters.experience);
+  const employmentType = serializeMultiFilter(
+    filters.employment_type ?? filters.employmentType
+  );
   const salaryOnly = Boolean(filters.salary_only ?? filters.salaryOnly);
   const source = (filters.source ?? "").trim();
   const sort = (filters.sort ?? "").trim();
@@ -459,14 +467,14 @@ export async function fetchLiveJobs(
   if (typeof includeRemote === "boolean") {
     params.set("include_remote", String(includeRemote));
   }
-  if (workMode && workMode !== "All") params.set("work_mode", workMode);
+  if (workMode) params.set("work_mode", workMode);
   if (datePosted && datePosted !== "any") {
     params.set("date_posted", datePosted);
   }
-  if (experience && experience !== "all") {
+  if (experience) {
     params.set("experience", experience);
   }
-  if (employmentType && employmentType !== "all") {
+  if (employmentType) {
     params.set("employment_type", employmentType);
   }
   if (salaryOnly) params.set("salary_only", "true");
@@ -548,9 +556,10 @@ export async function fetchLiveJobs(
   }
 
   const effectiveIncludeRemote = includeRemote ?? location.length === 0;
+  const workModeSet = workMode ? new Set(workMode.split(",")) : null;
   const allPreview = searchJobsPreview("");
   const fallback = searchJobsPreview(q).filter((j) => {
-    if (workMode !== "All" && j.workMode !== workMode) return false;
+    if (workModeSet && !workModeSet.has(j.workMode.toLowerCase())) return false;
     if (
       location &&
       !j.location.toLowerCase().includes(location.toLowerCase()) &&
