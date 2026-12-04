@@ -128,6 +128,16 @@ const GREENHOUSE_BOARDS = [
   "elastic",
   "postman",
   "checkr",
+  // German / EU tech companies
+  "staffbase",
+  "personio",
+  "celonis",
+  "n26",
+  "getyourguide",
+  "sennder",
+  "adjust",
+  "contentful",
+  "sumup",
 ] as const;
 
 const ASHBY_BOARDS = [
@@ -143,9 +153,14 @@ const ASHBY_BOARDS = [
   "cohere",
   "posthog",
   "supabase",
+  // German / EU tech companies
+  "deepl",
+  "traderepublic",
+  "n8n",
+  "raycast",
 ] as const;
 
-const LEVER_BOARDS = ["linear", "netlify", "plaid", "mistral"] as const;
+const LEVER_BOARDS = ["linear", "netlify", "plaid", "mistral", "framer"] as const;
 
 interface TargetedCacheEntry {
   expiresAt: number;
@@ -1593,6 +1608,141 @@ async function fetchWorkingNomads(): Promise<RawParsedJob[]> {
   return out;
 }
 
+interface JobsLightConfig {
+  url: string;
+  baseJobUrl: string;
+  source: string;
+  idPrefix: string;
+  defaultCurrency: string;
+  defaultCountry?: string;
+}
+
+/**
+ * Fetch and normalize a `jobsLight` JSON array feed (GermanTechJobs / DevITjobs).
+ */
+async function fetchJobsLightFeed(config: JobsLightConfig): Promise<RawParsedJob[]> {
+  const body = await fetchJsonWithTimeout(
+    config.url,
+    config.source,
+    SOURCE_TIMEOUT_MS
+  );
+  if (!Array.isArray(body)) return [];
+  const out: RawParsedJob[] = [];
+
+  for (const raw of body.slice(0, MAX_JOBS_PER_SOURCE)) {
+    if (!raw || typeof raw !== "object") continue;
+    const item = raw as Record<string, unknown>;
+
+    const rawJobUrl = typeof item.jobUrl === "string" ? item.jobUrl.trim() : "";
+    const constructedJobUrl = rawJobUrl
+      ? rawJobUrl.startsWith("https://")
+        ? rawJobUrl
+        : `${config.baseJobUrl}/${encodeURIComponent(rawJobUrl.replace(/^\/+/, ""))}`
+      : null;
+    const sourceUrl = firstValidHttpsUrl([
+      item.url,
+      item.redirectUrl,
+      item.applyUrl,
+      constructedJobUrl,
+    ]);
+    const title = stripHtmlToText(String(item.name ?? item.title ?? ""));
+    const company = stripHtmlToText(String(item.company ?? item.companyName ?? ""));
+    if (!sourceUrl || !title || !company) continue;
+
+    const city = String(item.actualCity ?? item.city ?? "").trim();
+    const country = String(item.country ?? config.defaultCountry ?? "").trim();
+    const locationParts = [city, country].filter(Boolean);
+    const location =
+      locationParts.length > 0 ? locationParts.join(", ") : "Remote · Europe";
+
+    const workplace = String(item.workplace ?? "").toLowerCase();
+    const isRemote =
+      item.remote === true ||
+      item.isRemote === true ||
+      item.remoteOnly === true ||
+      workplace === "remote";
+    const workModeHint =
+      workplace === "hybrid" ? `${title} hybrid` : title;
+
+    const rawTechs = Array.isArray(item.technologies)
+      ? item.technologies.map(String)
+      : Array.isArray(item.techStack)
+        ? item.techStack.map(String)
+        : [];
+    const rawFilterTags = Array.isArray(item.filterTags)
+      ? item.filterTags.map(String)
+      : [];
+    const rawTags = Array.isArray(item.tags) ? item.tags.map(String) : [];
+    const tags = Array.from(
+      new Set([...rawTechs, ...rawFilterTags, ...rawTags].map((t) => t.trim()).filter(Boolean))
+    );
+
+    const expHint = String(item.expLevel ?? item.experienceLevel ?? "").trim();
+    const salaryRange =
+      formatSalaryRange(
+        String(item.salaryCurrency ?? item.currency ?? config.defaultCurrency),
+        item.annualSalaryFrom ?? item.salaryFrom ?? item.minSalary,
+        item.annualSalaryTo ?? item.salaryTo ?? item.maxSalary,
+        "yearly"
+      ) ?? "Not provided by company";
+
+    const rawDesc = String(item.description ?? "").trim();
+    const fallbackExcerpt = [
+      company,
+      location,
+      expHint,
+      tags.slice(0, 8).join(", "),
+    ]
+      .filter(Boolean)
+      .join(" · ");
+
+    out.push({
+      id: `${config.idPrefix}-${String(item._id ?? item.id ?? out.length)}`,
+      title,
+      company,
+      location,
+      workMode: inferWorkMode(workModeHint, location, isRemote, rawDesc),
+      employmentType: inferEmploymentType(
+        String(item.jobType ?? item.employmentType ?? ""),
+        title
+      ),
+      experienceLevel: inferExperienceLevel(expHint, title, tags),
+      team: inferTeam(String(item.category ?? ""), title, tags),
+      salaryRange,
+      postedAtMs: parseTimestampMs(
+        item.activeFrom ?? item.publishedAt ?? item.createdAt ?? item.updatedAt
+      ),
+      source: config.source,
+      sourceUrl,
+      tags,
+      rawDescription: rawDesc || fallbackExcerpt,
+    });
+  }
+
+  return out;
+}
+
+async function fetchGermanTechJobs(): Promise<RawParsedJob[]> {
+  return fetchJobsLightFeed({
+    url: "https://germantechjobs.de/api/jobsLight",
+    baseJobUrl: "https://germantechjobs.de/jobs",
+    source: "GermanTechJobs",
+    idPrefix: "germantechjobs",
+    defaultCurrency: "EUR",
+    defaultCountry: "Germany",
+  });
+}
+
+async function fetchDevITJobs(): Promise<RawParsedJob[]> {
+  return fetchJobsLightFeed({
+    url: "https://devitjobs.com/api/jobsLight",
+    baseJobUrl: "https://devitjobs.com/jobs",
+    source: "DevITjobs",
+    idPrefix: "devitjobs",
+    defaultCurrency: "USD",
+  });
+}
+
 function extractArbeitsagenturPlace(location: string): string {
   const trimmed = location.trim();
   if (!trimmed) return "";
@@ -3011,6 +3161,8 @@ async function getOrBuildCorpus(nowMs: number): Promise<CorpusCacheEntry> {
     { name: "The Muse", promise: fetchTheMuse() },
     { name: "We Work Remotely", promise: fetchWeWorkRemotely() },
     { name: "Working Nomads", promise: fetchWorkingNomads() },
+    { name: "GermanTechJobs", promise: fetchGermanTechJobs() },
+    { name: "DevITjobs", promise: fetchDevITJobs() },
     { name: "Arbeitsagentur", promise: fetchArbeitsagentur("", "") },
     ...(process.env.ADZUNA_APP_ID && process.env.ADZUNA_APP_KEY
       ? [{ name: "Adzuna", promise: fetchAdzuna("", "") }]
