@@ -48,7 +48,7 @@ import {
   getDefaultModelForProvider,
   getProviderConfig,
 } from "@/lib/ai-providers";
-import { searchJobsPreview } from "@/lib/job-catalog";
+import { fetchLiveJobs } from "@/lib/backend-client";
 import { useJobPilot } from "@/lib/job-pilot-store";
 import type {
   ChatResponse,
@@ -386,6 +386,14 @@ function DualCircularJobIcons({
   );
 }
 
+function isSalaryMissing(salaryRange?: string | null): boolean {
+  const trimmed = (salaryRange ?? "").trim();
+  return (
+    !trimmed ||
+    /^(not provided by company|competitive|not specified|n\/a)$/i.test(trimmed)
+  );
+}
+
 const JobListCard = React.memo(function JobListCard({
   job,
   idx,
@@ -397,6 +405,8 @@ const JobListCard = React.memo(function JobListCard({
   isSelected: boolean;
   onSelect: (job: LiveJobListing) => void;
 }) {
+  const salaryMissing = isSalaryMissing(job.salaryRange);
+
   return (
     <Card
       role="button"
@@ -444,8 +454,14 @@ const JobListCard = React.memo(function JobListCard({
           <span className="rounded-full border border-black/[0.08] bg-white/60 px-2.5 py-0.5 text-[11px] font-medium text-foreground/85 dark:border-white/[0.10] dark:bg-white/[0.06]">
             {job.workMode}
           </span>
-          <span className="max-w-[165px] truncate rounded-full border border-[var(--accent,var(--primary))]/25 bg-[var(--accent,var(--primary))]/10 px-2.5 py-0.5 text-[11px] font-medium text-[var(--accent,var(--primary))]">
-            {job.salaryRange}
+          <span
+            className={`max-w-[165px] truncate rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
+              salaryMissing
+                ? "border-black/[0.08] bg-white/50 text-muted-foreground dark:border-white/[0.08] dark:bg-white/[0.04]"
+                : "border-[var(--accent,var(--primary))]/25 bg-[var(--accent,var(--primary))]/10 text-[var(--accent,var(--primary))]"
+            }`}
+          >
+            {salaryMissing ? "Salary not provided" : job.salaryRange}
           </span>
         </div>
         <span className="inline-flex shrink-0 items-center gap-1 text-[11px] text-muted-foreground">
@@ -458,17 +474,7 @@ const JobListCard = React.memo(function JobListCard({
 });
 
 function getResponsibilityItems(job: LiveJobListing): string[] {
-  if (job.responsibilities.length > 0) {
-    return job.responsibilities;
-  }
-  const lines = job.fullDescription
-    .split(/\r?\n/)
-    .map((line) => line.replace(/^\s*(?:[•\-*]|\d+[.)])\s*/, "").trim())
-    .filter((line) => line.length >= 18 && !line.endsWith(":"));
-  if (lines.length > 0) {
-    return lines.slice(0, 8);
-  }
-  return job.summary ? [job.summary] : [];
+  return job.responsibilities;
 }
 
 function scoreColor(score: number) {
@@ -508,142 +514,6 @@ function deriveInitials(company: string): string {
   return `${parts[0][0] || ""}${parts[1][0] || ""}`.toUpperCase();
 }
 
-function normalizeWorkMode(raw: unknown): JobListing["workMode"] {
-  const val = String(raw || "").toLowerCase();
-  if (val.includes("hybrid")) return "Hybrid";
-  if (val.includes("on-site") || val.includes("onsite")) return "On-site";
-  return "Remote";
-}
-
-function parseTags(rawTags: unknown, rawTagsJson: unknown): string[] {
-  if (Array.isArray(rawTags)) {
-    return rawTags.map((t) => String(t).trim()).filter(Boolean).slice(0, 8);
-  }
-  if (typeof rawTagsJson === "string" && rawTagsJson.trim()) {
-    try {
-      const parsed = JSON.parse(rawTagsJson);
-      if (Array.isArray(parsed)) {
-        return parsed.map((t) => String(t).trim()).filter(Boolean).slice(0, 8);
-      }
-    } catch {
-      return rawTagsJson
-        .split(",")
-        .map((t) => t.trim())
-        .filter(Boolean)
-        .slice(0, 8);
-    }
-  }
-  return [];
-}
-
-function formatPostedAgo(rawValue: unknown): string {
-  const str = String(rawValue || "").trim();
-  if (!str) return "Recently";
-  if (/ago|today|just now/i.test(str)) return str;
-  const parsed = Date.parse(str);
-  if (Number.isNaN(parsed)) return str;
-  const diffHours = Math.max(0, Math.floor((Date.now() - parsed) / 3_600_000));
-  if (diffHours < 1) return "Just now";
-  if (diffHours < 24) return `${diffHours}h ago`;
-  const diffDays = Math.floor(diffHours / 24);
-  if (diffDays < 30) return `${diffDays}d ago`;
-  return new Date(parsed).toLocaleDateString();
-}
-
-function normalizeBackendJob(
-  raw: Record<string, unknown>,
-  idx: number
-): LiveJobListing {
-  const title = String(raw.title || "Open Role").trim();
-  const company = String(raw.company || "Hiring Company").trim();
-  const location = String(raw.location || "Remote").trim();
-  const workMode = normalizeWorkMode(raw.workMode ?? raw.work_mode ?? location);
-  const salaryRange =
-    String(raw.salaryRange ?? raw.salary_range ?? "Competitive").trim() ||
-    "Competitive";
-  const source = String(raw.source || "Live Board").trim();
-  const sourceUrlRaw =
-    raw.sourceUrl ?? raw.source_url ?? raw.url ?? raw.apply_url;
-  const sourceUrl =
-    typeof sourceUrlRaw === "string" &&
-    /^https?:\/\//i.test(sourceUrlRaw.trim())
-      ? sourceUrlRaw.trim()
-      : undefined;
-
-  const fullDescription = String(
-    raw.fullDescription ??
-      raw.full_description ??
-      raw.description ??
-      raw.summary ??
-      ""
-  ).trim();
-  const summaryRaw = String(raw.summary || "").trim();
-  const summary =
-    summaryRaw ||
-    (fullDescription.length > 260
-      ? `${fullDescription.slice(0, 257).trim()}...`
-      : fullDescription || `${title} role at ${company}.`);
-
-  const tags = parseTags(raw.tags, raw.tags_json);
-  const postedAgo = formatPostedAgo(
-    raw.postedAgo ?? raw.posted_ago ?? raw.posted_at ?? raw.postedAt
-  );
-
-  const highlightsRaw = Array.isArray(raw.highlights)
-    ? (raw.highlights as Array<{ label?: string; value?: string }>)
-        .filter((h) => h?.label && h?.value)
-        .map((h) => ({ label: String(h.label), value: String(h.value) }))
-    : [];
-
-  const highlights =
-    highlightsRaw.length > 0
-      ? highlightsRaw
-      : [
-          { label: "Compensation", value: salaryRange },
-          { label: "Work Setup", value: workMode },
-          { label: "Location", value: location },
-          { label: "Source", value: source },
-        ];
-
-  return {
-    id: String(raw.id || `live-job-${idx}`),
-    title,
-    company,
-    companyInitials: String(
-      raw.companyInitials ?? raw.company_initials ?? deriveInitials(company)
-    ),
-    accentColor: String(
-      raw.accentColor ?? raw.accent_color ?? "from-zinc-500 to-zinc-700"
-    ),
-    location,
-    workMode,
-    employmentType: String(
-      raw.employmentType ?? raw.employment_type ?? "Full-time"
-    ),
-    experienceLevel: String(
-      raw.experienceLevel ?? raw.experience_level ?? "See posting"
-    ),
-    team: String(raw.team ?? "Product & Engineering"),
-    salaryRange,
-    postedAgo,
-    source,
-    sourceUrl,
-    tags: tags.length > 0 ? tags : ["Remote", "Full-time"],
-    summary,
-    highlights,
-    responsibilities: Array.isArray(raw.responsibilities)
-      ? raw.responsibilities.map(String).filter(Boolean)
-      : [],
-    requirements: Array.isArray(raw.requirements)
-      ? raw.requirements.map(String).filter(Boolean)
-      : [],
-    benefits: Array.isArray(raw.benefits)
-      ? raw.benefits.map(String).filter(Boolean)
-      : [],
-    fullDescription: fullDescription || summary,
-  };
-}
-
 function getVerifyUrl(job: LiveJobListing): string {
   if (job.sourceUrl && /^https?:\/\//i.test(job.sourceUrl)) {
     return job.sourceUrl;
@@ -670,64 +540,27 @@ async function fetchJobs(
   sourcesQueried: string[];
   cachedFallback: boolean;
 }> {
-  let resolvedJobs: LiveJobListing[] = [];
-  let origin: JobsOrigin = "preview";
-  let sourcesQueried: string[] = [];
-  let cachedFallback = false;
+  const result = (await fetchLiveJobs(apiBaseUrl, query)) as Awaited<
+    ReturnType<typeof fetchLiveJobs>
+  > & {
+    origin?: JobsOrigin;
+    sources_queried?: string[];
+    cached_fallback?: boolean;
+  };
 
-  try {
-    const baseUrl = (apiBaseUrl || "http://127.0.0.1:8080").replace(/\/$/, "");
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 9000);
-    const res = await fetch(
-      `${baseUrl}/api/jobs?q=${encodeURIComponent(query)}`,
-      { signal: controller.signal }
-    );
-    clearTimeout(timer);
+  const origin: JobsOrigin =
+    result.origin ?? (result.live ? "live" : "preview");
+  const sourcesQueried = Array.isArray(result.sources_queried)
+    ? result.sources_queried.map(String).filter(Boolean)
+    : [];
+  const cachedFallback = Boolean(result.cached_fallback);
 
-    if (res.ok) {
-      const payload = (await res.json()) as unknown;
-      const payloadObj =
-        payload && typeof payload === "object" && !Array.isArray(payload)
-          ? (payload as {
-              jobs?: unknown[];
-              data?: unknown[];
-              sources_queried?: unknown[];
-              cached_fallback?: boolean;
-            })
-          : null;
-
-      const rawList = Array.isArray(payload)
-        ? payload
-        : Array.isArray(payloadObj?.jobs)
-          ? payloadObj.jobs
-          : Array.isArray(payloadObj?.data)
-            ? payloadObj.data
-            : [];
-
-      if (rawList.length > 0) {
-        resolvedJobs = rawList.map((item, idx) =>
-          normalizeBackendJob(item as Record<string, unknown>, idx)
-        );
-        origin = "live";
-        sourcesQueried = Array.isArray(payloadObj?.sources_queried)
-          ? payloadObj.sources_queried.map(String).filter(Boolean)
-          : [];
-        cachedFallback = Boolean(payloadObj?.cached_fallback);
-      }
-    }
-  } catch {
-    // Automatic fallback to preview catalog when Rust scraper server is offline
-  }
-
-  if (resolvedJobs.length === 0) {
-    resolvedJobs = searchJobsPreview(query) as LiveJobListing[];
-    origin = "preview";
-    sourcesQueried = [];
-    cachedFallback = false;
-  }
-
-  return { jobs: resolvedJobs, origin, sourcesQueried, cachedFallback };
+  return {
+    jobs: result.jobs as LiveJobListing[],
+    origin,
+    sourcesQueried,
+    cachedFallback,
+  };
 }
 
 async function analyzeResumePdf(formData: FormData): Promise<AnalysisResult> {
@@ -1719,9 +1552,15 @@ function JobsWorkspace() {
                         {selectedJob.title}
                       </h2>
 
-                      <p className="mt-1.5 text-sm font-medium text-muted-foreground sm:text-base">
-                        {selectedJob.salaryRange}
-                      </p>
+                      {isSalaryMissing(selectedJob.salaryRange) ? (
+                        <p className="mt-1.5 text-sm font-normal text-muted-foreground/80 sm:text-base">
+                          Salary not provided by company
+                        </p>
+                      ) : (
+                        <p className="mt-1.5 text-sm font-medium text-muted-foreground sm:text-base">
+                          {selectedJob.salaryRange}
+                        </p>
+                      )}
 
                       <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
                         {[
@@ -1740,6 +1579,27 @@ function JobsWorkspace() {
                             </span>
                           ))}
                       </div>
+
+                      <div className="mt-3 flex flex-wrap items-center justify-center gap-2 text-xs text-muted-foreground">
+                        <span className="inline-flex items-center gap-1.5">
+                          <Globe className="size-3.5 shrink-0" />
+                          <span>
+                            Source: {selectedJob.source} · {selectedVerifyDomain}
+                          </span>
+                        </span>
+                        <span aria-hidden="true" className="text-muted-foreground/40">
+                          •
+                        </span>
+                        <a
+                          href={selectedVerifyUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          title={`Open original posting on ${selectedVerifyDomain}`}
+                          className="inline-flex items-center gap-1 font-medium text-[var(--accent,var(--primary))] underline-offset-4 hover:underline"
+                        >
+                          <span>Verify Posting ↗</span>
+                        </a>
+                      </div>
                     </div>
 
                     {/* Restrained Overview + Numbered Responsibilities */}
@@ -1748,38 +1608,29 @@ function JobsWorkspace() {
                         <h3 className="font-heading text-sm font-semibold text-foreground sm:text-base">
                           Job Description
                         </h3>
-                        <p className="text-sm leading-relaxed break-words text-muted-foreground">
-                          {selectedJob.summary}
-                        </p>
+                        {selectedJob.summary || selectedJob.fullDescription ? (
+                          <p className="text-sm leading-relaxed break-words text-muted-foreground">
+                            {selectedJob.summary || selectedJob.fullDescription}
+                          </p>
+                        ) : (
+                          <p className="text-sm leading-relaxed text-muted-foreground/80 italic">
+                            No job description was provided by the company on this listing.
+                          </p>
+                        )}
                       </div>
 
-                      {responsibilityItems.length > 0 && (
-                        <div className="min-w-0 space-y-3">
-                          <h3 className="font-heading text-sm font-semibold text-foreground sm:text-base">
-                            Responsibilities
-                          </h3>
+                      <div className="min-w-0 space-y-3">
+                        <h3 className="font-heading text-sm font-semibold text-foreground sm:text-base">
+                          Responsibilities
+                        </h3>
 
-                          {!isPostingExpanded ? (
-                            <div>
-                              <ol className="mask-fade-bottom space-y-3 pb-4">
-                                {responsibilityItems
-                                  .slice(0, 5)
-                                  .map((item, idx) => (
-                                    <li
-                                      key={`${idx}-${item.slice(0, 24)}`}
-                                      className="flex min-w-0 items-start gap-3 text-sm leading-relaxed text-muted-foreground"
-                                    >
-                                      <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full border border-black/[0.08] bg-white/70 text-xs font-medium text-foreground/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] dark:border-white/[0.12] dark:bg-white/[0.07] dark:text-foreground/85 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
-                                        {idx + 1}
-                                      </span>
-                                      <span className="min-w-0 break-words">
-                                        {item}
-                                      </span>
-                                    </li>
-                                  ))}
-                              </ol>
-
-                              <div className="-mt-2 relative z-10 flex justify-center">
+                        {responsibilityItems.length === 0 ? (
+                          <div className="space-y-4">
+                            <p className="rounded-xl border border-black/[0.07] bg-white/40 px-4 py-3 text-sm leading-relaxed text-muted-foreground/80 dark:border-white/[0.08] dark:bg-white/[0.025]">
+                              Responsibilities were not provided by the company on this listing.
+                            </p>
+                            {!isPostingExpanded && (
+                              <div className="flex justify-center pt-1">
                                 <Button
                                   type="button"
                                   onClick={() => setIsPostingExpanded(true)}
@@ -1791,41 +1642,59 @@ function JobsWorkspace() {
                                   </span>
                                 </Button>
                               </div>
-                            </div>
-                          ) : (
-                            <ol className="space-y-3">
-                              {responsibilityItems.map((item, idx) => (
-                                <li
-                                  key={`${idx}-${item.slice(0, 24)}`}
-                                  className="flex min-w-0 items-start gap-3 text-sm leading-relaxed text-muted-foreground"
-                                >
-                                  <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full border border-black/[0.08] bg-white/70 text-xs font-medium text-foreground/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] dark:border-white/[0.12] dark:bg-white/[0.07] dark:text-foreground/85 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
-                                    {idx + 1}
-                                  </span>
-                                  <span className="min-w-0 break-words">
-                                    {item}
-                                  </span>
-                                </li>
-                              ))}
+                            )}
+                          </div>
+                        ) : !isPostingExpanded ? (
+                          <div>
+                            <ol className="mask-fade-bottom space-y-3 pb-4">
+                              {responsibilityItems
+                                .slice(0, 5)
+                                .map((item, idx) => (
+                                  <li
+                                    key={`${idx}-${item.slice(0, 24)}`}
+                                    className="flex min-w-0 items-start gap-3 text-sm leading-relaxed text-muted-foreground"
+                                  >
+                                    <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full border border-black/[0.08] bg-white/70 text-xs font-medium text-foreground/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] dark:border-white/[0.12] dark:bg-white/[0.07] dark:text-foreground/85 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
+                                      {idx + 1}
+                                    </span>
+                                    <span className="min-w-0 break-words">
+                                      {item}
+                                    </span>
+                                  </li>
+                                ))}
                             </ol>
-                          )}
-                        </div>
-                      )}
 
-                      {responsibilityItems.length === 0 && !isPostingExpanded && (
-                        <div className="flex justify-center pt-2">
-                          <Button
-                            type="button"
-                            onClick={() => setIsPostingExpanded(true)}
-                            className={`${PRIMARY_PILL_SHIMMER_CLASS} h-10 px-6 text-sm font-semibold`}
-                          >
-                            <ShimmerSweep />
-                            <span className="relative z-10">
-                              View Full Posting
-                            </span>
-                          </Button>
-                        </div>
-                      )}
+                            <div className="-mt-2 relative z-10 flex justify-center">
+                              <Button
+                                type="button"
+                                onClick={() => setIsPostingExpanded(true)}
+                                className={`${PRIMARY_PILL_SHIMMER_CLASS} h-10 px-6 text-sm font-semibold`}
+                              >
+                                <ShimmerSweep />
+                                <span className="relative z-10">
+                                  View Full Posting
+                                </span>
+                              </Button>
+                            </div>
+                          </div>
+                        ) : (
+                          <ol className="space-y-3">
+                            {responsibilityItems.map((item, idx) => (
+                              <li
+                                key={`${idx}-${item.slice(0, 24)}`}
+                                className="flex min-w-0 items-start gap-3 text-sm leading-relaxed text-muted-foreground"
+                              >
+                                <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full border border-black/[0.08] bg-white/70 text-xs font-medium text-foreground/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] dark:border-white/[0.12] dark:bg-white/[0.07] dark:text-foreground/85 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
+                                  {idx + 1}
+                                </span>
+                                <span className="min-w-0 break-words">
+                                  {item}
+                                </span>
+                              </li>
+                            ))}
+                          </ol>
+                        )}
+                      </div>
 
                       {/* Progressive Disclosure: Full Posting Details & Action Pills */}
                       {isPostingExpanded && (
@@ -1888,11 +1757,11 @@ function JobsWorkspace() {
                           </div>
 
                           {/* Requirements */}
-                          {selectedJob.requirements.length > 0 ? (
-                            <div className="min-w-0 space-y-3 rounded-2xl border border-black/[0.08] bg-white/45 p-4 sm:p-5 dark:border-white/[0.08] dark:bg-white/[0.03]">
-                              <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                                Requirements
-                              </div>
+                          <div className="min-w-0 space-y-3 rounded-2xl border border-black/[0.08] bg-white/45 p-4 sm:p-5 dark:border-white/[0.08] dark:bg-white/[0.03]">
+                            <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                              Requirements
+                            </div>
+                            {selectedJob.requirements.length > 0 ? (
                               <ul className="space-y-2.5 text-sm leading-relaxed text-muted-foreground">
                                 {selectedJob.requirements.map((item) => (
                                   <li key={item} className="flex min-w-0 gap-2">
@@ -1905,8 +1774,15 @@ function JobsWorkspace() {
                                   </li>
                                 ))}
                               </ul>
-                            </div>
-                          ) : (
+                            ) : (
+                              <p className="text-sm text-muted-foreground/80">
+                                Not provided by company
+                              </p>
+                            )}
+                          </div>
+
+                          {/* Full Posting Description (when available) */}
+                          {selectedJob.fullDescription.trim().length > 0 && (
                             <div className="min-w-0 space-y-3 rounded-2xl border border-black/[0.08] bg-white/45 p-4 sm:p-5 dark:border-white/[0.08] dark:bg-white/[0.03]">
                               <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                                 Full Posting Description
@@ -1918,12 +1794,12 @@ function JobsWorkspace() {
                           )}
 
                           {/* Benefits & Perks */}
-                          {selectedJob.benefits.length > 0 && (
-                            <div className="min-w-0 space-y-3 rounded-2xl border border-black/[0.08] bg-white/45 p-4 sm:p-5 dark:border-white/[0.08] dark:bg-white/[0.03]">
-                              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                                <Gift className="size-4" />
-                                Benefits &amp; Perks
-                              </div>
+                          <div className="min-w-0 space-y-3 rounded-2xl border border-black/[0.08] bg-white/45 p-4 sm:p-5 dark:border-white/[0.08] dark:bg-white/[0.03]">
+                            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                              <Gift className="size-4" />
+                              Benefits &amp; Perks
+                            </div>
+                            {selectedJob.benefits.length > 0 ? (
                               <div className="flex min-w-0 flex-wrap gap-2">
                                 {selectedJob.benefits.map((b) => (
                                   <span
@@ -1934,8 +1810,12 @@ function JobsWorkspace() {
                                   </span>
                                 ))}
                               </div>
-                            </div>
-                          )}
+                            ) : (
+                              <p className="text-sm text-muted-foreground/80">
+                                Not provided by company
+                              </p>
+                            )}
+                          </div>
 
                           {/* Job Highlights */}
                           <div className="min-w-0 space-y-3">
@@ -1974,16 +1854,22 @@ function JobsWorkspace() {
                             <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                               Core Skills
                             </div>
-                            <div className="flex min-w-0 flex-wrap gap-2">
-                              {selectedJob.tags.map((tag) => (
-                                <span
-                                  key={tag}
-                                  className="max-w-full rounded-full border border-black/[0.08] bg-white/60 px-3 py-1 text-xs leading-snug font-medium text-foreground/90 whitespace-normal break-words dark:border-white/[0.10] dark:bg-white/[0.06]"
-                                >
-                                  {tag}
-                                </span>
-                              ))}
-                            </div>
+                            {selectedJob.tags.length > 0 ? (
+                              <div className="flex min-w-0 flex-wrap gap-2">
+                                {selectedJob.tags.map((tag) => (
+                                  <span
+                                    key={tag}
+                                    className="max-w-full rounded-full border border-black/[0.08] bg-white/60 px-3 py-1 text-xs leading-snug font-medium text-foreground/90 whitespace-normal break-words dark:border-white/[0.10] dark:bg-white/[0.06]"
+                                  >
+                                    {tag}
+                                  </span>
+                                ))}
+                              </div>
+                            ) : (
+                              <p className="text-sm text-muted-foreground/80">
+                                Not provided by company
+                              </p>
+                            )}
                           </div>
                         </div>
                       )}

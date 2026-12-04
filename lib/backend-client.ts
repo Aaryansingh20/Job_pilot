@@ -109,21 +109,26 @@ function parseTags(raw: unknown): string[] {
 }
 
 function normalizeJobRecord(raw: Record<string, unknown>, idx: number): JobListing {
-  const title = String(raw.title ?? "Software Engineer");
-  const company = String(raw.company ?? "Hiring Partner");
+  const title = String(raw.title ?? "Untitled Role").trim() || "Untitled Role";
+  const company =
+    String(raw.company ?? "Company not listed").trim() || "Company not listed";
   const workMode = normalizeWorkMode(
     String(raw.workMode ?? raw.work_mode ?? "Remote")
   );
-  const salaryRange = String(
-    raw.salaryRange ?? raw.salary_range ?? "Competitive"
-  );
-  const location = String(raw.location ?? "Remote");
-  const source = String(raw.source ?? "Live Feed");
+  const salaryRaw = String(raw.salaryRange ?? raw.salary_range ?? "").trim();
+  const salaryRange =
+    !salaryRaw ||
+    salaryRaw === "Competitive" ||
+    salaryRaw === "Competitive / Not disclosed"
+      ? "Not provided by company"
+      : salaryRaw;
+  const location = String(raw.location ?? "").trim() || "Location not specified";
+  const source = String(raw.source ?? "Live Feed").trim() || "Live Feed";
   const sourceUrlRaw = raw.sourceUrl ?? raw.source_url;
   const sourceUrl =
     typeof sourceUrlRaw === "string" && sourceUrlRaw.trim().length > 0
       ? sourceUrlRaw.trim()
-      : `https://remotive.com/remote-jobs?search=${encodeURIComponent(title)}`;
+      : undefined;
   const summary = String(raw.summary ?? "");
   const fullDescription = String(
     raw.fullDescription ?? raw.full_description ?? summary
@@ -145,13 +150,13 @@ function normalizeJobRecord(raw: Record<string, unknown>, idx: number): JobListi
     ),
     location,
     workMode,
-    employmentType: String(
-      raw.employmentType ?? raw.employment_type ?? "Full-time"
-    ),
-    experienceLevel: String(
-      raw.experienceLevel ?? raw.experience_level ?? "Mid–Senior"
-    ),
-    team: String(raw.team ?? "Engineering"),
+    employmentType:
+      String(raw.employmentType ?? raw.employment_type ?? "").trim() ||
+      "Not specified",
+    experienceLevel:
+      String(raw.experienceLevel ?? raw.experience_level ?? "").trim() ||
+      "Not specified",
+    team: String(raw.team ?? "").trim() || "Not specified",
     salaryRange,
     postedAgo,
     source,
@@ -301,43 +306,116 @@ export async function authLogout(
   }
 }
 
+export type LiveJobsResponse = {
+  jobs: JobListing[];
+  live: boolean;
+  origin: "live" | "preview";
+  sources_queried: string[];
+  cached_fallback?: boolean;
+};
+
+type JobsEndpointPayload =
+  | {
+      jobs?: Record<string, unknown>[];
+      data?: Record<string, unknown>[];
+      sources_queried?: unknown[];
+      cached_fallback?: boolean;
+    }
+  | Record<string, unknown>[];
+
+function parseJobsPayload(raw: JobsEndpointPayload): {
+  items: Record<string, unknown>[];
+  sources_queried: string[];
+  cached_fallback: boolean;
+} {
+  if (Array.isArray(raw)) {
+    return { items: raw, sources_queried: [], cached_fallback: false };
+  }
+  const items = Array.isArray(raw.jobs)
+    ? raw.jobs
+    : Array.isArray(raw.data)
+      ? raw.data
+      : [];
+  const sources_queried = Array.isArray(raw.sources_queried)
+    ? raw.sources_queried.map(String).filter(Boolean)
+    : [];
+  return {
+    items,
+    sources_queried,
+    cached_fallback: Boolean(raw.cached_fallback),
+  };
+}
+
 export async function fetchLiveJobs(
   apiBaseUrl: string,
   q = "",
   workMode = "All"
-): Promise<{ jobs: JobListing[]; live: boolean }> {
+): Promise<LiveJobsResponse> {
   const base = normalizeBaseUrl(apiBaseUrl);
+  const params = new URLSearchParams();
+  if (q.trim()) params.set("q", q.trim());
+  if (workMode && workMode !== "All") params.set("work_mode", workMode);
+  const qs = params.toString();
+  const suffix = qs ? `?${qs}` : "";
+
+  // 1. Try Rust backend first if configured/reachable
   try {
-    const params = new URLSearchParams();
-    if (q.trim()) params.set("q", q.trim());
-    if (workMode && workMode !== "All") params.set("work_mode", workMode);
-    const qs = params.toString();
     const res = await fetchWithTimeout(
-      `${base}/api/jobs${qs ? `?${qs}` : ""}`,
+      `${base}/api/jobs${suffix}`,
       { method: "GET" },
-      6500
+      3000
     );
-    if (!res.ok) throw new Error(`Jobs request failed (${res.status})`);
-    const raw = (await res.json()) as
-      | { jobs?: Record<string, unknown>[] }
-      | Record<string, unknown>[];
-    const items = Array.isArray(raw) ? raw : raw.jobs ?? [];
-    if (items.length === 0) {
-      const fallback = searchJobsPreview(q).filter(
-        (j) => workMode === "All" || j.workMode === workMode
-      );
-      return { jobs: fallback, live: false };
+    if (res.ok) {
+      const raw = (await res.json()) as JobsEndpointPayload;
+      const parsed = parseJobsPayload(raw);
+      if (parsed.items.length > 0) {
+        return {
+          jobs: parsed.items.map((item, idx) => normalizeJobRecord(item, idx)),
+          live: true,
+          origin: "live",
+          sources_queried: parsed.sources_queried,
+          cached_fallback: parsed.cached_fallback,
+        };
+      }
     }
-    return {
-      jobs: items.map((item, idx) => normalizeJobRecord(item, idx)),
-      live: true,
-    };
   } catch {
-    const fallback = searchJobsPreview(q).filter(
-      (j) => workMode === "All" || j.workMode === workMode
-    );
-    return { jobs: fallback, live: false };
+    // Rust backend unreachable; fall through to Next.js /api/jobs server pipeline
   }
+
+  // 2. Try Next.js multi-source NLP pipeline
+  try {
+    const res = await fetchWithTimeout(
+      `/api/jobs${suffix}`,
+      { method: "GET" },
+      9000
+    );
+    if (res.ok) {
+      const raw = (await res.json()) as JobsEndpointPayload;
+      const parsed = parseJobsPayload(raw);
+      if (parsed.items.length > 0) {
+        return {
+          jobs: parsed.items.map((item, idx) => normalizeJobRecord(item, idx)),
+          live: true,
+          origin: "live",
+          sources_queried: parsed.sources_queried,
+          cached_fallback: parsed.cached_fallback,
+        };
+      }
+    }
+  } catch {
+    // Pipeline failed; fall back to offline preview catalog
+  }
+
+  const fallback = searchJobsPreview(q).filter(
+    (j) => workMode === "All" || j.workMode === workMode
+  );
+  return {
+    jobs: fallback,
+    live: false,
+    origin: "preview",
+    sources_queried: [],
+    cached_fallback: false,
+  };
 }
 
 export const FALLBACK_PLATFORM_STATS: PlatformStats = {
