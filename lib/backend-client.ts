@@ -470,7 +470,11 @@ export async function fetchLiveJobs(
     params.set("employment_type", employmentType);
   }
   if (salaryOnly) params.set("salary_only", "true");
-  if (source && source !== "all") {
+  if (
+    source &&
+    source.toLowerCase() !== "all" &&
+    source.toLowerCase() !== "all sources"
+  ) {
     params.set("source", source);
   }
   if (sort && sort !== "relevance") {
