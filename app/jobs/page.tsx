@@ -1901,7 +1901,7 @@ function JobsWorkspace() {
     setTimeout(() => setLaunchStep(1), 650);
     setTimeout(() => setLaunchStep(2), 1350);
     setTimeout(() => {
-      router.push("/resume-builder");
+      router.push("/resume-builder?mode=create");
     }, 2150);
   };
 
