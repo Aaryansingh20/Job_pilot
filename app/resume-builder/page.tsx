@@ -15,8 +15,11 @@ import {
   Download,
   FileCheck2,
   FileText,
+  LayoutTemplate,
+  Link2,
   Loader2,
   Printer,
+  ScanSearch,
   ShieldCheck,
   Sparkles,
   Upload,
@@ -47,10 +50,16 @@ import {
 import type { FitVerdict, ProviderId } from "@/types/job-pilot";
 
 const TONES = ["Confident", "Concise", "Technical", "Executive"] as const;
+const PROFILE_LINKS_STORAGE_KEY = "job_pilot_profile_links_v1";
 
 type StudioView = "templates" | "create";
 type ResultTab = "resume" | "cover" | "keywords" | "extracted";
 type ToneOption = (typeof TONES)[number];
+type ProfileLinks = {
+  linkedinUrl: string;
+  githubUrl: string;
+  portfolioUrl: string;
+};
 
 // Calm translucent glass tokens matching `/` and `/jobs` (no backdrop-blur inside scroll containers)
 const STATIC_GLASS_TOOLBAR_CLASS =
@@ -145,6 +154,350 @@ function escapeHtml(text: string): string {
     .replace(/'/g, "&#39;");
 }
 
+function unescapeBasicEntities(text: string): string {
+  return text
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'");
+}
+
+function isSafeHref(href: string): boolean {
+  const trimmed = href.trim();
+  if (!trimmed || /[\s<>"'`\\]/.test(trimmed)) return false;
+  const lower = trimmed.toLowerCase();
+  if (lower.startsWith("mailto:")) {
+    return /^mailto:[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}$/.test(
+      trimmed
+    );
+  }
+  if (!lower.startsWith("https://") && !lower.startsWith("http://")) {
+    return false;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    return (
+      (parsed.protocol === "https:" || parsed.protocol === "http:") &&
+      Boolean(parsed.hostname) &&
+      parsed.hostname.includes(".")
+    );
+  } catch {
+    return false;
+  }
+}
+
+function splitTrailingPunctuation(raw: string): {
+  core: string;
+  trailing: string;
+} {
+  let core = raw;
+  let trailing = "";
+  while (core.length > 0) {
+    const last = core[core.length - 1];
+    if (/[.,;:!?'"`>\]}]/.test(last)) {
+      trailing = last + trailing;
+      core = core.slice(0, -1);
+      continue;
+    }
+    if (last === ")") {
+      const openCount = (core.match(/\(/g) || []).length;
+      const closeCount = (core.match(/\)/g) || []).length;
+      if (closeCount > openCount) {
+        trailing = last + trailing;
+        core = core.slice(0, -1);
+        continue;
+      }
+    }
+    break;
+  }
+  return { core, trailing };
+}
+
+type TextLinkToken =
+  | { kind: "text"; value: string }
+  | { kind: "link"; label: string; href: string };
+
+const LINK_SCANNER_PATTERN =
+  /(https?:\/\/[^\s<>"'`]+|(?:mailto:)?[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}|www\.[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)+(?:\/[^\s<>"'`]*)?|(?:linkedin\.com|github\.com|gitlab\.com|bitbucket\.org|scholar\.google\.com|huggingface\.co|kaggle\.com|arxiv\.org|orcid\.org|medium\.com|substack\.com|behance\.net|dribbble\.com|codepen\.io|stackoverflow\.com|x\.com|twitter\.com)\/[A-Za-z0-9._~:/?#[\]@!$&'()*+,;=%-]+|[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)*\.(?:dev|io|design|build|app|me|codes|studio|works)(?:\/[^\s<>"'`]*)?|[a-z0-9][a-z0-9\-]{1,}\.(?:com|org|net|co|edu|ai|xyz|tech|site|page)(?:\/[^\s<>"'`]*)?)/gi;
+
+function buildSafeHrefFromRawToken(rawCore: string): string | null {
+  const lower = rawCore.toLowerCase();
+  let candidate: string;
+  if (lower.startsWith("mailto:")) {
+    candidate = rawCore;
+  } else if (
+    rawCore.includes("@") &&
+    !lower.startsWith("http://") &&
+    !lower.startsWith("https://") &&
+    !rawCore.includes("/")
+  ) {
+    candidate = `mailto:${rawCore}`;
+  } else if (lower.startsWith("http://") || lower.startsWith("https://")) {
+    candidate = rawCore;
+  } else {
+    candidate = `https://${rawCore}`;
+  }
+  return isSafeHref(candidate) ? candidate : null;
+}
+
+function tokenizeTextWithLinks(text: string): TextLinkToken[] {
+  if (!text) return [];
+  const tokens: TextLinkToken[] = [];
+  const regex = new RegExp(LINK_SCANNER_PATTERN.source, "gi");
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+
+  while ((match = regex.exec(text)) !== null) {
+    const start = match.index;
+    const rawMatch = match[0];
+
+    // Ensure clean left boundary so partial sub-tokens inside words/emails/paths never split
+    if (start > 0) {
+      const prevChar = text[start - 1];
+      if (!/[\s(|[\]<>"',;:=]/.test(prevChar)) {
+        continue;
+      }
+    }
+
+    const { core, trailing } = splitTrailingPunctuation(rawMatch);
+    if (!core) continue;
+
+    const href = buildSafeHrefFromRawToken(core);
+    if (!href) continue;
+
+    if (start > lastIndex) {
+      tokens.push({ kind: "text", value: text.slice(lastIndex, start) });
+    }
+    tokens.push({ kind: "link", label: core, href });
+    if (trailing) {
+      tokens.push({ kind: "text", value: trailing });
+    }
+    lastIndex = start + rawMatch.length;
+  }
+
+  if (lastIndex < text.length) {
+    tokens.push({ kind: "text", value: text.slice(lastIndex) });
+  }
+
+  return tokens;
+}
+
+function renderClickableText(text: string): React.ReactNode {
+  const tokens = tokenizeTextWithLinks(text);
+  if (tokens.length === 0) return text;
+  return tokens.map((token, idx) =>
+    token.kind === "text" ? (
+      <React.Fragment key={idx}>{token.value}</React.Fragment>
+    ) : (
+      <a
+        key={`${idx}-${token.href}`}
+        href={token.href}
+        target="_blank"
+        rel="noopener noreferrer"
+        style={{ color: "#1d4ed8" }}
+        className="inline cursor-pointer rounded-[3px] px-0.5 font-medium break-words underline-offset-2 transition-colors hover:bg-blue-50 hover:underline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-600"
+      >
+        {token.label}
+      </a>
+    )
+  );
+}
+
+function linkifyEscapedHtml(escaped: string): string {
+  if (!escaped) return "";
+  // Tokenize raw-equivalent text cleanly around HTML entities like &quot; / &lt; / &gt; / &#39;
+  const entitySafePattern =
+    /(https?:\/\/(?:(?!&(?:lt|gt|quot|#39);)[^\s<>"'`])+|(?:mailto:)?[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}|www\.[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)+(?:\/(?:(?!&(?:lt|gt|quot|#39);)[^\s<>"'`])*)?|(?:linkedin\.com|github\.com|gitlab\.com|bitbucket\.org|scholar\.google\.com|huggingface\.co|kaggle\.com|arxiv\.org|orcid\.org|medium\.com|substack\.com|behance\.net|dribbble\.com|codepen\.io|stackoverflow\.com|x\.com|twitter\.com)\/(?:(?!&(?:lt|gt|quot|#39);)[A-Za-z0-9._~:/?#[\]@!$&'()*+,;=%-])+|(?:[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)*\.(?:dev|io|design|build|app|me|codes|studio|works)|[a-z0-9][a-z0-9\-]{1,}\.(?:com|org|net|co|edu|ai|xyz|tech|site|page))(?:\/(?:(?!&(?:lt|gt|quot|#39);)[^\s<>"'`])*)?)/gi;
+
+  let result = "";
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+
+  while ((match = entitySafePattern.exec(escaped)) !== null) {
+    const start = match.index;
+    const rawMatch = match[0];
+
+    if (start > 0) {
+      const prevChar = escaped[start - 1];
+      const precededByDelimiterEntity =
+        escaped.slice(Math.max(0, start - 6), start).match(/&(?:lt|gt|quot|#39|amp);$/);
+      if (!/[\s(|[\]<>"',;:=]/.test(prevChar) && !precededByDelimiterEntity) {
+        continue;
+      }
+    }
+
+    const { core, trailing } = splitTrailingPunctuation(rawMatch);
+    if (!core) continue;
+
+    const decodedCore = unescapeBasicEntities(core);
+    const href = buildSafeHrefFromRawToken(decodedCore);
+    if (!href) continue;
+
+    if (start > lastIndex) {
+      result += escaped.slice(lastIndex, start);
+    }
+    result += `<a class="pdf-link" href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">${core}</a>${trailing}`;
+    lastIndex = start + rawMatch.length;
+  }
+
+  if (lastIndex < escaped.length) {
+    result += escaped.slice(lastIndex);
+  }
+  return result;
+}
+
+function normalizeLinkForComparison(url: string): string {
+  return url
+    .trim()
+    .toLowerCase()
+    .replace(/^https?:\/\//, "")
+    .replace(/^www\./, "")
+    .replace(/\/+$/, "");
+}
+
+function extractProfileLinksFromText(text: string): ProfileLinks {
+  const extracted: ProfileLinks = {
+    linkedinUrl: "",
+    githubUrl: "",
+    portfolioUrl: "",
+  };
+  if (!text.trim()) return extracted;
+
+  // Determine the contact header region (first 3 non-empty lines before any section heading)
+  const rawLines = text.replace(/\r\n/g, "\n").split("\n");
+  let nonEmptySeen = 0;
+  let headerCharLimit = 0;
+  let runningOffset = 0;
+  for (const line of rawLines) {
+    const trimmed = line.trim();
+    runningOffset += line.length + 1;
+    if (!trimmed) continue;
+    if (nonEmptySeen > 0 && isSectionHeading(trimmed)) break;
+    nonEmptySeen += 1;
+    headerCharLimit = runningOffset;
+    if (nonEmptySeen >= 3) break;
+  }
+
+  let fallbackGithub = "";
+  let explicitPortfolioUrl = "";
+  let headerBarePortfolioUrl = "";
+  const regex = new RegExp(LINK_SCANNER_PATTERN.source, "gi");
+  let match: RegExpExecArray | null;
+
+  while ((match = regex.exec(text)) !== null) {
+    const start = match.index;
+    const rawMatch = match[0];
+    if (start > 0 && !/[\s(|[\]<>"',;:=]/.test(text[start - 1])) {
+      continue;
+    }
+    const { core } = splitTrailingPunctuation(rawMatch);
+    if (!core) continue;
+
+    const href = buildSafeHrefFromRawToken(core);
+    if (!href || href.startsWith("mailto:")) continue;
+
+    try {
+      const parsed = new URL(href);
+      const host = parsed.hostname.toLowerCase().replace(/^www\./, "");
+      const pathname = parsed.pathname.replace(/\/+$/, "");
+
+      if (host === "linkedin.com" || host.endsWith(".linkedin.com")) {
+        if (!extracted.linkedinUrl && pathname.length > 1) {
+          extracted.linkedinUrl = href;
+        }
+        continue;
+      }
+
+      if (host === "github.com") {
+        if (pathname.length > 1) {
+          const isProfileRoot = /^\/[^/]+$/.test(pathname);
+          if (isProfileRoot && !extracted.githubUrl) {
+            extracted.githubUrl = href;
+          } else if (!fallbackGithub) {
+            fallbackGithub = href;
+          }
+        }
+        continue;
+      }
+
+      const hasExplicitProtocol = /^https?:\/\//i.test(core);
+      const inHeader = start <= headerCharLimit;
+      if (hasExplicitProtocol && !explicitPortfolioUrl) {
+        explicitPortfolioUrl = href;
+      } else if (inHeader && !headerBarePortfolioUrl) {
+        headerBarePortfolioUrl = href;
+      }
+    } catch {
+      // Ignore unparseable URL
+    }
+  }
+
+  if (!extracted.githubUrl && fallbackGithub) {
+    extracted.githubUrl = fallbackGithub;
+  }
+  extracted.portfolioUrl = explicitPortfolioUrl || headerBarePortfolioUrl;
+
+  return extracted;
+}
+
+function appendMissingProfileLinksToResume(
+  resumeText: string,
+  links: ProfileLinks
+): string {
+  const cleaned = resumeText.trim();
+  if (!cleaned) return resumeText;
+
+  const normalizedSource = cleaned.toLowerCase();
+  const candidates = [
+    links.linkedinUrl.trim(),
+    links.githubUrl.trim(),
+    links.portfolioUrl.trim(),
+  ].filter(Boolean);
+
+  const missing: string[] = [];
+  for (const url of candidates) {
+    const norm = normalizeLinkForComparison(url);
+    if (!norm) continue;
+    if (!normalizedSource.includes(norm)) {
+      missing.push(url);
+    }
+  }
+
+  if (missing.length === 0) return resumeText;
+
+  const lines = cleaned.split("\n");
+  let firstNonEmpty = -1;
+  for (let i = 0; i < lines.length; i += 1) {
+    if (lines[i].trim()) {
+      firstNonEmpty = i;
+      break;
+    }
+  }
+  if (firstNonEmpty === -1) return resumeText;
+
+  // Locate last contact line immediately after name and before first section heading
+  let contactLineIdx = -1;
+  for (
+    let i = firstNonEmpty + 1;
+    i < Math.min(lines.length, firstNonEmpty + 4);
+    i += 1
+  ) {
+    const t = lines[i].trim();
+    if (!t) continue;
+    if (isSectionHeading(t)) break;
+    contactLineIdx = i;
+  }
+
+  if (contactLineIdx !== -1) {
+    lines[contactLineIdx] = `${lines[contactLineIdx].trimEnd()} | ${missing.join(" | ")}`;
+  } else {
+    lines.splice(firstNonEmpty + 1, 0, missing.join(" | "));
+  }
+
+  return lines.join("\n");
+}
+
 function isSectionHeading(line: string): boolean {
   const trimmed = line.trim();
   if (!trimmed || trimmed.length > 56) return false;
@@ -152,6 +505,8 @@ function isSectionHeading(line: string): boolean {
   if (
     trimmed.includes("@") ||
     trimmed.includes("http") ||
+    trimmed.includes("://") ||
+    /\.[a-z]{2,}(?:\/|$)/i.test(trimmed) ||
     trimmed.includes("|") ||
     trimmed.includes(",") ||
     /:\s+\S/.test(trimmed)
@@ -169,6 +524,8 @@ function buildPrintableResumeHtml(
   title: string,
   template: ResumeTemplate
 ): string {
+  const isCenteredHeader =
+    TEMPLATE_PAPER_STYLES[template.id].headerAlign === "center";
   const fontStack =
     template.printFontFamily === "serif"
       ? '"Georgia", "Times New Roman", Times, serif'
@@ -191,7 +548,9 @@ function buildPrintableResumeHtml(
       if (!trimmed) {
         blocks.push('<div class="spacer"></div>');
       } else {
-        blocks.push(`<p class="cover-p">${escapeHtml(trimmed)}</p>`);
+        blocks.push(
+          `<p class="cover-p">${linkifyEscapedHtml(escapeHtml(trimmed))}</p>`
+        );
       }
     }
   } else {
@@ -217,7 +576,9 @@ function buildPrintableResumeHtml(
         if (headerLineCount === 0) {
           blocks.push(`<h1 class="candidate-name">${escapeHtml(trimmed)}</h1>`);
         } else {
-          blocks.push(`<p class="contact-line">${escapeHtml(trimmed)}</p>`);
+          blocks.push(
+            `<p class="contact-line">${linkifyEscapedHtml(escapeHtml(trimmed))}</p>`
+          );
         }
         headerLineCount += 1;
         continue;
@@ -229,7 +590,7 @@ function buildPrintableResumeHtml(
           inList = true;
         }
         const bulletBody = trimmed.replace(/^[•\-*]\s+/, "");
-        blocks.push(`<li>${escapeHtml(bulletBody)}</li>`);
+        blocks.push(`<li>${linkifyEscapedHtml(escapeHtml(bulletBody))}</li>`);
       } else {
         closeList();
         const looksLikeRoleLine =
@@ -237,7 +598,7 @@ function buildPrintableResumeHtml(
           /\b(19|20)\d{2}\b/.test(trimmed) ||
           /Present/i.test(trimmed);
         blocks.push(
-          `<p class="${looksLikeRoleLine ? "role-line" : "body-line"}">${escapeHtml(trimmed)}</p>`
+          `<p class="${looksLikeRoleLine ? "role-line" : "body-line"}">${linkifyEscapedHtml(escapeHtml(trimmed))}</p>`
         );
       }
     }
@@ -304,11 +665,13 @@ function buildPrintableResumeHtml(
       font-size: 18pt;
       font-weight: 700;
       letter-spacing: 0.02em;
+      text-align: ${isCenteredHeader ? "center" : "left"};
       color: #0f172a;
     }
     p.contact-line {
       margin: 0 0 3px 0;
       font-size: 9.5pt;
+      text-align: ${isCenteredHeader ? "center" : "left"};
       color: #374151;
     }
     h2 {
@@ -338,6 +701,19 @@ function buildPrintableResumeHtml(
       line-height: 1.55;
       color: #1f2937;
     }
+    a.pdf-link {
+      color: #1d4ed8;
+      text-decoration: none;
+      border-bottom: 1px solid rgba(29, 78, 216, 0.28);
+      padding: 0 1px;
+      border-radius: 2px;
+      word-break: break-word;
+    }
+    a.pdf-link:hover {
+      color: #1e40af;
+      text-decoration: underline;
+      border-bottom-color: transparent;
+    }
     .spacer {
       height: 6px;
     }
@@ -361,6 +737,11 @@ function buildPrintableResumeHtml(
         padding: 0;
         box-shadow: none;
         max-width: 100%;
+      }
+      a.pdf-link {
+        color: #1d4ed8;
+        text-decoration: underline;
+        border-bottom: 0;
       }
     }
   </style>
@@ -541,7 +922,7 @@ const WhitePdfPaperSheet = React.memo(function WhitePdfPaperSheet({
               <div key={index} className="h-2" />
             ) : (
               <p key={index} style={{ color: "#1f2937" }}>
-                {"text" in block ? block.text : ""}
+                {"text" in block ? renderClickableText(block.text) : ""}
               </p>
             )
           )}
@@ -559,14 +940,14 @@ const WhitePdfPaperSheet = React.memo(function WhitePdfPaperSheet({
                     className="text-lg font-bold tracking-[0.03em] sm:text-xl"
                     style={{ color: "#0f172a", fontFamily: paperFontFamily }}
                   >
-                    {block.text}
+                    {renderClickableText(block.text)}
                   </h3>
                   {block.subtitle && (
                     <p
                       className="text-xs font-medium sm:text-sm"
                       style={{ color: "#4b5563" }}
                     >
-                      {block.subtitle}
+                      {renderClickableText(block.subtitle)}
                     </p>
                   )}
                 </div>
@@ -577,7 +958,7 @@ const WhitePdfPaperSheet = React.memo(function WhitePdfPaperSheet({
               return (
                 <p
                   key={index}
-                  className={`text-xs ${isLastContact ? "mb-1 pb-2.5" : "pb-0.5"} ${
+                  className={`text-xs leading-relaxed ${isLastContact ? "mb-1 pb-2.5" : "pb-0.5"} ${
                     isCenteredHeader ? "text-center" : "text-left"
                   }`}
                   style={{
@@ -585,7 +966,7 @@ const WhitePdfPaperSheet = React.memo(function WhitePdfPaperSheet({
                     borderBottom: isLastContact ? "1px solid #e5e7eb" : "none",
                   }}
                 >
-                  {block.text}
+                  {renderClickableText(block.text)}
                 </p>
               );
             }
@@ -611,7 +992,7 @@ const WhitePdfPaperSheet = React.memo(function WhitePdfPaperSheet({
                   className="pt-1.5 text-[13px] font-semibold"
                   style={{ color: "#1f2937" }}
                 >
-                  {block.text}
+                  {renderClickableText(block.text)}
                 </p>
               );
             }
@@ -625,7 +1006,9 @@ const WhitePdfPaperSheet = React.memo(function WhitePdfPaperSheet({
                   <span style={{ color: "#0f172a", fontWeight: 600 }}>
                     {block.label}:
                   </span>{" "}
-                  <span style={{ color: "#1f2937" }}>{block.rest}</span>
+                  <span style={{ color: "#1f2937" }}>
+                    {renderClickableText(block.rest)}
+                  </span>
                 </p>
               );
             }
@@ -643,7 +1026,9 @@ const WhitePdfPaperSheet = React.memo(function WhitePdfPaperSheet({
                   >
                     •
                   </span>
-                  <span style={{ color: "#1f2937" }}>{block.text}</span>
+                  <span style={{ color: "#1f2937" }}>
+                    {renderClickableText(block.text)}
+                  </span>
                 </div>
               );
             }
@@ -654,7 +1039,7 @@ const WhitePdfPaperSheet = React.memo(function WhitePdfPaperSheet({
                   className="text-[12.5px] leading-relaxed"
                   style={{ color: "#1f2937" }}
                 >
-                  {block.text}
+                  {renderClickableText(block.text)}
                 </p>
               );
             }
@@ -672,11 +1057,10 @@ type TemplateShowcaseViewProps = {
   templateCategory: "All" | ResumeTemplateCategory;
   activeIndex: number;
   swipeDirection: "next" | "prev";
-  hasSelectedJob: boolean;
   onCategoryChange: (category: "All" | ResumeTemplateCategory) => void;
   onSelectTemplateIndex: (index: number) => void;
   onStepTemplate: (delta: -1 | 1) => void;
-  onEnterCreate: () => void;
+  onUseTemplate: () => void;
 };
 
 const TemplateShowcaseView = React.memo(function TemplateShowcaseView({
@@ -685,11 +1069,10 @@ const TemplateShowcaseView = React.memo(function TemplateShowcaseView({
   templateCategory,
   activeIndex,
   swipeDirection,
-  hasSelectedJob,
   onCategoryChange,
   onSelectTemplateIndex,
   onStepTemplate,
-  onEnterCreate,
+  onUseTemplate,
 }: TemplateShowcaseViewProps) {
   const touchStartRef = React.useRef<{ x: number; y: number } | null>(null);
 
@@ -753,25 +1136,13 @@ const TemplateShowcaseView = React.memo(function TemplateShowcaseView({
           </div>
 
           <div className="flex items-center gap-2">
-            {hasSelectedJob && (
-              <Button
-                size="sm"
-                variant="ghost"
-                nativeButton={false}
-                render={<Link href="/jobs" />}
-                className={GLASS_PILL_BUTTON_CLASS}
-              >
-                <ArrowLeft className="size-3.5" />
-                Back to Jobs
-              </Button>
-            )}
             <Button
               type="button"
-              onClick={onEnterCreate}
+              onClick={onUseTemplate}
               className={PRIMARY_PILL_CTA_CLASS}
             >
-              <Sparkles className="size-3.5" />
-              Create Resume
+              <Check className="size-3.5" />
+              Use This Template
             </Button>
           </div>
         </div>
@@ -921,6 +1292,646 @@ const TemplateShowcaseView = React.memo(function TemplateShowcaseView({
   );
 });
 
+type CreateFormPaneProps = {
+  selectedTemplateId: ResumeTemplateId;
+  onTemplateChange: (id: ResumeTemplateId) => void;
+  onOpenTemplates: () => void;
+  buildMode: "old-resume" | "scratch";
+  onBuildModeChange: (mode: "old-resume" | "scratch") => void;
+  oldResumeFile: File | null;
+  onOldResumeFileChange: (file: File | null) => void;
+  documents: { id: string; filename: string; extracted_text: string }[];
+  oldResumeText: string;
+  onOldResumeTextChange: (text: string) => void;
+  upgradeNotes: string;
+  onUpgradeNotesChange: (notes: string) => void;
+  fullName: string;
+  onFullNameChange: (val: string) => void;
+  email: string;
+  onEmailChange: (val: string) => void;
+  phone: string;
+  onPhoneChange: (val: string) => void;
+  location: string;
+  onLocationChange: (val: string) => void;
+  skills: string;
+  onSkillsChange: (val: string) => void;
+  summary: string;
+  onSummaryChange: (val: string) => void;
+  experience: string;
+  onExperienceChange: (val: string) => void;
+  education: string;
+  onEducationChange: (val: string) => void;
+  projects: string;
+  onProjectsChange: (val: string) => void;
+  linkedinUrl: string;
+  onLinkedinUrlChange: (val: string) => void;
+  githubUrl: string;
+  onGithubUrlChange: (val: string) => void;
+  portfolioUrl: string;
+  onPortfolioUrlChange: (val: string) => void;
+  jobTitle: string;
+  onJobTitleChange: (val: string) => void;
+  company: string;
+  onCompanyChange: (val: string) => void;
+  provider: ProviderId;
+  onProviderChange: (provider: ProviderId) => void;
+  modelId: string;
+  onModelIdChange: (model: string) => void;
+  includeCoverLetter: boolean;
+  onToggleIncludeCoverLetter: () => void;
+  tone: ToneOption;
+  onToneChange: (tone: ToneOption) => void;
+  jobDescription: string;
+  onJobDescriptionChange: (val: string) => void;
+  errorMsg: string | null;
+  onDismissError: () => void;
+  isBuilding: boolean;
+  onSubmit: (e: React.FormEvent) => void;
+};
+
+const CreateFormPane = React.memo(function CreateFormPane({
+  selectedTemplateId,
+  onTemplateChange,
+  onOpenTemplates,
+  buildMode,
+  onBuildModeChange,
+  oldResumeFile,
+  onOldResumeFileChange,
+  documents,
+  oldResumeText,
+  onOldResumeTextChange,
+  upgradeNotes,
+  onUpgradeNotesChange,
+  fullName,
+  onFullNameChange,
+  email,
+  onEmailChange,
+  phone,
+  onPhoneChange,
+  location,
+  onLocationChange,
+  skills,
+  onSkillsChange,
+  summary,
+  onSummaryChange,
+  experience,
+  onExperienceChange,
+  education,
+  onEducationChange,
+  projects,
+  onProjectsChange,
+  linkedinUrl,
+  onLinkedinUrlChange,
+  githubUrl,
+  onGithubUrlChange,
+  portfolioUrl,
+  onPortfolioUrlChange,
+  jobTitle,
+  onJobTitleChange,
+  company,
+  onCompanyChange,
+  provider,
+  onProviderChange,
+  modelId,
+  onModelIdChange,
+  includeCoverLetter,
+  onToggleIncludeCoverLetter,
+  tone,
+  onToneChange,
+  jobDescription,
+  onJobDescriptionChange,
+  errorMsg,
+  onDismissError,
+  isBuilding,
+  onSubmit,
+}: CreateFormPaneProps) {
+  const fileInputRef = React.useRef<HTMLInputElement>(null);
+  const activeProviderConfig = getProviderConfig(provider);
+
+  return (
+    <form
+      onSubmit={onSubmit}
+      className={`${STUDIO_PANEL_CLASS} space-y-3.5 p-4 lg:col-span-5`}
+    >
+      {/* Template Picker Strip */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 flex-1 items-center gap-2">
+          <Label
+            htmlFor="rb-create-template"
+            className="text-xs font-medium whitespace-nowrap text-muted-foreground"
+          >
+            Template
+          </Label>
+          <select
+            id="rb-create-template"
+            value={selectedTemplateId}
+            onChange={(e) =>
+              onTemplateChange(e.target.value as ResumeTemplateId)
+            }
+            className={`${GLASS_SELECT_CLASS} h-8 min-w-0 flex-1 text-xs`}
+          >
+            {RESUME_TEMPLATES.map((tpl, idx) => (
+              <option key={tpl.id} value={tpl.id}>
+                {idx + 1}. {tpl.name} ({tpl.atsScore})
+              </option>
+            ))}
+          </select>
+        </div>
+        <button
+          type="button"
+          onClick={onOpenTemplates}
+          className="text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground hover:underline"
+        >
+          Preview all 10 →
+        </button>
+      </div>
+
+      <Tabs
+        value={buildMode}
+        onValueChange={(v) => onBuildModeChange(v as "old-resume" | "scratch")}
+      >
+        <TabsList className="grid h-9 w-full grid-cols-2 rounded-full border border-black/[0.08] bg-black/[0.04] p-1 dark:border-white/[0.08] dark:bg-white/[0.04]">
+          <TabsTrigger
+            value="old-resume"
+            className="rounded-full text-xs font-medium"
+          >
+            From Old Resume (PDF / Text)
+          </TabsTrigger>
+          <TabsTrigger
+            value="scratch"
+            className="rounded-full text-xs font-medium"
+          >
+            From Scratch
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="old-resume" className="mt-3 space-y-2.5">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".pdf,application/pdf,.txt,.md,image/png,image/jpeg,image/webp"
+            className="hidden"
+            onChange={(e) =>
+              onOldResumeFileChange(e.target.files?.[0] ?? null)
+            }
+          />
+          <div
+            role="button"
+            tabIndex={0}
+            onClick={() => fileInputRef.current?.click()}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                fileInputRef.current?.click();
+              }
+            }}
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={(e) => {
+              e.preventDefault();
+              const dropped = e.dataTransfer.files?.[0] ?? null;
+              if (dropped) onOldResumeFileChange(dropped);
+            }}
+            className="flex cursor-pointer items-center gap-3 rounded-xl border border-dashed border-black/[0.18] bg-white/50 px-3.5 py-3 transition-colors duration-150 hover:border-black/[0.32] hover:bg-white/80 dark:border-white/[0.16] dark:bg-white/[0.025] dark:hover:border-white/[0.32] dark:hover:bg-white/[0.05]"
+          >
+            {oldResumeFile ? (
+              <>
+                <FileCheck2 className="size-6 shrink-0 text-emerald-500" />
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-xs font-medium sm:text-sm">
+                    {oldResumeFile.name}
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">
+                    {(oldResumeFile.size / 1024).toFixed(1)} KB · Click to
+                    replace
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Remove uploaded file"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onOldResumeFileChange(null);
+                  }}
+                  className="rounded-full p-1 text-muted-foreground hover:bg-black/10 hover:text-foreground dark:hover:bg-white/10"
+                >
+                  <X className="size-3.5" />
+                </button>
+              </>
+            ) : (
+              <>
+                <Upload className="size-5 shrink-0 text-muted-foreground" />
+                <div className="min-w-0">
+                  <div className="text-xs font-medium sm:text-sm">
+                    Drop or upload old resume (PDF, TXT, Image)
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">
+                    Supports PDF, TXT, MD, or PNG/JPEG
+                  </p>
+                </div>
+              </>
+            )}
+          </div>
+
+          {documents.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] text-muted-foreground">
+                Saved docs:
+              </span>
+              {documents.slice(0, 4).map((doc) => (
+                <button
+                  key={doc.id}
+                  type="button"
+                  onClick={() => {
+                    onOldResumeFileChange(null);
+                    onOldResumeTextChange(doc.extracted_text);
+                  }}
+                  className="inline-flex h-6 items-center gap-1 rounded-full border border-black/[0.09] bg-white/70 px-2.5 text-[11px] font-medium text-foreground/85 transition-colors hover:border-black/25 hover:bg-white dark:border-white/[0.12] dark:bg-white/[0.05] dark:hover:border-white/25 dark:hover:bg-white/[0.1]"
+                >
+                  <FileText className="size-3 text-muted-foreground" />
+                  <span className="max-w-[130px] truncate">{doc.filename}</span>
+                </button>
+              ))}
+            </div>
+          )}
+
+          <div className="space-y-1">
+            <div className="flex items-center justify-between gap-2">
+              <Label htmlFor="rb-old-text" className="text-xs font-medium">
+                Paste Resume Text
+              </Label>
+              {oldResumeText && (
+                <span className="text-[11px] text-muted-foreground tabular-nums">
+                  {oldResumeText.length.toLocaleString()} chars
+                </span>
+              )}
+            </div>
+            <Textarea
+              id="rb-old-text"
+              rows={4}
+              className={`${GLASS_TEXTAREA_CLASS} min-h-[104px] max-h-[180px] resize-y font-mono text-xs`}
+              value={oldResumeText}
+              onChange={(e) => onOldResumeTextChange(e.target.value)}
+              placeholder="Paste your existing resume content here..."
+            />
+          </div>
+
+          <div className="space-y-1">
+            <Label htmlFor="rb-upgrade-notes" className="text-xs font-medium">
+              What should we improve? (Optional)
+            </Label>
+            <Input
+              id="rb-upgrade-notes"
+              className={GLASS_INPUT_CLASS}
+              value={upgradeNotes}
+              onChange={(e) => onUpgradeNotesChange(e.target.value)}
+              placeholder="e.g. Quantify bullets, highlight React & TypeScript..."
+            />
+          </div>
+        </TabsContent>
+
+        <TabsContent value="scratch" className="mt-3 space-y-2.5">
+          <div className="grid gap-2 sm:grid-cols-2">
+            <div className="space-y-1">
+              <Label htmlFor="rb-name" className="text-xs font-medium">
+                Full Name *
+              </Label>
+              <Input
+                id="rb-name"
+                className={GLASS_INPUT_CLASS}
+                value={fullName}
+                onChange={(e) => onFullNameChange(e.target.value)}
+                placeholder="Your full name"
+              />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="rb-email" className="text-xs font-medium">
+                Email
+              </Label>
+              <Input
+                id="rb-email"
+                className={GLASS_INPUT_CLASS}
+                type="email"
+                value={email}
+                onChange={(e) => onEmailChange(e.target.value)}
+                placeholder="you@example.com"
+              />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="rb-phone" className="text-xs font-medium">
+                Phone
+              </Label>
+              <Input
+                id="rb-phone"
+                className={GLASS_INPUT_CLASS}
+                value={phone}
+                onChange={(e) => onPhoneChange(e.target.value)}
+                placeholder="+1 555-0100"
+              />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="rb-location" className="text-xs font-medium">
+                Location
+              </Label>
+              <Input
+                id="rb-location"
+                className={GLASS_INPUT_CLASS}
+                value={location}
+                onChange={(e) => onLocationChange(e.target.value)}
+                placeholder="City, Country or Remote"
+              />
+            </div>
+          </div>
+
+          <div className="space-y-1">
+            <Label htmlFor="rb-skills" className="text-xs font-medium">
+              Skills
+            </Label>
+            <Input
+              id="rb-skills"
+              className={GLASS_INPUT_CLASS}
+              value={skills}
+              onChange={(e) => onSkillsChange(e.target.value)}
+              placeholder="e.g. TypeScript, React, Next.js, Node.js, SQL"
+            />
+          </div>
+
+          <div className="space-y-1">
+            <Label htmlFor="rb-summary" className="text-xs font-medium">
+              Short Summary / Career Goal
+            </Label>
+            <Textarea
+              id="rb-summary"
+              rows={2}
+              className={`${GLASS_TEXTAREA_CLASS} min-h-[54px] max-h-[84px]`}
+              value={summary}
+              onChange={(e) => onSummaryChange(e.target.value)}
+              placeholder="2–3 lines describing your background and target impact..."
+            />
+          </div>
+
+          <div className="space-y-1">
+            <Label htmlFor="rb-exp" className="text-xs font-medium">
+              Work Experience &amp; Achievements *
+            </Label>
+            <Textarea
+              id="rb-exp"
+              rows={3}
+              className={`${GLASS_TEXTAREA_CLASS} min-h-[86px] max-h-[140px]`}
+              value={experience}
+              onChange={(e) => onExperienceChange(e.target.value)}
+              placeholder="Role — Company (Dates)&#10;• Key project or measurable achievement..."
+            />
+          </div>
+
+          <div className="grid gap-2 sm:grid-cols-2">
+            <div className="space-y-1">
+              <Label htmlFor="rb-edu" className="text-xs font-medium">
+                Education (Optional)
+              </Label>
+              <Textarea
+                id="rb-edu"
+                rows={2}
+                className={`${GLASS_TEXTAREA_CLASS} min-h-[54px] max-h-[84px]`}
+                value={education}
+                onChange={(e) => onEducationChange(e.target.value)}
+                placeholder="Degree, University, Year..."
+              />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="rb-projects" className="text-xs font-medium">
+                Projects (Optional)
+              </Label>
+              <Textarea
+                id="rb-projects"
+                rows={2}
+                className={`${GLASS_TEXTAREA_CLASS} min-h-[54px] max-h-[84px]`}
+                value={projects}
+                onChange={(e) => onProjectsChange(e.target.value)}
+                placeholder="Notable builds or links..."
+              />
+            </div>
+          </div>
+        </TabsContent>
+      </Tabs>
+
+      {/* Shared Profile Links (Accessible in BOTH Old Resume & Scratch modes) */}
+      <div className={`${COMPACT_INNER_CARD_CLASS} space-y-2 p-3`}>
+        <div className="flex flex-wrap items-center justify-between gap-1.5">
+          <div className="flex items-center gap-1.5 text-xs font-medium text-foreground">
+            <Link2 className="size-3.5 text-muted-foreground" />
+            <span>Profile Links</span>
+          </div>
+          <span className="text-[11px] text-muted-foreground">
+            Auto-extracted &amp; saved locally
+          </span>
+        </div>
+        <div className="grid gap-2 sm:grid-cols-3">
+          <div className="space-y-1">
+            <Label htmlFor="rb-linkedin" className="text-[11px] font-medium">
+              LinkedIn URL
+            </Label>
+            <Input
+              id="rb-linkedin"
+              className={`${GLASS_INPUT_CLASS} h-8 text-xs`}
+              value={linkedinUrl}
+              onChange={(e) => onLinkedinUrlChange(e.target.value)}
+              placeholder="linkedin.com/in/you"
+            />
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="rb-github" className="text-[11px] font-medium">
+              GitHub URL
+            </Label>
+            <Input
+              id="rb-github"
+              className={`${GLASS_INPUT_CLASS} h-8 text-xs`}
+              value={githubUrl}
+              onChange={(e) => onGithubUrlChange(e.target.value)}
+              placeholder="github.com/you"
+            />
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="rb-portfolio" className="text-[11px] font-medium">
+              Portfolio / Website
+            </Label>
+            <Input
+              id="rb-portfolio"
+              className={`${GLASS_INPUT_CLASS} h-8 text-xs`}
+              value={portfolioUrl}
+              onChange={(e) => onPortfolioUrlChange(e.target.value)}
+              placeholder="https://yoursite.dev"
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Target Job + AI Controls */}
+      <div className="space-y-2.5 border-t border-black/[0.07] pt-3 dark:border-white/[0.08]">
+        <div className="grid gap-2 sm:grid-cols-2">
+          <div className="space-y-1">
+            <Label htmlFor="rb-role" className="text-xs font-medium">
+              Target Job Title
+            </Label>
+            <Input
+              id="rb-role"
+              className={GLASS_INPUT_CLASS}
+              value={jobTitle}
+              onChange={(e) => onJobTitleChange(e.target.value)}
+              placeholder="e.g. Frontend Engineer"
+            />
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="rb-company" className="text-xs font-medium">
+              Company
+            </Label>
+            <Input
+              id="rb-company"
+              className={GLASS_INPUT_CLASS}
+              value={company}
+              onChange={(e) => onCompanyChange(e.target.value)}
+              placeholder="e.g. Northstar Labs"
+            />
+          </div>
+        </div>
+
+        <div className="grid gap-2 sm:grid-cols-2">
+          <div className="space-y-1">
+            <Label htmlFor="rb-provider" className="text-xs font-medium">
+              AI Provider
+            </Label>
+            <select
+              id="rb-provider"
+              value={provider}
+              onChange={(e) => onProviderChange(e.target.value as ProviderId)}
+              className={GLASS_SELECT_CLASS}
+            >
+              {AI_PROVIDERS.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="rb-model" className="text-xs font-medium">
+              Model
+            </Label>
+            <select
+              id="rb-model"
+              value={modelId}
+              onChange={(e) => onModelIdChange(e.target.value)}
+              className={GLASS_SELECT_CLASS}
+            >
+              {activeProviderConfig.models.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.label} · {m.tier}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        {/* Cover Letter Options + Tone Pills */}
+        <div className="space-y-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <Label className="text-xs font-medium">
+              Cover Letter &amp; Tone
+            </Label>
+            <button
+              type="button"
+              aria-pressed={includeCoverLetter}
+              onClick={onToggleIncludeCoverLetter}
+              className={`inline-flex h-6 items-center gap-1 rounded-full border px-2.5 text-[11px] font-medium transition-colors ${
+                includeCoverLetter
+                  ? "border-emerald-500/35 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300"
+                  : "border-black/[0.09] bg-white/60 text-muted-foreground hover:text-foreground dark:border-white/[0.10] dark:bg-white/[0.04]"
+              }`}
+            >
+              {includeCoverLetter && <Check className="size-3" />}
+              {includeCoverLetter ? "Cover Letter Included" : "Resume Focus"}
+            </button>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {TONES.map((t) => {
+              const active = tone === t;
+              return (
+                <button
+                  key={t}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => onToneChange(t)}
+                  className={`h-7 rounded-full border px-3 text-xs font-medium transition-colors duration-150 ${
+                    active
+                      ? "border-transparent bg-[var(--accent,var(--primary))] text-[var(--accent-ink,var(--primary-foreground))] shadow-sm"
+                      : "border-black/[0.09] bg-white/65 text-muted-foreground hover:border-black/[0.18] hover:bg-white/90 hover:text-foreground dark:border-white/[0.10] dark:bg-white/[0.04] dark:hover:border-white/[0.20] dark:hover:bg-white/[0.08] dark:hover:text-foreground"
+                  }`}
+                >
+                  {t}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="space-y-1">
+          <div className="flex items-center justify-between gap-2">
+            <Label htmlFor="rb-jd" className="text-xs font-medium">
+              Job Description
+            </Label>
+            {jobDescription && (
+              <span className="text-[11px] text-muted-foreground tabular-nums">
+                {jobDescription.length.toLocaleString()} chars
+              </span>
+            )}
+          </div>
+          <Textarea
+            id="rb-jd"
+            rows={4}
+            className={`${GLASS_TEXTAREA_CLASS} min-h-[100px] max-h-[180px] resize-y`}
+            value={jobDescription}
+            onChange={(e) => onJobDescriptionChange(e.target.value)}
+            placeholder="Paste target job description here to score your tailored resume directly against it..."
+          />
+        </div>
+      </div>
+
+      {errorMsg && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-destructive/35 bg-destructive/10 px-3 py-2 text-xs text-destructive"
+        >
+          <span className="flex items-center gap-1.5">
+            <AlertCircle className="size-3.5 shrink-0" />
+            {errorMsg}
+          </span>
+          <button
+            type="button"
+            onClick={onDismissError}
+            className="font-medium underline-offset-2 hover:underline"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      <Button
+        type="submit"
+        disabled={isBuilding}
+        className={`${PRIMARY_PILL_CTA_CLASS} w-full`}
+      >
+        {isBuilding ? (
+          <Loader2 className="size-4 animate-spin" />
+        ) : (
+          <Sparkles className="size-4" />
+        )}
+        {isBuilding
+          ? "Generating Resume & Cover Letter..."
+          : "Generate Resume & Cover Letter"}
+      </Button>
+    </form>
+  );
+});
+
 type CreateResultsPaneProps = {
   result: BuilderResult | null;
   isBuilding: boolean;
@@ -938,7 +1949,6 @@ type CreateResultsPaneProps = {
   activeExportLabel: string;
   onCopy: () => void;
   onDownload: () => void;
-  onPrint: () => void;
   onSaveToApplied: () => void;
 };
 
@@ -959,7 +1969,6 @@ const CreateResultsPane = React.memo(function CreateResultsPane({
   activeExportLabel,
   onCopy,
   onDownload,
-  onPrint,
   onSaveToApplied,
 }: CreateResultsPaneProps) {
   const sheetTemplate = selectedTemplate;
@@ -1003,15 +2012,6 @@ const CreateResultsPane = React.memo(function CreateResultsPane({
           </TabsList>
 
           <div className="flex flex-wrap items-center gap-1.5">
-            <Button
-              type="button"
-              disabled={!canExportDocument}
-              onClick={onPrint}
-              className={`${PRIMARY_PILL_CTA_CLASS} h-8 px-3 text-xs disabled:opacity-45`}
-            >
-              <Printer className="size-3.5" />
-              Print / Save PDF
-            </Button>
             <Button
               type="button"
               variant="ghost"
@@ -1343,6 +2343,9 @@ function buildDraftResumeText({
   email,
   phone,
   location,
+  linkedinUrl,
+  githubUrl,
+  portfolioUrl,
   summary,
   skills,
   experience,
@@ -1356,6 +2359,9 @@ function buildDraftResumeText({
   email: string;
   phone: string;
   location: string;
+  linkedinUrl: string;
+  githubUrl: string;
+  portfolioUrl: string;
   summary: string;
   skills: string;
   experience: string;
@@ -1366,7 +2372,14 @@ function buildDraftResumeText({
   if (buildMode === "old-resume") {
     const cleaned = oldResumeText.trim();
     if (cleaned) {
-      return { text: cleaned, isUserDraft: true };
+      return {
+        text: appendMissingProfileLinksToResume(cleaned, {
+          linkedinUrl,
+          githubUrl,
+          portfolioUrl,
+        }),
+        isUserDraft: true,
+      };
     }
     return { text: template.previewSkeleton.join("\n"), isUserDraft: false };
   }
@@ -1377,7 +2390,10 @@ function buildDraftResumeText({
       skills.trim() ||
       experience.trim() ||
       projects.trim() ||
-      education.trim()
+      education.trim() ||
+      linkedinUrl.trim() ||
+      githubUrl.trim() ||
+      portfolioUrl.trim()
   );
   if (!hasScratchData) {
     return { text: template.previewSkeleton.join("\n"), isUserDraft: false };
@@ -1385,9 +2401,14 @@ function buildDraftResumeText({
 
   const lines: string[] = [];
   lines.push((fullName.trim() || "YOUR FULL NAME").toUpperCase());
-  const contactParts = [location.trim(), email.trim(), phone.trim()].filter(
-    Boolean
-  );
+  const contactParts = [
+    location.trim(),
+    email.trim(),
+    phone.trim(),
+    linkedinUrl.trim(),
+    githubUrl.trim(),
+    portfolioUrl.trim(),
+  ].filter(Boolean);
   lines.push(
     contactParts.length > 0
       ? contactParts.join(" | ")
@@ -1415,12 +2436,20 @@ function buildDraftResumeText({
 
 function buildDraftCoverLetterText({
   fullName,
+  email,
+  linkedinUrl,
+  githubUrl,
+  portfolioUrl,
   jobTitle,
   company,
   tone,
   includeCoverLetter,
 }: {
   fullName: string;
+  email: string;
+  linkedinUrl: string;
+  githubUrl: string;
+  portfolioUrl: string;
   jobTitle: string;
   company: string;
   tone: ToneOption;
@@ -1429,6 +2458,14 @@ function buildDraftCoverLetterText({
   const roleLabel = jobTitle.trim() || "Target Role";
   const companyLabel = company.trim() || "Hiring Team";
   const signer = fullName.trim() || "Candidate Name";
+  const footerContact = [
+    email.trim(),
+    linkedinUrl.trim(),
+    githubUrl.trim(),
+    portfolioUrl.trim(),
+  ]
+    .filter(Boolean)
+    .join(" | ");
 
   if (!includeCoverLetter) {
     return [
@@ -1438,7 +2475,7 @@ function buildDraftCoverLetterText({
     ].join("\n");
   }
 
-  return [
+  const lines = [
     `Dear Hiring Manager at ${companyLabel},`,
     "",
     `I am writing to express my interest in the ${roleLabel} opportunity at ${companyLabel}. With hands-on experience delivering measurable product and engineering outcomes, I would be excited to bring a ${tone.toLowerCase()} focus on execution and ownership to your team.`,
@@ -1447,7 +2484,11 @@ function buildDraftCoverLetterText({
     "",
     "Sincerely,",
     signer,
-  ].join("\n");
+  ];
+  if (footerContact) {
+    lines.push(footerContact);
+  }
+  return lines.join("\n");
 }
 
 function ResumeBuilderSkeleton() {
@@ -1485,12 +2526,12 @@ function ResumeBuilderWorkspace() {
   } = useJobPilot();
 
   const [studioView, setStudioView] = React.useState<StudioView>(
-    modeParam === "create" ? "create" : "templates"
+    modeParam === "templates" ? "templates" : "create"
   );
   const [prevModeParam, setPrevModeParam] = React.useState(modeParam);
   if (modeParam !== prevModeParam) {
     setPrevModeParam(modeParam);
-    setStudioView(modeParam === "create" ? "create" : "templates");
+    setStudioView(modeParam === "templates" ? "templates" : "create");
   }
 
   const [selectedTemplateId, setSelectedTemplateId] =
@@ -1539,6 +2580,12 @@ function ResumeBuilderWorkspace() {
   const [projects, setProjects] = React.useState("");
   const [education, setEducation] = React.useState("");
 
+  // Profile links (persisted in localStorage + auto-extracted from resume text)
+  const [linkedinUrl, setLinkedinUrl] = React.useState("");
+  const [githubUrl, setGithubUrl] = React.useState("");
+  const [portfolioUrl, setPortfolioUrl] = React.useState("");
+  const [linksHydrated, setLinksHydrated] = React.useState(false);
+
   const [isBuilding, setIsBuilding] = React.useState(false);
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
   const [result, setResult] = React.useState<BuilderResult | null>(null);
@@ -1546,7 +2593,74 @@ function ResumeBuilderWorkspace() {
   const [copiedKey, setCopiedKey] = React.useState<string | null>(null);
   const [savedApplied, setSavedApplied] = React.useState(false);
 
-  const fileInputRef = React.useRef<HTMLInputElement>(null);
+  // Hydrate persistent profile links from localStorage after mount
+  React.useEffect(() => {
+    let cancelled = false;
+    Promise.resolve().then(() => {
+      if (cancelled) return;
+      try {
+        const raw = window.localStorage.getItem(PROFILE_LINKS_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw) as Partial<ProfileLinks>;
+          if (typeof parsed.linkedinUrl === "string" && parsed.linkedinUrl.trim()) {
+            setLinkedinUrl((prev) => prev || parsed.linkedinUrl!.trim());
+          }
+          if (typeof parsed.githubUrl === "string" && parsed.githubUrl.trim()) {
+            setGithubUrl((prev) => prev || parsed.githubUrl!.trim());
+          }
+          if (typeof parsed.portfolioUrl === "string" && parsed.portfolioUrl.trim()) {
+            setPortfolioUrl((prev) => prev || parsed.portfolioUrl!.trim());
+          }
+        }
+      } catch {
+        // Ignore malformed localStorage data
+      } finally {
+        setLinksHydrated(true);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Persist profile links whenever updated
+  React.useEffect(() => {
+    if (!linksHydrated || typeof window === "undefined") return;
+    try {
+      window.localStorage.setItem(
+        PROFILE_LINKS_STORAGE_KEY,
+        JSON.stringify({
+          linkedinUrl: linkedinUrl.trim(),
+          githubUrl: githubUrl.trim(),
+          portfolioUrl: portfolioUrl.trim(),
+        })
+      );
+    } catch {
+      // Ignore storage quota issues
+    }
+  }, [linksHydrated, linkedinUrl, githubUrl, portfolioUrl]);
+
+  // Auto-extract LinkedIn, GitHub, and website URLs when resume text changes
+  const extractionSource = [
+    oldResumeText,
+    result?.extracted_resume_text || "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+  const [prevExtractionSource, setPrevExtractionSource] = React.useState("");
+  if (linksHydrated && extractionSource !== prevExtractionSource) {
+    setPrevExtractionSource(extractionSource);
+    const extracted = extractProfileLinksFromText(extractionSource);
+    if (extracted.linkedinUrl && !linkedinUrl.trim()) {
+      setLinkedinUrl(extracted.linkedinUrl);
+    }
+    if (extracted.githubUrl && !githubUrl.trim()) {
+      setGithubUrl(extracted.githubUrl);
+    }
+    if (extracted.portfolioUrl && !portfolioUrl.trim()) {
+      setPortfolioUrl(extracted.portfolioUrl);
+    }
+  }
 
   // Sync external job/draft updates when navigated back via Next.js <Activity>
   const incomingRole = selectedJob?.title || workspaceDraft.role || "";
@@ -1585,7 +2699,6 @@ function ResumeBuilderWorkspace() {
     setModelId(workspaceDraft.geminiModel);
   }
 
-  const activeProviderConfig = getProviderConfig(provider);
   const selectedTemplate = getResumeTemplateById(selectedTemplateId);
 
   const filteredTemplates = React.useMemo(
@@ -1646,19 +2759,49 @@ function ResumeBuilderWorkspace() {
     [selectedTemplateId]
   );
 
-  const handleEnterCreate = React.useCallback(() => {
+  const handleSelectBuildResume = React.useCallback(() => {
     setStudioView("create");
-    if (modeParam !== "create") {
-      router.replace("/resume-builder?mode=create", { scroll: false });
-    }
-  }, [modeParam, router]);
-
-  const handleBackToTemplates = React.useCallback(() => {
-    setStudioView("templates");
-    if (modeParam === "create") {
+    setResultTab("resume");
+    if (modeParam === "templates") {
       router.replace("/resume-builder", { scroll: false });
     }
   }, [modeParam, router]);
+
+  const handleSelectCoverLetter = React.useCallback(() => {
+    setStudioView("create");
+    setIncludeCoverLetter(true);
+    setResultTab("cover");
+    if (modeParam === "templates") {
+      router.replace("/resume-builder", { scroll: false });
+    }
+  }, [modeParam, router]);
+
+  const handleSelectTemplates = React.useCallback(() => {
+    setStudioView("templates");
+    if (modeParam !== "templates") {
+      router.replace("/resume-builder?mode=templates", { scroll: false });
+    }
+  }, [modeParam, router]);
+
+  const handleUseSelectedTemplate = React.useCallback(() => {
+    setStudioView("create");
+    if (modeParam === "templates") {
+      router.replace("/resume-builder", { scroll: false });
+    }
+  }, [modeParam, router]);
+
+  const handleProviderChange = React.useCallback((next: ProviderId) => {
+    setProvider(next);
+    setModelId(getDefaultModelForProvider(next));
+  }, []);
+
+  const handleToggleIncludeCoverLetter = React.useCallback(() => {
+    setIncludeCoverLetter((prev) => !prev);
+  }, []);
+
+  const handleDismissError = React.useCallback(() => {
+    setErrorMsg(null);
+  }, []);
 
   // Keyboard Left/Right Arrow navigation in templates showcase view
   React.useEffect(() => {
@@ -1715,6 +2858,10 @@ function ResumeBuilderWorkspace() {
       .filter(Boolean)
       .join(" ");
 
+    const trimmedLinkedin = linkedinUrl.trim();
+    const trimmedGithub = githubUrl.trim();
+    const trimmedPortfolio = portfolioUrl.trim();
+
     try {
       let res: Response;
       if (buildMode === "old-resume") {
@@ -1730,6 +2877,32 @@ function ResumeBuilderWorkspace() {
         formData.append("templateId", selectedTemplate.id);
         formData.append("templateRules", selectedTemplate.formattingRules);
         formData.append("templateGuidance", selectedTemplate.formattingRules);
+        if (trimmedLinkedin) {
+          formData.append("linkedinUrl", trimmedLinkedin);
+          formData.append("linkedin", trimmedLinkedin);
+        }
+        if (trimmedGithub) {
+          formData.append("githubUrl", trimmedGithub);
+          formData.append("github", trimmedGithub);
+        }
+        if (trimmedPortfolio) {
+          formData.append("portfolioUrl", trimmedPortfolio);
+          formData.append("portfolio", trimmedPortfolio);
+        }
+        if (trimmedLinkedin || trimmedGithub || trimmedPortfolio) {
+          formData.append(
+            "candidate",
+            JSON.stringify({
+              fullName: fullName.trim() || undefined,
+              email: email.trim() || undefined,
+              phone: phone.trim() || undefined,
+              location: location.trim() || undefined,
+              linkedin: trimmedLinkedin || undefined,
+              github: trimmedGithub || undefined,
+              portfolio: trimmedPortfolio || undefined,
+            })
+          );
+        }
         if (oldResumeFile) {
           formData.append("file", oldResumeFile);
         }
@@ -1756,11 +2929,20 @@ function ResumeBuilderWorkspace() {
             templateId: selectedTemplate.id,
             templateRules: selectedTemplate.formattingRules,
             templateGuidance: selectedTemplate.formattingRules,
+            linkedin: trimmedLinkedin,
+            github: trimmedGithub,
+            portfolio: trimmedPortfolio,
+            linkedinUrl: trimmedLinkedin,
+            githubUrl: trimmedGithub,
+            portfolioUrl: trimmedPortfolio,
             candidate: {
               fullName,
               email,
               phone,
               location,
+              linkedin: trimmedLinkedin,
+              github: trimmedGithub,
+              portfolio: trimmedPortfolio,
               summary,
               skills,
               experience,
@@ -1865,6 +3047,9 @@ function ResumeBuilderWorkspace() {
     email,
     phone,
     location,
+    linkedinUrl,
+    githubUrl,
+    portfolioUrl,
     summary,
     skills,
     experience,
@@ -1886,6 +3071,10 @@ function ResumeBuilderWorkspace() {
     () =>
       buildDraftCoverLetterText({
         fullName: draftState.fullName,
+        email: draftState.email,
+        linkedinUrl: draftState.linkedinUrl,
+        githubUrl: draftState.githubUrl,
+        portfolioUrl: draftState.portfolioUrl,
         jobTitle: draftState.jobTitle,
         company: draftState.company,
         tone: draftState.tone,
@@ -1894,13 +3083,22 @@ function ResumeBuilderWorkspace() {
     [draftState]
   );
 
+  const resolvedTailoredResume = React.useMemo(() => {
+    if (!result) return "";
+    return appendMissingProfileLinksToResume(result.tailored_resume, {
+      linkedinUrl,
+      githubUrl,
+      portfolioUrl,
+    });
+  }, [result, linkedinUrl, githubUrl, portfolioUrl]);
+
   const resumeBlocks = React.useMemo(
     () =>
       parseResumeToBlocks(
-        result ? result.tailored_resume : liveDraft.text,
+        result ? resolvedTailoredResume : liveDraft.text,
         "resume"
       ),
-    [result, liveDraft.text]
+    [result, resolvedTailoredResume, liveDraft.text]
   );
 
   const coverBlocks = React.useMemo(
@@ -1946,15 +3144,15 @@ function ResumeBuilderWorkspace() {
       return {
         label: "extracted",
         filename: `extracted-resume-${slug || "source"}.txt`,
-        text: result.extracted_resume_text || result.tailored_resume,
+        text: result.extracted_resume_text || resolvedTailoredResume,
       };
     }
     return {
       label: "resume",
       filename: `ats-resume-${slug || "target"}.txt`,
-      text: result.tailored_resume,
+      text: resolvedTailoredResume,
     };
-  }, [result, company, jobTitle, resultTab]);
+  }, [result, resolvedTailoredResume, company, jobTitle, resultTab]);
 
   const handleCopy = React.useCallback(async () => {
     if (!activeExport.text) return;
@@ -1981,19 +3179,33 @@ function ResumeBuilderWorkspace() {
   }, [activeExport]);
 
   const handlePrintAtsPdf = React.useCallback(() => {
-    if (!result) return;
+    const isTemplatesView = studioView === "templates";
     const docKind: "resume" | "cover" =
-      resultTab === "cover" ? "cover" : "resume";
-    const content =
-      docKind === "cover" ? result.cover_letter : result.tailored_resume;
-    const docTitle = `${
-      docKind === "resume" ? "ATS-Resume" : "Cover-Letter"
-    }-${(company || jobTitle || "JobPilot").replace(/\s+/g, "-")}`;
+      !isTemplatesView && resultTab === "cover" ? "cover" : "resume";
+    const activeTemplate = isTemplatesView
+      ? activeShowcaseTemplate
+      : selectedTemplate;
+    const content = isTemplatesView
+      ? activeShowcaseTemplate.previewSkeleton.join("\n")
+      : result
+        ? docKind === "cover"
+          ? result.cover_letter
+          : resolvedTailoredResume
+        : docKind === "cover"
+          ? liveCoverDraft
+          : liveDraft.text;
+    const docTitle = isTemplatesView
+      ? `ATS-Template-${activeShowcaseTemplate.id}`
+      : `${docKind === "resume" ? "ATS-Resume" : "Cover-Letter"}-${(
+          company ||
+          jobTitle ||
+          "JobPilot"
+        ).replace(/\s+/g, "-")}`;
     const html = buildPrintableResumeHtml(
       content,
       docKind,
       docTitle,
-      selectedTemplate
+      activeTemplate
     );
 
     const printWin = window.open("", "_blank", "width=900,height=1100");
@@ -2025,7 +3237,18 @@ function ResumeBuilderWorkspace() {
         setTimeout(() => iframe.remove(), 1500);
       }, 300);
     }
-  }, [result, resultTab, company, jobTitle, selectedTemplate]);
+  }, [
+    studioView,
+    resultTab,
+    activeShowcaseTemplate,
+    selectedTemplate,
+    result,
+    resolvedTailoredResume,
+    liveCoverDraft,
+    liveDraft.text,
+    company,
+    jobTitle,
+  ]);
 
   const handleSaveToApplied = React.useCallback(() => {
     if (!result) return;
@@ -2041,571 +3264,211 @@ function ResumeBuilderWorkspace() {
       job_match_score: result.job_match_score,
       matched_skills: result.matched_skills,
       missing_skills: result.missing_skills,
-      tailored_resume: result.tailored_resume,
+      tailored_resume: resolvedTailoredResume || result.tailored_resume,
       cover_letter: result.cover_letter,
       job_description: jobDescription,
     });
     setSavedApplied(true);
-  }, [result, saveToApplied, jobTitle, company, selectedJob, jobDescription]);
+  }, [
+    result,
+    resolvedTailoredResume,
+    saveToApplied,
+    jobTitle,
+    company,
+    selectedJob,
+    jobDescription,
+  ]);
 
-  // DEFAULT VIEW: ONLY the single swipeable full-resume showcase box (zero below-fold bloat)
-  if (studioView === "templates") {
-    return (
-      <TemplateShowcaseView
-        selectedTemplate={activeShowcaseTemplate}
-        filteredTemplates={filteredTemplates}
-        templateCategory={templateCategory}
-        activeIndex={activeIndex}
-        swipeDirection={swipeDirection}
-        hasSelectedJob={Boolean(selectedJob)}
-        onCategoryChange={handleCategoryChange}
-        onSelectTemplateIndex={handleSelectTemplateIndex}
-        onStepTemplate={stepTemplate}
-        onEnterCreate={handleEnterCreate}
-      />
-    );
-  }
+  const isBuildResumeActive =
+    studioView === "create" && resultTab !== "cover";
+  const isCoverLetterActive =
+    studioView === "create" && resultTab === "cover";
+  const isTemplatesActive = studioView === "templates";
 
-  // CREATE VIEW: In-place 2-column Create Resume & Cover Letter Studio
   return (
     <div className="flex flex-col gap-3.5 animate-in fade-in duration-200 motion-reduce:animate-none">
-      {/* Top Studio Bar */}
+      {/* Unified Top Studio Bar */}
       <section
-        className={`${STATIC_GLASS_TOOLBAR_CLASS} flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-5`}
+        aria-label="Resume Builder studio toolbar"
+        className={`${STATIC_GLASS_TOOLBAR_CLASS} flex flex-wrap items-center justify-between gap-2.5 px-4 py-3 sm:px-5`}
       >
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            aria-pressed={isBuildResumeActive}
+            onClick={handleSelectBuildResume}
+            className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition-colors duration-150 ${
+              isBuildResumeActive
+                ? "border-transparent bg-[var(--accent,var(--primary))] text-[var(--accent-ink,var(--primary-foreground))] shadow-sm"
+                : "border-black/[0.09] bg-white/65 text-muted-foreground hover:border-black/[0.18] hover:bg-white/90 hover:text-foreground dark:border-white/[0.10] dark:bg-white/[0.04] dark:hover:border-white/[0.20] dark:hover:bg-white/[0.08] dark:hover:text-foreground"
+            }`}
+          >
+            <Sparkles className="size-3.5" />
+            <span>Build Resume</span>
+          </button>
+
+          <button
+            type="button"
+            aria-pressed={isCoverLetterActive}
+            onClick={handleSelectCoverLetter}
+            className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition-colors duration-150 ${
+              isCoverLetterActive
+                ? "border-transparent bg-[var(--accent,var(--primary))] text-[var(--accent-ink,var(--primary-foreground))] shadow-sm"
+                : "border-black/[0.09] bg-white/65 text-muted-foreground hover:border-black/[0.18] hover:bg-white/90 hover:text-foreground dark:border-white/[0.10] dark:bg-white/[0.04] dark:hover:border-white/[0.20] dark:hover:bg-white/[0.08] dark:hover:text-foreground"
+            }`}
+          >
+            <FileText className="size-3.5" />
+            <span>Create Cover Letter</span>
+          </button>
+
+          <button
+            type="button"
+            aria-pressed={isTemplatesActive}
+            onClick={handleSelectTemplates}
+            className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition-colors duration-150 ${
+              isTemplatesActive
+                ? "border-transparent bg-[var(--accent,var(--primary))] text-[var(--accent-ink,var(--primary-foreground))] shadow-sm"
+                : "border-black/[0.09] bg-white/65 text-muted-foreground hover:border-black/[0.18] hover:bg-white/90 hover:text-foreground dark:border-white/[0.10] dark:bg-white/[0.04] dark:hover:border-white/[0.20] dark:hover:bg-white/[0.08] dark:hover:text-foreground"
+            }`}
+          >
+            <LayoutTemplate className="size-3.5" />
+            <span>ATS Templates ({RESUME_TEMPLATES.length})</span>
+          </button>
+
+          {(jobTitle || company) && (
+            <span className="hidden items-center rounded-full border border-black/[0.08] bg-white/60 px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground xl:inline-flex dark:border-white/[0.10] dark:bg-white/[0.04]">
+              {jobTitle || "Role"} {company ? `@ ${company}` : ""}
+            </span>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Button
+            size="sm"
+            variant="ghost"
+            nativeButton={false}
+            render={<Link href="/ats-scanner" />}
+            className={GLASS_PILL_BUTTON_CLASS}
+          >
+            <ScanSearch className="size-3.5" />
+            <span>ATS Scanner</span>
+          </Button>
+
           <Button
             type="button"
-            variant="ghost"
             size="sm"
-            onClick={handleBackToTemplates}
+            onClick={handlePrintAtsPdf}
+            className={`${PRIMARY_PILL_CTA_CLASS} h-8 px-3.5 text-xs`}
+          >
+            <Printer className="size-3.5" />
+            <span>Print / Save PDF</span>
+          </Button>
+
+          <Button
+            size="sm"
+            variant="ghost"
+            nativeButton={false}
+            render={<Link href="/jobs" />}
             className={GLASS_PILL_BUTTON_CLASS}
           >
             <ArrowLeft className="size-3.5" />
-            Back to Templates
+            <span>Back to Jobs</span>
           </Button>
-          {selectedJob && (
-            <Button
-              size="sm"
-              variant="ghost"
-              nativeButton={false}
-              render={<Link href="/jobs" />}
-              className={GLASS_PILL_BUTTON_CLASS}
-            >
-              <ArrowLeft className="size-3.5" />
-              Back to Jobs
-            </Button>
-          )}
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-base font-semibold tracking-tight sm:text-lg">
-              Create Resume &amp; Cover Letter
-            </h1>
-            {(jobTitle || company) && (
-              <span className="inline-flex items-center rounded-full border border-black/[0.08] bg-white/60 px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground dark:border-white/[0.10] dark:bg-white/[0.04]">
-                {jobTitle || "Role"} {company ? `@ ${company}` : ""}
-              </span>
-            )}
-          </div>
-        </div>
-
-        {/* Inline Template Selector Dropdown */}
-        <div className="flex items-center gap-2">
-          <Label
-            htmlFor="rb-create-template"
-            className="text-xs font-medium whitespace-nowrap text-muted-foreground"
-          >
-            Template
-          </Label>
-          <select
-            id="rb-create-template"
-            value={selectedTemplateId}
-            onChange={(e) =>
-              setSelectedTemplateId(e.target.value as ResumeTemplateId)
-            }
-            className={`${GLASS_SELECT_CLASS} h-8 w-auto max-w-[260px] text-xs`}
-          >
-            {RESUME_TEMPLATES.map((tpl, idx) => (
-              <option key={tpl.id} value={tpl.id}>
-                {idx + 1}. {tpl.name} ({tpl.atsScore})
-              </option>
-            ))}
-          </select>
         </div>
       </section>
 
-      {/* Compact 2-Column Studio */}
-      <div className="grid items-start gap-4 lg:grid-cols-12">
-        {/* Left Column: Source, Target Job, AI, Cover Letter & Tone, JD, Generate CTA */}
-        <form
-          onSubmit={handleBuild}
-          className={`${STUDIO_PANEL_CLASS} space-y-3.5 p-4 lg:col-span-5`}
-        >
-          <Tabs
-            value={buildMode}
-            onValueChange={(v) =>
-              setBuildMode(v as "old-resume" | "scratch")
-            }
-          >
-            <TabsList className="grid h-9 w-full grid-cols-2 rounded-full border border-black/[0.08] bg-black/[0.04] p-1 dark:border-white/[0.08] dark:bg-white/[0.04]">
-              <TabsTrigger
-                value="old-resume"
-                className="rounded-full text-xs font-medium"
-              >
-                From Old Resume (PDF / Text)
-              </TabsTrigger>
-              <TabsTrigger
-                value="scratch"
-                className="rounded-full text-xs font-medium"
-              >
-                From Scratch
-              </TabsTrigger>
-            </TabsList>
-
-            <TabsContent value="old-resume" className="mt-3 space-y-2.5">
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept=".pdf,application/pdf,.txt,.md,image/png,image/jpeg,image/webp"
-                className="hidden"
-                onChange={(e) =>
-                  setOldResumeFile(e.target.files?.[0] ?? null)
-                }
-              />
-              <div
-                role="button"
-                tabIndex={0}
-                onClick={() => fileInputRef.current?.click()}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    fileInputRef.current?.click();
-                  }
-                }}
-                onDragOver={(e) => e.preventDefault()}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  const dropped = e.dataTransfer.files?.[0] ?? null;
-                  if (dropped) setOldResumeFile(dropped);
-                }}
-                className="flex cursor-pointer items-center gap-3 rounded-xl border border-dashed border-black/[0.18] bg-white/50 px-3.5 py-3 transition-colors duration-150 hover:border-black/[0.32] hover:bg-white/80 dark:border-white/[0.16] dark:bg-white/[0.025] dark:hover:border-white/[0.32] dark:hover:bg-white/[0.05]"
-              >
-                {oldResumeFile ? (
-                  <>
-                    <FileCheck2 className="size-6 shrink-0 text-emerald-500" />
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate text-xs font-medium sm:text-sm">
-                        {oldResumeFile.name}
-                      </div>
-                      <p className="text-[11px] text-muted-foreground">
-                        {(oldResumeFile.size / 1024).toFixed(1)} KB · Click to
-                        replace
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      aria-label="Remove uploaded file"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setOldResumeFile(null);
-                      }}
-                      className="rounded-full p-1 text-muted-foreground hover:bg-black/10 hover:text-foreground dark:hover:bg-white/10"
-                    >
-                      <X className="size-3.5" />
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    <Upload className="size-5 shrink-0 text-muted-foreground" />
-                    <div className="min-w-0">
-                      <div className="text-xs font-medium sm:text-sm">
-                        Drop or upload old resume (PDF, TXT, Image)
-                      </div>
-                      <p className="text-[11px] text-muted-foreground">
-                        Supports PDF, TXT, MD, or PNG/JPEG
-                      </p>
-                    </div>
-                  </>
-                )}
-              </div>
-
-              {documents.length > 0 && (
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[11px] text-muted-foreground">
-                    Saved docs:
-                  </span>
-                  {documents.slice(0, 4).map((doc) => (
-                    <button
-                      key={doc.id}
-                      type="button"
-                      onClick={() => {
-                        setOldResumeFile(null);
-                        setOldResumeText(doc.extracted_text);
-                      }}
-                      className="inline-flex h-6 items-center gap-1 rounded-full border border-black/[0.09] bg-white/70 px-2.5 text-[11px] font-medium text-foreground/85 transition-colors hover:border-black/25 hover:bg-white dark:border-white/[0.12] dark:bg-white/[0.05] dark:hover:border-white/25 dark:hover:bg-white/[0.1]"
-                    >
-                      <FileText className="size-3 text-muted-foreground" />
-                      <span className="max-w-[130px] truncate">
-                        {doc.filename}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              <div className="space-y-1">
-                <div className="flex items-center justify-between gap-2">
-                  <Label htmlFor="rb-old-text" className="text-xs font-medium">
-                    Paste Resume Text
-                  </Label>
-                  {oldResumeText && (
-                    <span className="text-[11px] text-muted-foreground tabular-nums">
-                      {oldResumeText.length.toLocaleString()} chars
-                    </span>
-                  )}
-                </div>
-                <Textarea
-                  id="rb-old-text"
-                  rows={4}
-                  className={`${GLASS_TEXTAREA_CLASS} min-h-[104px] max-h-[180px] resize-y font-mono text-xs`}
-                  value={oldResumeText}
-                  onChange={(e) => setOldResumeText(e.target.value)}
-                  placeholder="Paste your existing resume content here..."
-                />
-              </div>
-
-              <div className="space-y-1">
-                <Label
-                  htmlFor="rb-upgrade-notes"
-                  className="text-xs font-medium"
-                >
-                  What should we improve? (Optional)
-                </Label>
-                <Input
-                  id="rb-upgrade-notes"
-                  className={GLASS_INPUT_CLASS}
-                  value={upgradeNotes}
-                  onChange={(e) => setUpgradeNotes(e.target.value)}
-                  placeholder="e.g. Quantify bullets, highlight React & TypeScript..."
-                />
-              </div>
-            </TabsContent>
-
-            <TabsContent value="scratch" className="mt-3 space-y-2.5">
-              <div className="grid gap-2 sm:grid-cols-2">
-                <div className="space-y-1">
-                  <Label htmlFor="rb-name" className="text-xs font-medium">
-                    Full Name *
-                  </Label>
-                  <Input
-                    id="rb-name"
-                    className={GLASS_INPUT_CLASS}
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    placeholder="Your full name"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label htmlFor="rb-email" className="text-xs font-medium">
-                    Email
-                  </Label>
-                  <Input
-                    id="rb-email"
-                    className={GLASS_INPUT_CLASS}
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="you@example.com"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label htmlFor="rb-phone" className="text-xs font-medium">
-                    Phone
-                  </Label>
-                  <Input
-                    id="rb-phone"
-                    className={GLASS_INPUT_CLASS}
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    placeholder="+1 555-0100"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label htmlFor="rb-location" className="text-xs font-medium">
-                    Location
-                  </Label>
-                  <Input
-                    id="rb-location"
-                    className={GLASS_INPUT_CLASS}
-                    value={location}
-                    onChange={(e) => setLocation(e.target.value)}
-                    placeholder="City, Country or Remote"
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-1">
-                <Label htmlFor="rb-skills" className="text-xs font-medium">
-                  Skills
-                </Label>
-                <Input
-                  id="rb-skills"
-                  className={GLASS_INPUT_CLASS}
-                  value={skills}
-                  onChange={(e) => setSkills(e.target.value)}
-                  placeholder="e.g. TypeScript, React, Next.js, Node.js, SQL"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <Label htmlFor="rb-summary" className="text-xs font-medium">
-                  Short Summary / Career Goal
-                </Label>
-                <Textarea
-                  id="rb-summary"
-                  rows={2}
-                  className={`${GLASS_TEXTAREA_CLASS} min-h-[54px] max-h-[84px]`}
-                  value={summary}
-                  onChange={(e) => setSummary(e.target.value)}
-                  placeholder="2–3 lines describing your background and target impact..."
-                />
-              </div>
-
-              <div className="space-y-1">
-                <Label htmlFor="rb-exp" className="text-xs font-medium">
-                  Work Experience &amp; Achievements *
-                </Label>
-                <Textarea
-                  id="rb-exp"
-                  rows={3}
-                  className={`${GLASS_TEXTAREA_CLASS} min-h-[86px] max-h-[140px]`}
-                  value={experience}
-                  onChange={(e) => setExperience(e.target.value)}
-                  placeholder="Role — Company (Dates)&#10;• Key project or measurable achievement..."
-                />
-              </div>
-
-              <div className="grid gap-2 sm:grid-cols-2">
-                <div className="space-y-1">
-                  <Label htmlFor="rb-edu" className="text-xs font-medium">
-                    Education (Optional)
-                  </Label>
-                  <Textarea
-                    id="rb-edu"
-                    rows={2}
-                    className={`${GLASS_TEXTAREA_CLASS} min-h-[54px] max-h-[84px]`}
-                    value={education}
-                    onChange={(e) => setEducation(e.target.value)}
-                    placeholder="Degree, University, Year..."
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label htmlFor="rb-projects" className="text-xs font-medium">
-                    Projects (Optional)
-                  </Label>
-                  <Textarea
-                    id="rb-projects"
-                    rows={2}
-                    className={`${GLASS_TEXTAREA_CLASS} min-h-[54px] max-h-[84px]`}
-                    value={projects}
-                    onChange={(e) => setProjects(e.target.value)}
-                    placeholder="Notable builds or links..."
-                  />
-                </div>
-              </div>
-            </TabsContent>
-          </Tabs>
-
-          {/* Target Job + AI Controls */}
-          <div className="space-y-2.5 border-t border-black/[0.07] pt-3 dark:border-white/[0.08]">
-            <div className="grid gap-2 sm:grid-cols-2">
-              <div className="space-y-1">
-                <Label htmlFor="rb-role" className="text-xs font-medium">
-                  Target Job Title
-                </Label>
-                <Input
-                  id="rb-role"
-                  className={GLASS_INPUT_CLASS}
-                  value={jobTitle}
-                  onChange={(e) => setJobTitle(e.target.value)}
-                  placeholder="e.g. Frontend Engineer"
-                />
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="rb-company" className="text-xs font-medium">
-                  Company
-                </Label>
-                <Input
-                  id="rb-company"
-                  className={GLASS_INPUT_CLASS}
-                  value={company}
-                  onChange={(e) => setCompany(e.target.value)}
-                  placeholder="e.g. Northstar Labs"
-                />
-              </div>
-            </div>
-
-            <div className="grid gap-2 sm:grid-cols-2">
-              <div className="space-y-1">
-                <Label htmlFor="rb-provider" className="text-xs font-medium">
-                  AI Provider
-                </Label>
-                <select
-                  id="rb-provider"
-                  value={provider}
-                  onChange={(e) => {
-                    const next = e.target.value as ProviderId;
-                    setProvider(next);
-                    setModelId(getDefaultModelForProvider(next));
-                  }}
-                  className={GLASS_SELECT_CLASS}
-                >
-                  {AI_PROVIDERS.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="rb-model" className="text-xs font-medium">
-                  Model
-                </Label>
-                <select
-                  id="rb-model"
-                  value={modelId}
-                  onChange={(e) => setModelId(e.target.value)}
-                  className={GLASS_SELECT_CLASS}
-                >
-                  {activeProviderConfig.models.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.label} · {m.tier}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            {/* Cover Letter Options + Tone Pills */}
-            <div className="space-y-1.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <Label className="text-xs font-medium">
-                  Cover Letter &amp; Tone
-                </Label>
-                <button
-                  type="button"
-                  aria-pressed={includeCoverLetter}
-                  onClick={() => setIncludeCoverLetter((prev) => !prev)}
-                  className={`inline-flex h-6 items-center gap-1 rounded-full border px-2.5 text-[11px] font-medium transition-colors ${
-                    includeCoverLetter
-                      ? "border-emerald-500/35 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300"
-                      : "border-black/[0.09] bg-white/60 text-muted-foreground hover:text-foreground dark:border-white/[0.10] dark:bg-white/[0.04]"
-                  }`}
-                >
-                  {includeCoverLetter && <Check className="size-3" />}
-                  {includeCoverLetter ? "Cover Letter Included" : "Resume Focus"}
-                </button>
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {TONES.map((t) => {
-                  const active = tone === t;
-                  return (
-                    <button
-                      key={t}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => setTone(t)}
-                      className={`h-7 rounded-full border px-3 text-xs font-medium transition-colors duration-150 ${
-                        active
-                          ? "border-transparent bg-[var(--accent,var(--primary))] text-[var(--accent-ink,var(--primary-foreground))] shadow-sm"
-                          : "border-black/[0.09] bg-white/65 text-muted-foreground hover:border-black/[0.18] hover:bg-white/90 hover:text-foreground dark:border-white/[0.10] dark:bg-white/[0.04] dark:hover:border-white/[0.20] dark:hover:bg-white/[0.08] dark:hover:text-foreground"
-                      }`}
-                    >
-                      {t}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="space-y-1">
-              <div className="flex items-center justify-between gap-2">
-                <Label htmlFor="rb-jd" className="text-xs font-medium">
-                  Job Description
-                </Label>
-                {jobDescription && (
-                  <span className="text-[11px] text-muted-foreground tabular-nums">
-                    {jobDescription.length.toLocaleString()} chars
-                  </span>
-                )}
-              </div>
-              <Textarea
-                id="rb-jd"
-                rows={4}
-                className={`${GLASS_TEXTAREA_CLASS} min-h-[100px] max-h-[180px] resize-y`}
-                value={jobDescription}
-                onChange={(e) => setJobDescription(e.target.value)}
-                placeholder="Paste target job description here to score your tailored resume directly against it..."
-              />
-            </div>
-          </div>
-
-          {errorMsg && (
-            <div
-              role="alert"
-              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-destructive/35 bg-destructive/10 px-3 py-2 text-xs text-destructive"
-            >
-              <span className="flex items-center gap-1.5">
-                <AlertCircle className="size-3.5 shrink-0" />
-                {errorMsg}
-              </span>
-              <button
-                type="button"
-                onClick={() => setErrorMsg(null)}
-                className="font-medium underline-offset-2 hover:underline"
-              >
-                Dismiss
-              </button>
-            </div>
-          )}
-
-          <Button
-            type="submit"
-            disabled={isBuilding}
-            className={`${PRIMARY_PILL_CTA_CLASS} w-full`}
-          >
-            {isBuilding ? (
-              <Loader2 className="size-4 animate-spin" />
-            ) : (
-              <Sparkles className="size-4" />
-            )}
-            {isBuilding
-              ? "Generating Resume & Cover Letter..."
-              : "Generate Resume & Cover Letter"}
-          </Button>
-        </form>
-
-        {/* Right Column: Live White A4 PDF Sheet, Score Bars & Export Actions */}
-        <CreateResultsPane
-          result={result}
-          isBuilding={isBuilding}
-          resultTab={resultTab}
-          onResultTabChange={setResultTab}
-          selectedTemplate={selectedTemplate}
-          resumeBlocks={resumeBlocks}
-          coverBlocks={coverBlocks}
-          hasUserDraft={liveDraft.isUserDraft}
-          includeCoverLetter={includeCoverLetter}
-          tone={tone}
-          oldResumeText={oldResumeText}
-          copiedKey={copiedKey}
-          savedApplied={savedApplied}
-          activeExportLabel={activeExport.label}
-          onCopy={handleCopy}
-          onDownload={handleDownload}
-          onPrint={handlePrintAtsPdf}
-          onSaveToApplied={handleSaveToApplied}
+      {studioView === "templates" ? (
+        <TemplateShowcaseView
+          selectedTemplate={activeShowcaseTemplate}
+          filteredTemplates={filteredTemplates}
+          templateCategory={templateCategory}
+          activeIndex={activeIndex}
+          swipeDirection={swipeDirection}
+          onCategoryChange={handleCategoryChange}
+          onSelectTemplateIndex={handleSelectTemplateIndex}
+          onStepTemplate={stepTemplate}
+          onUseTemplate={handleUseSelectedTemplate}
         />
-      </div>
+      ) : (
+        <div className="grid items-start gap-4 lg:grid-cols-12">
+          <CreateFormPane
+            selectedTemplateId={selectedTemplateId}
+            onTemplateChange={setSelectedTemplateId}
+            onOpenTemplates={handleSelectTemplates}
+            buildMode={buildMode}
+            onBuildModeChange={setBuildMode}
+            oldResumeFile={oldResumeFile}
+            onOldResumeFileChange={setOldResumeFile}
+            documents={documents}
+            oldResumeText={oldResumeText}
+            onOldResumeTextChange={setOldResumeText}
+            upgradeNotes={upgradeNotes}
+            onUpgradeNotesChange={setUpgradeNotes}
+            fullName={fullName}
+            onFullNameChange={setFullName}
+            email={email}
+            onEmailChange={setEmail}
+            phone={phone}
+            onPhoneChange={setPhone}
+            location={location}
+            onLocationChange={setLocation}
+            skills={skills}
+            onSkillsChange={setSkills}
+            summary={summary}
+            onSummaryChange={setSummary}
+            experience={experience}
+            onExperienceChange={setExperience}
+            education={education}
+            onEducationChange={setEducation}
+            projects={projects}
+            onProjectsChange={setProjects}
+            linkedinUrl={linkedinUrl}
+            onLinkedinUrlChange={setLinkedinUrl}
+            githubUrl={githubUrl}
+            onGithubUrlChange={setGithubUrl}
+            portfolioUrl={portfolioUrl}
+            onPortfolioUrlChange={setPortfolioUrl}
+            jobTitle={jobTitle}
+            onJobTitleChange={setJobTitle}
+            company={company}
+            onCompanyChange={setCompany}
+            provider={provider}
+            onProviderChange={handleProviderChange}
+            modelId={modelId}
+            onModelIdChange={setModelId}
+            includeCoverLetter={includeCoverLetter}
+            onToggleIncludeCoverLetter={handleToggleIncludeCoverLetter}
+            tone={tone}
+            onToneChange={setTone}
+            jobDescription={jobDescription}
+            onJobDescriptionChange={setJobDescription}
+            errorMsg={errorMsg}
+            onDismissError={handleDismissError}
+            isBuilding={isBuilding}
+            onSubmit={handleBuild}
+          />
+
+          <CreateResultsPane
+            result={result}
+            isBuilding={isBuilding}
+            resultTab={resultTab}
+            onResultTabChange={setResultTab}
+            selectedTemplate={selectedTemplate}
+            resumeBlocks={resumeBlocks}
+            coverBlocks={coverBlocks}
+            hasUserDraft={liveDraft.isUserDraft}
+            includeCoverLetter={includeCoverLetter}
+            tone={tone}
+            oldResumeText={draftState.oldResumeText}
+            copiedKey={copiedKey}
+            savedApplied={savedApplied}
+            activeExportLabel={activeExport.label}
+            onCopy={handleCopy}
+            onDownload={handleDownload}
+            onSaveToApplied={handleSaveToApplied}
+          />
+        </div>
+      )}
     </div>
   );
 }
