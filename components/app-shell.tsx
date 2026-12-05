@@ -85,7 +85,7 @@ function AppHeader() {
           size="sm"
           nativeButton={false}
           aria-label="Create Resume"
-          render={<Link href="/resume-builder" />}
+          render={<Link href="/resume-builder?mode=create" />}
           className="group relative h-8 overflow-hidden rounded-full bg-[var(--accent,var(--primary))] px-3.5 text-xs font-semibold text-[var(--accent-ink,var(--primary-foreground))] shadow-[0_0_20px_-6px_color-mix(in_srgb,var(--accent,var(--primary))_60%,transparent)] transition-[transform,box-shadow] duration-300 hover:-translate-y-0.5 hover:bg-[var(--accent,var(--primary))] hover:shadow-[0_0_28px_-4px_color-mix(in_srgb,var(--accent,var(--primary))_80%,transparent)] sm:px-4"
         >
           <span
