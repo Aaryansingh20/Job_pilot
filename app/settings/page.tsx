@@ -6,6 +6,8 @@ import {
   Check,
   ChevronDown,
   Loader2,
+  LogIn,
+  LogOut,
   Monitor,
   Moon,
   Palette,
@@ -149,6 +151,8 @@ export default function SettingsPage() {
     deleteHistoryEntry,
     appliedJobs,
     deleteAppliedJob,
+    user,
+    logout,
   } = useJobPilot();
 
   const [formDraft, setFormDraft] = React.useState<{
@@ -327,6 +331,66 @@ export default function SettingsPage() {
           Back to Find Jobs
         </Button>
       </div>
+
+      {/* Account & Session Card */}
+      <Card className={`overflow-hidden py-0 ${GLASS_SURFACE_CLASS}`}>
+        <CardHeader className="border-b border-black/[0.08] px-6 py-5 dark:border-white/[0.08]">
+          <CardTitle className="text-base font-semibold">
+            Account &amp; Session
+          </CardTitle>
+          <CardDescription className="text-[13px]">
+            Manage your signed-in account and workspace session.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="px-6 py-4">
+          {user ? (
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="space-y-0.5">
+                <div className="flex items-center gap-2">
+                  <span className="text-[15px] font-medium text-foreground">
+                    {user.name}
+                  </span>
+                  <Badge variant="secondary" className="rounded-full text-xs">
+                    Signed in
+                  </Badge>
+                </div>
+                <p className="text-[13px] text-muted-foreground">
+                  {user.email}
+                  {user.target_role ? ` · ${user.target_role}` : ""}
+                </p>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => void logout()}
+                className="h-10 shrink-0 gap-2 rounded-full border-destructive/30 bg-destructive/5 px-5 text-destructive transition-all hover:border-destructive/50 hover:bg-destructive/10 hover:text-destructive"
+              >
+                <LogOut className="size-4" />
+                Sign Out
+              </Button>
+            </div>
+          ) : (
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="space-y-0.5">
+                <div className="text-[15px] font-medium text-foreground">
+                  Guest Session
+                </div>
+                <p className="text-[13px] text-muted-foreground">
+                  Sign in to sync your saved jobs, history, and preferences across sessions.
+                </p>
+              </div>
+              <Button
+                className={`h-10 shrink-0 gap-2 px-5 ${PRIMARY_PILL_CLASS}`}
+                nativeButton={false}
+                render={<Link href="/login" />}
+              >
+                <LogIn className="size-4" />
+                Sign In / Create Account
+              </Button>
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       {/* Appearance Settings Card */}
       <Card className={`overflow-hidden py-0 ${GLASS_SURFACE_CLASS}`}>

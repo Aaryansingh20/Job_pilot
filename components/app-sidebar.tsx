@@ -9,7 +9,6 @@ import {
   FileText,
   History,
   LogIn,
-  LogOut,
   MessageSquareQuote,
   ScanSearch,
   Settings,
@@ -17,7 +16,6 @@ import {
 } from "lucide-react";
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Button } from "@/components/ui/button";
 import {
   Sidebar,
   SidebarContent,
@@ -68,7 +66,7 @@ function getInitials(name: string) {
 
 export function AppSidebar() {
   const pathname = usePathname();
-  const { settings, history, appliedJobs, health, workspaceDraft, user, logout } =
+  const { settings, history, appliedJobs, health, workspaceDraft, user } =
     useJobPilot();
 
   const workspaceItems = NAV_ITEMS.filter((item) => item.group === "workspace");
@@ -192,52 +190,27 @@ export function AppSidebar() {
       <SidebarFooter>
         <SidebarMenu>
           {user ? (
-            <>
-              <SidebarMenuItem>
-                <div className="flex items-center gap-1.5 rounded-xl border border-black/[0.08] bg-white/65 p-1.5 dark:border-white/[0.08] dark:bg-white/[0.04] group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:border-0 group-data-[collapsible=icon]:bg-transparent group-data-[collapsible=icon]:p-0">
-                  <SidebarMenuButton
-                    size="lg"
-                    tooltip={`${user.name} · Settings`}
-                    render={<Link href="/settings" />}
-                    isActive={isRouteActive("/settings")}
-                    className="min-w-0 flex-1 group-data-[collapsible=icon]:flex-none group-data-[collapsible=icon]:justify-center"
-                  >
-                    <Avatar className="size-8 shrink-0 rounded-lg">
-                      <AvatarFallback className="rounded-lg bg-primary/15 text-primary font-semibold">
-                        {getInitials(user.name) || "JP"}
-                      </AvatarFallback>
-                    </Avatar>
-                    <div className="grid min-w-0 flex-1 text-left text-sm leading-tight group-data-[collapsible=icon]:hidden">
-                      <span className="truncate font-medium">{user.name}</span>
-                      <span className="truncate text-xs text-muted-foreground">
-                        {user.target_role || user.email}
-                      </span>
-                    </div>
-                  </SidebarMenuButton>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    title="Sign out"
-                    aria-label="Sign out"
-                    onClick={() => void logout()}
-                    className="shrink-0 rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive group-data-[collapsible=icon]:hidden"
-                  >
-                    <LogOut className="size-4" />
-                  </Button>
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                size="lg"
+                tooltip={`${user.name} · Settings`}
+                render={<Link href="/settings" />}
+                isActive={isRouteActive("/settings")}
+                className="rounded-xl border border-black/[0.08] bg-white/65 transition-colors hover:border-primary/30 dark:border-white/[0.08] dark:bg-white/[0.04] group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:border-0 group-data-[collapsible=icon]:bg-transparent"
+              >
+                <Avatar className="size-8 shrink-0 rounded-lg">
+                  <AvatarFallback className="rounded-lg bg-primary/15 text-primary font-semibold">
+                    {getInitials(user.name) || "JP"}
+                  </AvatarFallback>
+                </Avatar>
+                <div className="grid min-w-0 flex-1 text-left text-sm leading-tight group-data-[collapsible=icon]:hidden">
+                  <span className="truncate font-medium">{user.name}</span>
+                  <span className="truncate text-xs text-muted-foreground">
+                    {user.target_role || user.email}
+                  </span>
                 </div>
-              </SidebarMenuItem>
-              <SidebarMenuItem className="hidden group-data-[collapsible=icon]:flex justify-center">
-                <SidebarMenuButton
-                  tooltip="Sign out"
-                  aria-label="Sign out"
-                  onClick={() => void logout()}
-                  className="size-8 justify-center rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                >
-                  <LogOut className="size-4" />
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            </>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
           ) : (
             <SidebarMenuItem>
               <SidebarMenuButton
