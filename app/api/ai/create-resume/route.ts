@@ -24,6 +24,98 @@ type CreateResumePayload = {
   improvement_tips: string[];
 };
 
+type CandidateInput = {
+  fullName?: string;
+  email?: string;
+  phone?: string;
+  location?: string;
+  linkedin?: string;
+  github?: string;
+  portfolio?: string;
+  summary?: string;
+  skills?: string;
+  experience?: string;
+  education?: string;
+  projects?: string;
+};
+
+type TopLevelProfileLinks = {
+  linkedinUrl?: unknown;
+  githubUrl?: unknown;
+  portfolioUrl?: unknown;
+  linkedin?: unknown;
+  github?: unknown;
+  portfolio?: unknown;
+};
+
+const MAX_PROFILE_LINK_CHARS = 200;
+
+function clampProfileLink(value: unknown): string {
+  if (typeof value !== "string") return "";
+  return value
+    .replace(/[\r\n]+/g, " ")
+    .trim()
+    .slice(0, MAX_PROFILE_LINK_CHARS)
+    .trim();
+}
+
+function mergeCandidateProfileLinks(
+  rawCandidate: unknown,
+  topLevel: TopLevelProfileLinks
+): CandidateInput {
+  const base: CandidateInput =
+    rawCandidate &&
+    typeof rawCandidate === "object" &&
+    !Array.isArray(rawCandidate)
+      ? (rawCandidate as CandidateInput)
+      : {};
+
+  const linkedin =
+    clampProfileLink(base.linkedin) ||
+    clampProfileLink(topLevel.linkedinUrl) ||
+    clampProfileLink(topLevel.linkedin);
+  const github =
+    clampProfileLink(base.github) ||
+    clampProfileLink(topLevel.githubUrl) ||
+    clampProfileLink(topLevel.github);
+  const portfolio =
+    clampProfileLink(base.portfolio) ||
+    clampProfileLink(topLevel.portfolioUrl) ||
+    clampProfileLink(topLevel.portfolio);
+
+  return {
+    ...base,
+    linkedin: linkedin || undefined,
+    github: github || undefined,
+    portfolio: portfolio || undefined,
+  };
+}
+
+function buildProfileLinksBlock(
+  candidate: CandidateInput,
+  mode: "scratch" | "old-resume"
+): string {
+  const providedLinks = [
+    candidate.linkedin ? `- LinkedIn: ${candidate.linkedin}` : null,
+    candidate.github ? `- GitHub: ${candidate.github}` : null,
+    candidate.portfolio ? `- Portfolio: ${candidate.portfolio}` : null,
+  ].filter((line): line is string => Boolean(line));
+
+  if (providedLinks.length > 0) {
+    return `PROFILE LINKS TO INCLUDE:
+${providedLinks.join("\n")}
+- Include ONLY these exact provided URLs cleanly in the contact/header line of "tailored_resume" (separated by " | " alongside email/phone/location). Never modify them or invent fake URLs if any link is omitted.`;
+  }
+
+  if (mode === "old-resume") {
+    return `PROFILE LINKS TO INCLUDE:
+- None explicitly provided. Include only real URLs verified verbatim in the source resume if present, cleanly in the contact/header line of "tailored_resume" — never invent fake URLs if omitted.`;
+  }
+
+  return `PROFILE LINKS TO INCLUDE:
+- None provided. Never invent or add fake LinkedIn, GitHub, or Portfolio URLs in the contact/header line of "tailored_resume" when omitted.`;
+}
+
 export async function POST(request: Request) {
   const clientId = getClientIdentifier(request);
   const limit = checkAndConsumeRateLimit(clientId);
@@ -56,17 +148,7 @@ export async function POST(request: Request) {
     let templateId = "classic-ats";
     let templateGuidance = "";
     let file: File | null = null;
-    let candidate: {
-      fullName?: string;
-      email?: string;
-      phone?: string;
-      location?: string;
-      summary?: string;
-      skills?: string;
-      experience?: string;
-      education?: string;
-      projects?: string;
-    } = {};
+    let candidate: CandidateInput = {};
 
     if (contentType.includes("multipart/form-data")) {
       const form = await request.formData();
@@ -88,9 +170,18 @@ export async function POST(request: Request) {
         file = uploaded;
       }
       const candidateRaw = form.get("candidate");
-      if (typeof candidateRaw === "string" && candidateRaw.trim()) {
-        candidate = JSON.parse(candidateRaw) as typeof candidate;
-      }
+      const parsedCandidate =
+        typeof candidateRaw === "string" && candidateRaw.trim()
+          ? JSON.parse(candidateRaw)
+          : undefined;
+      candidate = mergeCandidateProfileLinks(parsedCandidate, {
+        linkedinUrl: form.get("linkedinUrl"),
+        githubUrl: form.get("githubUrl"),
+        portfolioUrl: form.get("portfolioUrl"),
+        linkedin: form.get("linkedin"),
+        github: form.get("github"),
+        portfolio: form.get("portfolio"),
+      });
     } else {
       const body = (await request.json()) as {
         provider?: ProviderId;
@@ -105,7 +196,13 @@ export async function POST(request: Request) {
         templateId?: string;
         templateRules?: string;
         templateGuidance?: string;
-        candidate?: typeof candidate;
+        linkedinUrl?: string;
+        githubUrl?: string;
+        portfolioUrl?: string;
+        linkedin?: string;
+        github?: string;
+        portfolio?: string;
+        candidate?: CandidateInput;
       };
       provider = body.provider === "groq" ? "groq" : "gemini";
       model = body.model || "";
@@ -122,7 +219,14 @@ export async function POST(request: Request) {
         body.templateRules ||
         ""
       ).slice(0, 2000);
-      candidate = body.candidate || {};
+      candidate = mergeCandidateProfileLinks(body.candidate, {
+        linkedinUrl: body.linkedinUrl,
+        githubUrl: body.githubUrl,
+        portfolioUrl: body.portfolioUrl,
+        linkedin: body.linkedin,
+        github: body.github,
+        portfolio: body.portfolio,
+      });
     }
 
     let inlineFile: { mimeType: string; base64Data: string } | null = null;
@@ -169,6 +273,8 @@ export async function POST(request: Request) {
 ${resolvedRules}
 - Output plain text ONLY inside "tailored_resume" (no Markdown code fences, no Markdown tables, no emojis, no ASCII art boxes). Use ALL CAPS section headers on their own line and clean "• " bullets so ATS parsers and single-column PDF printouts read every line cleanly.`;
 
+    const profileLinksBlock = buildProfileLinksBlock(candidate, mode);
+
     const prompt =
       mode === "old-resume"
         ? `You are Job Pilot's ATS Resume & Cover Letter Rebuilder.
@@ -185,6 +291,8 @@ ${templateBlock}
 
 USER REBUILD PREFERENCES:
 ${upgradeNotes.trim() || "Modernize structure, sharpen impact bullets, maximize ATS keyword clarity, and tailor to the target role."}
+
+${profileLinksBlock}
 
 ${oldResumeText ? `OLD RESUME TEXT:\n${oldResumeText}` : "Use the attached old resume document above."}
 
@@ -227,6 +335,8 @@ ${clampInputText(candidate.experience || "")}
 ${clampInputText(candidate.projects || "")}
 - Education:
 ${clampInputText(candidate.education || "")}
+
+${profileLinksBlock}
 
 Score the generated resume honestly for overall ATS quality ("resume_quality_score") and directly against the target Job Description ("job_match_score", "matched_skills", "missing_skills", "fit_verdict").
 
