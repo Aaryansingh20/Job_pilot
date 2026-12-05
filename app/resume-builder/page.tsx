@@ -283,25 +283,35 @@ function tokenizeTextWithLinks(text: string): TextLinkToken[] {
   return tokens;
 }
 
-function renderClickableText(text: string): React.ReactNode {
+function renderClickableText(
+  text: string,
+  options?: { compactUrlDisplay?: boolean }
+): React.ReactNode {
   const tokens = tokenizeTextWithLinks(text);
   if (tokens.length === 0) return text;
-  return tokens.map((token, idx) =>
-    token.kind === "text" ? (
-      <React.Fragment key={idx}>{token.value}</React.Fragment>
-    ) : (
+  const compact = Boolean(options?.compactUrlDisplay);
+  return tokens.map((token, idx) => {
+    if (token.kind === "text") {
+      return <React.Fragment key={idx}>{token.value}</React.Fragment>;
+    }
+    const displayLabel = compact
+      ? token.label.replace(/^(?:https?:\/\/)?(?:www\.)?/i, "")
+      : token.label;
+    return (
       <a
         key={`${idx}-${token.href}`}
         href={token.href}
         target="_blank"
         rel="noopener noreferrer"
         style={{ color: "#1d4ed8" }}
-        className="inline cursor-pointer rounded-[3px] px-0.5 font-medium break-words underline-offset-2 transition-colors hover:bg-blue-50 hover:underline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-600"
+        className={`inline cursor-pointer rounded-[3px] font-medium underline-offset-2 transition-colors hover:bg-blue-50 hover:underline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-600 ${
+          compact ? "px-0 whitespace-nowrap" : "px-0.5 break-words"
+        }`}
       >
-        {token.label}
+        {displayLabel}
       </a>
-    )
-  );
+    );
+  });
 }
 
 function linkifyEscapedHtml(escaped: string): string {
@@ -670,7 +680,8 @@ function buildPrintableResumeHtml(
     }
     p.contact-line {
       margin: 0 0 3px 0;
-      font-size: 9.5pt;
+      font-size: 10.5px;
+      line-height: 1.4;
       text-align: ${isCenteredHeader ? "center" : "left"};
       color: #374151;
     }
@@ -903,7 +914,7 @@ const WhitePdfPaperSheet = React.memo(function WhitePdfPaperSheet({
   return (
     <div
       data-testid="white-pdf-paper-sheet"
-      className="mx-auto w-full max-w-[760px] rounded-md p-6 shadow-[0_18px_45px_-16px_rgba(0,0,0,0.45)] sm:p-10"
+      className="mx-auto w-full max-w-[760px] rounded-md p-5 shadow-[0_18px_45px_-16px_rgba(0,0,0,0.45)] sm:p-8"
       style={{
         backgroundColor: "#ffffff",
         color: "#111827",
@@ -958,7 +969,7 @@ const WhitePdfPaperSheet = React.memo(function WhitePdfPaperSheet({
               return (
                 <p
                   key={index}
-                  className={`text-xs leading-relaxed ${isLastContact ? "mb-1 pb-2.5" : "pb-0.5"} ${
+                  className={`text-[10px] sm:text-[11px] leading-snug ${isLastContact ? "mb-1 pb-2.5" : "pb-0.5"} ${
                     isCenteredHeader ? "text-center" : "text-left"
                   }`}
                   style={{
@@ -966,7 +977,7 @@ const WhitePdfPaperSheet = React.memo(function WhitePdfPaperSheet({
                     borderBottom: isLastContact ? "1px solid #e5e7eb" : "none",
                   }}
                 >
-                  {renderClickableText(block.text)}
+                  {renderClickableText(block.text, { compactUrlDisplay: true })}
                 </p>
               );
             }
