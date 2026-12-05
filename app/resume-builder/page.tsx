@@ -21,6 +21,7 @@ import {
   Loader2,
   Plus,
   Printer,
+  RotateCcw,
   ScanSearch,
   ShieldCheck,
   Sparkles,
@@ -28,6 +29,8 @@ import {
   Upload,
   X,
   XCircle,
+  ZoomIn,
+  ZoomOut,
 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -102,7 +105,7 @@ const GLASS_INPUT_CLASS =
   "h-9 rounded-xl border border-black/[0.09] bg-white/75 text-sm shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] transition-[border-color,background-color] duration-150 focus-visible:border-[var(--accent,var(--primary))]/60 dark:border-white/[0.10] dark:bg-white/[0.035] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]";
 
 const GLASS_TEXTAREA_CLASS =
-  "rounded-xl border border-black/[0.09] bg-white/75 text-sm leading-relaxed shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] transition-[border-color,background-color] duration-150 focus-visible:border-[var(--accent,var(--primary))]/60 dark:border-white/[0.10] dark:bg-white/[0.035] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]";
+  "rounded-xl border border-black/[0.09] bg-white/75 text-sm leading-relaxed shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] transition-[border-color,background-color] duration-150 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden focus-visible:border-[var(--accent,var(--primary))]/60 dark:border-white/[0.10] dark:bg-white/[0.035] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]";
 
 const PRIMARY_PILL_CTA_CLASS =
   "group relative h-9 overflow-hidden rounded-full border border-transparent bg-[var(--accent,var(--primary))] px-4 text-xs font-semibold text-[var(--accent-ink,var(--primary-foreground))] shadow-[0_0_24px_-6px_color-mix(in_srgb,var(--accent,var(--primary))_60%,transparent)] transition-[transform,box-shadow,opacity] duration-150 hover:-translate-y-0.5 hover:bg-[var(--accent,var(--primary))] hover:shadow-[0_0_32px_-4px_color-mix(in_srgb,var(--accent,var(--primary))_80%,transparent)] sm:text-sm";
@@ -1348,6 +1351,7 @@ type CreateFormPaneProps = {
   oldResumeFile: File | null;
   onOldResumeFileChange: (file: File | null) => void;
   documents: { id: string; filename: string; extracted_text: string }[];
+  onRemoveDocument: (id: string) => void;
   oldResumeText: string;
   onOldResumeTextChange: (text: string) => void;
   upgradeNotes: string;
@@ -1366,10 +1370,26 @@ type CreateFormPaneProps = {
   onSummaryChange: (val: string) => void;
   experience: string;
   onExperienceChange: (val: string) => void;
+  experienceLinks: ExtraProfileLink[];
+  onAddExperienceLink: () => void;
+  onUpdateExperienceLink: (
+    id: string,
+    field: "label" | "url",
+    value: string
+  ) => void;
+  onRemoveExperienceLink: (id: string) => void;
   education: string;
   onEducationChange: (val: string) => void;
   projects: string;
   onProjectsChange: (val: string) => void;
+  projectLinks: ExtraProfileLink[];
+  onAddProjectLink: () => void;
+  onUpdateProjectLink: (
+    id: string,
+    field: "label" | "url",
+    value: string
+  ) => void;
+  onRemoveProjectLink: (id: string) => void;
   customSections: CustomResumeSection[];
   onAddCustomSection: (presetTitle?: string) => void;
   onUpdateCustomSection: (
@@ -1570,6 +1590,7 @@ const CreateFormPane = React.memo(function CreateFormPane({
   oldResumeFile,
   onOldResumeFileChange,
   documents,
+  onRemoveDocument,
   oldResumeText,
   onOldResumeTextChange,
   upgradeNotes,
@@ -1588,10 +1609,18 @@ const CreateFormPane = React.memo(function CreateFormPane({
   onSummaryChange,
   experience,
   onExperienceChange,
+  experienceLinks,
+  onAddExperienceLink,
+  onUpdateExperienceLink,
+  onRemoveExperienceLink,
   education,
   onEducationChange,
   projects,
   onProjectsChange,
+  projectLinks,
+  onAddProjectLink,
+  onUpdateProjectLink,
+  onRemoveProjectLink,
   customSections,
   onAddCustomSection,
   onUpdateCustomSection,
@@ -1737,39 +1766,6 @@ const CreateFormPane = React.memo(function CreateFormPane({
 
         {buildMode === "old-resume" ? (
           <div className="mt-4 space-y-4">
-            {/* Compact Template Selector Strip */}
-            <div className={`${COMPACT_INNER_CARD_CLASS} flex flex-wrap items-center justify-between gap-2.5 p-3`}>
-              <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                <Label
-                  htmlFor="rb-create-template"
-                  className="text-xs font-medium whitespace-nowrap text-muted-foreground"
-                >
-                  ATS Template
-                </Label>
-                <select
-                  id="rb-create-template"
-                  value={selectedTemplateId}
-                  onChange={(e) =>
-                    onTemplateChange(e.target.value as ResumeTemplateId)
-                  }
-                  className={`${GLASS_SELECT_CLASS} h-8 min-w-0 max-w-sm flex-1 text-xs`}
-                >
-                  {RESUME_TEMPLATES.map((tpl, idx) => (
-                    <option key={tpl.id} value={tpl.id}>
-                      {idx + 1}. {tpl.name} ({tpl.atsScore})
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <button
-                type="button"
-                onClick={onOpenTemplates}
-                className="text-xs font-medium text-muted-foreground transition-colors hover:text-foreground hover:underline"
-              >
-                Preview all 10 →
-              </button>
-            </div>
-
             <input
               ref={fileInputRef}
               type="file"
@@ -1842,18 +1838,33 @@ const CreateFormPane = React.memo(function CreateFormPane({
                   Saved docs:
                 </span>
                 {documents.slice(0, 6).map((doc) => (
-                  <button
+                  <div
                     key={doc.id}
-                    type="button"
-                    onClick={() => {
-                      onOldResumeFileChange(null);
-                      onOldResumeTextChange(doc.extracted_text);
-                    }}
-                    className="inline-flex h-7 items-center gap-1.5 rounded-full border border-black/[0.08] bg-white/80 px-3 text-xs font-medium text-foreground/85 shadow-sm transition-colors hover:border-black/25 hover:bg-white dark:border-white/[0.09] dark:bg-white/[0.04] dark:hover:border-white/25 dark:hover:bg-white/[0.09]"
+                    className="inline-flex h-7 items-center gap-1 rounded-full border border-black/[0.08] bg-white/80 pl-3 pr-1.5 text-xs font-medium text-foreground/85 shadow-sm transition-colors hover:border-black/25 hover:bg-white dark:border-white/[0.09] dark:bg-white/[0.04] dark:hover:border-white/25 dark:hover:bg-white/[0.09]"
                   >
-                    <FileText className="size-3.5 text-muted-foreground" />
-                    <span className="max-w-[160px] truncate">{doc.filename}</span>
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onOldResumeFileChange(null);
+                        onOldResumeTextChange(doc.extracted_text);
+                      }}
+                      className="inline-flex min-w-0 items-center gap-1.5"
+                    >
+                      <FileText className="size-3.5 shrink-0 text-muted-foreground" />
+                      <span className="max-w-[160px] truncate">{doc.filename}</span>
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Delete saved document"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onRemoveDocument(doc.id);
+                      }}
+                      className="rounded-full p-0.5 text-muted-foreground transition-colors hover:bg-black/10 hover:text-foreground dark:hover:bg-white/10"
+                    >
+                      <X className="size-3" />
+                    </button>
+                  </div>
                 ))}
               </div>
             )}
@@ -1877,6 +1888,52 @@ const CreateFormPane = React.memo(function CreateFormPane({
                 onChange={(e) => onOldResumeTextChange(e.target.value)}
                 placeholder="Paste your existing resume content here..."
               />
+            </div>
+
+            {/* Step 2: Choose ATS Template */}
+            <div className={`${COMPACT_INNER_CARD_CLASS} space-y-2.5 p-3.5`}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="text-xs font-semibold text-foreground">
+                    Step 2 · Choose ATS Template
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">
+                    Pick a layout or open the interactive gallery to zoom &amp; print
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={onOpenTemplates}
+                  className={`${GLASS_PILL_BUTTON_CLASS} border-[var(--accent,var(--primary))]/35 text-[var(--accent,var(--primary))] hover:border-[var(--accent,var(--primary))]/60`}
+                >
+                  <LayoutTemplate className="size-3.5" />
+                  <span>Preview &amp; Choose from 10 Templates</span>
+                </Button>
+              </div>
+              <div className="flex min-w-0 items-center gap-2.5">
+                <Label
+                  htmlFor="rb-create-template"
+                  className="text-xs font-medium whitespace-nowrap text-muted-foreground"
+                >
+                  ATS Template
+                </Label>
+                <select
+                  id="rb-create-template"
+                  value={selectedTemplateId}
+                  onChange={(e) =>
+                    onTemplateChange(e.target.value as ResumeTemplateId)
+                  }
+                  className={`${GLASS_SELECT_CLASS} h-8 min-w-0 flex-1 text-xs`}
+                >
+                  {RESUME_TEMPLATES.map((tpl, idx) => (
+                    <option key={tpl.id} value={tpl.id}>
+                      {idx + 1}. {tpl.name} ({tpl.atsScore})
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
 
             <div className="space-y-1.5">
@@ -2118,10 +2175,22 @@ const CreateFormPane = React.memo(function CreateFormPane({
               />
             </div>
 
-            <div className="space-y-1">
-              <Label htmlFor="rb-exp" className="text-xs font-medium">
-                Work Experience &amp; Achievements *
-              </Label>
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Label htmlFor="rb-exp" className="text-xs font-medium">
+                  Work Experience &amp; Achievements *
+                </Label>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={onAddExperienceLink}
+                  className="h-7 rounded-full border border-black/[0.08] bg-white/80 px-2.5 text-[11px] font-medium text-foreground shadow-sm hover:bg-white dark:border-white/[0.09] dark:bg-white/[0.05] dark:hover:bg-white/[0.1]"
+                >
+                  <Plus className="mr-1 size-3" />
+                  Add Company / Org Link
+                </Button>
+              </div>
               <Textarea
                 id="rb-exp"
                 rows={4}
@@ -2130,6 +2199,61 @@ const CreateFormPane = React.memo(function CreateFormPane({
                 onChange={(e) => onExperienceChange(e.target.value)}
                 placeholder="Role — Company (Dates)&#10;• Key project or measurable achievement..."
               />
+              {experienceLinks.length > 0 && (
+                <div className="space-y-2 rounded-xl border border-black/[0.08] bg-white/75 p-3 shadow-sm dark:border-white/[0.09] dark:bg-white/[0.025]">
+                  {experienceLinks.map((link) => (
+                    <div
+                      key={link.id}
+                      className="grid grid-cols-1 gap-2 sm:grid-cols-[200px_minmax(0,1fr)_auto] sm:items-end"
+                    >
+                      <div className="space-y-1">
+                        <Label
+                          htmlFor={`rb-exp-link-label-${link.id}`}
+                          className="text-[11px] font-medium text-muted-foreground"
+                        >
+                          Company / Role
+                        </Label>
+                        <Input
+                          id={`rb-exp-link-label-${link.id}`}
+                          className={GLASS_INPUT_CLASS}
+                          value={link.label}
+                          onChange={(e) =>
+                            onUpdateExperienceLink(link.id, "label", e.target.value)
+                          }
+                          placeholder="e.g. Acme Corp · Staff Eng"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label
+                          htmlFor={`rb-exp-link-url-${link.id}`}
+                          className="text-[11px] font-medium text-muted-foreground"
+                        >
+                          URL
+                        </Label>
+                        <Input
+                          id={`rb-exp-link-url-${link.id}`}
+                          className={GLASS_INPUT_CLASS}
+                          value={link.url}
+                          onChange={(e) =>
+                            onUpdateExperienceLink(link.id, "url", e.target.value)
+                          }
+                          placeholder="https://company.com"
+                        />
+                      </div>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        aria-label="Remove company link"
+                        onClick={() => onRemoveExperienceLink(link.id)}
+                        className="h-9 w-9 shrink-0 rounded-xl border border-black/[0.08] bg-white/70 text-muted-foreground hover:border-rose-500/30 hover:bg-rose-500/10 hover:text-rose-600 dark:border-white/[0.09] dark:bg-white/[0.04] dark:hover:text-rose-400"
+                      >
+                        <Trash2 className="size-3.5" />
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2">
@@ -2146,10 +2270,22 @@ const CreateFormPane = React.memo(function CreateFormPane({
                   placeholder="Degree, University, Year..."
                 />
               </div>
-              <div className="space-y-1">
-                <Label htmlFor="rb-projects" className="text-xs font-medium">
-                  Projects (Optional)
-                </Label>
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Label htmlFor="rb-projects" className="text-xs font-medium">
+                    Projects (Optional)
+                  </Label>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={onAddProjectLink}
+                    className="h-7 rounded-full border border-black/[0.08] bg-white/80 px-2.5 text-[11px] font-medium text-foreground shadow-sm hover:bg-white dark:border-white/[0.09] dark:bg-white/[0.05] dark:hover:bg-white/[0.1]"
+                  >
+                    <Plus className="mr-1 size-3" />
+                    Add Project Link (GitHub / Live)
+                  </Button>
+                </div>
                 <Textarea
                   id="rb-projects"
                   rows={2}
@@ -2160,6 +2296,65 @@ const CreateFormPane = React.memo(function CreateFormPane({
                 />
               </div>
             </div>
+
+            {projectLinks.length > 0 && (
+              <div className="space-y-2 rounded-xl border border-black/[0.08] bg-white/75 p-3 shadow-sm dark:border-white/[0.09] dark:bg-white/[0.025]">
+                <div className="text-[11px] font-semibold text-muted-foreground">
+                  Project Links (GitHub / Live)
+                </div>
+                {projectLinks.map((link) => (
+                  <div
+                    key={link.id}
+                    className="grid grid-cols-1 gap-2 sm:grid-cols-[200px_minmax(0,1fr)_auto] sm:items-end"
+                  >
+                    <div className="space-y-1">
+                      <Label
+                        htmlFor={`rb-proj-link-label-${link.id}`}
+                        className="text-[11px] font-medium text-muted-foreground"
+                      >
+                        Project Name
+                      </Label>
+                      <Input
+                        id={`rb-proj-link-label-${link.id}`}
+                        className={GLASS_INPUT_CLASS}
+                        value={link.label}
+                        onChange={(e) =>
+                          onUpdateProjectLink(link.id, "label", e.target.value)
+                        }
+                        placeholder="e.g. JobPilot AI"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label
+                        htmlFor={`rb-proj-link-url-${link.id}`}
+                        className="text-[11px] font-medium text-muted-foreground"
+                      >
+                        GitHub / Live URL
+                      </Label>
+                      <Input
+                        id={`rb-proj-link-url-${link.id}`}
+                        className={GLASS_INPUT_CLASS}
+                        value={link.url}
+                        onChange={(e) =>
+                          onUpdateProjectLink(link.id, "url", e.target.value)
+                        }
+                        placeholder="https://github.com/you/project"
+                      />
+                    </div>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      aria-label="Remove project link"
+                      onClick={() => onRemoveProjectLink(link.id)}
+                      className="h-9 w-9 shrink-0 rounded-xl border border-black/[0.08] bg-white/70 text-muted-foreground hover:border-rose-500/30 hover:bg-rose-500/10 hover:text-rose-600 dark:border-white/[0.09] dark:bg-white/[0.04] dark:hover:text-rose-400"
+                    >
+                      <Trash2 className="size-3.5" />
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            )}
 
             {/* Dynamic Custom Sections */}
             <div className={`${COMPACT_INNER_CARD_CLASS} space-y-3 p-3.5 sm:p-4`}>
@@ -3000,6 +3195,231 @@ const LivePreviewSheet = React.memo(function LivePreviewSheet({
   );
 });
 
+const TemplateGalleryModal = React.memo(function TemplateGalleryModal({
+  isOpen,
+  initialTemplateId,
+  onClose,
+  onUseTemplate,
+  onPrintTemplate,
+}: {
+  isOpen: boolean;
+  initialTemplateId: ResumeTemplateId;
+  onClose: () => void;
+  onUseTemplate: (id: ResumeTemplateId) => void;
+  onPrintTemplate: (template: ResumeTemplate) => void;
+}) {
+  const [galleryTemplateId, setGalleryTemplateId] =
+    React.useState<ResumeTemplateId>(initialTemplateId);
+  const [zoom, setZoom] = React.useState(1);
+  const [prevIsOpen, setPrevIsOpen] = React.useState(isOpen);
+
+  if (isOpen && !prevIsOpen) {
+    setPrevIsOpen(true);
+    setGalleryTemplateId(initialTemplateId);
+    setZoom(1);
+  } else if (!isOpen && prevIsOpen) {
+    setPrevIsOpen(false);
+  }
+
+  React.useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isOpen, onClose]);
+
+  const activeTemplate = getResumeTemplateById(galleryTemplateId);
+  const activeIdx = Math.max(
+    0,
+    RESUME_TEMPLATES.findIndex((tpl) => tpl.id === activeTemplate.id)
+  );
+  const templateBlocks = React.useMemo(
+    () => parseResumeToBlocks(activeTemplate.previewSkeleton.join("\n"), "resume"),
+    [activeTemplate]
+  );
+
+  if (!isOpen) return null;
+
+  const adjustZoom = (delta: number) => {
+    setZoom((prev) =>
+      Math.min(1.3, Math.max(0.7, Math.round((prev + delta) * 10) / 10))
+    );
+  };
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="ATS Template Gallery"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-3 backdrop-blur-sm animate-in fade-in duration-200 motion-reduce:animate-none sm:p-5"
+      onClick={onClose}
+    >
+      <div
+        className="flex h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-black/[0.12] bg-zinc-100/95 shadow-2xl backdrop-blur-xl animate-in zoom-in-95 duration-200 motion-reduce:animate-none dark:border-white/[0.12] dark:bg-zinc-950/95"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Top Action Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-black/[0.08] bg-white/85 px-4 py-3 sm:px-5 dark:border-white/[0.08] dark:bg-zinc-900/85">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-mono text-xs font-semibold text-muted-foreground">
+                #{String(activeIdx + 1).padStart(2, "0")}
+              </span>
+              <h2 className="truncate text-sm font-semibold text-foreground sm:text-base">
+                {activeTemplate.name}
+              </h2>
+              <span className="inline-flex items-center rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2 py-0.5 font-mono text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                ATS {activeTemplate.atsScore}
+              </span>
+            </div>
+            <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
+              Best for: {activeTemplate.bestFor}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+            {/* Zoom Controls */}
+            <div className="inline-flex items-center gap-1 rounded-full border border-black/[0.09] bg-white/80 px-1.5 py-1 dark:border-white/[0.10] dark:bg-white/[0.05]">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label="Zoom out"
+                disabled={zoom <= 0.7}
+                onClick={() => adjustZoom(-0.1)}
+                className="h-6 w-6 rounded-full text-muted-foreground hover:text-foreground disabled:opacity-40"
+              >
+                <ZoomOut className="size-3.5" />
+              </Button>
+              <span className="min-w-[42px] text-center font-mono text-[11px] font-semibold tabular-nums text-foreground">
+                {Math.round(zoom * 100)}%
+              </span>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label="Zoom in"
+                disabled={zoom >= 1.3}
+                onClick={() => adjustZoom(0.1)}
+                className="h-6 w-6 rounded-full text-muted-foreground hover:text-foreground disabled:opacity-40"
+              >
+                <ZoomIn className="size-3.5" />
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={zoom === 1}
+                onClick={() => setZoom(1)}
+                className="h-6 rounded-full px-2 text-[11px] font-medium text-muted-foreground hover:text-foreground disabled:opacity-40"
+              >
+                <RotateCcw className="mr-1 size-3" />
+                Reset
+              </Button>
+            </div>
+
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => onPrintTemplate(activeTemplate)}
+              className={`${GLASS_PILL_BUTTON_CLASS} h-8 px-3`}
+            >
+              <Printer className="size-3.5" />
+              <span>Print / Save PDF</span>
+            </Button>
+            <Button
+              type="button"
+              onClick={() => {
+                onUseTemplate(activeTemplate.id);
+                onClose();
+              }}
+              className={`${PRIMARY_PILL_CTA_CLASS} h-8 px-3.5 text-xs`}
+            >
+              <Check className="size-3.5" />
+              <span>Use This Template</span>
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              aria-label="Close template gallery"
+              onClick={onClose}
+              className="h-8 w-8 rounded-full border border-black/[0.09] bg-white/75 p-0 text-muted-foreground hover:bg-white hover:text-foreground dark:border-white/[0.10] dark:bg-white/[0.05] dark:hover:bg-white/[0.1]"
+            >
+              <X className="size-4" />
+            </Button>
+          </div>
+        </div>
+
+        {/* Left Rail + Center Zoomable Preview */}
+        <div className="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[270px_minmax(0,1fr)]">
+          {/* Left Rail: All 10 Templates */}
+          <aside className="max-h-48 overflow-y-auto border-b border-black/[0.08] bg-white/60 p-2.5 md:max-h-none md:border-r md:border-b-0 dark:border-white/[0.08] dark:bg-zinc-900/50">
+            <div className="grid grid-cols-2 gap-1.5 md:grid-cols-1">
+              {RESUME_TEMPLATES.map((tpl, idx) => {
+                const selected = tpl.id === activeTemplate.id;
+                return (
+                  <button
+                    key={tpl.id}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => setGalleryTemplateId(tpl.id)}
+                    className={`flex flex-col gap-1 rounded-xl border p-2.5 text-left transition-all ${
+                      selected
+                        ? "border-[var(--accent,var(--primary))] bg-[var(--accent,var(--primary))]/10 shadow-sm ring-1 ring-[var(--accent,var(--primary))]/25"
+                        : "border-black/[0.08] bg-white/80 hover:border-black/[0.18] hover:bg-white dark:border-white/[0.08] dark:bg-white/[0.03] dark:hover:border-white/[0.18] dark:hover:bg-white/[0.06]"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-1.5">
+                      <span className="font-mono text-[10px] font-semibold text-muted-foreground">
+                        #{String(idx + 1).padStart(2, "0")}
+                      </span>
+                      <span className="inline-flex items-center rounded-full border border-emerald-500/25 bg-emerald-500/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
+                        {tpl.atsScore}
+                      </span>
+                    </div>
+                    <div className="line-clamp-1 text-xs font-semibold text-foreground">
+                      {tpl.name}
+                    </div>
+                    <div className="line-clamp-1 text-[11px] text-muted-foreground">
+                      {tpl.bestFor}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </aside>
+
+          {/* Center Preview: Interactive Zoom Container */}
+          <div className="min-h-0 flex-1 overflow-auto bg-zinc-200/80 p-4 sm:p-6 dark:bg-zinc-950/80">
+            <div
+              className="mx-auto transition-[width] duration-150"
+              style={{ width: `${Math.round(760 * zoom)}px` }}
+            >
+              <div
+                style={{
+                  width: "760px",
+                  transform: `scale(${zoom})`,
+                  transformOrigin: "top left",
+                }}
+              >
+                <WhitePdfPaperSheet
+                  blocks={templateBlocks}
+                  template={activeTemplate}
+                  docKind="resume"
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+});
+
 type CreateResultsPaneProps = {
   result: BuilderResult | null;
   isBuilding: boolean;
@@ -3442,7 +3862,9 @@ function buildDraftResumeText({
   summary,
   skills,
   experience,
+  experienceLinks = [],
   projects,
+  projectLinks = [],
   education,
   customSections = [],
   template,
@@ -3460,7 +3882,9 @@ function buildDraftResumeText({
   summary: string;
   skills: string;
   experience: string;
+  experienceLinks?: ExtraProfileLink[];
   projects: string;
+  projectLinks?: ExtraProfileLink[];
   education: string;
   customSections?: CustomResumeSection[];
   template: ResumeTemplate;
@@ -3482,6 +3906,8 @@ function buildDraftResumeText({
   }
 
   const validExtraLinks = extraLinks.filter((l) => l.url.trim());
+  const validExperienceLinks = experienceLinks.filter((l) => l.url.trim());
+  const validProjectLinks = projectLinks.filter((l) => l.url.trim());
   const validCustomSections = customSections.filter(
     (s) => s.title.trim() || s.content.trim()
   );
@@ -3491,7 +3917,9 @@ function buildDraftResumeText({
       summary.trim() ||
       skills.trim() ||
       experience.trim() ||
+      validExperienceLinks.length > 0 ||
       projects.trim() ||
+      validProjectLinks.length > 0 ||
       education.trim() ||
       linkedinUrl.trim() ||
       githubUrl.trim() ||
@@ -3528,11 +3956,27 @@ function buildDraftResumeText({
   if (skills.trim()) {
     lines.push("CORE COMPETENCIES", skills.trim());
   }
-  if (experience.trim()) {
-    lines.push("EXPERIENCE", experience.trim());
+  if (experience.trim() || validExperienceLinks.length > 0) {
+    lines.push("EXPERIENCE");
+    if (experience.trim()) {
+      lines.push(experience.trim());
+    }
+    for (const link of validExperienceLinks) {
+      lines.push(
+        `• ${link.label.trim() ? `${link.label.trim()} — ` : ""}${link.url.trim()}`
+      );
+    }
   }
-  if (projects.trim()) {
-    lines.push("KEY PROJECTS", projects.trim());
+  if (projects.trim() || validProjectLinks.length > 0) {
+    lines.push("KEY PROJECTS");
+    if (projects.trim()) {
+      lines.push(projects.trim());
+    }
+    for (const link of validProjectLinks) {
+      lines.push(
+        `• ${link.label.trim() ? `${link.label.trim()} — ` : ""}${link.url.trim()}`
+      );
+    }
   }
   if (education.trim()) {
     lines.push("EDUCATION", education.trim());
@@ -3633,6 +4077,7 @@ function ResumeBuilderWorkspace() {
     settings,
     documents,
     addDocument,
+    removeDocument,
     selectedJob,
     workspaceDraft,
     setWorkspaceDraft,
@@ -3656,6 +4101,8 @@ function ResumeBuilderWorkspace() {
   }
 
   const [isPreviewOpen, setIsPreviewOpen] = React.useState(false);
+  const [isTemplateGalleryOpen, setIsTemplateGalleryOpen] =
+    React.useState(false);
   const [previewKind, setPreviewKind] = React.useState<"resume" | "cover">(
     "resume"
   );
@@ -3705,7 +4152,13 @@ function ResumeBuilderWorkspace() {
   const [summary, setSummary] = React.useState("");
   const [skills, setSkills] = React.useState("");
   const [experience, setExperience] = React.useState("");
+  const [experienceLinks, setExperienceLinks] = React.useState<
+    ExtraProfileLink[]
+  >([]);
   const [projects, setProjects] = React.useState("");
+  const [projectLinks, setProjectLinks] = React.useState<ExtraProfileLink[]>(
+    []
+  );
   const [education, setEducation] = React.useState("");
   const [customSections, setCustomSections] = React.useState<
     CustomResumeSection[]
@@ -3817,6 +4270,50 @@ function ResumeBuilderWorkspace() {
 
   const handleRemoveExtraLink = React.useCallback((id: string) => {
     setExtraLinks((prev) => prev.filter((item) => item.id !== id));
+  }, []);
+
+  const handleAddExperienceLink = React.useCallback(() => {
+    setExperienceLinks((prev) => [
+      ...prev,
+      { id: `exp-link-${crypto.randomUUID()}`, label: "", url: "" },
+    ]);
+  }, []);
+
+  const handleUpdateExperienceLink = React.useCallback(
+    (id: string, field: "label" | "url", value: string) => {
+      setExperienceLinks((prev) =>
+        prev.map((item) =>
+          item.id === id ? { ...item, [field]: value } : item
+        )
+      );
+    },
+    []
+  );
+
+  const handleRemoveExperienceLink = React.useCallback((id: string) => {
+    setExperienceLinks((prev) => prev.filter((item) => item.id !== id));
+  }, []);
+
+  const handleAddProjectLink = React.useCallback(() => {
+    setProjectLinks((prev) => [
+      ...prev,
+      { id: `proj-link-${crypto.randomUUID()}`, label: "", url: "" },
+    ]);
+  }, []);
+
+  const handleUpdateProjectLink = React.useCallback(
+    (id: string, field: "label" | "url", value: string) => {
+      setProjectLinks((prev) =>
+        prev.map((item) =>
+          item.id === id ? { ...item, [field]: value } : item
+        )
+      );
+    },
+    []
+  );
+
+  const handleRemoveProjectLink = React.useCallback((id: string) => {
+    setProjectLinks((prev) => prev.filter((item) => item.id !== id));
   }, []);
 
   const handleAddCustomSection = React.useCallback((presetTitle?: string) => {
@@ -4085,6 +4582,18 @@ function ResumeBuilderWorkspace() {
         url: item.url.trim(),
       }))
       .filter((item) => Boolean(item.url));
+    const validExperienceLinks = experienceLinks
+      .map((item) => ({
+        name: item.label.trim(),
+        url: item.url.trim(),
+      }))
+      .filter((item) => Boolean(item.url));
+    const validProjectLinks = projectLinks
+      .map((item) => ({
+        name: item.label.trim(),
+        url: item.url.trim(),
+      }))
+      .filter((item) => Boolean(item.url));
     const validCustomSections = customSections
       .map((section) => ({
         title: section.title.trim(),
@@ -4184,7 +4693,9 @@ function ResumeBuilderWorkspace() {
               summary,
               skills,
               experience,
+              experienceLinks: validExperienceLinks,
               projects,
+              projectLinks: validProjectLinks,
               education,
               customSections: validCustomSections,
             },
@@ -4433,7 +4944,9 @@ function ResumeBuilderWorkspace() {
     summary,
     skills,
     experience,
+    experienceLinks,
     projects,
+    projectLinks,
     education,
     customSections,
     jobTitle,
@@ -4614,6 +5127,51 @@ function ResumeBuilderWorkspace() {
     [result, liveCoverDraft, resolvedTailoredResume, liveDraft.text, company, jobTitle]
   );
 
+  const openPrintableHtml = React.useCallback((html: string) => {
+    const printWin = window.open("", "_blank", "width=900,height=1100");
+    if (printWin) {
+      printWin.document.open();
+      printWin.document.write(html);
+      printWin.document.close();
+      return;
+    }
+
+    // Fallback via hidden iframe if popup blockers prevent window.open
+    const iframe = document.createElement("iframe");
+    iframe.style.position = "fixed";
+    iframe.style.right = "0";
+    iframe.style.bottom = "0";
+    iframe.style.width = "0";
+    iframe.style.height = "0";
+    iframe.style.border = "0";
+    document.body.appendChild(iframe);
+
+    const frameDoc = iframe.contentWindow?.document;
+    if (frameDoc) {
+      frameDoc.open();
+      frameDoc.write(html);
+      frameDoc.close();
+      setTimeout(() => {
+        iframe.contentWindow?.focus();
+        iframe.contentWindow?.print();
+        setTimeout(() => iframe.remove(), 1500);
+      }, 300);
+    }
+  }, []);
+
+  const handlePrintTemplate = React.useCallback(
+    (template: ResumeTemplate) => {
+      const html = buildPrintableResumeHtml(
+        template.previewSkeleton.join("\n"),
+        "resume",
+        `ATS-Template-${template.id}`,
+        template
+      );
+      openPrintableHtml(html);
+    },
+    [openPrintableHtml]
+  );
+
   const handlePrintAtsPdf = React.useCallback(
     (overrideKind?: "resume" | "cover") => {
       const isTemplatesView = studioView === "templates" && !overrideKind;
@@ -4648,35 +5206,7 @@ function ResumeBuilderWorkspace() {
         activeTemplate
       );
 
-      const printWin = window.open("", "_blank", "width=900,height=1100");
-      if (printWin) {
-        printWin.document.open();
-        printWin.document.write(html);
-        printWin.document.close();
-        return;
-      }
-
-      // Fallback via hidden iframe if popup blockers prevent window.open
-      const iframe = document.createElement("iframe");
-      iframe.style.position = "fixed";
-      iframe.style.right = "0";
-      iframe.style.bottom = "0";
-      iframe.style.width = "0";
-      iframe.style.height = "0";
-      iframe.style.border = "0";
-      document.body.appendChild(iframe);
-
-      const frameDoc = iframe.contentWindow?.document;
-      if (frameDoc) {
-        frameDoc.open();
-        frameDoc.write(html);
-        frameDoc.close();
-        setTimeout(() => {
-          iframe.contentWindow?.focus();
-          iframe.contentWindow?.print();
-          setTimeout(() => iframe.remove(), 1500);
-        }, 300);
-      }
+      openPrintableHtml(html);
     },
     [
       studioView,
@@ -4689,6 +5219,7 @@ function ResumeBuilderWorkspace() {
       liveDraft.text,
       company,
       jobTitle,
+      openPrintableHtml,
     ]
   );
 
@@ -4898,12 +5429,13 @@ function ResumeBuilderWorkspace() {
           <CreateFormPane
             selectedTemplateId={selectedTemplateId}
             onTemplateChange={setSelectedTemplateId}
-            onOpenTemplates={handleSelectTemplates}
+            onOpenTemplates={() => setIsTemplateGalleryOpen(true)}
             buildMode={buildMode}
             onBuildModeChange={setBuildMode}
             oldResumeFile={oldResumeFile}
             onOldResumeFileChange={setOldResumeFile}
             documents={documents}
+            onRemoveDocument={removeDocument}
             oldResumeText={oldResumeText}
             onOldResumeTextChange={setOldResumeText}
             upgradeNotes={upgradeNotes}
@@ -4922,10 +5454,18 @@ function ResumeBuilderWorkspace() {
             onSummaryChange={setSummary}
             experience={experience}
             onExperienceChange={setExperience}
+            experienceLinks={experienceLinks}
+            onAddExperienceLink={handleAddExperienceLink}
+            onUpdateExperienceLink={handleUpdateExperienceLink}
+            onRemoveExperienceLink={handleRemoveExperienceLink}
             education={education}
             onEducationChange={setEducation}
             projects={projects}
             onProjectsChange={setProjects}
+            projectLinks={projectLinks}
+            onAddProjectLink={handleAddProjectLink}
+            onUpdateProjectLink={handleUpdateProjectLink}
+            onRemoveProjectLink={handleRemoveProjectLink}
             customSections={customSections}
             onAddCustomSection={handleAddCustomSection}
             onUpdateCustomSection={handleUpdateCustomSection}
@@ -4981,6 +5521,14 @@ function ResumeBuilderWorkspace() {
         onDownload={handleDownloadForKind}
         onSaveToApplied={handleSaveToApplied}
         onPrintPdf={(kind) => handlePrintAtsPdf(kind)}
+      />
+
+      <TemplateGalleryModal
+        isOpen={isTemplateGalleryOpen}
+        initialTemplateId={selectedTemplateId}
+        onClose={() => setIsTemplateGalleryOpen(false)}
+        onUseTemplate={setSelectedTemplateId}
+        onPrintTemplate={handlePrintTemplate}
       />
     </div>
   );

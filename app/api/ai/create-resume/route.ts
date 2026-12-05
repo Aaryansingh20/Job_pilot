@@ -29,6 +29,11 @@ type ExtraProfileLink = {
   url?: string;
 };
 
+type NamedEntryLink = {
+  name?: string;
+  url?: string;
+};
+
 type CustomResumeSection = {
   title?: string;
   content?: string;
@@ -43,6 +48,8 @@ type CandidateInput = {
   github?: string;
   portfolio?: string;
   extraLinks?: ExtraProfileLink[];
+  experienceLinks?: NamedEntryLink[];
+  projectLinks?: NamedEntryLink[];
   summary?: string;
   skills?: string;
   experience?: string;
@@ -63,6 +70,8 @@ type TopLevelProfileLinks = {
 const MAX_PROFILE_LINK_CHARS = 200;
 const MAX_EXTRA_LINKS = 10;
 const MAX_EXTRA_LINK_LABEL_CHARS = 60;
+const MAX_ENTRY_LINKS = 10;
+const MAX_ENTRY_LINK_NAME_CHARS = 120;
 const MAX_CUSTOM_SECTIONS = 10;
 const MAX_CUSTOM_SECTION_TITLE_CHARS = 100;
 const MAX_CUSTOM_SECTION_CONTENT_CHARS = 3000;
@@ -103,6 +112,24 @@ function sanitizeExtraLinks(raw: unknown): ExtraProfileLink[] | undefined {
       url,
     });
     if (cleaned.length >= MAX_EXTRA_LINKS) break;
+  }
+  return cleaned.length > 0 ? cleaned : undefined;
+}
+
+function sanitizeNamedEntryLinks(raw: unknown): NamedEntryLink[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const cleaned: NamedEntryLink[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+    const record = item as { name?: unknown; url?: unknown };
+    const url = clampProfileLink(record.url);
+    if (!url) continue;
+    const name = clampSingleLine(record.name, MAX_ENTRY_LINK_NAME_CHARS);
+    cleaned.push({
+      name: name || undefined,
+      url,
+    });
+    if (cleaned.length >= MAX_ENTRY_LINKS) break;
   }
   return cleaned.length > 0 ? cleaned : undefined;
 }
@@ -155,6 +182,8 @@ function mergeCandidateProfileLinks(
     github: github || undefined,
     portfolio: portfolio || undefined,
     extraLinks: sanitizeExtraLinks(base.extraLinks),
+    experienceLinks: sanitizeNamedEntryLinks(base.experienceLinks),
+    projectLinks: sanitizeNamedEntryLinks(base.projectLinks),
     customSections: sanitizeCustomSections(base.customSections),
   };
 }
@@ -187,6 +216,25 @@ ${providedLinks.join("\n")}
 
   return `PROFILE LINKS TO INCLUDE:
 - None provided. Never invent or add fake LinkedIn, GitHub, or Portfolio URLs in the contact/header line of "tailored_resume" when omitted.`;
+}
+
+function buildEntryLinksBlock(
+  heading: string,
+  entries: NamedEntryLink[] | undefined,
+  targetSection: string
+): string {
+  const validEntries = (entries ?? []).filter((entry) =>
+    Boolean(entry?.url?.trim())
+  );
+  if (validEntries.length === 0) return "";
+
+  const lines = validEntries.map(
+    (entry) => `- ${entry.name?.trim() || targetSection}: ${entry.url!.trim()}`
+  );
+
+  return `${heading}:
+${lines.join("\n")}
+- Embed each provided URL inline on its matching ${targetSection} entry line in "tailored_resume" (e.g., "${targetSection} Name — https://..."). Include ONLY these exact provided URLs; never modify them or invent fake URLs.`;
 }
 
 function buildCustomSectionsBlock(candidate: CandidateInput): string {
@@ -365,7 +413,32 @@ ${resolvedRules}
 - Output plain text ONLY inside "tailored_resume" (no Markdown code fences, no Markdown tables, no emojis, no ASCII art boxes). Use ALL CAPS section headers on their own line and clean "• " bullets so ATS parsers and single-column PDF printouts read every line cleanly.`;
 
     const profileLinksBlock = buildProfileLinksBlock(candidate, mode);
+    const experienceLinksBlock = buildEntryLinksBlock(
+      "EXPERIENCE / COMPANY LINKS",
+      candidate.experienceLinks,
+      "Experience"
+    );
+    const projectLinksBlock = buildEntryLinksBlock(
+      "PROJECT / GITHUB LINKS",
+      candidate.projectLinks,
+      "Project"
+    );
     const customSectionsBlock = buildCustomSectionsBlock(candidate);
+    const oldResumeLinksBlocks = [
+      profileLinksBlock,
+      experienceLinksBlock,
+      projectLinksBlock,
+    ]
+      .filter(Boolean)
+      .join("\n\n");
+    const scratchExtraBlocks = [
+      profileLinksBlock,
+      experienceLinksBlock,
+      projectLinksBlock,
+      customSectionsBlock,
+    ]
+      .filter(Boolean)
+      .join("\n\n");
 
     const prompt =
       mode === "old-resume"
@@ -384,7 +457,7 @@ ${templateBlock}
 USER REBUILD PREFERENCES:
 ${upgradeNotes.trim() || "Modernize structure, sharpen impact bullets, maximize ATS keyword clarity, and tailor to the target role."}
 
-${profileLinksBlock}
+${oldResumeLinksBlocks}
 
 ${oldResumeText ? `OLD RESUME TEXT:\n${oldResumeText}` : "Use the attached old resume document above."}
 
@@ -428,7 +501,7 @@ ${clampInputText(candidate.projects || "")}
 - Education:
 ${clampInputText(candidate.education || "")}
 
-${profileLinksBlock}${customSectionsBlock ? `\n\n${customSectionsBlock}` : ""}
+${scratchExtraBlocks}
 
 Score the generated resume honestly for overall ATS quality ("resume_quality_score") and directly against the target Job Description ("job_match_score", "matched_skills", "missing_skills", "fit_verdict").
 
