@@ -104,6 +104,7 @@ type JobPilotContextValue = {
   providers: ProviderInfo[];
   documents: StoredDocument[];
   addDocument: (doc: StoredDocument) => void;
+  removeDocument: (id: string) => void;
   history: RunHistoryEntry[];
   addRunToHistory: (
     entry: Omit<RunHistoryEntry, "id" | "created_at">
@@ -501,6 +502,14 @@ export function JobPilotProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
+  const removeDocument = React.useCallback((id: string) => {
+    setDocuments((prev) => {
+      const next = prev.filter((doc) => doc.id !== id);
+      storage.saveLocalDocs(next);
+      return next;
+    });
+  }, []);
+
   const addRunToHistory = React.useCallback(
     (entry: Omit<RunHistoryEntry, "id" | "created_at">) => {
       const created: RunHistoryEntry = {
@@ -605,6 +614,7 @@ export function JobPilotProvider({ children }: { children: React.ReactNode }) {
       providers,
       documents,
       addDocument,
+      removeDocument,
       history,
       addRunToHistory,
       deleteHistoryEntry,
@@ -632,6 +642,7 @@ export function JobPilotProvider({ children }: { children: React.ReactNode }) {
       providers,
       documents,
       addDocument,
+      removeDocument,
       history,
       addRunToHistory,
       deleteHistoryEntry,
