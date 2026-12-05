@@ -19,10 +19,12 @@ import {
   LayoutTemplate,
   Link2,
   Loader2,
+  Plus,
   Printer,
   ScanSearch,
   ShieldCheck,
   Sparkles,
+  Trash2,
   Upload,
   X,
   XCircle,
@@ -52,25 +54,43 @@ import type { FitVerdict, ProviderId } from "@/types/job-pilot";
 
 const TONES = ["Confident", "Concise", "Technical", "Executive"] as const;
 const PROFILE_LINKS_STORAGE_KEY = "job_pilot_profile_links_v1";
+const CUSTOM_SECTION_PRESETS = [
+  "Certifications",
+  "Awards",
+  "Publications",
+  "Languages",
+  "Volunteer",
+] as const;
 
 type StudioView = "create" | "cover" | "templates";
 type ResultTab = "resume" | "cover" | "keywords" | "extracted";
 type ToneOption = (typeof TONES)[number];
+type ExtraProfileLink = {
+  id: string;
+  label: string;
+  url: string;
+};
+type CustomResumeSection = {
+  id: string;
+  title: string;
+  content: string;
+};
 type ProfileLinks = {
   linkedinUrl: string;
   githubUrl: string;
   portfolioUrl: string;
+  extraLinks?: ExtraProfileLink[];
 };
 
-// Calm translucent glass tokens matching `/` and `/jobs` (no backdrop-blur inside scroll containers)
+// Crisp subtle card tokens for airy light mode & clean dark mode
 const STATIC_GLASS_TOOLBAR_CLASS =
-  "rounded-2xl border border-black/[0.09] bg-white/75 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_16px_40px_-20px_rgba(11,14,13,0.10)] backdrop-blur-[10px] dark:border-white/[0.10] dark:border-t-white/[0.16] dark:border-l-white/[0.14] dark:bg-white/[0.045] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_20px_48px_-20px_rgba(0,0,0,0.55)]";
+  "rounded-2xl border border-black/[0.08] bg-white/80 shadow-sm backdrop-blur-[10px] dark:border-white/[0.09] dark:bg-white/[0.03]";
 
 const STUDIO_PANEL_CLASS =
-  "rounded-2xl border border-black/[0.09] bg-white/75 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_18px_42px_-20px_rgba(11,14,13,0.10)] dark:border-white/[0.10] dark:border-t-white/[0.16] dark:border-l-white/[0.14] dark:bg-white/[0.045] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_20px_48px_-20px_rgba(0,0,0,0.55)]";
+  "rounded-2xl border border-black/[0.08] bg-white/80 shadow-sm dark:border-white/[0.09] dark:bg-white/[0.03]";
 
 const COMPACT_INNER_CARD_CLASS =
-  "rounded-xl border border-black/[0.08] bg-white/65 shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] dark:border-white/[0.08] dark:border-t-white/[0.13] dark:bg-white/[0.03] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]";
+  "rounded-xl border border-black/[0.08] bg-white/80 shadow-sm dark:border-white/[0.09] dark:bg-white/[0.03]";
 
 const GLASS_PILL_BUTTON_CLASS =
   "h-8 rounded-full border border-black/[0.09] bg-white/75 px-3.5 text-xs font-medium text-muted-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] transition-[border-color,background-color,color,transform] duration-150 hover:-translate-y-0.5 hover:border-black/[0.18] hover:bg-white/95 hover:text-foreground dark:border-white/[0.10] dark:border-t-white/[0.16] dark:bg-white/[0.05] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] dark:hover:border-white/[0.22] dark:hover:bg-white/[0.09] dark:hover:text-foreground";
@@ -460,18 +480,22 @@ function appendMissingProfileLinksToResume(
   if (!cleaned) return resumeText;
 
   const normalizedSource = cleaned.toLowerCase();
-  const candidates = [
-    links.linkedinUrl.trim(),
-    links.githubUrl.trim(),
-    links.portfolioUrl.trim(),
-  ].filter(Boolean);
+  const candidates: { label?: string; url: string }[] = [
+    { url: links.linkedinUrl.trim() },
+    { url: links.githubUrl.trim() },
+    { url: links.portfolioUrl.trim() },
+    ...(links.extraLinks ?? []).map((item) => ({
+      label: item.label.trim(),
+      url: item.url.trim(),
+    })),
+  ].filter((item) => Boolean(item.url));
 
   const missing: string[] = [];
-  for (const url of candidates) {
-    const norm = normalizeLinkForComparison(url);
+  for (const item of candidates) {
+    const norm = normalizeLinkForComparison(item.url);
     if (!norm) continue;
     if (!normalizedSource.includes(norm)) {
-      missing.push(url);
+      missing.push(item.label ? `${item.label}: ${item.url}` : item.url);
     }
   }
 
@@ -1346,12 +1370,28 @@ type CreateFormPaneProps = {
   onEducationChange: (val: string) => void;
   projects: string;
   onProjectsChange: (val: string) => void;
+  customSections: CustomResumeSection[];
+  onAddCustomSection: (presetTitle?: string) => void;
+  onUpdateCustomSection: (
+    id: string,
+    field: "title" | "content",
+    value: string
+  ) => void;
+  onRemoveCustomSection: (id: string) => void;
   linkedinUrl: string;
   onLinkedinUrlChange: (val: string) => void;
   githubUrl: string;
   onGithubUrlChange: (val: string) => void;
   portfolioUrl: string;
   onPortfolioUrlChange: (val: string) => void;
+  extraLinks: ExtraProfileLink[];
+  onAddExtraLink: () => void;
+  onUpdateExtraLink: (
+    id: string,
+    field: "label" | "url",
+    value: string
+  ) => void;
+  onRemoveExtraLink: (id: string) => void;
   jobTitle: string;
   onJobTitleChange: (val: string) => void;
   company: string;
@@ -1382,6 +1422,10 @@ function ProfileLinksFields({
   onGithubUrlChange,
   portfolioUrl,
   onPortfolioUrlChange,
+  extraLinks,
+  onAddExtraLink,
+  onUpdateExtraLink,
+  onRemoveExtraLink,
 }: {
   linkedinUrl: string;
   onLinkedinUrlChange: (val: string) => void;
@@ -1389,17 +1433,35 @@ function ProfileLinksFields({
   onGithubUrlChange: (val: string) => void;
   portfolioUrl: string;
   onPortfolioUrlChange: (val: string) => void;
+  extraLinks: ExtraProfileLink[];
+  onAddExtraLink: () => void;
+  onUpdateExtraLink: (
+    id: string,
+    field: "label" | "url",
+    value: string
+  ) => void;
+  onRemoveExtraLink: (id: string) => void;
 }) {
   return (
-    <div className={`${COMPACT_INNER_CARD_CLASS} space-y-2.5 p-3.5 sm:p-4`}>
-      <div className="flex flex-wrap items-center justify-between gap-1.5">
+    <div className={`${COMPACT_INNER_CARD_CLASS} space-y-3 p-3.5 sm:p-4`}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
           <Link2 className="size-3.5 text-muted-foreground" />
           <span>Profile Links</span>
+          <span className="hidden text-[11px] font-normal text-muted-foreground sm:inline">
+            · Auto-extracted &amp; saved locally
+          </span>
         </div>
-        <span className="text-[11px] text-muted-foreground">
-          Auto-extracted &amp; saved locally
-        </span>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={onAddExtraLink}
+          className="h-7 rounded-full border border-black/[0.08] bg-white/80 px-2.5 text-[11px] font-medium text-foreground shadow-sm hover:bg-white dark:border-white/[0.09] dark:bg-white/[0.05] dark:hover:bg-white/[0.1]"
+        >
+          <Plus className="mr-1 size-3" />
+          Add Link
+        </Button>
       </div>
       <div className="grid gap-3 sm:grid-cols-3">
         <div className="space-y-1">
@@ -1439,6 +1501,62 @@ function ProfileLinksFields({
           />
         </div>
       </div>
+
+      {extraLinks.length > 0 && (
+        <div className="space-y-2 border-t border-black/[0.06] pt-2.5 dark:border-white/[0.08]">
+          {extraLinks.map((link) => (
+            <div
+              key={link.id}
+              className="grid grid-cols-1 gap-2 sm:grid-cols-[180px_minmax(0,1fr)_auto] sm:items-end"
+            >
+              <div className="space-y-1">
+                <Label
+                  htmlFor={`rb-extra-link-label-${link.id}`}
+                  className="text-[11px] font-medium text-muted-foreground"
+                >
+                  Label
+                </Label>
+                <Input
+                  id={`rb-extra-link-label-${link.id}`}
+                  className={GLASS_INPUT_CLASS}
+                  value={link.label}
+                  onChange={(e) =>
+                    onUpdateExtraLink(link.id, "label", e.target.value)
+                  }
+                  placeholder="Dribbble, LeetCode, X, Kaggle"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label
+                  htmlFor={`rb-extra-link-url-${link.id}`}
+                  className="text-[11px] font-medium text-muted-foreground"
+                >
+                  URL
+                </Label>
+                <Input
+                  id={`rb-extra-link-url-${link.id}`}
+                  className={GLASS_INPUT_CLASS}
+                  value={link.url}
+                  onChange={(e) =>
+                    onUpdateExtraLink(link.id, "url", e.target.value)
+                  }
+                  placeholder="https://..."
+                />
+              </div>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label="Remove link"
+                onClick={() => onRemoveExtraLink(link.id)}
+                className="h-9 w-9 shrink-0 rounded-xl border border-black/[0.08] bg-white/70 text-muted-foreground hover:border-rose-500/30 hover:bg-rose-500/10 hover:text-rose-600 dark:border-white/[0.09] dark:bg-white/[0.04] dark:hover:text-rose-400"
+              >
+                <Trash2 className="size-3.5" />
+              </Button>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -1474,12 +1592,20 @@ const CreateFormPane = React.memo(function CreateFormPane({
   onEducationChange,
   projects,
   onProjectsChange,
+  customSections,
+  onAddCustomSection,
+  onUpdateCustomSection,
+  onRemoveCustomSection,
   linkedinUrl,
   onLinkedinUrlChange,
   githubUrl,
   onGithubUrlChange,
   portfolioUrl,
   onPortfolioUrlChange,
+  extraLinks,
+  onAddExtraLink,
+  onUpdateExtraLink,
+  onRemoveExtraLink,
   jobTitle,
   onJobTitleChange,
   company,
@@ -1504,17 +1630,42 @@ const CreateFormPane = React.memo(function CreateFormPane({
 }: CreateFormPaneProps) {
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   const activeProviderConfig = getProviderConfig(provider);
+  const [hoveredTemplateId, setHoveredTemplateId] =
+    React.useState<ResumeTemplateId | null>(null);
+
+  const previewTemplateId = hoveredTemplateId ?? selectedTemplateId;
+  const previewTemplate = getResumeTemplateById(previewTemplateId);
+  const previewTemplateIdx = Math.max(
+    0,
+    RESUME_TEMPLATES.findIndex((tpl) => tpl.id === previewTemplate.id)
+  );
+  const previewTemplateBlocks = React.useMemo(
+    () =>
+      parseResumeToBlocks(
+        previewTemplate.previewSkeleton.join("\n"),
+        "resume"
+      ),
+    [previewTemplate]
+  );
+
+  const handleStepPreviewTemplate = (delta: -1 | 1) => {
+    const currentIdx = RESUME_TEMPLATES.findIndex(
+      (tpl) => tpl.id === selectedTemplateId
+    );
+    const safeIdx = currentIdx === -1 ? 0 : currentIdx;
+    const nextIdx =
+      (safeIdx + delta + RESUME_TEMPLATES.length) % RESUME_TEMPLATES.length;
+    setHoveredTemplateId(null);
+    onTemplateChange(RESUME_TEMPLATES[nextIdx].id);
+  };
 
   return (
     <form
       onSubmit={onSubmit}
       className={`${STUDIO_PANEL_CLASS} mx-auto w-full max-w-5xl space-y-5 p-5 sm:p-6`}
     >
-      {/* Mode Cards / Tabs */}
-      <Tabs
-        value={buildMode}
-        onValueChange={(v) => onBuildModeChange(v as "old-resume" | "scratch")}
-      >
+      {/* Mode Cards (auto-height grid, no fixed-height TabsList overlap) */}
+      <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
           <div>
             <h2 className="text-base font-semibold tracking-tight sm:text-lg">
@@ -1537,387 +1688,585 @@ const CreateFormPane = React.memo(function CreateFormPane({
           )}
         </div>
 
-        <TabsList className="mt-2 grid h-auto w-full grid-cols-1 gap-2.5 bg-transparent p-0 sm:grid-cols-2">
-          <TabsTrigger
-            value="old-resume"
-            className="flex h-auto items-start justify-start gap-3 rounded-2xl border border-black/[0.09] bg-white/60 px-4 py-3 text-left transition-all data-[state=active]:border-[var(--accent,var(--primary))]/60 data-[state=active]:bg-white/95 data-[state=active]:shadow-sm dark:border-white/[0.10] dark:bg-white/[0.03] dark:data-[state=active]:border-[var(--accent,var(--primary))]/60 dark:data-[state=active]:bg-white/[0.08]"
+        <div
+          role="group"
+          aria-label="Resume creation mode"
+          className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2"
+        >
+          <button
+            type="button"
+            aria-pressed={buildMode === "old-resume"}
+            onClick={() => onBuildModeChange("old-resume")}
+            className={`flex h-auto min-h-0 w-full items-start justify-start gap-3 rounded-2xl border px-4 py-3 text-left whitespace-normal transition-all ${
+              buildMode === "old-resume"
+                ? "border-[var(--accent,var(--primary))]/60 bg-white shadow-sm ring-1 ring-[var(--accent,var(--primary))]/25 dark:border-[var(--accent,var(--primary))]/60 dark:bg-white/[0.08]"
+                : "border-black/[0.08] bg-white/80 shadow-sm hover:border-black/[0.16] hover:bg-white dark:border-white/[0.09] dark:bg-white/[0.03] dark:hover:border-white/[0.18] dark:hover:bg-white/[0.06]"
+            }`}
           >
             <Upload className="mt-0.5 size-4 shrink-0 text-[var(--accent,var(--primary))]" />
             <div className="min-w-0">
               <div className="text-xs font-semibold text-foreground sm:text-sm">
                 Upload / Paste Old Resume
               </div>
-              <p className="mt-0.5 text-[11px] font-normal text-muted-foreground">
+              <p className="mt-0.5 text-[11px] leading-snug font-normal text-muted-foreground">
                 Drop a PDF, image, or paste text to upgrade &amp; tailor
               </p>
             </div>
-          </TabsTrigger>
-          <TabsTrigger
-            value="scratch"
-            className="flex h-auto items-start justify-start gap-3 rounded-2xl border border-black/[0.09] bg-white/60 px-4 py-3 text-left transition-all data-[state=active]:border-[var(--accent,var(--primary))]/60 data-[state=active]:bg-white/95 data-[state=active]:shadow-sm dark:border-white/[0.10] dark:bg-white/[0.03] dark:data-[state=active]:border-[var(--accent,var(--primary))]/60 dark:data-[state=active]:bg-white/[0.08]"
+          </button>
+          <button
+            type="button"
+            aria-pressed={buildMode === "scratch"}
+            onClick={() => onBuildModeChange("scratch")}
+            className={`flex h-auto min-h-0 w-full items-start justify-start gap-3 rounded-2xl border px-4 py-3 text-left whitespace-normal transition-all ${
+              buildMode === "scratch"
+                ? "border-[var(--accent,var(--primary))]/60 bg-white shadow-sm ring-1 ring-[var(--accent,var(--primary))]/25 dark:border-[var(--accent,var(--primary))]/60 dark:bg-white/[0.08]"
+                : "border-black/[0.08] bg-white/80 shadow-sm hover:border-black/[0.16] hover:bg-white dark:border-white/[0.09] dark:bg-white/[0.03] dark:hover:border-white/[0.18] dark:hover:bg-white/[0.06]"
+            }`}
           >
             <LayoutTemplate className="mt-0.5 size-4 shrink-0 text-[var(--accent,var(--primary))]" />
             <div className="min-w-0">
               <div className="text-xs font-semibold text-foreground sm:text-sm">
                 Create from Scratch
               </div>
-              <p className="mt-0.5 text-[11px] font-normal text-muted-foreground">
+              <p className="mt-0.5 text-[11px] leading-snug font-normal text-muted-foreground">
                 Pick from 10 ATS templates and fill in your highlights
               </p>
             </div>
-          </TabsTrigger>
-        </TabsList>
+          </button>
+        </div>
 
-        <TabsContent value="old-resume" className="mt-4 space-y-4">
-          {/* Compact Template Selector Strip */}
-          <div className={`${COMPACT_INNER_CARD_CLASS} flex flex-wrap items-center justify-between gap-2.5 p-3`}>
-            <div className="flex min-w-0 flex-1 items-center gap-2.5">
-              <Label
-                htmlFor="rb-create-template"
-                className="text-xs font-medium whitespace-nowrap text-muted-foreground"
-              >
-                ATS Template
-              </Label>
-              <select
-                id="rb-create-template"
-                value={selectedTemplateId}
-                onChange={(e) =>
-                  onTemplateChange(e.target.value as ResumeTemplateId)
-                }
-                className={`${GLASS_SELECT_CLASS} h-8 min-w-0 max-w-sm flex-1 text-xs`}
-              >
-                {RESUME_TEMPLATES.map((tpl, idx) => (
-                  <option key={tpl.id} value={tpl.id}>
-                    {idx + 1}. {tpl.name} ({tpl.atsScore})
-                  </option>
-                ))}
-              </select>
-            </div>
-            <button
-              type="button"
-              onClick={onOpenTemplates}
-              className="text-xs font-medium text-muted-foreground transition-colors hover:text-foreground hover:underline"
-            >
-              Preview all 10 →
-            </button>
-          </div>
-
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".pdf,application/pdf,.txt,.md,image/png,image/jpeg,image/webp"
-            className="hidden"
-            onChange={(e) =>
-              onOldResumeFileChange(e.target.files?.[0] ?? null)
-            }
-          />
-          <div
-            role="button"
-            tabIndex={0}
-            onClick={() => fileInputRef.current?.click()}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                fileInputRef.current?.click();
-              }
-            }}
-            onDragOver={(e) => e.preventDefault()}
-            onDrop={(e) => {
-              e.preventDefault();
-              const dropped = e.dataTransfer.files?.[0] ?? null;
-              if (dropped) onOldResumeFileChange(dropped);
-            }}
-            className="flex cursor-pointer items-center gap-4 rounded-2xl border border-dashed border-black/[0.18] bg-white/55 px-5 py-5 transition-colors duration-150 hover:border-black/[0.32] hover:bg-white/85 dark:border-white/[0.16] dark:bg-white/[0.025] dark:hover:border-white/[0.32] dark:hover:bg-white/[0.05]"
-          >
-            {oldResumeFile ? (
-              <>
-                <FileCheck2 className="size-7 shrink-0 text-emerald-500" />
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-sm font-medium">
-                    {oldResumeFile.name}
-                  </div>
-                  <p className="text-xs text-muted-foreground">
-                    {(oldResumeFile.size / 1024).toFixed(1)} KB · Click to
-                    replace
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  aria-label="Remove uploaded file"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onOldResumeFileChange(null);
-                  }}
-                  className="rounded-full p-1.5 text-muted-foreground hover:bg-black/10 hover:text-foreground dark:hover:bg-white/10"
+        {buildMode === "old-resume" ? (
+          <div className="mt-4 space-y-4">
+            {/* Compact Template Selector Strip */}
+            <div className={`${COMPACT_INNER_CARD_CLASS} flex flex-wrap items-center justify-between gap-2.5 p-3`}>
+              <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                <Label
+                  htmlFor="rb-create-template"
+                  className="text-xs font-medium whitespace-nowrap text-muted-foreground"
                 >
-                  <X className="size-4" />
-                </button>
-              </>
-            ) : (
-              <>
-                <Upload className="size-6 shrink-0 text-muted-foreground" />
-                <div className="min-w-0">
-                  <div className="text-sm font-medium">
-                    Drop or upload old resume (PDF, TXT, Image)
-                  </div>
-                  <p className="text-xs text-muted-foreground">
-                    Supports PDF, TXT, MD, or PNG/JPEG — we extract and restructure cleanly
-                  </p>
-                </div>
-              </>
-            )}
-          </div>
-
-          {documents.length > 0 && (
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-medium text-muted-foreground">
-                Saved docs:
-              </span>
-              {documents.slice(0, 6).map((doc) => (
-                <button
-                  key={doc.id}
-                  type="button"
-                  onClick={() => {
-                    onOldResumeFileChange(null);
-                    onOldResumeTextChange(doc.extracted_text);
-                  }}
-                  className="inline-flex h-7 items-center gap-1.5 rounded-full border border-black/[0.09] bg-white/70 px-3 text-xs font-medium text-foreground/85 transition-colors hover:border-black/25 hover:bg-white dark:border-white/[0.12] dark:bg-white/[0.05] dark:hover:border-white/25 dark:hover:bg-white/[0.1]"
+                  ATS Template
+                </Label>
+                <select
+                  id="rb-create-template"
+                  value={selectedTemplateId}
+                  onChange={(e) =>
+                    onTemplateChange(e.target.value as ResumeTemplateId)
+                  }
+                  className={`${GLASS_SELECT_CLASS} h-8 min-w-0 max-w-sm flex-1 text-xs`}
                 >
-                  <FileText className="size-3.5 text-muted-foreground" />
-                  <span className="max-w-[160px] truncate">{doc.filename}</span>
-                </button>
-              ))}
-            </div>
-          )}
-
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between gap-2">
-              <Label htmlFor="rb-old-text" className="text-xs font-medium">
-                Paste Resume Text
-              </Label>
-              {oldResumeText && (
-                <span className="text-[11px] text-muted-foreground tabular-nums">
-                  {oldResumeText.length.toLocaleString()} chars
-                </span>
-              )}
-            </div>
-            <Textarea
-              id="rb-old-text"
-              rows={6}
-              className={`${GLASS_TEXTAREA_CLASS} min-h-[140px] max-h-[260px] resize-y font-mono text-xs`}
-              value={oldResumeText}
-              onChange={(e) => onOldResumeTextChange(e.target.value)}
-              placeholder="Paste your existing resume content here..."
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="rb-upgrade-notes" className="text-xs font-medium">
-              What should we improve? (Optional)
-            </Label>
-            <Input
-              id="rb-upgrade-notes"
-              className={GLASS_INPUT_CLASS}
-              value={upgradeNotes}
-              onChange={(e) => onUpgradeNotesChange(e.target.value)}
-              placeholder="e.g. Quantify bullets, highlight React & TypeScript, tighten summary..."
-            />
-          </div>
-
-          <ProfileLinksFields
-            linkedinUrl={linkedinUrl}
-            onLinkedinUrlChange={onLinkedinUrlChange}
-            githubUrl={githubUrl}
-            onGithubUrlChange={onGithubUrlChange}
-            portfolioUrl={portfolioUrl}
-            onPortfolioUrlChange={onPortfolioUrlChange}
-          />
-        </TabsContent>
-
-        <TabsContent value="scratch" className="mt-4 space-y-4">
-          {/* 10-Template Picker Grid */}
-          <div className={`${COMPACT_INNER_CARD_CLASS} space-y-3 p-4`}>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <div className="text-xs font-semibold text-foreground sm:text-sm">
-                  Choose an ATS Template ({RESUME_TEMPLATES.length})
-                </div>
-                <p className="text-[11px] text-muted-foreground">
-                  Select a single-column layout tailored for your target role
-                </p>
+                  {RESUME_TEMPLATES.map((tpl, idx) => (
+                    <option key={tpl.id} value={tpl.id}>
+                      {idx + 1}. {tpl.name} ({tpl.atsScore})
+                    </option>
+                  ))}
+                </select>
               </div>
               <button
                 type="button"
                 onClick={onOpenTemplates}
-                className="text-xs font-medium text-[var(--accent,var(--primary))] transition-colors hover:underline"
+                className="text-xs font-medium text-muted-foreground transition-colors hover:text-foreground hover:underline"
               >
                 Preview all 10 →
               </button>
             </div>
-            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
-              {RESUME_TEMPLATES.map((tpl, idx) => {
-                const active = tpl.id === selectedTemplateId;
-                return (
+
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".pdf,application/pdf,.txt,.md,image/png,image/jpeg,image/webp"
+              className="hidden"
+              onChange={(e) =>
+                onOldResumeFileChange(e.target.files?.[0] ?? null)
+              }
+            />
+            <div
+              role="button"
+              tabIndex={0}
+              onClick={() => fileInputRef.current?.click()}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  fileInputRef.current?.click();
+                }
+              }}
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={(e) => {
+                e.preventDefault();
+                const dropped = e.dataTransfer.files?.[0] ?? null;
+                if (dropped) onOldResumeFileChange(dropped);
+              }}
+              className="flex cursor-pointer items-center gap-4 rounded-2xl border border-dashed border-black/[0.16] bg-white/80 px-5 py-5 shadow-sm transition-colors duration-150 hover:border-black/[0.30] hover:bg-white dark:border-white/[0.15] dark:bg-white/[0.03] dark:hover:border-white/[0.30] dark:hover:bg-white/[0.06]"
+            >
+              {oldResumeFile ? (
+                <>
+                  <FileCheck2 className="size-7 shrink-0 text-emerald-500" />
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-sm font-medium">
+                      {oldResumeFile.name}
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      {(oldResumeFile.size / 1024).toFixed(1)} KB · Click to
+                      replace
+                    </p>
+                  </div>
                   <button
-                    key={tpl.id}
                     type="button"
-                    aria-pressed={active}
-                    onClick={() => onTemplateChange(tpl.id)}
-                    className={`group flex flex-col justify-between gap-1.5 rounded-xl border p-2.5 text-left transition-all duration-150 ${
-                      active
-                        ? "border-[var(--accent,var(--primary))] bg-[var(--accent,var(--primary))]/10 shadow-sm ring-1 ring-[var(--accent,var(--primary))]/30"
-                        : "border-black/[0.08] bg-white/70 hover:border-black/[0.20] hover:bg-white dark:border-white/[0.09] dark:bg-white/[0.04] dark:hover:border-white/[0.22] dark:hover:bg-white/[0.08]"
-                    }`}
+                    aria-label="Remove uploaded file"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onOldResumeFileChange(null);
+                    }}
+                    className="rounded-full p-1.5 text-muted-foreground hover:bg-black/10 hover:text-foreground dark:hover:bg-white/10"
                   >
-                    <div className="flex items-center justify-between gap-1">
-                      <span className="font-mono text-[10px] font-semibold text-muted-foreground">
-                        #{String(idx + 1).padStart(2, "0")}
-                      </span>
-                      <span className="inline-flex items-center rounded-full border border-emerald-500/25 bg-emerald-500/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
-                        {tpl.atsScore}
-                      </span>
-                    </div>
-                    <div className="line-clamp-2 text-xs font-semibold leading-snug text-foreground">
-                      {tpl.name}
-                    </div>
+                    <X className="size-4" />
                   </button>
-                );
-              })}
+                </>
+              ) : (
+                <>
+                  <Upload className="size-6 shrink-0 text-muted-foreground" />
+                  <div className="min-w-0">
+                    <div className="text-sm font-medium">
+                      Drop or upload old resume (PDF, TXT, Image)
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      Supports PDF, TXT, MD, or PNG/JPEG — we extract and restructure cleanly
+                    </p>
+                  </div>
+                </>
+              )}
             </div>
-          </div>
 
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="space-y-1">
-              <Label htmlFor="rb-name" className="text-xs font-medium">
-                Full Name *
-              </Label>
-              <Input
-                id="rb-name"
-                className={GLASS_INPUT_CLASS}
-                value={fullName}
-                onChange={(e) => onFullNameChange(e.target.value)}
-                placeholder="Your full name"
-              />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="rb-email" className="text-xs font-medium">
-                Email
-              </Label>
-              <Input
-                id="rb-email"
-                className={GLASS_INPUT_CLASS}
-                type="email"
-                value={email}
-                onChange={(e) => onEmailChange(e.target.value)}
-                placeholder="you@example.com"
-              />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="rb-phone" className="text-xs font-medium">
-                Phone
-              </Label>
-              <Input
-                id="rb-phone"
-                className={GLASS_INPUT_CLASS}
-                value={phone}
-                onChange={(e) => onPhoneChange(e.target.value)}
-                placeholder="+1 555-0100"
-              />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="rb-location" className="text-xs font-medium">
-                Location
-              </Label>
-              <Input
-                id="rb-location"
-                className={GLASS_INPUT_CLASS}
-                value={location}
-                onChange={(e) => onLocationChange(e.target.value)}
-                placeholder="City, Country or Remote"
-              />
-            </div>
-          </div>
+            {documents.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-medium text-muted-foreground">
+                  Saved docs:
+                </span>
+                {documents.slice(0, 6).map((doc) => (
+                  <button
+                    key={doc.id}
+                    type="button"
+                    onClick={() => {
+                      onOldResumeFileChange(null);
+                      onOldResumeTextChange(doc.extracted_text);
+                    }}
+                    className="inline-flex h-7 items-center gap-1.5 rounded-full border border-black/[0.08] bg-white/80 px-3 text-xs font-medium text-foreground/85 shadow-sm transition-colors hover:border-black/25 hover:bg-white dark:border-white/[0.09] dark:bg-white/[0.04] dark:hover:border-white/25 dark:hover:bg-white/[0.09]"
+                  >
+                    <FileText className="size-3.5 text-muted-foreground" />
+                    <span className="max-w-[160px] truncate">{doc.filename}</span>
+                  </button>
+                ))}
+              </div>
+            )}
 
-          <ProfileLinksFields
-            linkedinUrl={linkedinUrl}
-            onLinkedinUrlChange={onLinkedinUrlChange}
-            githubUrl={githubUrl}
-            onGithubUrlChange={onGithubUrlChange}
-            portfolioUrl={portfolioUrl}
-            onPortfolioUrlChange={onPortfolioUrlChange}
-          />
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <Label htmlFor="rb-old-text" className="text-xs font-medium">
+                  Paste Resume Text
+                </Label>
+                {oldResumeText && (
+                  <span className="text-[11px] text-muted-foreground tabular-nums">
+                    {oldResumeText.length.toLocaleString()} chars
+                  </span>
+                )}
+              </div>
+              <Textarea
+                id="rb-old-text"
+                rows={6}
+                className={`${GLASS_TEXTAREA_CLASS} min-h-[140px] max-h-[260px] resize-y font-mono text-xs`}
+                value={oldResumeText}
+                onChange={(e) => onOldResumeTextChange(e.target.value)}
+                placeholder="Paste your existing resume content here..."
+              />
+            </div>
 
-          <div className="space-y-1">
-            <Label htmlFor="rb-skills" className="text-xs font-medium">
-              Skills
-            </Label>
-            <Input
-              id="rb-skills"
-              className={GLASS_INPUT_CLASS}
-              value={skills}
-              onChange={(e) => onSkillsChange(e.target.value)}
-              placeholder="e.g. TypeScript, React, Next.js, Node.js, SQL"
+            <div className="space-y-1.5">
+              <Label htmlFor="rb-upgrade-notes" className="text-xs font-medium">
+                What should we improve? (Optional)
+              </Label>
+              <Input
+                id="rb-upgrade-notes"
+                className={GLASS_INPUT_CLASS}
+                value={upgradeNotes}
+                onChange={(e) => onUpgradeNotesChange(e.target.value)}
+                placeholder="e.g. Quantify bullets, highlight React & TypeScript, tighten summary..."
+              />
+            </div>
+
+            <ProfileLinksFields
+              linkedinUrl={linkedinUrl}
+              onLinkedinUrlChange={onLinkedinUrlChange}
+              githubUrl={githubUrl}
+              onGithubUrlChange={onGithubUrlChange}
+              portfolioUrl={portfolioUrl}
+              onPortfolioUrlChange={onPortfolioUrlChange}
+              extraLinks={extraLinks}
+              onAddExtraLink={onAddExtraLink}
+              onUpdateExtraLink={onUpdateExtraLink}
+              onRemoveExtraLink={onRemoveExtraLink}
             />
           </div>
+        ) : (
+          <div className="mt-4 space-y-4">
+            {/* 2-Column Template Selector + Live Scrollable Side Preview */}
+            <div className={`${COMPACT_INNER_CARD_CLASS} space-y-3 p-4`}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="text-xs font-semibold text-foreground sm:text-sm">
+                    Choose an ATS Template ({RESUME_TEMPLATES.length})
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">
+                    Hover or select any template to inspect its live A4 layout
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={onOpenTemplates}
+                  className="text-xs font-medium text-[var(--accent,var(--primary))] transition-colors hover:underline"
+                >
+                  Preview all 10 →
+                </button>
+              </div>
 
-          <div className="space-y-1">
-            <Label htmlFor="rb-summary" className="text-xs font-medium">
-              Short Summary / Career Goal
-            </Label>
-            <Textarea
-              id="rb-summary"
-              rows={2}
-              className={`${GLASS_TEXTAREA_CLASS} min-h-[68px] max-h-[120px]`}
-              value={summary}
-              onChange={(e) => onSummaryChange(e.target.value)}
-              placeholder="2–3 lines describing your background and target impact..."
+              <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_360px]">
+                {/* Left: Compact scrollable/grid list of 10 templates */}
+                <div className="grid max-h-[380px] grid-cols-1 gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
+                  {RESUME_TEMPLATES.map((tpl, idx) => {
+                    const active = tpl.id === selectedTemplateId;
+                    const previewing = tpl.id === previewTemplate.id;
+                    return (
+                      <button
+                        key={tpl.id}
+                        type="button"
+                        aria-pressed={active}
+                        onMouseEnter={() => setHoveredTemplateId(tpl.id)}
+                        onMouseLeave={() => setHoveredTemplateId(null)}
+                        onFocus={() => setHoveredTemplateId(tpl.id)}
+                        onBlur={() => setHoveredTemplateId(null)}
+                        onClick={() => onTemplateChange(tpl.id)}
+                        className={`group flex flex-col justify-between gap-1.5 rounded-xl border p-2.5 text-left transition-all duration-150 ${
+                          active
+                            ? "border-[var(--accent,var(--primary))] bg-[var(--accent,var(--primary))]/10 shadow-sm ring-1 ring-[var(--accent,var(--primary))]/30"
+                            : previewing
+                              ? "border-black/[0.20] bg-white shadow-sm dark:border-white/[0.22] dark:bg-white/[0.07]"
+                              : "border-black/[0.08] bg-white/80 hover:border-black/[0.18] hover:bg-white dark:border-white/[0.09] dark:bg-white/[0.03] dark:hover:border-white/[0.20] dark:hover:bg-white/[0.06]"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="font-mono text-[10px] font-semibold text-muted-foreground">
+                            #{String(idx + 1).padStart(2, "0")}
+                          </span>
+                          <span className="inline-flex items-center rounded-full border border-emerald-500/25 bg-emerald-500/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
+                            {tpl.atsScore}
+                          </span>
+                        </div>
+                        <div className="line-clamp-1 text-xs font-semibold leading-snug text-foreground">
+                          {tpl.name}
+                        </div>
+                        <p className="line-clamp-1 text-[11px] text-muted-foreground">
+                          {tpl.bestFor}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Right: Scrollable White A4 Mini-Preview Card */}
+                <div className="flex flex-col gap-2 rounded-xl border border-black/[0.08] bg-white/80 p-3 shadow-sm dark:border-white/[0.09] dark:bg-white/[0.03]">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5">
+                        <span className="font-mono text-[10px] font-semibold text-muted-foreground">
+                          #{String(previewTemplateIdx + 1).padStart(2, "0")}
+                        </span>
+                        <span className="truncate text-xs font-semibold text-foreground">
+                          {previewTemplate.name}
+                        </span>
+                      </div>
+                      <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                        <Badge
+                          variant="secondary"
+                          className="max-w-full truncate rounded-full border border-black/[0.08] bg-black/[0.03] px-2 py-0 text-[10px] font-medium text-muted-foreground dark:border-white/[0.09] dark:bg-white/[0.05]"
+                        >
+                          Best for: {previewTemplate.bestFor}
+                        </Badge>
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        aria-label="Previous template"
+                        onClick={() => handleStepPreviewTemplate(-1)}
+                        className="h-7 w-7 rounded-full border border-black/[0.08] bg-white/80 text-muted-foreground hover:text-foreground dark:border-white/[0.09] dark:bg-white/[0.04]"
+                      >
+                        <ChevronLeft className="size-3.5" />
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        aria-label="Next template"
+                        onClick={() => handleStepPreviewTemplate(1)}
+                        className="h-7 w-7 rounded-full border border-black/[0.08] bg-white/80 text-muted-foreground hover:text-foreground dark:border-white/[0.09] dark:bg-white/[0.04]"
+                      >
+                        <ChevronRight className="size-3.5" />
+                      </Button>
+                    </div>
+                  </div>
+
+                  <div className="max-h-[340px] overflow-y-auto rounded-lg border border-black/[0.08] bg-neutral-100/80 p-2 dark:border-white/[0.09] dark:bg-black/30">
+                    <WhitePdfPaperSheet
+                      blocks={previewTemplateBlocks}
+                      template={previewTemplate}
+                      docKind="resume"
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1">
+                <Label htmlFor="rb-name" className="text-xs font-medium">
+                  Full Name *
+                </Label>
+                <Input
+                  id="rb-name"
+                  className={GLASS_INPUT_CLASS}
+                  value={fullName}
+                  onChange={(e) => onFullNameChange(e.target.value)}
+                  placeholder="Your full name"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="rb-email" className="text-xs font-medium">
+                  Email
+                </Label>
+                <Input
+                  id="rb-email"
+                  className={GLASS_INPUT_CLASS}
+                  type="email"
+                  value={email}
+                  onChange={(e) => onEmailChange(e.target.value)}
+                  placeholder="you@example.com"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="rb-phone" className="text-xs font-medium">
+                  Phone
+                </Label>
+                <Input
+                  id="rb-phone"
+                  className={GLASS_INPUT_CLASS}
+                  value={phone}
+                  onChange={(e) => onPhoneChange(e.target.value)}
+                  placeholder="+1 555-0100"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="rb-location" className="text-xs font-medium">
+                  Location
+                </Label>
+                <Input
+                  id="rb-location"
+                  className={GLASS_INPUT_CLASS}
+                  value={location}
+                  onChange={(e) => onLocationChange(e.target.value)}
+                  placeholder="City, Country or Remote"
+                />
+              </div>
+            </div>
+
+            <ProfileLinksFields
+              linkedinUrl={linkedinUrl}
+              onLinkedinUrlChange={onLinkedinUrlChange}
+              githubUrl={githubUrl}
+              onGithubUrlChange={onGithubUrlChange}
+              portfolioUrl={portfolioUrl}
+              onPortfolioUrlChange={onPortfolioUrlChange}
+              extraLinks={extraLinks}
+              onAddExtraLink={onAddExtraLink}
+              onUpdateExtraLink={onUpdateExtraLink}
+              onRemoveExtraLink={onRemoveExtraLink}
             />
-          </div>
 
-          <div className="space-y-1">
-            <Label htmlFor="rb-exp" className="text-xs font-medium">
-              Work Experience &amp; Achievements *
-            </Label>
-            <Textarea
-              id="rb-exp"
-              rows={4}
-              className={`${GLASS_TEXTAREA_CLASS} min-h-[110px] max-h-[200px]`}
-              value={experience}
-              onChange={(e) => onExperienceChange(e.target.value)}
-              placeholder="Role — Company (Dates)&#10;• Key project or measurable achievement..."
-            />
-          </div>
-
-          <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1">
-              <Label htmlFor="rb-edu" className="text-xs font-medium">
-                Education (Optional)
+              <Label htmlFor="rb-skills" className="text-xs font-medium">
+                Skills
+              </Label>
+              <Input
+                id="rb-skills"
+                className={GLASS_INPUT_CLASS}
+                value={skills}
+                onChange={(e) => onSkillsChange(e.target.value)}
+                placeholder="e.g. TypeScript, React, Next.js, Node.js, SQL"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <Label htmlFor="rb-summary" className="text-xs font-medium">
+                Short Summary / Career Goal
               </Label>
               <Textarea
-                id="rb-edu"
+                id="rb-summary"
                 rows={2}
                 className={`${GLASS_TEXTAREA_CLASS} min-h-[68px] max-h-[120px]`}
-                value={education}
-                onChange={(e) => onEducationChange(e.target.value)}
-                placeholder="Degree, University, Year..."
+                value={summary}
+                onChange={(e) => onSummaryChange(e.target.value)}
+                placeholder="2–3 lines describing your background and target impact..."
               />
             </div>
+
             <div className="space-y-1">
-              <Label htmlFor="rb-projects" className="text-xs font-medium">
-                Projects (Optional)
+              <Label htmlFor="rb-exp" className="text-xs font-medium">
+                Work Experience &amp; Achievements *
               </Label>
               <Textarea
-                id="rb-projects"
-                rows={2}
-                className={`${GLASS_TEXTAREA_CLASS} min-h-[68px] max-h-[120px]`}
-                value={projects}
-                onChange={(e) => onProjectsChange(e.target.value)}
-                placeholder="Notable builds or links..."
+                id="rb-exp"
+                rows={4}
+                className={`${GLASS_TEXTAREA_CLASS} min-h-[110px] max-h-[200px]`}
+                value={experience}
+                onChange={(e) => onExperienceChange(e.target.value)}
+                placeholder="Role — Company (Dates)&#10;• Key project or measurable achievement..."
               />
             </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1">
+                <Label htmlFor="rb-edu" className="text-xs font-medium">
+                  Education (Optional)
+                </Label>
+                <Textarea
+                  id="rb-edu"
+                  rows={2}
+                  className={`${GLASS_TEXTAREA_CLASS} min-h-[68px] max-h-[120px]`}
+                  value={education}
+                  onChange={(e) => onEducationChange(e.target.value)}
+                  placeholder="Degree, University, Year..."
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="rb-projects" className="text-xs font-medium">
+                  Projects (Optional)
+                </Label>
+                <Textarea
+                  id="rb-projects"
+                  rows={2}
+                  className={`${GLASS_TEXTAREA_CLASS} min-h-[68px] max-h-[120px]`}
+                  value={projects}
+                  onChange={(e) => onProjectsChange(e.target.value)}
+                  placeholder="Notable builds or links..."
+                />
+              </div>
+            </div>
+
+            {/* Dynamic Custom Sections */}
+            <div className={`${COMPACT_INNER_CARD_CLASS} space-y-3 p-3.5 sm:p-4`}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="text-xs font-semibold text-foreground">
+                    Custom Sections
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">
+                    Add certifications, awards, publications, languages, or volunteer work
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => onAddCustomSection()}
+                  className="h-7 rounded-full border border-black/[0.08] bg-white/80 px-2.5 text-[11px] font-medium text-foreground shadow-sm hover:bg-white dark:border-white/[0.09] dark:bg-white/[0.05] dark:hover:bg-white/[0.1]"
+                >
+                  <Plus className="mr-1 size-3" />
+                  Add Section
+                </Button>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                {CUSTOM_SECTION_PRESETS.map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => onAddCustomSection(preset)}
+                    className="inline-flex h-7 items-center rounded-full border border-black/[0.08] bg-white/80 px-2.5 text-[11px] font-medium text-muted-foreground shadow-sm transition-colors hover:border-black/[0.18] hover:bg-white hover:text-foreground dark:border-white/[0.09] dark:bg-white/[0.04] dark:hover:border-white/[0.2] dark:hover:text-foreground"
+                  >
+                    + {preset}
+                  </button>
+                ))}
+              </div>
+
+              {customSections.length > 0 && (
+                <div className="space-y-3 border-t border-black/[0.06] pt-3 dark:border-white/[0.08]">
+                  {customSections.map((section) => (
+                    <div
+                      key={section.id}
+                      className="space-y-2 rounded-xl border border-black/[0.08] bg-white/75 p-3 shadow-sm dark:border-white/[0.09] dark:bg-white/[0.025]"
+                    >
+                      <div className="flex items-end gap-2">
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <Label
+                            htmlFor={`rb-custom-sec-title-${section.id}`}
+                            className="text-[11px] font-medium text-muted-foreground"
+                          >
+                            Section Title
+                          </Label>
+                          <Input
+                            id={`rb-custom-sec-title-${section.id}`}
+                            className={GLASS_INPUT_CLASS}
+                            value={section.title}
+                            onChange={(e) =>
+                              onUpdateCustomSection(
+                                section.id,
+                                "title",
+                                e.target.value
+                              )
+                            }
+                            placeholder="e.g. Certifications, Awards, Publications"
+                          />
+                        </div>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          aria-label="Remove section"
+                          onClick={() => onRemoveCustomSection(section.id)}
+                          className="h-9 w-9 shrink-0 rounded-xl border border-black/[0.08] bg-white/70 text-muted-foreground hover:border-rose-500/30 hover:bg-rose-500/10 hover:text-rose-600 dark:border-white/[0.09] dark:bg-white/[0.04] dark:hover:text-rose-400"
+                        >
+                          <Trash2 className="size-3.5" />
+                        </Button>
+                      </div>
+                      <div className="space-y-1">
+                        <Label
+                          htmlFor={`rb-custom-sec-content-${section.id}`}
+                          className="text-[11px] font-medium text-muted-foreground"
+                        >
+                          Content / Bullets
+                        </Label>
+                        <Textarea
+                          id={`rb-custom-sec-content-${section.id}`}
+                          rows={2}
+                          className={`${GLASS_TEXTAREA_CLASS} min-h-[68px] max-h-[160px]`}
+                          value={section.content}
+                          onChange={(e) =>
+                            onUpdateCustomSection(
+                              section.id,
+                              "content",
+                              e.target.value
+                            )
+                          }
+                          placeholder="• Item or bullet point..."
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
-        </TabsContent>
-      </Tabs>
+        )}
+      </div>
 
       {/* Target Role & AI Engine Card */}
       <div className={`${COMPACT_INNER_CARD_CLASS} space-y-3.5 p-4 sm:p-5`}>
@@ -3089,11 +3438,13 @@ function buildDraftResumeText({
   linkedinUrl,
   githubUrl,
   portfolioUrl,
+  extraLinks = [],
   summary,
   skills,
   experience,
   projects,
   education,
+  customSections = [],
   template,
 }: {
   buildMode: "old-resume" | "scratch";
@@ -3105,11 +3456,13 @@ function buildDraftResumeText({
   linkedinUrl: string;
   githubUrl: string;
   portfolioUrl: string;
+  extraLinks?: ExtraProfileLink[];
   summary: string;
   skills: string;
   experience: string;
   projects: string;
   education: string;
+  customSections?: CustomResumeSection[];
   template: ResumeTemplate;
 }): { text: string; isUserDraft: boolean } {
   if (buildMode === "old-resume") {
@@ -3120,12 +3473,18 @@ function buildDraftResumeText({
           linkedinUrl,
           githubUrl,
           portfolioUrl,
+          extraLinks,
         }),
         isUserDraft: true,
       };
     }
     return { text: template.previewSkeleton.join("\n"), isUserDraft: false };
   }
+
+  const validExtraLinks = extraLinks.filter((l) => l.url.trim());
+  const validCustomSections = customSections.filter(
+    (s) => s.title.trim() || s.content.trim()
+  );
 
   const hasScratchData = Boolean(
     fullName.trim() ||
@@ -3136,7 +3495,9 @@ function buildDraftResumeText({
       education.trim() ||
       linkedinUrl.trim() ||
       githubUrl.trim() ||
-      portfolioUrl.trim()
+      portfolioUrl.trim() ||
+      validExtraLinks.length > 0 ||
+      validCustomSections.length > 0
   );
   if (!hasScratchData) {
     return { text: template.previewSkeleton.join("\n"), isUserDraft: false };
@@ -3151,6 +3512,9 @@ function buildDraftResumeText({
     linkedinUrl.trim(),
     githubUrl.trim(),
     portfolioUrl.trim(),
+    ...validExtraLinks.map((l) =>
+      l.label.trim() ? `${l.label.trim()}: ${l.url.trim()}` : l.url.trim()
+    ),
   ].filter(Boolean);
   lines.push(
     contactParts.length > 0
@@ -3172,6 +3536,14 @@ function buildDraftResumeText({
   }
   if (education.trim()) {
     lines.push("EDUCATION", education.trim());
+  }
+  for (const section of validCustomSections) {
+    const heading = (section.title.trim() || "CUSTOM SECTION").toUpperCase();
+    if (section.content.trim()) {
+      lines.push(heading, section.content.trim());
+    } else {
+      lines.push(heading);
+    }
   }
 
   return { text: lines.join("\n"), isUserDraft: true };
@@ -3335,11 +3707,15 @@ function ResumeBuilderWorkspace() {
   const [experience, setExperience] = React.useState("");
   const [projects, setProjects] = React.useState("");
   const [education, setEducation] = React.useState("");
+  const [customSections, setCustomSections] = React.useState<
+    CustomResumeSection[]
+  >([]);
 
   // Profile links (persisted in localStorage + auto-extracted from resume text)
   const [linkedinUrl, setLinkedinUrl] = React.useState("");
   const [githubUrl, setGithubUrl] = React.useState("");
   const [portfolioUrl, setPortfolioUrl] = React.useState("");
+  const [extraLinks, setExtraLinks] = React.useState<ExtraProfileLink[]>([]);
   const [linksHydrated, setLinksHydrated] = React.useState(false);
 
   const [isBuilding, setIsBuilding] = React.useState(false);
@@ -3367,6 +3743,26 @@ function ResumeBuilderWorkspace() {
           if (typeof parsed.portfolioUrl === "string" && parsed.portfolioUrl.trim()) {
             setPortfolioUrl((prev) => prev || parsed.portfolioUrl!.trim());
           }
+          if (Array.isArray(parsed.extraLinks)) {
+            const sanitized = parsed.extraLinks
+              .filter(
+                (item): item is ExtraProfileLink =>
+                  Boolean(item) &&
+                  typeof item.label === "string" &&
+                  typeof item.url === "string"
+              )
+              .map((item) => ({
+                id:
+                  typeof item.id === "string" && item.id
+                    ? item.id
+                    : `link-${crypto.randomUUID()}`,
+                label: item.label,
+                url: item.url,
+              }));
+            if (sanitized.length > 0) {
+              setExtraLinks((prev) => (prev.length > 0 ? prev : sanitized));
+            }
+          }
         }
       } catch {
         // Ignore malformed localStorage data
@@ -3389,12 +3785,65 @@ function ResumeBuilderWorkspace() {
           linkedinUrl: linkedinUrl.trim(),
           githubUrl: githubUrl.trim(),
           portfolioUrl: portfolioUrl.trim(),
+          extraLinks: extraLinks.map((item) => ({
+            id: item.id,
+            label: item.label.trim(),
+            url: item.url.trim(),
+          })),
         })
       );
     } catch {
       // Ignore storage quota issues
     }
-  }, [linksHydrated, linkedinUrl, githubUrl, portfolioUrl]);
+  }, [linksHydrated, linkedinUrl, githubUrl, portfolioUrl, extraLinks]);
+
+  const handleAddExtraLink = React.useCallback(() => {
+    setExtraLinks((prev) => [
+      ...prev,
+      { id: `link-${crypto.randomUUID()}`, label: "", url: "" },
+    ]);
+  }, []);
+
+  const handleUpdateExtraLink = React.useCallback(
+    (id: string, field: "label" | "url", value: string) => {
+      setExtraLinks((prev) =>
+        prev.map((item) =>
+          item.id === id ? { ...item, [field]: value } : item
+        )
+      );
+    },
+    []
+  );
+
+  const handleRemoveExtraLink = React.useCallback((id: string) => {
+    setExtraLinks((prev) => prev.filter((item) => item.id !== id));
+  }, []);
+
+  const handleAddCustomSection = React.useCallback((presetTitle?: string) => {
+    setCustomSections((prev) => [
+      ...prev,
+      {
+        id: `sec-${crypto.randomUUID()}`,
+        title: presetTitle ?? "",
+        content: "",
+      },
+    ]);
+  }, []);
+
+  const handleUpdateCustomSection = React.useCallback(
+    (id: string, field: "title" | "content", value: string) => {
+      setCustomSections((prev) =>
+        prev.map((sec) =>
+          sec.id === id ? { ...sec, [field]: value } : sec
+        )
+      );
+    },
+    []
+  );
+
+  const handleRemoveCustomSection = React.useCallback((id: string) => {
+    setCustomSections((prev) => prev.filter((sec) => sec.id !== id));
+  }, []);
 
   // Auto-extract LinkedIn, GitHub, and website URLs when resume text changes
   const extractionSource = [
@@ -3630,6 +4079,18 @@ function ResumeBuilderWorkspace() {
     const trimmedLinkedin = linkedinUrl.trim();
     const trimmedGithub = githubUrl.trim();
     const trimmedPortfolio = portfolioUrl.trim();
+    const validExtraLinks = extraLinks
+      .map((item) => ({
+        label: item.label.trim(),
+        url: item.url.trim(),
+      }))
+      .filter((item) => Boolean(item.url));
+    const validCustomSections = customSections
+      .map((section) => ({
+        title: section.title.trim(),
+        content: section.content.trim(),
+      }))
+      .filter((section) => Boolean(section.title || section.content));
 
     try {
       let res: Response;
@@ -3658,7 +4119,12 @@ function ResumeBuilderWorkspace() {
           formData.append("portfolioUrl", trimmedPortfolio);
           formData.append("portfolio", trimmedPortfolio);
         }
-        if (trimmedLinkedin || trimmedGithub || trimmedPortfolio) {
+        if (
+          trimmedLinkedin ||
+          trimmedGithub ||
+          trimmedPortfolio ||
+          validExtraLinks.length > 0
+        ) {
           formData.append(
             "candidate",
             JSON.stringify({
@@ -3669,6 +4135,8 @@ function ResumeBuilderWorkspace() {
               linkedin: trimmedLinkedin || undefined,
               github: trimmedGithub || undefined,
               portfolio: trimmedPortfolio || undefined,
+              extraLinks:
+                validExtraLinks.length > 0 ? validExtraLinks : undefined,
             })
           );
         }
@@ -3712,11 +4180,13 @@ function ResumeBuilderWorkspace() {
               linkedin: trimmedLinkedin,
               github: trimmedGithub,
               portfolio: trimmedPortfolio,
+              extraLinks: validExtraLinks,
               summary,
               skills,
               experience,
               projects,
               education,
+              customSections: validCustomSections,
             },
           }),
         });
@@ -3959,11 +4429,13 @@ function ResumeBuilderWorkspace() {
     linkedinUrl,
     githubUrl,
     portfolioUrl,
+    extraLinks,
     summary,
     skills,
     experience,
     projects,
     education,
+    customSections,
     jobTitle,
     company,
     tone,
@@ -3998,8 +4470,9 @@ function ResumeBuilderWorkspace() {
       linkedinUrl,
       githubUrl,
       portfolioUrl,
+      extraLinks,
     });
-  }, [result, linkedinUrl, githubUrl, portfolioUrl]);
+  }, [result, linkedinUrl, githubUrl, portfolioUrl, extraLinks]);
 
   const resumeBlocks = React.useMemo(
     () =>
@@ -4453,12 +4926,20 @@ function ResumeBuilderWorkspace() {
             onEducationChange={setEducation}
             projects={projects}
             onProjectsChange={setProjects}
+            customSections={customSections}
+            onAddCustomSection={handleAddCustomSection}
+            onUpdateCustomSection={handleUpdateCustomSection}
+            onRemoveCustomSection={handleRemoveCustomSection}
             linkedinUrl={linkedinUrl}
             onLinkedinUrlChange={setLinkedinUrl}
             githubUrl={githubUrl}
             onGithubUrlChange={setGithubUrl}
             portfolioUrl={portfolioUrl}
             onPortfolioUrlChange={setPortfolioUrl}
+            extraLinks={extraLinks}
+            onAddExtraLink={handleAddExtraLink}
+            onUpdateExtraLink={handleUpdateExtraLink}
+            onRemoveExtraLink={handleRemoveExtraLink}
             jobTitle={jobTitle}
             onJobTitleChange={setJobTitle}
             company={company}
