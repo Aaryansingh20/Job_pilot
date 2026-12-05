@@ -13,6 +13,7 @@ import {
   ChevronRight,
   Copy,
   Download,
+  Eye,
   FileCheck2,
   FileText,
   LayoutTemplate,
@@ -52,7 +53,7 @@ import type { FitVerdict, ProviderId } from "@/types/job-pilot";
 const TONES = ["Confident", "Concise", "Technical", "Executive"] as const;
 const PROFILE_LINKS_STORAGE_KEY = "job_pilot_profile_links_v1";
 
-type StudioView = "templates" | "create";
+type StudioView = "create" | "cover" | "templates";
 type ResultTab = "resume" | "cover" | "keywords" | "extracted";
 type ToneOption = (typeof TONES)[number];
 type ProfileLinks = {
@@ -1072,6 +1073,7 @@ type TemplateShowcaseViewProps = {
   onSelectTemplateIndex: (index: number) => void;
   onStepTemplate: (delta: -1 | 1) => void;
   onUseTemplate: () => void;
+  onPrintPdf: () => void;
 };
 
 const TemplateShowcaseView = React.memo(function TemplateShowcaseView({
@@ -1084,6 +1086,7 @@ const TemplateShowcaseView = React.memo(function TemplateShowcaseView({
   onSelectTemplateIndex,
   onStepTemplate,
   onUseTemplate,
+  onPrintPdf,
 }: TemplateShowcaseViewProps) {
   const touchStartRef = React.useRef<{ x: number; y: number } | null>(null);
 
@@ -1146,7 +1149,16 @@ const TemplateShowcaseView = React.memo(function TemplateShowcaseView({
             </span>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={onPrintPdf}
+              className={`${GLASS_PILL_BUTTON_CLASS} h-9 px-3.5`}
+            >
+              <Printer className="size-3.5" />
+              <span>Print / Save PDF</span>
+            </Button>
             <Button
               type="button"
               onClick={onUseTemplate}
@@ -1357,8 +1369,79 @@ type CreateFormPaneProps = {
   errorMsg: string | null;
   onDismissError: () => void;
   isBuilding: boolean;
+  hasResult: boolean;
+  onOpenPreview: () => void;
+  onOpenResults: () => void;
   onSubmit: (e: React.FormEvent) => void;
 };
+
+function ProfileLinksFields({
+  linkedinUrl,
+  onLinkedinUrlChange,
+  githubUrl,
+  onGithubUrlChange,
+  portfolioUrl,
+  onPortfolioUrlChange,
+}: {
+  linkedinUrl: string;
+  onLinkedinUrlChange: (val: string) => void;
+  githubUrl: string;
+  onGithubUrlChange: (val: string) => void;
+  portfolioUrl: string;
+  onPortfolioUrlChange: (val: string) => void;
+}) {
+  return (
+    <div className={`${COMPACT_INNER_CARD_CLASS} space-y-2.5 p-3.5 sm:p-4`}>
+      <div className="flex flex-wrap items-center justify-between gap-1.5">
+        <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+          <Link2 className="size-3.5 text-muted-foreground" />
+          <span>Profile Links</span>
+        </div>
+        <span className="text-[11px] text-muted-foreground">
+          Auto-extracted &amp; saved locally
+        </span>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <div className="space-y-1">
+          <Label htmlFor="rb-linkedin" className="text-xs font-medium">
+            LinkedIn URL
+          </Label>
+          <Input
+            id="rb-linkedin"
+            className={GLASS_INPUT_CLASS}
+            value={linkedinUrl}
+            onChange={(e) => onLinkedinUrlChange(e.target.value)}
+            placeholder="linkedin.com/in/you"
+          />
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor="rb-github" className="text-xs font-medium">
+            GitHub URL
+          </Label>
+          <Input
+            id="rb-github"
+            className={GLASS_INPUT_CLASS}
+            value={githubUrl}
+            onChange={(e) => onGithubUrlChange(e.target.value)}
+            placeholder="github.com/you"
+          />
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor="rb-portfolio" className="text-xs font-medium">
+            Portfolio / Website
+          </Label>
+          <Input
+            id="rb-portfolio"
+            className={GLASS_INPUT_CLASS}
+            value={portfolioUrl}
+            onChange={(e) => onPortfolioUrlChange(e.target.value)}
+            placeholder="https://yoursite.dev"
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
 
 const CreateFormPane = React.memo(function CreateFormPane({
   selectedTemplateId,
@@ -1414,6 +1497,9 @@ const CreateFormPane = React.memo(function CreateFormPane({
   errorMsg,
   onDismissError,
   isBuilding,
+  hasResult,
+  onOpenPreview,
+  onOpenResults,
   onSubmit,
 }: CreateFormPaneProps) {
   const fileInputRef = React.useRef<HTMLInputElement>(null);
@@ -1422,61 +1508,100 @@ const CreateFormPane = React.memo(function CreateFormPane({
   return (
     <form
       onSubmit={onSubmit}
-      className={`${STUDIO_PANEL_CLASS} space-y-3.5 p-4`}
+      className={`${STUDIO_PANEL_CLASS} mx-auto w-full max-w-5xl space-y-5 p-5 sm:p-6`}
     >
-      {/* Template Picker Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex min-w-0 flex-1 items-center gap-2">
-          <Label
-            htmlFor="rb-create-template"
-            className="text-xs font-medium whitespace-nowrap text-muted-foreground"
-          >
-            Template
-          </Label>
-          <select
-            id="rb-create-template"
-            value={selectedTemplateId}
-            onChange={(e) =>
-              onTemplateChange(e.target.value as ResumeTemplateId)
-            }
-            className={`${GLASS_SELECT_CLASS} h-8 min-w-0 flex-1 text-xs`}
-          >
-            {RESUME_TEMPLATES.map((tpl, idx) => (
-              <option key={tpl.id} value={tpl.id}>
-                {idx + 1}. {tpl.name} ({tpl.atsScore})
-              </option>
-            ))}
-          </select>
-        </div>
-        <button
-          type="button"
-          onClick={onOpenTemplates}
-          className="text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground hover:underline"
-        >
-          Preview all 10 →
-        </button>
-      </div>
-
+      {/* Mode Cards / Tabs */}
       <Tabs
         value={buildMode}
         onValueChange={(v) => onBuildModeChange(v as "old-resume" | "scratch")}
       >
-        <TabsList className="grid h-9 w-full grid-cols-2 rounded-full border border-black/[0.08] bg-black/[0.04] p-1 dark:border-white/[0.08] dark:bg-white/[0.04]">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
+          <div>
+            <h2 className="text-base font-semibold tracking-tight sm:text-lg">
+              Build Tailored ATS Resume
+            </h2>
+            <p className="text-xs text-muted-foreground">
+              Start from an existing resume or craft one from scratch with an ATS-verified template.
+            </p>
+          </div>
+          {hasResult && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={onOpenResults}
+              className={GLASS_PILL_BUTTON_CLASS}
+            >
+              <span>View Last Generated Result →</span>
+            </Button>
+          )}
+        </div>
+
+        <TabsList className="mt-2 grid h-auto w-full grid-cols-1 gap-2.5 bg-transparent p-0 sm:grid-cols-2">
           <TabsTrigger
             value="old-resume"
-            className="rounded-full text-xs font-medium"
+            className="flex h-auto items-start justify-start gap-3 rounded-2xl border border-black/[0.09] bg-white/60 px-4 py-3 text-left transition-all data-[state=active]:border-[var(--accent,var(--primary))]/60 data-[state=active]:bg-white/95 data-[state=active]:shadow-sm dark:border-white/[0.10] dark:bg-white/[0.03] dark:data-[state=active]:border-[var(--accent,var(--primary))]/60 dark:data-[state=active]:bg-white/[0.08]"
           >
-            From Old Resume (PDF / Text)
+            <Upload className="mt-0.5 size-4 shrink-0 text-[var(--accent,var(--primary))]" />
+            <div className="min-w-0">
+              <div className="text-xs font-semibold text-foreground sm:text-sm">
+                Upload / Paste Old Resume
+              </div>
+              <p className="mt-0.5 text-[11px] font-normal text-muted-foreground">
+                Drop a PDF, image, or paste text to upgrade &amp; tailor
+              </p>
+            </div>
           </TabsTrigger>
           <TabsTrigger
             value="scratch"
-            className="rounded-full text-xs font-medium"
+            className="flex h-auto items-start justify-start gap-3 rounded-2xl border border-black/[0.09] bg-white/60 px-4 py-3 text-left transition-all data-[state=active]:border-[var(--accent,var(--primary))]/60 data-[state=active]:bg-white/95 data-[state=active]:shadow-sm dark:border-white/[0.10] dark:bg-white/[0.03] dark:data-[state=active]:border-[var(--accent,var(--primary))]/60 dark:data-[state=active]:bg-white/[0.08]"
           >
-            From Scratch
+            <LayoutTemplate className="mt-0.5 size-4 shrink-0 text-[var(--accent,var(--primary))]" />
+            <div className="min-w-0">
+              <div className="text-xs font-semibold text-foreground sm:text-sm">
+                Create from Scratch
+              </div>
+              <p className="mt-0.5 text-[11px] font-normal text-muted-foreground">
+                Pick from 10 ATS templates and fill in your highlights
+              </p>
+            </div>
           </TabsTrigger>
         </TabsList>
 
-        <TabsContent value="old-resume" className="mt-3 space-y-2.5">
+        <TabsContent value="old-resume" className="mt-4 space-y-4">
+          {/* Compact Template Selector Strip */}
+          <div className={`${COMPACT_INNER_CARD_CLASS} flex flex-wrap items-center justify-between gap-2.5 p-3`}>
+            <div className="flex min-w-0 flex-1 items-center gap-2.5">
+              <Label
+                htmlFor="rb-create-template"
+                className="text-xs font-medium whitespace-nowrap text-muted-foreground"
+              >
+                ATS Template
+              </Label>
+              <select
+                id="rb-create-template"
+                value={selectedTemplateId}
+                onChange={(e) =>
+                  onTemplateChange(e.target.value as ResumeTemplateId)
+                }
+                className={`${GLASS_SELECT_CLASS} h-8 min-w-0 max-w-sm flex-1 text-xs`}
+              >
+                {RESUME_TEMPLATES.map((tpl, idx) => (
+                  <option key={tpl.id} value={tpl.id}>
+                    {idx + 1}. {tpl.name} ({tpl.atsScore})
+                  </option>
+                ))}
+              </select>
+            </div>
+            <button
+              type="button"
+              onClick={onOpenTemplates}
+              className="text-xs font-medium text-muted-foreground transition-colors hover:text-foreground hover:underline"
+            >
+              Preview all 10 →
+            </button>
+          </div>
+
           <input
             ref={fileInputRef}
             type="file"
@@ -1502,16 +1627,16 @@ const CreateFormPane = React.memo(function CreateFormPane({
               const dropped = e.dataTransfer.files?.[0] ?? null;
               if (dropped) onOldResumeFileChange(dropped);
             }}
-            className="flex cursor-pointer items-center gap-3 rounded-xl border border-dashed border-black/[0.18] bg-white/50 px-3.5 py-3 transition-colors duration-150 hover:border-black/[0.32] hover:bg-white/80 dark:border-white/[0.16] dark:bg-white/[0.025] dark:hover:border-white/[0.32] dark:hover:bg-white/[0.05]"
+            className="flex cursor-pointer items-center gap-4 rounded-2xl border border-dashed border-black/[0.18] bg-white/55 px-5 py-5 transition-colors duration-150 hover:border-black/[0.32] hover:bg-white/85 dark:border-white/[0.16] dark:bg-white/[0.025] dark:hover:border-white/[0.32] dark:hover:bg-white/[0.05]"
           >
             {oldResumeFile ? (
               <>
-                <FileCheck2 className="size-6 shrink-0 text-emerald-500" />
+                <FileCheck2 className="size-7 shrink-0 text-emerald-500" />
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-xs font-medium sm:text-sm">
+                  <div className="truncate text-sm font-medium">
                     {oldResumeFile.name}
                   </div>
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="text-xs text-muted-foreground">
                     {(oldResumeFile.size / 1024).toFixed(1)} KB · Click to
                     replace
                   </p>
@@ -1523,20 +1648,20 @@ const CreateFormPane = React.memo(function CreateFormPane({
                     e.stopPropagation();
                     onOldResumeFileChange(null);
                   }}
-                  className="rounded-full p-1 text-muted-foreground hover:bg-black/10 hover:text-foreground dark:hover:bg-white/10"
+                  className="rounded-full p-1.5 text-muted-foreground hover:bg-black/10 hover:text-foreground dark:hover:bg-white/10"
                 >
-                  <X className="size-3.5" />
+                  <X className="size-4" />
                 </button>
               </>
             ) : (
               <>
-                <Upload className="size-5 shrink-0 text-muted-foreground" />
+                <Upload className="size-6 shrink-0 text-muted-foreground" />
                 <div className="min-w-0">
-                  <div className="text-xs font-medium sm:text-sm">
+                  <div className="text-sm font-medium">
                     Drop or upload old resume (PDF, TXT, Image)
                   </div>
-                  <p className="text-[11px] text-muted-foreground">
-                    Supports PDF, TXT, MD, or PNG/JPEG
+                  <p className="text-xs text-muted-foreground">
+                    Supports PDF, TXT, MD, or PNG/JPEG — we extract and restructure cleanly
                   </p>
                 </div>
               </>
@@ -1544,11 +1669,11 @@ const CreateFormPane = React.memo(function CreateFormPane({
           </div>
 
           {documents.length > 0 && (
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[11px] text-muted-foreground">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-medium text-muted-foreground">
                 Saved docs:
               </span>
-              {documents.slice(0, 4).map((doc) => (
+              {documents.slice(0, 6).map((doc) => (
                 <button
                   key={doc.id}
                   type="button"
@@ -1556,16 +1681,16 @@ const CreateFormPane = React.memo(function CreateFormPane({
                     onOldResumeFileChange(null);
                     onOldResumeTextChange(doc.extracted_text);
                   }}
-                  className="inline-flex h-6 items-center gap-1 rounded-full border border-black/[0.09] bg-white/70 px-2.5 text-[11px] font-medium text-foreground/85 transition-colors hover:border-black/25 hover:bg-white dark:border-white/[0.12] dark:bg-white/[0.05] dark:hover:border-white/25 dark:hover:bg-white/[0.1]"
+                  className="inline-flex h-7 items-center gap-1.5 rounded-full border border-black/[0.09] bg-white/70 px-3 text-xs font-medium text-foreground/85 transition-colors hover:border-black/25 hover:bg-white dark:border-white/[0.12] dark:bg-white/[0.05] dark:hover:border-white/25 dark:hover:bg-white/[0.1]"
                 >
-                  <FileText className="size-3 text-muted-foreground" />
-                  <span className="max-w-[130px] truncate">{doc.filename}</span>
+                  <FileText className="size-3.5 text-muted-foreground" />
+                  <span className="max-w-[160px] truncate">{doc.filename}</span>
                 </button>
               ))}
             </div>
           )}
 
-          <div className="space-y-1">
+          <div className="space-y-1.5">
             <div className="flex items-center justify-between gap-2">
               <Label htmlFor="rb-old-text" className="text-xs font-medium">
                 Paste Resume Text
@@ -1578,15 +1703,15 @@ const CreateFormPane = React.memo(function CreateFormPane({
             </div>
             <Textarea
               id="rb-old-text"
-              rows={4}
-              className={`${GLASS_TEXTAREA_CLASS} min-h-[104px] max-h-[180px] resize-y font-mono text-xs`}
+              rows={6}
+              className={`${GLASS_TEXTAREA_CLASS} min-h-[140px] max-h-[260px] resize-y font-mono text-xs`}
               value={oldResumeText}
               onChange={(e) => onOldResumeTextChange(e.target.value)}
               placeholder="Paste your existing resume content here..."
             />
           </div>
 
-          <div className="space-y-1">
+          <div className="space-y-1.5">
             <Label htmlFor="rb-upgrade-notes" className="text-xs font-medium">
               What should we improve? (Optional)
             </Label>
@@ -1595,13 +1720,73 @@ const CreateFormPane = React.memo(function CreateFormPane({
               className={GLASS_INPUT_CLASS}
               value={upgradeNotes}
               onChange={(e) => onUpgradeNotesChange(e.target.value)}
-              placeholder="e.g. Quantify bullets, highlight React & TypeScript..."
+              placeholder="e.g. Quantify bullets, highlight React & TypeScript, tighten summary..."
             />
           </div>
+
+          <ProfileLinksFields
+            linkedinUrl={linkedinUrl}
+            onLinkedinUrlChange={onLinkedinUrlChange}
+            githubUrl={githubUrl}
+            onGithubUrlChange={onGithubUrlChange}
+            portfolioUrl={portfolioUrl}
+            onPortfolioUrlChange={onPortfolioUrlChange}
+          />
         </TabsContent>
 
-        <TabsContent value="scratch" className="mt-3 space-y-2.5">
-          <div className="grid gap-2 sm:grid-cols-2">
+        <TabsContent value="scratch" className="mt-4 space-y-4">
+          {/* 10-Template Picker Grid */}
+          <div className={`${COMPACT_INNER_CARD_CLASS} space-y-3 p-4`}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div className="text-xs font-semibold text-foreground sm:text-sm">
+                  Choose an ATS Template ({RESUME_TEMPLATES.length})
+                </div>
+                <p className="text-[11px] text-muted-foreground">
+                  Select a single-column layout tailored for your target role
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={onOpenTemplates}
+                className="text-xs font-medium text-[var(--accent,var(--primary))] transition-colors hover:underline"
+              >
+                Preview all 10 →
+              </button>
+            </div>
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+              {RESUME_TEMPLATES.map((tpl, idx) => {
+                const active = tpl.id === selectedTemplateId;
+                return (
+                  <button
+                    key={tpl.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => onTemplateChange(tpl.id)}
+                    className={`group flex flex-col justify-between gap-1.5 rounded-xl border p-2.5 text-left transition-all duration-150 ${
+                      active
+                        ? "border-[var(--accent,var(--primary))] bg-[var(--accent,var(--primary))]/10 shadow-sm ring-1 ring-[var(--accent,var(--primary))]/30"
+                        : "border-black/[0.08] bg-white/70 hover:border-black/[0.20] hover:bg-white dark:border-white/[0.09] dark:bg-white/[0.04] dark:hover:border-white/[0.22] dark:hover:bg-white/[0.08]"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="font-mono text-[10px] font-semibold text-muted-foreground">
+                        #{String(idx + 1).padStart(2, "0")}
+                      </span>
+                      <span className="inline-flex items-center rounded-full border border-emerald-500/25 bg-emerald-500/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
+                        {tpl.atsScore}
+                      </span>
+                    </div>
+                    <div className="line-clamp-2 text-xs font-semibold leading-snug text-foreground">
+                      {tpl.name}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1">
               <Label htmlFor="rb-name" className="text-xs font-medium">
                 Full Name *
@@ -1653,6 +1838,15 @@ const CreateFormPane = React.memo(function CreateFormPane({
             </div>
           </div>
 
+          <ProfileLinksFields
+            linkedinUrl={linkedinUrl}
+            onLinkedinUrlChange={onLinkedinUrlChange}
+            githubUrl={githubUrl}
+            onGithubUrlChange={onGithubUrlChange}
+            portfolioUrl={portfolioUrl}
+            onPortfolioUrlChange={onPortfolioUrlChange}
+          />
+
           <div className="space-y-1">
             <Label htmlFor="rb-skills" className="text-xs font-medium">
               Skills
@@ -1673,7 +1867,7 @@ const CreateFormPane = React.memo(function CreateFormPane({
             <Textarea
               id="rb-summary"
               rows={2}
-              className={`${GLASS_TEXTAREA_CLASS} min-h-[54px] max-h-[84px]`}
+              className={`${GLASS_TEXTAREA_CLASS} min-h-[68px] max-h-[120px]`}
               value={summary}
               onChange={(e) => onSummaryChange(e.target.value)}
               placeholder="2–3 lines describing your background and target impact..."
@@ -1686,15 +1880,15 @@ const CreateFormPane = React.memo(function CreateFormPane({
             </Label>
             <Textarea
               id="rb-exp"
-              rows={3}
-              className={`${GLASS_TEXTAREA_CLASS} min-h-[86px] max-h-[140px]`}
+              rows={4}
+              className={`${GLASS_TEXTAREA_CLASS} min-h-[110px] max-h-[200px]`}
               value={experience}
               onChange={(e) => onExperienceChange(e.target.value)}
               placeholder="Role — Company (Dates)&#10;• Key project or measurable achievement..."
             />
           </div>
 
-          <div className="grid gap-2 sm:grid-cols-2">
+          <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1">
               <Label htmlFor="rb-edu" className="text-xs font-medium">
                 Education (Optional)
@@ -1702,7 +1896,7 @@ const CreateFormPane = React.memo(function CreateFormPane({
               <Textarea
                 id="rb-edu"
                 rows={2}
-                className={`${GLASS_TEXTAREA_CLASS} min-h-[54px] max-h-[84px]`}
+                className={`${GLASS_TEXTAREA_CLASS} min-h-[68px] max-h-[120px]`}
                 value={education}
                 onChange={(e) => onEducationChange(e.target.value)}
                 placeholder="Degree, University, Year..."
@@ -1715,7 +1909,7 @@ const CreateFormPane = React.memo(function CreateFormPane({
               <Textarea
                 id="rb-projects"
                 rows={2}
-                className={`${GLASS_TEXTAREA_CLASS} min-h-[54px] max-h-[84px]`}
+                className={`${GLASS_TEXTAREA_CLASS} min-h-[68px] max-h-[120px]`}
                 value={projects}
                 onChange={(e) => onProjectsChange(e.target.value)}
                 placeholder="Notable builds or links..."
@@ -1725,60 +1919,28 @@ const CreateFormPane = React.memo(function CreateFormPane({
         </TabsContent>
       </Tabs>
 
-      {/* Shared Profile Links (Accessible in BOTH Old Resume & Scratch modes) */}
-      <div className={`${COMPACT_INNER_CARD_CLASS} space-y-2 p-3`}>
-        <div className="flex flex-wrap items-center justify-between gap-1.5">
-          <div className="flex items-center gap-1.5 text-xs font-medium text-foreground">
-            <Link2 className="size-3.5 text-muted-foreground" />
-            <span>Profile Links</span>
-          </div>
-          <span className="text-[11px] text-muted-foreground">
-            Auto-extracted &amp; saved locally
-          </span>
+      {/* Target Role & AI Engine Card */}
+      <div className={`${COMPACT_INNER_CARD_CLASS} space-y-3.5 p-4 sm:p-5`}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-sm font-semibold text-foreground">
+            Target Role &amp; AI Engine
+          </h3>
+          <button
+            type="button"
+            aria-pressed={includeCoverLetter}
+            onClick={onToggleIncludeCoverLetter}
+            className={`inline-flex h-7 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors ${
+              includeCoverLetter
+                ? "border-emerald-500/35 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300"
+                : "border-black/[0.09] bg-white/60 text-muted-foreground hover:text-foreground dark:border-white/[0.10] dark:bg-white/[0.04]"
+            }`}
+          >
+            {includeCoverLetter && <Check className="size-3.5" />}
+            {includeCoverLetter ? "Cover Letter Included" : "Resume Focus Only"}
+          </button>
         </div>
-        <div className="grid gap-2 sm:grid-cols-3">
-          <div className="space-y-1">
-            <Label htmlFor="rb-linkedin" className="text-[11px] font-medium">
-              LinkedIn URL
-            </Label>
-            <Input
-              id="rb-linkedin"
-              className={`${GLASS_INPUT_CLASS} h-8 text-xs`}
-              value={linkedinUrl}
-              onChange={(e) => onLinkedinUrlChange(e.target.value)}
-              placeholder="linkedin.com/in/you"
-            />
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor="rb-github" className="text-[11px] font-medium">
-              GitHub URL
-            </Label>
-            <Input
-              id="rb-github"
-              className={`${GLASS_INPUT_CLASS} h-8 text-xs`}
-              value={githubUrl}
-              onChange={(e) => onGithubUrlChange(e.target.value)}
-              placeholder="github.com/you"
-            />
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor="rb-portfolio" className="text-[11px] font-medium">
-              Portfolio / Website
-            </Label>
-            <Input
-              id="rb-portfolio"
-              className={`${GLASS_INPUT_CLASS} h-8 text-xs`}
-              value={portfolioUrl}
-              onChange={(e) => onPortfolioUrlChange(e.target.value)}
-              placeholder="https://yoursite.dev"
-            />
-          </div>
-        </div>
-      </div>
 
-      {/* Target Job + AI Controls */}
-      <div className="space-y-2.5 border-t border-black/[0.07] pt-3 dark:border-white/[0.08]">
-        <div className="grid gap-2 sm:grid-cols-2">
+        <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1">
             <Label htmlFor="rb-role" className="text-xs font-medium">
               Target Job Title
@@ -1805,7 +1967,7 @@ const CreateFormPane = React.memo(function CreateFormPane({
           </div>
         </div>
 
-        <div className="grid gap-2 sm:grid-cols-2">
+        <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1">
             <Label htmlFor="rb-provider" className="text-xs font-medium">
               AI Provider
@@ -1842,26 +2004,9 @@ const CreateFormPane = React.memo(function CreateFormPane({
           </div>
         </div>
 
-        {/* Cover Letter Options + Tone Pills */}
+        {/* Tone Pills */}
         <div className="space-y-1.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <Label className="text-xs font-medium">
-              Cover Letter &amp; Tone
-            </Label>
-            <button
-              type="button"
-              aria-pressed={includeCoverLetter}
-              onClick={onToggleIncludeCoverLetter}
-              className={`inline-flex h-6 items-center gap-1 rounded-full border px-2.5 text-[11px] font-medium transition-colors ${
-                includeCoverLetter
-                  ? "border-emerald-500/35 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300"
-                  : "border-black/[0.09] bg-white/60 text-muted-foreground hover:text-foreground dark:border-white/[0.10] dark:bg-white/[0.04]"
-              }`}
-            >
-              {includeCoverLetter && <Check className="size-3" />}
-              {includeCoverLetter ? "Cover Letter Included" : "Resume Focus"}
-            </button>
-          </div>
+          <Label className="text-xs font-medium">Writing Tone</Label>
           <div className="flex flex-wrap gap-1.5">
             {TONES.map((t) => {
               const active = tone === t;
@@ -1884,10 +2029,10 @@ const CreateFormPane = React.memo(function CreateFormPane({
           </div>
         </div>
 
-        <div className="space-y-1">
+        <div className="space-y-1.5">
           <div className="flex items-center justify-between gap-2">
             <Label htmlFor="rb-jd" className="text-xs font-medium">
-              Job Description
+              Target Job Description
             </Label>
             {jobDescription && (
               <span className="text-[11px] text-muted-foreground tabular-nums">
@@ -1898,7 +2043,7 @@ const CreateFormPane = React.memo(function CreateFormPane({
           <Textarea
             id="rb-jd"
             rows={4}
-            className={`${GLASS_TEXTAREA_CLASS} min-h-[100px] max-h-[180px] resize-y`}
+            className={`${GLASS_TEXTAREA_CLASS} min-h-[110px] max-h-[200px] resize-y`}
             value={jobDescription}
             onChange={(e) => onJobDescriptionChange(e.target.value)}
             placeholder="Paste target job description here to score your tailored resume directly against it..."
@@ -1909,7 +2054,7 @@ const CreateFormPane = React.memo(function CreateFormPane({
       {errorMsg && (
         <div
           role="alert"
-          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-destructive/35 bg-destructive/10 px-3 py-2 text-xs text-destructive"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-destructive/35 bg-destructive/10 px-3.5 py-2.5 text-xs text-destructive"
         >
           <span className="flex items-center gap-1.5">
             <AlertCircle className="size-3.5 shrink-0" />
@@ -1925,21 +2070,584 @@ const CreateFormPane = React.memo(function CreateFormPane({
         </div>
       )}
 
-      <Button
-        type="submit"
-        disabled={isBuilding}
-        className={`${PRIMARY_PILL_CTA_CLASS} w-full`}
-      >
-        {isBuilding ? (
-          <Loader2 className="size-4 animate-spin" />
-        ) : (
-          <Sparkles className="size-4" />
-        )}
-        {isBuilding
-          ? "Generating Resume & Cover Letter..."
-          : "Generate Resume & Cover Letter"}
-      </Button>
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+        <Button
+          type="submit"
+          disabled={isBuilding}
+          className={`${PRIMARY_PILL_CTA_CLASS} h-10 flex-1 px-6 text-sm`}
+        >
+          {isBuilding ? (
+            <Loader2 className="size-4 animate-spin" />
+          ) : (
+            <Sparkles className="size-4" />
+          )}
+          {isBuilding
+            ? "Generating Tailored Resume..."
+            : "Generate Tailored Resume"}
+        </Button>
+
+        <Button
+          type="button"
+          variant="ghost"
+          onClick={onOpenPreview}
+          className={`${GLASS_PILL_BUTTON_CLASS} h-10 px-5 text-xs sm:text-sm`}
+        >
+          <Eye className="size-4" />
+          <span>Live Preview</span>
+        </Button>
+      </div>
     </form>
+  );
+});
+
+type CoverLetterStudioViewProps = {
+  jobTitle: string;
+  onJobTitleChange: (val: string) => void;
+  company: string;
+  onCompanyChange: (val: string) => void;
+  tone: ToneOption;
+  onToneChange: (tone: ToneOption) => void;
+  backgroundText: string;
+  onBackgroundTextChange: (val: string) => void;
+  documents: { id: string; filename: string; extracted_text: string }[];
+  jobDescription: string;
+  onJobDescriptionChange: (val: string) => void;
+  provider: ProviderId;
+  onProviderChange: (provider: ProviderId) => void;
+  modelId: string;
+  onModelIdChange: (model: string) => void;
+  errorMsg: string | null;
+  onDismissError: () => void;
+  isBuilding: boolean;
+  result: BuilderResult | null;
+  showCoverResult: boolean;
+  onBackToCoverForm: () => void;
+  onViewLastCoverResult: () => void;
+  selectedTemplate: ResumeTemplate;
+  coverBlocks: PaperBlock[];
+  copiedKey: string | null;
+  savedApplied: boolean;
+  onCopyCover: () => void;
+  onDownloadCover: () => void;
+  onSaveToApplied: () => void;
+  onPrintCoverPdf: () => void;
+  onPreviewDraft: () => void;
+  onSubmit: (e: React.FormEvent) => void;
+};
+
+const CoverLetterStudioView = React.memo(function CoverLetterStudioView({
+  jobTitle,
+  onJobTitleChange,
+  company,
+  onCompanyChange,
+  tone,
+  onToneChange,
+  backgroundText,
+  onBackgroundTextChange,
+  documents,
+  jobDescription,
+  onJobDescriptionChange,
+  provider,
+  onProviderChange,
+  modelId,
+  onModelIdChange,
+  errorMsg,
+  onDismissError,
+  isBuilding,
+  result,
+  showCoverResult,
+  onBackToCoverForm,
+  onViewLastCoverResult,
+  selectedTemplate,
+  coverBlocks,
+  copiedKey,
+  savedApplied,
+  onCopyCover,
+  onDownloadCover,
+  onSaveToApplied,
+  onPrintCoverPdf,
+  onPreviewDraft,
+  onSubmit,
+}: CoverLetterStudioViewProps) {
+  const activeProviderConfig = getProviderConfig(provider);
+
+  if (showCoverResult && result) {
+    return (
+      <section
+        className={`${STUDIO_PANEL_CLASS} mx-auto flex w-full max-w-5xl flex-col gap-4 p-5 sm:p-6`}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-black/[0.07] pb-3.5 dark:border-white/[0.08]">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={onBackToCoverForm}
+              className={GLASS_PILL_BUTTON_CLASS}
+            >
+              <ArrowLeft className="size-3.5" />
+              <span>Back to Edit Form</span>
+            </Button>
+            <div className="text-sm font-semibold text-foreground">
+              Tailored Cover Letter
+              {jobTitle ? ` · ${jobTitle}` : ""}
+              {company ? ` @ ${company}` : ""}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={onCopyCover}
+              className={`${GLASS_PILL_BUTTON_CLASS} h-8 px-3`}
+            >
+              {copiedKey === "cover" ? (
+                <Check className="size-3.5" />
+              ) : (
+                <Copy className="size-3.5" />
+              )}
+              {copiedKey === "cover" ? "Copied" : "Copy"}
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={onDownloadCover}
+              className={`${GLASS_PILL_BUTTON_CLASS} h-8 px-3`}
+            >
+              <Download className="size-3.5" />
+              Download .txt
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={onSaveToApplied}
+              className={`${GLASS_PILL_BUTTON_CLASS} h-8 px-3 ${
+                savedApplied
+                  ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                  : ""
+              }`}
+            >
+              <BookmarkCheck className="size-3.5" />
+              {savedApplied ? "Saved to Applied To!" : "Save to Applied To"}
+            </Button>
+            <Button
+              type="button"
+              onClick={onPrintCoverPdf}
+              className={`${PRIMARY_PILL_CTA_CLASS} h-8 px-3.5 text-xs`}
+            >
+              <Printer className="size-3.5" />
+              <span>Print / Save PDF</span>
+            </Button>
+          </div>
+        </div>
+
+        <div className="overflow-y-auto rounded-xl border border-black/[0.08] bg-zinc-200/80 p-3 sm:p-5 dark:border-white/[0.08] dark:bg-zinc-950/75">
+          <WhitePdfPaperSheet
+            blocks={coverBlocks}
+            template={selectedTemplate}
+            docKind="cover"
+          />
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <form
+      onSubmit={onSubmit}
+      className={`${STUDIO_PANEL_CLASS} mx-auto w-full max-w-5xl space-y-5 p-5 sm:p-6`}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 className="text-base font-semibold tracking-tight sm:text-lg">
+            Create Tailored Cover Letter
+          </h2>
+          <p className="text-xs text-muted-foreground">
+            Craft a role-specific cover letter grounded in your actual experience and tone.
+          </p>
+        </div>
+        {result && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={onViewLastCoverResult}
+            className={GLASS_PILL_BUTTON_CLASS}
+          >
+            <span>View Last Cover Letter →</span>
+          </Button>
+        )}
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="space-y-1">
+          <Label htmlFor="cl-role" className="text-xs font-medium">
+            Target Job Title
+          </Label>
+          <Input
+            id="cl-role"
+            className={GLASS_INPUT_CLASS}
+            value={jobTitle}
+            onChange={(e) => onJobTitleChange(e.target.value)}
+            placeholder="e.g. Senior Frontend Engineer"
+          />
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor="cl-company" className="text-xs font-medium">
+            Company
+          </Label>
+          <Input
+            id="cl-company"
+            className={GLASS_INPUT_CLASS}
+            value={company}
+            onChange={(e) => onCompanyChange(e.target.value)}
+            placeholder="e.g. Northstar Labs"
+          />
+        </div>
+      </div>
+
+      <div className="space-y-1.5">
+        <Label className="text-xs font-medium">Tone</Label>
+        <div className="flex flex-wrap gap-2">
+          {TONES.map((t) => {
+            const active = tone === t;
+            return (
+              <button
+                key={t}
+                type="button"
+                aria-pressed={active}
+                onClick={() => onToneChange(t)}
+                className={`h-8 rounded-full border px-4 text-xs font-medium transition-colors duration-150 ${
+                  active
+                    ? "border-transparent bg-[var(--accent,var(--primary))] text-[var(--accent-ink,var(--primary-foreground))] shadow-sm"
+                    : "border-black/[0.09] bg-white/65 text-muted-foreground hover:border-black/[0.18] hover:bg-white/90 hover:text-foreground dark:border-white/[0.10] dark:bg-white/[0.04] dark:hover:border-white/[0.20] dark:hover:bg-white/[0.08] dark:hover:text-foreground"
+                }`}
+              >
+                {t}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Label htmlFor="cl-background" className="text-xs font-medium">
+            Your Background / Resume Highlights
+          </Label>
+          {backgroundText && (
+            <span className="text-[11px] text-muted-foreground tabular-nums">
+              {backgroundText.length.toLocaleString()} chars
+            </span>
+          )}
+        </div>
+
+        {documents.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-xs text-muted-foreground">
+              Use Saved Doc:
+            </span>
+            {documents.slice(0, 6).map((doc) => (
+              <button
+                key={doc.id}
+                type="button"
+                onClick={() => onBackgroundTextChange(doc.extracted_text)}
+                className="inline-flex h-7 items-center gap-1.5 rounded-full border border-black/[0.09] bg-white/70 px-3 text-xs font-medium text-foreground/85 transition-colors hover:border-black/25 hover:bg-white dark:border-white/[0.12] dark:bg-white/[0.05] dark:hover:border-white/25 dark:hover:bg-white/[0.1]"
+              >
+                <FileText className="size-3.5 text-muted-foreground" />
+                <span className="max-w-[160px] truncate">{doc.filename}</span>
+              </button>
+            ))}
+          </div>
+        )}
+
+        <Textarea
+          id="cl-background"
+          rows={6}
+          className={`${GLASS_TEXTAREA_CLASS} min-h-[140px] max-h-[260px] resize-y font-mono text-xs`}
+          value={backgroundText}
+          onChange={(e) => onBackgroundTextChange(e.target.value)}
+          placeholder="Paste your resume or key career achievements you want highlighted..."
+        />
+      </div>
+
+      <div className="space-y-1.5">
+        <div className="flex items-center justify-between gap-2">
+          <Label htmlFor="cl-jd" className="text-xs font-medium">
+            Target Job Description
+          </Label>
+          {jobDescription && (
+            <span className="text-[11px] text-muted-foreground tabular-nums">
+              {jobDescription.length.toLocaleString()} chars
+            </span>
+          )}
+        </div>
+        <Textarea
+          id="cl-jd"
+          rows={4}
+          className={`${GLASS_TEXTAREA_CLASS} min-h-[110px] max-h-[200px] resize-y`}
+          value={jobDescription}
+          onChange={(e) => onJobDescriptionChange(e.target.value)}
+          placeholder="Paste the job description so the cover letter speaks directly to its priorities..."
+        />
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="space-y-1">
+          <Label htmlFor="cl-provider" className="text-xs font-medium">
+            AI Provider
+          </Label>
+          <select
+            id="cl-provider"
+            value={provider}
+            onChange={(e) => onProviderChange(e.target.value as ProviderId)}
+            className={GLASS_SELECT_CLASS}
+          >
+            {AI_PROVIDERS.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor="cl-model" className="text-xs font-medium">
+            Model
+          </Label>
+          <select
+            id="cl-model"
+            value={modelId}
+            onChange={(e) => onModelIdChange(e.target.value)}
+            className={GLASS_SELECT_CLASS}
+          >
+            {activeProviderConfig.models.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.label} · {m.tier}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      {errorMsg && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-destructive/35 bg-destructive/10 px-3.5 py-2.5 text-xs text-destructive"
+        >
+          <span className="flex items-center gap-1.5">
+            <AlertCircle className="size-3.5 shrink-0" />
+            {errorMsg}
+          </span>
+          <button
+            type="button"
+            onClick={onDismissError}
+            className="font-medium underline-offset-2 hover:underline"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+        <Button
+          type="submit"
+          disabled={isBuilding}
+          className={`${PRIMARY_PILL_CTA_CLASS} h-10 flex-1 px-6 text-sm`}
+        >
+          {isBuilding ? (
+            <Loader2 className="size-4 animate-spin" />
+          ) : (
+            <Sparkles className="size-4" />
+          )}
+          {isBuilding ? "Generating Cover Letter..." : "Generate Cover Letter"}
+        </Button>
+
+        <Button
+          type="button"
+          variant="ghost"
+          onClick={onPreviewDraft}
+          className={`${GLASS_PILL_BUTTON_CLASS} h-10 px-5 text-xs sm:text-sm`}
+        >
+          <Eye className="size-4" />
+          <span>Preview Draft</span>
+        </Button>
+      </div>
+    </form>
+  );
+});
+
+type LivePreviewSheetProps = {
+  isOpen: boolean;
+  onClose: () => void;
+  previewKind: "resume" | "cover";
+  onPreviewKindChange: (kind: "resume" | "cover") => void;
+  selectedTemplate: ResumeTemplate;
+  resumeBlocks: PaperBlock[];
+  coverBlocks: PaperBlock[];
+  hasUserDraft: boolean;
+  hasResult: boolean;
+  copiedKey: string | null;
+  savedApplied: boolean;
+  onCopy: (kind: "resume" | "cover") => void;
+  onDownload: (kind: "resume" | "cover") => void;
+  onSaveToApplied: () => void;
+  onPrintPdf: (kind: "resume" | "cover") => void;
+};
+
+const LivePreviewSheet = React.memo(function LivePreviewSheet({
+  isOpen,
+  onClose,
+  previewKind,
+  onPreviewKindChange,
+  selectedTemplate,
+  resumeBlocks,
+  coverBlocks,
+  hasUserDraft,
+  hasResult,
+  copiedKey,
+  savedApplied,
+  onCopy,
+  onDownload,
+  onSaveToApplied,
+  onPrintPdf,
+}: LivePreviewSheetProps) {
+  React.useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isOpen, onClose]);
+
+  if (!isOpen) return null;
+
+  const copyMatch = copiedKey === previewKind;
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Live Document Preview"
+      className="fixed inset-0 z-50 flex justify-end bg-black/45 backdrop-blur-sm animate-in fade-in duration-200 motion-reduce:animate-none"
+      onClick={onClose}
+    >
+      <div
+        className="flex h-full w-full max-w-3xl flex-col border-l border-black/[0.10] bg-zinc-100/95 shadow-2xl backdrop-blur-xl animate-in slide-in-from-right-4 duration-200 motion-reduce:animate-none dark:border-white/[0.12] dark:bg-zinc-950/95"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Slide-Over Header */}
+        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-black/[0.08] bg-white/80 px-4 py-3 sm:px-5 dark:border-white/[0.08] dark:bg-zinc-900/80">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex rounded-full border border-black/[0.08] bg-black/[0.04] p-0.5 dark:border-white/[0.08] dark:bg-white/[0.04]">
+              <button
+                type="button"
+                aria-pressed={previewKind === "resume"}
+                onClick={() => onPreviewKindChange("resume")}
+                className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+                  previewKind === "resume"
+                    ? "bg-[var(--accent,var(--primary))] text-[var(--accent-ink,var(--primary-foreground))] shadow-sm"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                Resume
+              </button>
+              <button
+                type="button"
+                aria-pressed={previewKind === "cover"}
+                onClick={() => onPreviewKindChange("cover")}
+                className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+                  previewKind === "cover"
+                    ? "bg-[var(--accent,var(--primary))] text-[var(--accent-ink,var(--primary-foreground))] shadow-sm"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                Cover Letter
+              </button>
+            </div>
+
+            <span className="hidden text-xs text-muted-foreground sm:inline">
+              {previewKind === "resume"
+                ? hasResult
+                  ? `Tailored · ${selectedTemplate.name}`
+                  : hasUserDraft
+                    ? `Live Draft · ${selectedTemplate.name}`
+                    : `Template · ${selectedTemplate.name}`
+                : hasResult
+                  ? "Tailored Cover Letter"
+                  : "Live Cover Letter Draft"}
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => onCopy(previewKind)}
+              className={`${GLASS_PILL_BUTTON_CLASS} h-8 px-3`}
+            >
+              {copyMatch ? (
+                <Check className="size-3.5" />
+              ) : (
+                <Copy className="size-3.5" />
+              )}
+              {copyMatch ? "Copied" : "Copy"}
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => onDownload(previewKind)}
+              className={`${GLASS_PILL_BUTTON_CLASS} h-8 px-3`}
+            >
+              <Download className="size-3.5" />
+              Download .txt
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={!hasResult}
+              onClick={onSaveToApplied}
+              className={`${GLASS_PILL_BUTTON_CLASS} h-8 px-3 disabled:opacity-45 ${
+                savedApplied
+                  ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                  : ""
+              }`}
+            >
+              <BookmarkCheck className="size-3.5" />
+              {savedApplied ? "Saved" : "Save to Applied To"}
+            </Button>
+            <Button
+              type="button"
+              onClick={() => onPrintPdf(previewKind)}
+              className={`${PRIMARY_PILL_CTA_CLASS} h-8 px-3.5 text-xs`}
+            >
+              <Printer className="size-3.5" />
+              <span>Print / Save PDF</span>
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              aria-label="Close live preview"
+              onClick={onClose}
+              className="h-8 w-8 rounded-full border border-black/[0.09] bg-white/75 p-0 text-muted-foreground hover:bg-white hover:text-foreground dark:border-white/[0.10] dark:bg-white/[0.05] dark:hover:bg-white/[0.1]"
+            >
+              <X className="size-4" />
+            </Button>
+          </div>
+        </div>
+
+        {/* Full A4 Paper Body */}
+        <div className="flex-1 overflow-y-auto p-4 sm:p-6">
+          <WhitePdfPaperSheet
+            blocks={previewKind === "cover" ? coverBlocks : resumeBlocks}
+            template={selectedTemplate}
+            docKind={previewKind}
+          />
+        </div>
+      </div>
+    </div>
   );
 });
 
@@ -1958,9 +2666,11 @@ type CreateResultsPaneProps = {
   copiedKey: string | null;
   savedApplied: boolean;
   activeExportLabel: string;
+  onBackToForm: () => void;
   onCopy: () => void;
   onDownload: () => void;
   onSaveToApplied: () => void;
+  onPrintPdf: () => void;
 };
 
 const CreateResultsPane = React.memo(function CreateResultsPane({
@@ -1978,18 +2688,81 @@ const CreateResultsPane = React.memo(function CreateResultsPane({
   copiedKey,
   savedApplied,
   activeExportLabel,
+  onBackToForm,
   onCopy,
   onDownload,
   onSaveToApplied,
+  onPrintPdf,
 }: CreateResultsPaneProps) {
   const sheetTemplate = selectedTemplate;
   const canExportDocument = Boolean(result);
 
   return (
     <section
-      className={`${STUDIO_PANEL_CLASS} flex min-w-0 flex-col gap-3 p-4`}
+      className={`${STUDIO_PANEL_CLASS} mx-auto flex w-full max-w-5xl min-w-0 flex-col gap-3.5 p-5 sm:p-6`}
     >
-      {/* Tabs + Export Action Pills */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/[0.07] pb-3 dark:border-white/[0.08]">
+        <Button
+          type="button"
+          variant="ghost"
+          onClick={onBackToForm}
+          className={GLASS_PILL_BUTTON_CLASS}
+        >
+          <ArrowLeft className="size-3.5" />
+          <span>Back to Edit Form</span>
+        </Button>
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={!canExportDocument}
+            onClick={onCopy}
+            className={`${GLASS_PILL_BUTTON_CLASS} h-8 px-3 disabled:opacity-45`}
+          >
+            {copiedKey === activeExportLabel ? (
+              <Check className="size-3.5" />
+            ) : (
+              <Copy className="size-3.5" />
+            )}
+            {copiedKey === activeExportLabel ? "Copied" : "Copy"}
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={!canExportDocument}
+            onClick={onDownload}
+            className={`${GLASS_PILL_BUTTON_CLASS} h-8 px-3 disabled:opacity-45`}
+          >
+            <Download className="size-3.5" />
+            Download .txt
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={!canExportDocument}
+            onClick={onSaveToApplied}
+            className={`${GLASS_PILL_BUTTON_CLASS} h-8 px-3 disabled:opacity-45 ${
+              savedApplied
+                ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                : ""
+            }`}
+          >
+            <BookmarkCheck className="size-3.5" />
+            {savedApplied ? "Saved to Applied To!" : "Save to Applied To"}
+          </Button>
+          <Button
+            type="button"
+            onClick={onPrintPdf}
+            className={`${PRIMARY_PILL_CTA_CLASS} h-8 px-3.5 text-xs`}
+          >
+            <Printer className="size-3.5" />
+            <span>Print / Save PDF</span>
+          </Button>
+        </div>
+      </div>
+
+      {/* Tabs */}
       <Tabs
         value={resultTab}
         onValueChange={(v) => onResultTabChange(v as ResultTab)}
@@ -2021,47 +2794,6 @@ const CreateResultsPane = React.memo(function CreateResultsPane({
               Extracted Text
             </TabsTrigger>
           </TabsList>
-
-          <div className="flex flex-wrap items-center gap-1.5">
-            <Button
-              type="button"
-              variant="ghost"
-              disabled={!canExportDocument}
-              onClick={onCopy}
-              className={`${GLASS_PILL_BUTTON_CLASS} h-8 px-3 disabled:opacity-45`}
-            >
-              {copiedKey === activeExportLabel ? (
-                <Check className="size-3.5" />
-              ) : (
-                <Copy className="size-3.5" />
-              )}
-              {copiedKey === activeExportLabel ? "Copied" : "Copy"}
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              disabled={!canExportDocument}
-              onClick={onDownload}
-              className={`${GLASS_PILL_BUTTON_CLASS} h-8 px-3 disabled:opacity-45`}
-            >
-              <Download className="size-3.5" />
-              Download .txt
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              disabled={!canExportDocument}
-              onClick={onSaveToApplied}
-              className={`${GLASS_PILL_BUTTON_CLASS} h-8 px-3 disabled:opacity-45 ${
-                savedApplied
-                  ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
-                  : ""
-              }`}
-            >
-              <BookmarkCheck className="size-3.5" />
-              {savedApplied ? "Saved to Applied To!" : "Save to Applied To"}
-            </Button>
-          </div>
         </div>
 
         {/* Compact Score Bars */}
@@ -2536,14 +3268,27 @@ function ResumeBuilderWorkspace() {
     saveToApplied,
   } = useJobPilot();
 
-  const [studioView, setStudioView] = React.useState<StudioView>(
-    modeParam === "templates" ? "templates" : "create"
+  const resolveStudioViewFromParam = (param: string | null): StudioView => {
+    if (param === "templates") return "templates";
+    if (param === "cover" || param === "cover-letter") return "cover";
+    return "create";
+  };
+
+  const [studioView, setStudioView] = React.useState<StudioView>(() =>
+    resolveStudioViewFromParam(modeParam)
   );
   const [prevModeParam, setPrevModeParam] = React.useState(modeParam);
   if (modeParam !== prevModeParam) {
     setPrevModeParam(modeParam);
-    setStudioView(modeParam === "templates" ? "templates" : "create");
+    setStudioView(resolveStudioViewFromParam(modeParam));
   }
+
+  const [isPreviewOpen, setIsPreviewOpen] = React.useState(false);
+  const [previewKind, setPreviewKind] = React.useState<"resume" | "cover">(
+    "resume"
+  );
+  const [showResultsView, setShowResultsView] = React.useState(false);
+  const [showCoverResult, setShowCoverResult] = React.useState(false);
 
   const [selectedTemplateId, setSelectedTemplateId] =
     React.useState<ResumeTemplateId>("classic-ats");
@@ -2773,17 +3518,17 @@ function ResumeBuilderWorkspace() {
   const handleSelectBuildResume = React.useCallback(() => {
     setStudioView("create");
     setResultTab("resume");
-    if (modeParam === "templates") {
+    if (modeParam) {
       router.replace("/resume-builder", { scroll: false });
     }
   }, [modeParam, router]);
 
   const handleSelectCoverLetter = React.useCallback(() => {
-    setStudioView("create");
+    setStudioView("cover");
     setIncludeCoverLetter(true);
     setResultTab("cover");
-    if (modeParam === "templates") {
-      router.replace("/resume-builder", { scroll: false });
+    if (modeParam !== "cover") {
+      router.replace("/resume-builder?mode=cover", { scroll: false });
     }
   }, [modeParam, router]);
 
@@ -2796,10 +3541,23 @@ function ResumeBuilderWorkspace() {
 
   const handleUseSelectedTemplate = React.useCallback(() => {
     setStudioView("create");
-    if (modeParam === "templates") {
+    setShowResultsView(false);
+    if (modeParam) {
       router.replace("/resume-builder", { scroll: false });
     }
   }, [modeParam, router]);
+
+  const handleOpenPreview = React.useCallback(
+    (kind?: "resume" | "cover") => {
+      setPreviewKind(kind ?? (studioView === "cover" ? "cover" : "resume"));
+      setIsPreviewOpen(true);
+    },
+    [studioView]
+  );
+
+  const handleClosePreview = React.useCallback(() => {
+    setIsPreviewOpen(false);
+  }, []);
 
   const handleProviderChange = React.useCallback((next: ProviderId) => {
     setProvider(next);
@@ -2981,6 +3739,7 @@ function ResumeBuilderWorkspace() {
       const typedResult = data as BuilderResult;
       setResult(typedResult);
       setResultTab("resume");
+      setShowResultsView(true);
 
       if (oldResumeFile && data.extracted_resume_text) {
         addDocument({
@@ -3044,6 +3803,145 @@ function ResumeBuilderWorkspace() {
         err instanceof Error
           ? err.message
           : "Failed to build resume. Check your connection or try another AI provider."
+      );
+    } finally {
+      setIsBuilding(false);
+    }
+  };
+
+  const handleBuildCoverLetter = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const backgroundSource = oldResumeText.trim() || experience.trim();
+    if (!backgroundSource) {
+      setErrorMsg(
+        "Paste your background / resume highlights or select a Saved Doc to generate a tailored cover letter."
+      );
+      return;
+    }
+
+    setErrorMsg(null);
+    setSavedApplied(false);
+    setIsBuilding(true);
+    setResultTab("cover");
+
+    const trimmedLinkedin = linkedinUrl.trim();
+    const trimmedGithub = githubUrl.trim();
+    const trimmedPortfolio = portfolioUrl.trim();
+
+    try {
+      const formData = new FormData();
+      formData.append("provider", provider);
+      formData.append("model", modelId);
+      formData.append("mode", "old-resume");
+      formData.append("jobTitle", jobTitle);
+      formData.append("company", company);
+      formData.append("jobDescription", jobDescription);
+      formData.append("tone", tone);
+      formData.append(
+        "upgradeNotes",
+        "Focus on crafting a compelling, tailored cover letter in the requested tone."
+      );
+      formData.append("templateId", selectedTemplate.id);
+      formData.append("templateRules", selectedTemplate.formattingRules);
+      formData.append("templateGuidance", selectedTemplate.formattingRules);
+      formData.append("oldResumeText", backgroundSource);
+      if (trimmedLinkedin) {
+        formData.append("linkedinUrl", trimmedLinkedin);
+        formData.append("linkedin", trimmedLinkedin);
+      }
+      if (trimmedGithub) {
+        formData.append("githubUrl", trimmedGithub);
+        formData.append("github", trimmedGithub);
+      }
+      if (trimmedPortfolio) {
+        formData.append("portfolioUrl", trimmedPortfolio);
+        formData.append("portfolio", trimmedPortfolio);
+      }
+      if (trimmedLinkedin || trimmedGithub || trimmedPortfolio || fullName.trim()) {
+        formData.append(
+          "candidate",
+          JSON.stringify({
+            fullName: fullName.trim() || undefined,
+            email: email.trim() || undefined,
+            phone: phone.trim() || undefined,
+            location: location.trim() || undefined,
+            linkedin: trimmedLinkedin || undefined,
+            github: trimmedGithub || undefined,
+            portfolio: trimmedPortfolio || undefined,
+          })
+        );
+      }
+
+      const res = await fetch("/api/ai/create-resume", {
+        method: "POST",
+        body: formData,
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const serverError =
+          typeof data?.error === "string" && data.error.trim()
+            ? data.error
+            : `Request failed with status ${res.status}`;
+        if (res.status === 429) {
+          throw new Error(
+            `${serverError} Please wait a moment and try again, or switch AI provider.`
+          );
+        }
+        throw new Error(serverError);
+      }
+
+      const typedResult = data as BuilderResult;
+      setResult(typedResult);
+      setResultTab("cover");
+      setShowCoverResult(true);
+
+      setWorkspaceDraft((prev) => ({
+        ...prev,
+        role: jobTitle,
+        company,
+        provider,
+        geminiModel: modelId,
+        jobDescription,
+      }));
+
+      addRunToHistory({
+        role: jobTitle || "Cover Letter",
+        company: company || "Target Company",
+        provider,
+        gemini_model: data.model_used,
+        resume_text: data.tailored_resume,
+        job_description: jobDescription || "Cover Letter Studio Session",
+        messages: [
+          {
+            role: "user",
+            content: `Created ${tone.toLowerCase()} cover letter for ${jobTitle || "target role"}`,
+            timestamp: "Just now",
+          },
+          {
+            role: "assistant",
+            content: `Generated tailored cover letter (${data.job_match_score}/100 job match).`,
+            timestamp: "Just now",
+          },
+        ],
+        result: {
+          provider_used: data.model_used,
+          reply: `Generated ${tone.toLowerCase()} cover letter for ${jobTitle || "target role"}.`,
+          fit_verdict: data.fit_verdict,
+          fit_reasoning: `Cover Letter Studio · Tone: ${tone} · Job Match: ${data.job_match_score}/100.`,
+          resume_quality_score: data.resume_quality_score,
+          job_match_score: data.job_match_score,
+          matched_skills: data.matched_skills || [],
+          missing_skills: data.missing_skills || [],
+          tailored_resume: data.tailored_resume,
+          cover_letter: data.cover_letter,
+        },
+      });
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error
+          ? err.message
+          : "Failed to generate cover letter. Check your connection or try another AI provider."
       );
     } finally {
       setIsBuilding(false);
@@ -3189,77 +4087,137 @@ function ResumeBuilderWorkspace() {
     URL.revokeObjectURL(url);
   }, [activeExport]);
 
-  const handlePrintAtsPdf = React.useCallback(() => {
-    const isTemplatesView = studioView === "templates";
-    const docKind: "resume" | "cover" =
-      !isTemplatesView && resultTab === "cover" ? "cover" : "resume";
-    const activeTemplate = isTemplatesView
-      ? activeShowcaseTemplate
-      : selectedTemplate;
-    const content = isTemplatesView
-      ? activeShowcaseTemplate.previewSkeleton.join("\n")
-      : result
-        ? docKind === "cover"
-          ? result.cover_letter
-          : resolvedTailoredResume
-        : docKind === "cover"
-          ? liveCoverDraft
-          : liveDraft.text;
-    const docTitle = isTemplatesView
-      ? `ATS-Template-${activeShowcaseTemplate.id}`
-      : `${docKind === "resume" ? "ATS-Resume" : "Cover-Letter"}-${(
-          company ||
-          jobTitle ||
-          "JobPilot"
-        ).replace(/\s+/g, "-")}`;
-    const html = buildPrintableResumeHtml(
-      content,
-      docKind,
-      docTitle,
-      activeTemplate
-    );
+  const handleCopyForKind = React.useCallback(
+    async (kind: "resume" | "cover") => {
+      const text =
+        kind === "cover"
+          ? result
+            ? result.cover_letter
+            : liveCoverDraft
+          : result
+            ? resolvedTailoredResume
+            : liveDraft.text;
+      if (!text) return;
+      try {
+        await navigator.clipboard.writeText(text);
+        setCopiedKey(kind);
+        setTimeout(() => setCopiedKey(null), 1600);
+      } catch {
+        setErrorMsg("Unable to copy to clipboard in this browser context.");
+      }
+    },
+    [result, liveCoverDraft, resolvedTailoredResume, liveDraft.text]
+  );
 
-    const printWin = window.open("", "_blank", "width=900,height=1100");
-    if (printWin) {
-      printWin.document.open();
-      printWin.document.write(html);
-      printWin.document.close();
-      return;
-    }
+  const handleDownloadForKind = React.useCallback(
+    (kind: "resume" | "cover") => {
+      const text =
+        kind === "cover"
+          ? result
+            ? result.cover_letter
+            : liveCoverDraft
+          : result
+            ? resolvedTailoredResume
+            : liveDraft.text;
+      if (!text) return;
+      const slug = (company || jobTitle || "document")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-|-$/g, "");
+      const filename =
+        kind === "cover"
+          ? `cover-letter-${slug || "target"}.txt`
+          : `ats-resume-${slug || "target"}.txt`;
+      const blob = new Blob([text], {
+        type: "text/plain;charset=utf-8",
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    },
+    [result, liveCoverDraft, resolvedTailoredResume, liveDraft.text, company, jobTitle]
+  );
 
-    // Fallback via hidden iframe if popup blockers prevent window.open
-    const iframe = document.createElement("iframe");
-    iframe.style.position = "fixed";
-    iframe.style.right = "0";
-    iframe.style.bottom = "0";
-    iframe.style.width = "0";
-    iframe.style.height = "0";
-    iframe.style.border = "0";
-    document.body.appendChild(iframe);
+  const handlePrintAtsPdf = React.useCallback(
+    (overrideKind?: "resume" | "cover") => {
+      const isTemplatesView = studioView === "templates" && !overrideKind;
+      const docKind: "resume" | "cover" =
+        overrideKind ??
+        (!isTemplatesView && (studioView === "cover" || resultTab === "cover")
+          ? "cover"
+          : "resume");
+      const activeTemplate = isTemplatesView
+        ? activeShowcaseTemplate
+        : selectedTemplate;
+      const content = isTemplatesView
+        ? activeShowcaseTemplate.previewSkeleton.join("\n")
+        : result
+          ? docKind === "cover"
+            ? result.cover_letter
+            : resolvedTailoredResume
+          : docKind === "cover"
+            ? liveCoverDraft
+            : liveDraft.text;
+      const docTitle = isTemplatesView
+        ? `ATS-Template-${activeShowcaseTemplate.id}`
+        : `${docKind === "resume" ? "ATS-Resume" : "Cover-Letter"}-${(
+            company ||
+            jobTitle ||
+            "JobPilot"
+          ).replace(/\s+/g, "-")}`;
+      const html = buildPrintableResumeHtml(
+        content,
+        docKind,
+        docTitle,
+        activeTemplate
+      );
 
-    const frameDoc = iframe.contentWindow?.document;
-    if (frameDoc) {
-      frameDoc.open();
-      frameDoc.write(html);
-      frameDoc.close();
-      setTimeout(() => {
-        iframe.contentWindow?.focus();
-        iframe.contentWindow?.print();
-        setTimeout(() => iframe.remove(), 1500);
-      }, 300);
-    }
-  }, [
-    studioView,
-    resultTab,
-    activeShowcaseTemplate,
-    selectedTemplate,
-    result,
-    resolvedTailoredResume,
-    liveCoverDraft,
-    liveDraft.text,
-    company,
-    jobTitle,
-  ]);
+      const printWin = window.open("", "_blank", "width=900,height=1100");
+      if (printWin) {
+        printWin.document.open();
+        printWin.document.write(html);
+        printWin.document.close();
+        return;
+      }
+
+      // Fallback via hidden iframe if popup blockers prevent window.open
+      const iframe = document.createElement("iframe");
+      iframe.style.position = "fixed";
+      iframe.style.right = "0";
+      iframe.style.bottom = "0";
+      iframe.style.width = "0";
+      iframe.style.height = "0";
+      iframe.style.border = "0";
+      document.body.appendChild(iframe);
+
+      const frameDoc = iframe.contentWindow?.document;
+      if (frameDoc) {
+        frameDoc.open();
+        frameDoc.write(html);
+        frameDoc.close();
+        setTimeout(() => {
+          iframe.contentWindow?.focus();
+          iframe.contentWindow?.print();
+          setTimeout(() => iframe.remove(), 1500);
+        }, 300);
+      }
+    },
+    [
+      studioView,
+      resultTab,
+      activeShowcaseTemplate,
+      selectedTemplate,
+      result,
+      resolvedTailoredResume,
+      liveCoverDraft,
+      liveDraft.text,
+      company,
+      jobTitle,
+    ]
+  );
 
   const handleSaveToApplied = React.useCallback(() => {
     if (!result) return;
@@ -3290,25 +4248,23 @@ function ResumeBuilderWorkspace() {
     jobDescription,
   ]);
 
-  const isBuildResumeActive =
-    studioView === "create" && resultTab !== "cover";
-  const isCoverLetterActive =
-    studioView === "create" && resultTab === "cover";
+  const isBuildResumeActive = studioView === "create";
+  const isCoverLetterActive = studioView === "cover";
   const isTemplatesActive = studioView === "templates";
 
   return (
     <div className="flex flex-col gap-3.5 animate-in fade-in duration-200 motion-reduce:animate-none">
-      {/* Unified Top Studio Bar */}
+      {/* Clean Single-Row Top Studio Bar */}
       <section
         aria-label="Resume Builder studio toolbar"
-        className={`${STATIC_GLASS_TOOLBAR_CLASS} flex flex-wrap items-center justify-between gap-2.5 px-4 py-3 sm:px-5`}
+        className={`${STATIC_GLASS_TOOLBAR_CLASS} flex flex-wrap items-center justify-between gap-2.5 px-4 py-2.5 sm:px-5 lg:flex-nowrap`}
       >
         <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
             aria-pressed={isBuildResumeActive}
             onClick={handleSelectBuildResume}
-            className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition-colors duration-150 ${
+            className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold whitespace-nowrap transition-colors duration-150 ${
               isBuildResumeActive
                 ? "border-transparent bg-[var(--accent,var(--primary))] text-[var(--accent-ink,var(--primary-foreground))] shadow-sm"
                 : "border-black/[0.09] bg-white/65 text-muted-foreground hover:border-black/[0.18] hover:bg-white/90 hover:text-foreground dark:border-white/[0.10] dark:bg-white/[0.04] dark:hover:border-white/[0.20] dark:hover:bg-white/[0.08] dark:hover:text-foreground"
@@ -3322,7 +4278,7 @@ function ResumeBuilderWorkspace() {
             type="button"
             aria-pressed={isCoverLetterActive}
             onClick={handleSelectCoverLetter}
-            className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition-colors duration-150 ${
+            className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold whitespace-nowrap transition-colors duration-150 ${
               isCoverLetterActive
                 ? "border-transparent bg-[var(--accent,var(--primary))] text-[var(--accent-ink,var(--primary-foreground))] shadow-sm"
                 : "border-black/[0.09] bg-white/65 text-muted-foreground hover:border-black/[0.18] hover:bg-white/90 hover:text-foreground dark:border-white/[0.10] dark:bg-white/[0.04] dark:hover:border-white/[0.20] dark:hover:bg-white/[0.08] dark:hover:text-foreground"
@@ -3336,7 +4292,7 @@ function ResumeBuilderWorkspace() {
             type="button"
             aria-pressed={isTemplatesActive}
             onClick={handleSelectTemplates}
-            className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition-colors duration-150 ${
+            className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold whitespace-nowrap transition-colors duration-150 ${
               isTemplatesActive
                 ? "border-transparent bg-[var(--accent,var(--primary))] text-[var(--accent-ink,var(--primary-foreground))] shadow-sm"
                 : "border-black/[0.09] bg-white/65 text-muted-foreground hover:border-black/[0.18] hover:bg-white/90 hover:text-foreground dark:border-white/[0.10] dark:bg-white/[0.04] dark:hover:border-white/[0.20] dark:hover:bg-white/[0.08] dark:hover:text-foreground"
@@ -3347,32 +4303,35 @@ function ResumeBuilderWorkspace() {
           </button>
 
           {(jobTitle || company) && (
-            <span className="hidden items-center rounded-full border border-black/[0.08] bg-white/60 px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground xl:inline-flex dark:border-white/[0.10] dark:bg-white/[0.04]">
+            <span className="hidden max-w-[220px] truncate items-center rounded-full border border-black/[0.08] bg-white/60 px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground 2xl:inline-flex dark:border-white/[0.10] dark:bg-white/[0.04]">
               {jobTitle || "Role"} {company ? `@ ${company}` : ""}
             </span>
           )}
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
+          {(studioView === "create" || studioView === "cover") && (
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={() => handleOpenPreview()}
+              className={`${GLASS_PILL_BUTTON_CLASS} whitespace-nowrap`}
+            >
+              <Eye className="size-3.5" />
+              <span>Live Preview</span>
+            </Button>
+          )}
+
           <Button
             size="sm"
             variant="ghost"
             nativeButton={false}
             render={<Link href="/ats-scanner" />}
-            className={GLASS_PILL_BUTTON_CLASS}
+            className={`${GLASS_PILL_BUTTON_CLASS} whitespace-nowrap`}
           >
             <ScanSearch className="size-3.5" />
             <span>ATS Scanner</span>
-          </Button>
-
-          <Button
-            type="button"
-            size="sm"
-            onClick={handlePrintAtsPdf}
-            className={`${PRIMARY_PILL_CTA_CLASS} h-8 px-3.5 text-xs`}
-          >
-            <Printer className="size-3.5" />
-            <span>Print / Save PDF</span>
           </Button>
 
           <Button
@@ -3380,7 +4339,7 @@ function ResumeBuilderWorkspace() {
             variant="ghost"
             nativeButton={false}
             render={<Link href="/jobs" />}
-            className={GLASS_PILL_BUTTON_CLASS}
+            className={`${GLASS_PILL_BUTTON_CLASS} whitespace-nowrap`}
           >
             <ArrowLeft className="size-3.5" />
             <span>Back to Jobs</span>
@@ -3388,20 +4347,81 @@ function ResumeBuilderWorkspace() {
         </div>
       </section>
 
-      {studioView === "templates" ? (
-        <TemplateShowcaseView
-          selectedTemplate={activeShowcaseTemplate}
-          filteredTemplates={filteredTemplates}
-          templateCategory={templateCategory}
-          activeIndex={activeIndex}
-          swipeDirection={swipeDirection}
-          onCategoryChange={handleCategoryChange}
-          onSelectTemplateIndex={handleSelectTemplateIndex}
-          onStepTemplate={stepTemplate}
-          onUseTemplate={handleUseSelectedTemplate}
-        />
-      ) : (
-        <div className="grid items-start gap-4 lg:grid-cols-[340px_minmax(0,1fr)] xl:grid-cols-[350px_minmax(0,1fr)]">
+      <div
+        key={studioView}
+        className="animate-in fade-in slide-in-from-bottom-2 duration-300 motion-reduce:animate-none"
+      >
+        {studioView === "templates" ? (
+          <TemplateShowcaseView
+            selectedTemplate={activeShowcaseTemplate}
+            filteredTemplates={filteredTemplates}
+            templateCategory={templateCategory}
+            activeIndex={activeIndex}
+            swipeDirection={swipeDirection}
+            onCategoryChange={handleCategoryChange}
+            onSelectTemplateIndex={handleSelectTemplateIndex}
+            onStepTemplate={stepTemplate}
+            onUseTemplate={handleUseSelectedTemplate}
+            onPrintPdf={() => handlePrintAtsPdf()}
+          />
+        ) : studioView === "cover" ? (
+          <CoverLetterStudioView
+            jobTitle={jobTitle}
+            onJobTitleChange={setJobTitle}
+            company={company}
+            onCompanyChange={setCompany}
+            tone={tone}
+            onToneChange={setTone}
+            backgroundText={oldResumeText}
+            onBackgroundTextChange={setOldResumeText}
+            documents={documents}
+            jobDescription={jobDescription}
+            onJobDescriptionChange={setJobDescription}
+            provider={provider}
+            onProviderChange={handleProviderChange}
+            modelId={modelId}
+            onModelIdChange={setModelId}
+            errorMsg={errorMsg}
+            onDismissError={handleDismissError}
+            isBuilding={isBuilding}
+            result={result}
+            showCoverResult={showCoverResult}
+            onBackToCoverForm={() => setShowCoverResult(false)}
+            onViewLastCoverResult={() => setShowCoverResult(true)}
+            selectedTemplate={selectedTemplate}
+            coverBlocks={coverBlocks}
+            copiedKey={copiedKey}
+            savedApplied={savedApplied}
+            onCopyCover={() => handleCopyForKind("cover")}
+            onDownloadCover={() => handleDownloadForKind("cover")}
+            onSaveToApplied={handleSaveToApplied}
+            onPrintCoverPdf={() => handlePrintAtsPdf("cover")}
+            onPreviewDraft={() => handleOpenPreview("cover")}
+            onSubmit={handleBuildCoverLetter}
+          />
+        ) : showResultsView && result ? (
+          <CreateResultsPane
+            result={result}
+            isBuilding={isBuilding}
+            resultTab={resultTab}
+            onResultTabChange={setResultTab}
+            selectedTemplate={selectedTemplate}
+            resumeBlocks={resumeBlocks}
+            coverBlocks={coverBlocks}
+            hasUserDraft={liveDraft.isUserDraft}
+            includeCoverLetter={includeCoverLetter}
+            tone={tone}
+            oldResumeText={draftState.oldResumeText}
+            copiedKey={copiedKey}
+            savedApplied={savedApplied}
+            activeExportLabel={activeExport.label}
+            onBackToForm={() => setShowResultsView(false)}
+            onCopy={handleCopy}
+            onDownload={handleDownload}
+            onSaveToApplied={handleSaveToApplied}
+            onPrintPdf={() => handlePrintAtsPdf()}
+          />
+        ) : (
           <CreateFormPane
             selectedTemplateId={selectedTemplateId}
             onTemplateChange={setSelectedTemplateId}
@@ -3456,30 +4476,31 @@ function ResumeBuilderWorkspace() {
             errorMsg={errorMsg}
             onDismissError={handleDismissError}
             isBuilding={isBuilding}
+            hasResult={Boolean(result)}
+            onOpenPreview={() => handleOpenPreview("resume")}
+            onOpenResults={() => setShowResultsView(true)}
             onSubmit={handleBuild}
           />
+        )}
+      </div>
 
-          <CreateResultsPane
-            result={result}
-            isBuilding={isBuilding}
-            resultTab={resultTab}
-            onResultTabChange={setResultTab}
-            selectedTemplate={selectedTemplate}
-            resumeBlocks={resumeBlocks}
-            coverBlocks={coverBlocks}
-            hasUserDraft={liveDraft.isUserDraft}
-            includeCoverLetter={includeCoverLetter}
-            tone={tone}
-            oldResumeText={draftState.oldResumeText}
-            copiedKey={copiedKey}
-            savedApplied={savedApplied}
-            activeExportLabel={activeExport.label}
-            onCopy={handleCopy}
-            onDownload={handleDownload}
-            onSaveToApplied={handleSaveToApplied}
-          />
-        </div>
-      )}
+      <LivePreviewSheet
+        isOpen={isPreviewOpen}
+        onClose={handleClosePreview}
+        previewKind={previewKind}
+        onPreviewKindChange={setPreviewKind}
+        selectedTemplate={selectedTemplate}
+        resumeBlocks={resumeBlocks}
+        coverBlocks={coverBlocks}
+        hasUserDraft={liveDraft.isUserDraft}
+        hasResult={Boolean(result)}
+        copiedKey={copiedKey}
+        savedApplied={savedApplied}
+        onCopy={handleCopyForKind}
+        onDownload={handleDownloadForKind}
+        onSaveToApplied={handleSaveToApplied}
+        onPrintPdf={(kind) => handlePrintAtsPdf(kind)}
+      />
     </div>
   );
 }
