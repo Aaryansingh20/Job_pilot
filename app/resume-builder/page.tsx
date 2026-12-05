@@ -969,7 +969,7 @@ const WhitePdfPaperSheet = React.memo(function WhitePdfPaperSheet({
               return (
                 <p
                   key={index}
-                  className={`max-w-full text-[9.5px] leading-snug tracking-[-0.01em] sm:overflow-x-auto sm:text-[10px] sm:whitespace-nowrap ${isLastContact ? "mb-1 pb-2.5" : "pb-0.5"} ${
+                  className={`max-w-full text-[9px] leading-snug tracking-[-0.015em] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:overflow-x-auto sm:text-[9.5px] sm:whitespace-nowrap ${isLastContact ? "mb-1 pb-2.5" : "pb-0.5"} ${
                     isCenteredHeader ? "text-center" : "text-left"
                   }`}
                   style={{
@@ -3401,7 +3401,7 @@ function ResumeBuilderWorkspace() {
           onUseTemplate={handleUseSelectedTemplate}
         />
       ) : (
-        <div className="grid items-start gap-4 lg:grid-cols-[360px_minmax(0,1fr)] xl:grid-cols-[380px_minmax(0,1fr)]">
+        <div className="grid items-start gap-4 lg:grid-cols-[340px_minmax(0,1fr)] xl:grid-cols-[350px_minmax(0,1fr)]">
           <CreateFormPane
             selectedTemplateId={selectedTemplateId}
             onTemplateChange={setSelectedTemplateId}
