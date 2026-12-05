@@ -56,6 +56,7 @@ type CandidateInput = {
   education?: string;
   projects?: string;
   customSections?: CustomResumeSection[];
+  sectionOrder?: string[];
 };
 
 type TopLevelProfileLinks = {
@@ -75,6 +76,8 @@ const MAX_ENTRY_LINK_NAME_CHARS = 120;
 const MAX_CUSTOM_SECTIONS = 10;
 const MAX_CUSTOM_SECTION_TITLE_CHARS = 100;
 const MAX_CUSTOM_SECTION_CONTENT_CHARS = 3000;
+const MAX_SECTION_ORDER_ENTRIES = 20;
+const MAX_SECTION_ORDER_CHARS = 60;
 
 function clampSingleLine(value: unknown, maxChars: number): string {
   if (typeof value !== "string") return "";
@@ -152,6 +155,18 @@ function sanitizeCustomSections(raw: unknown): CustomResumeSection[] | undefined
   return cleaned.length > 0 ? cleaned : undefined;
 }
 
+function sanitizeSectionOrder(raw: unknown): string[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const cleaned: string[] = [];
+  for (const item of raw) {
+    const section = clampSingleLine(item, MAX_SECTION_ORDER_CHARS);
+    if (!section) continue;
+    cleaned.push(section);
+    if (cleaned.length >= MAX_SECTION_ORDER_ENTRIES) break;
+  }
+  return cleaned.length > 0 ? cleaned : undefined;
+}
+
 function mergeCandidateProfileLinks(
   rawCandidate: unknown,
   topLevel: TopLevelProfileLinks
@@ -185,6 +200,7 @@ function mergeCandidateProfileLinks(
     experienceLinks: sanitizeNamedEntryLinks(base.experienceLinks),
     projectLinks: sanitizeNamedEntryLinks(base.projectLinks),
     customSections: sanitizeCustomSections(base.customSections),
+    sectionOrder: sanitizeSectionOrder(base.sectionOrder),
   };
 }
 
@@ -253,6 +269,19 @@ function buildCustomSectionsBlock(candidate: CandidateInput): string {
   return `CUSTOM SECTIONS TO INCLUDE:
 Preserve and include these user-provided sections in "tailored_resume" using ALL CAPS section headers (e.g., CERTIFICATIONS, PUBLICATIONS, AWARDS, LANGUAGES) and clean "• " bullets where appropriate, without inventing extra facts:
 ${formatted}`;
+}
+
+function buildSectionOrderBlock(candidate: CandidateInput): string {
+  const order = candidate.sectionOrder ?? [];
+  if (order.length === 0) return "";
+
+  const numbered = order
+    .map((section, index) => `${index + 1}. ${section}`)
+    .join("\n");
+
+  return `SECTION ORDER (FOLLOW THIS EXACT TOP-TO-BOTTOM ORDER):
+Place the sections in "tailored_resume" in this exact user-chosen top-to-bottom order (overriding the template's default section order):
+${numbered}`;
 }
 
 export async function POST(request: Request) {
@@ -424,6 +453,7 @@ ${resolvedRules}
       "Project"
     );
     const customSectionsBlock = buildCustomSectionsBlock(candidate);
+    const sectionOrderBlock = buildSectionOrderBlock(candidate);
     const oldResumeLinksBlocks = [
       profileLinksBlock,
       experienceLinksBlock,
@@ -436,6 +466,7 @@ ${resolvedRules}
       experienceLinksBlock,
       projectLinksBlock,
       customSectionsBlock,
+      sectionOrderBlock,
     ]
       .filter(Boolean)
       .join("\n\n");
