@@ -914,7 +914,7 @@ const WhitePdfPaperSheet = React.memo(function WhitePdfPaperSheet({
   return (
     <div
       data-testid="white-pdf-paper-sheet"
-      className="mx-auto w-full max-w-[760px] rounded-md p-5 shadow-[0_18px_45px_-16px_rgba(0,0,0,0.45)] sm:p-8"
+      className="mx-auto w-full max-w-[760px] rounded-md p-4 shadow-[0_18px_45px_-16px_rgba(0,0,0,0.45)] sm:p-6"
       style={{
         backgroundColor: "#ffffff",
         color: "#111827",
@@ -969,7 +969,7 @@ const WhitePdfPaperSheet = React.memo(function WhitePdfPaperSheet({
               return (
                 <p
                   key={index}
-                  className={`text-[10px] sm:text-[11px] leading-snug ${isLastContact ? "mb-1 pb-2.5" : "pb-0.5"} ${
+                  className={`max-w-full text-[9.5px] leading-snug tracking-[-0.01em] sm:overflow-x-auto sm:text-[10px] sm:whitespace-nowrap ${isLastContact ? "mb-1 pb-2.5" : "pb-0.5"} ${
                     isCenteredHeader ? "text-center" : "text-left"
                   }`}
                   style={{
@@ -1422,7 +1422,7 @@ const CreateFormPane = React.memo(function CreateFormPane({
   return (
     <form
       onSubmit={onSubmit}
-      className={`${STUDIO_PANEL_CLASS} space-y-3.5 p-4 lg:col-span-5`}
+      className={`${STUDIO_PANEL_CLASS} space-y-3.5 p-4`}
     >
       {/* Template Picker Strip */}
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1987,7 +1987,7 @@ const CreateResultsPane = React.memo(function CreateResultsPane({
 
   return (
     <section
-      className={`${STUDIO_PANEL_CLASS} flex flex-col gap-3 p-4 lg:col-span-7`}
+      className={`${STUDIO_PANEL_CLASS} flex min-w-0 flex-col gap-3 p-4`}
     >
       {/* Tabs + Export Action Pills */}
       <Tabs
@@ -2157,7 +2157,7 @@ const CreateResultsPane = React.memo(function CreateResultsPane({
                   </span>
                 </div>
               )}
-              <div className="max-h-[680px] overflow-y-auto rounded-xl border border-black/[0.08] bg-zinc-200/80 p-3 sm:p-5 dark:border-white/[0.08] dark:bg-zinc-950/75">
+              <div className="max-h-[680px] overflow-y-auto rounded-xl border border-black/[0.08] bg-zinc-200/80 p-2 sm:p-3 dark:border-white/[0.08] dark:bg-zinc-950/75">
                 <WhitePdfPaperSheet
                   blocks={resumeBlocks}
                   template={sheetTemplate}
@@ -2191,7 +2191,7 @@ const CreateResultsPane = React.memo(function CreateResultsPane({
                   <span>Ready to tailor on generate</span>
                 </div>
               )}
-              <div className="max-h-[680px] overflow-y-auto rounded-xl border border-black/[0.08] bg-zinc-200/80 p-3 sm:p-5 dark:border-white/[0.08] dark:bg-zinc-950/75">
+              <div className="max-h-[680px] overflow-y-auto rounded-xl border border-black/[0.08] bg-zinc-200/80 p-2 sm:p-3 dark:border-white/[0.08] dark:bg-zinc-950/75">
                 <WhitePdfPaperSheet
                   blocks={coverBlocks}
                   template={sheetTemplate}
@@ -3401,7 +3401,7 @@ function ResumeBuilderWorkspace() {
           onUseTemplate={handleUseSelectedTemplate}
         />
       ) : (
-        <div className="grid items-start gap-4 lg:grid-cols-12">
+        <div className="grid items-start gap-4 lg:grid-cols-[360px_minmax(0,1fr)] xl:grid-cols-[380px_minmax(0,1fr)]">
           <CreateFormPane
             selectedTemplateId={selectedTemplateId}
             onTemplateChange={setSelectedTemplateId}
