@@ -24,6 +24,16 @@ type CreateResumePayload = {
   improvement_tips: string[];
 };
 
+type ExtraProfileLink = {
+  label?: string;
+  url?: string;
+};
+
+type CustomResumeSection = {
+  title?: string;
+  content?: string;
+};
+
 type CandidateInput = {
   fullName?: string;
   email?: string;
@@ -32,11 +42,13 @@ type CandidateInput = {
   linkedin?: string;
   github?: string;
   portfolio?: string;
+  extraLinks?: ExtraProfileLink[];
   summary?: string;
   skills?: string;
   experience?: string;
   education?: string;
   projects?: string;
+  customSections?: CustomResumeSection[];
 };
 
 type TopLevelProfileLinks = {
@@ -49,14 +61,68 @@ type TopLevelProfileLinks = {
 };
 
 const MAX_PROFILE_LINK_CHARS = 200;
+const MAX_EXTRA_LINKS = 10;
+const MAX_EXTRA_LINK_LABEL_CHARS = 60;
+const MAX_CUSTOM_SECTIONS = 10;
+const MAX_CUSTOM_SECTION_TITLE_CHARS = 100;
+const MAX_CUSTOM_SECTION_CONTENT_CHARS = 3000;
 
-function clampProfileLink(value: unknown): string {
+function clampSingleLine(value: unknown, maxChars: number): string {
   if (typeof value !== "string") return "";
   return value
     .replace(/[\r\n]+/g, " ")
     .trim()
-    .slice(0, MAX_PROFILE_LINK_CHARS)
+    .slice(0, maxChars)
     .trim();
+}
+
+function clampProfileLink(value: unknown): string {
+  return clampSingleLine(value, MAX_PROFILE_LINK_CHARS);
+}
+
+function clampSectionContent(value: unknown): string {
+  if (typeof value !== "string") return "";
+  return value
+    .replace(/\r\n?/g, "\n")
+    .trim()
+    .slice(0, MAX_CUSTOM_SECTION_CONTENT_CHARS)
+    .trim();
+}
+
+function sanitizeExtraLinks(raw: unknown): ExtraProfileLink[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const cleaned: ExtraProfileLink[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+    const record = item as { label?: unknown; url?: unknown };
+    const url = clampProfileLink(record.url);
+    if (!url) continue;
+    const label = clampSingleLine(record.label, MAX_EXTRA_LINK_LABEL_CHARS);
+    cleaned.push({
+      label: label || undefined,
+      url,
+    });
+    if (cleaned.length >= MAX_EXTRA_LINKS) break;
+  }
+  return cleaned.length > 0 ? cleaned : undefined;
+}
+
+function sanitizeCustomSections(raw: unknown): CustomResumeSection[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const cleaned: CustomResumeSection[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+    const record = item as { title?: unknown; content?: unknown };
+    const content = clampSectionContent(record.content);
+    if (!content) continue;
+    const title = clampSingleLine(record.title, MAX_CUSTOM_SECTION_TITLE_CHARS);
+    cleaned.push({
+      title: title || "Additional Section",
+      content,
+    });
+    if (cleaned.length >= MAX_CUSTOM_SECTIONS) break;
+  }
+  return cleaned.length > 0 ? cleaned : undefined;
 }
 
 function mergeCandidateProfileLinks(
@@ -88,6 +154,8 @@ function mergeCandidateProfileLinks(
     linkedin: linkedin || undefined,
     github: github || undefined,
     portfolio: portfolio || undefined,
+    extraLinks: sanitizeExtraLinks(base.extraLinks),
+    customSections: sanitizeCustomSections(base.customSections),
   };
 }
 
@@ -95,10 +163,15 @@ function buildProfileLinksBlock(
   candidate: CandidateInput,
   mode: "scratch" | "old-resume"
 ): string {
+  const extraLinkLines = (candidate.extraLinks ?? [])
+    .filter((link) => Boolean(link?.url?.trim()))
+    .map((link) => `- ${link.label?.trim() || "Link"}: ${link.url!.trim()}`);
+
   const providedLinks = [
     candidate.linkedin ? `- LinkedIn: ${candidate.linkedin}` : null,
     candidate.github ? `- GitHub: ${candidate.github}` : null,
     candidate.portfolio ? `- Portfolio: ${candidate.portfolio}` : null,
+    ...extraLinkLines,
   ].filter((line): line is string => Boolean(line));
 
   if (providedLinks.length > 0) {
@@ -114,6 +187,24 @@ ${providedLinks.join("\n")}
 
   return `PROFILE LINKS TO INCLUDE:
 - None provided. Never invent or add fake LinkedIn, GitHub, or Portfolio URLs in the contact/header line of "tailored_resume" when omitted.`;
+}
+
+function buildCustomSectionsBlock(candidate: CandidateInput): string {
+  const sections = (candidate.customSections ?? []).filter((section) =>
+    Boolean(section?.content?.trim())
+  );
+  if (sections.length === 0) return "";
+
+  const formatted = sections
+    .map(
+      (section) =>
+        `### ${section.title?.trim() || "Additional Section"}\n${section.content!.trim()}`
+    )
+    .join("\n\n");
+
+  return `CUSTOM SECTIONS TO INCLUDE:
+Preserve and include these user-provided sections in "tailored_resume" using ALL CAPS section headers (e.g., CERTIFICATIONS, PUBLICATIONS, AWARDS, LANGUAGES) and clean "• " bullets where appropriate, without inventing extra facts:
+${formatted}`;
 }
 
 export async function POST(request: Request) {
@@ -274,6 +365,7 @@ ${resolvedRules}
 - Output plain text ONLY inside "tailored_resume" (no Markdown code fences, no Markdown tables, no emojis, no ASCII art boxes). Use ALL CAPS section headers on their own line and clean "• " bullets so ATS parsers and single-column PDF printouts read every line cleanly.`;
 
     const profileLinksBlock = buildProfileLinksBlock(candidate, mode);
+    const customSectionsBlock = buildCustomSectionsBlock(candidate);
 
     const prompt =
       mode === "old-resume"
@@ -336,7 +428,7 @@ ${clampInputText(candidate.projects || "")}
 - Education:
 ${clampInputText(candidate.education || "")}
 
-${profileLinksBlock}
+${profileLinksBlock}${customSectionsBlock ? `\n\n${customSectionsBlock}` : ""}
 
 Score the generated resume honestly for overall ATS quality ("resume_quality_score") and directly against the target Job Description ("job_match_score", "matched_skills", "missing_skills", "fit_verdict").
 
