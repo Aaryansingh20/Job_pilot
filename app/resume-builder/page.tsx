@@ -5,7 +5,9 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   AlertCircle,
+  ArrowDown,
   ArrowLeft,
+  ArrowUp,
   BookmarkCheck,
   Check,
   CheckCircle2,
@@ -16,6 +18,7 @@ import {
   Eye,
   FileCheck2,
   FileText,
+  GripVertical,
   LayoutTemplate,
   Link2,
   Loader2,
@@ -64,6 +67,40 @@ const CUSTOM_SECTION_PRESETS = [
   "Languages",
   "Volunteer",
 ] as const;
+
+const DEFAULT_SECTION_ORDER: string[] = [
+  "summary",
+  "skills",
+  "experience",
+  "education",
+  "projects",
+];
+
+function getSectionLabel(
+  key: string,
+  customSections: CustomResumeSection[]
+): string {
+  switch (key) {
+    case "summary":
+      return "Professional Summary";
+    case "skills":
+      return "Skills";
+    case "experience":
+      return "Work Experience";
+    case "education":
+      return "Education";
+    case "projects":
+      return "Projects";
+    default: {
+      if (key.startsWith("custom:")) {
+        const id = key.slice("custom:".length);
+        const found = customSections.find((s) => s.id === id);
+        return found?.title.trim() || "Custom Section";
+      }
+      return key;
+    }
+  }
+}
 
 type StudioView = "create" | "cover" | "templates";
 type ResultTab = "resume" | "cover" | "keywords" | "extracted";
@@ -1398,6 +1435,8 @@ type CreateFormPaneProps = {
     value: string
   ) => void;
   onRemoveCustomSection: (id: string) => void;
+  sectionOrder: string[];
+  onSectionOrderChange: (nextOrder: string[]) => void;
   linkedinUrl: string;
   onLinkedinUrlChange: (val: string) => void;
   githubUrl: string;
@@ -1625,6 +1664,8 @@ const CreateFormPane = React.memo(function CreateFormPane({
   onAddCustomSection,
   onUpdateCustomSection,
   onRemoveCustomSection,
+  sectionOrder,
+  onSectionOrderChange,
   linkedinUrl,
   onLinkedinUrlChange,
   githubUrl,
@@ -1659,33 +1700,46 @@ const CreateFormPane = React.memo(function CreateFormPane({
 }: CreateFormPaneProps) {
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   const activeProviderConfig = getProviderConfig(provider);
-  const [hoveredTemplateId, setHoveredTemplateId] =
-    React.useState<ResumeTemplateId | null>(null);
-
-  const previewTemplateId = hoveredTemplateId ?? selectedTemplateId;
-  const previewTemplate = getResumeTemplateById(previewTemplateId);
-  const previewTemplateIdx = Math.max(
+  const selectedTemplate = getResumeTemplateById(selectedTemplateId);
+  const selectedTemplateIdx = Math.max(
     0,
-    RESUME_TEMPLATES.findIndex((tpl) => tpl.id === previewTemplate.id)
+    RESUME_TEMPLATES.findIndex((tpl) => tpl.id === selectedTemplate.id)
   );
-  const previewTemplateBlocks = React.useMemo(
-    () =>
-      parseResumeToBlocks(
-        previewTemplate.previewSkeleton.join("\n"),
-        "resume"
-      ),
-    [previewTemplate]
-  );
+  const [draggedSectionKey, setDraggedSectionKey] = React.useState<
+    string | null
+  >(null);
+  const [dragOverSectionKey, setDragOverSectionKey] = React.useState<
+    string | null
+  >(null);
 
-  const handleStepPreviewTemplate = (delta: -1 | 1) => {
-    const currentIdx = RESUME_TEMPLATES.findIndex(
-      (tpl) => tpl.id === selectedTemplateId
-    );
-    const safeIdx = currentIdx === -1 ? 0 : currentIdx;
-    const nextIdx =
-      (safeIdx + delta + RESUME_TEMPLATES.length) % RESUME_TEMPLATES.length;
-    setHoveredTemplateId(null);
-    onTemplateChange(RESUME_TEMPLATES[nextIdx].id);
+  const moveSectionByOffset = (index: number, delta: -1 | 1) => {
+    const targetIdx = index + delta;
+    if (targetIdx < 0 || targetIdx >= sectionOrder.length) return;
+    const next = [...sectionOrder];
+    const [moved] = next.splice(index, 1);
+    next.splice(targetIdx, 0, moved);
+    onSectionOrderChange(next);
+  };
+
+  const handleDropSection = (targetKey: string) => {
+    if (!draggedSectionKey || draggedSectionKey === targetKey) {
+      setDraggedSectionKey(null);
+      setDragOverSectionKey(null);
+      return;
+    }
+    const fromIdx = sectionOrder.indexOf(draggedSectionKey);
+    const toIdx = sectionOrder.indexOf(targetKey);
+    if (fromIdx === -1 || toIdx === -1) {
+      setDraggedSectionKey(null);
+      setDragOverSectionKey(null);
+      return;
+    }
+    const next = [...sectionOrder];
+    const [moved] = next.splice(fromIdx, 1);
+    next.splice(toIdx, 0, moved);
+    onSectionOrderChange(next);
+    setDraggedSectionKey(null);
+    setDragOverSectionKey(null);
   };
 
   return (
@@ -1735,10 +1789,10 @@ const CreateFormPane = React.memo(function CreateFormPane({
             <Upload className="mt-0.5 size-4 shrink-0 text-[var(--accent,var(--primary))]" />
             <div className="min-w-0">
               <div className="text-xs font-semibold text-foreground sm:text-sm">
-                Upload / Paste Old Resume
+                Existing Resume
               </div>
               <p className="mt-0.5 text-[11px] leading-snug font-normal text-muted-foreground">
-                Drop a PDF, image, or paste text to upgrade &amp; tailor
+                Upgrade &amp; tailor a PDF, image, or pasted resume
               </p>
             </div>
           </button>
@@ -1755,10 +1809,10 @@ const CreateFormPane = React.memo(function CreateFormPane({
             <LayoutTemplate className="mt-0.5 size-4 shrink-0 text-[var(--accent,var(--primary))]" />
             <div className="min-w-0">
               <div className="text-xs font-semibold text-foreground sm:text-sm">
-                Create from Scratch
+                From Scratch
               </div>
               <p className="mt-0.5 text-[11px] leading-snug font-normal text-muted-foreground">
-                Pick from 10 ATS templates and fill in your highlights
+                Pick an ATS template and arrange your sections
               </p>
             </div>
           </button>
@@ -1964,123 +2018,28 @@ const CreateFormPane = React.memo(function CreateFormPane({
           </div>
         ) : (
           <div className="mt-4 space-y-4">
-            {/* 2-Column Template Selector + Live Scrollable Side Preview */}
-            <div className={`${COMPACT_INNER_CARD_CLASS} space-y-3 p-4`}>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <div className="text-xs font-semibold text-foreground sm:text-sm">
-                    Choose an ATS Template ({RESUME_TEMPLATES.length})
-                  </div>
-                  <p className="text-[11px] text-muted-foreground">
-                    Hover or select any template to inspect its live A4 layout
-                  </p>
+            {/* Unified Choose ATS Template Row */}
+            <div
+              className={`${COMPACT_INNER_CARD_CLASS} flex flex-wrap items-center justify-between gap-3 p-3.5 sm:px-4`}
+            >
+              <div className="min-w-0">
+                <div className="text-xs font-semibold text-foreground">
+                  Choose ATS Template
                 </div>
-                <button
-                  type="button"
-                  onClick={onOpenTemplates}
-                  className="text-xs font-medium text-[var(--accent,var(--primary))] transition-colors hover:underline"
-                >
-                  Preview all 10 →
-                </button>
+                <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                  #{String(selectedTemplateIdx + 1).padStart(2, "0")}{" "}
+                  {selectedTemplate.name} · ATS {selectedTemplate.atsScore}
+                </p>
               </div>
-
-              <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_360px]">
-                {/* Left: Compact scrollable/grid list of 10 templates */}
-                <div className="grid max-h-[380px] grid-cols-1 gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
-                  {RESUME_TEMPLATES.map((tpl, idx) => {
-                    const active = tpl.id === selectedTemplateId;
-                    const previewing = tpl.id === previewTemplate.id;
-                    return (
-                      <button
-                        key={tpl.id}
-                        type="button"
-                        aria-pressed={active}
-                        onMouseEnter={() => setHoveredTemplateId(tpl.id)}
-                        onMouseLeave={() => setHoveredTemplateId(null)}
-                        onFocus={() => setHoveredTemplateId(tpl.id)}
-                        onBlur={() => setHoveredTemplateId(null)}
-                        onClick={() => onTemplateChange(tpl.id)}
-                        className={`group flex flex-col justify-between gap-1.5 rounded-xl border p-2.5 text-left transition-all duration-150 ${
-                          active
-                            ? "border-[var(--accent,var(--primary))] bg-[var(--accent,var(--primary))]/10 shadow-sm ring-1 ring-[var(--accent,var(--primary))]/30"
-                            : previewing
-                              ? "border-black/[0.20] bg-white shadow-sm dark:border-white/[0.22] dark:bg-white/[0.07]"
-                              : "border-black/[0.08] bg-white/80 hover:border-black/[0.18] hover:bg-white dark:border-white/[0.09] dark:bg-white/[0.03] dark:hover:border-white/[0.20] dark:hover:bg-white/[0.06]"
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-1">
-                          <span className="font-mono text-[10px] font-semibold text-muted-foreground">
-                            #{String(idx + 1).padStart(2, "0")}
-                          </span>
-                          <span className="inline-flex items-center rounded-full border border-emerald-500/25 bg-emerald-500/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
-                            {tpl.atsScore}
-                          </span>
-                        </div>
-                        <div className="line-clamp-1 text-xs font-semibold leading-snug text-foreground">
-                          {tpl.name}
-                        </div>
-                        <p className="line-clamp-1 text-[11px] text-muted-foreground">
-                          {tpl.bestFor}
-                        </p>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* Right: Scrollable White A4 Mini-Preview Card */}
-                <div className="flex flex-col gap-2 rounded-xl border border-black/[0.08] bg-white/80 p-3 shadow-sm dark:border-white/[0.09] dark:bg-white/[0.03]">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5">
-                        <span className="font-mono text-[10px] font-semibold text-muted-foreground">
-                          #{String(previewTemplateIdx + 1).padStart(2, "0")}
-                        </span>
-                        <span className="truncate text-xs font-semibold text-foreground">
-                          {previewTemplate.name}
-                        </span>
-                      </div>
-                      <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                        <Badge
-                          variant="secondary"
-                          className="max-w-full truncate rounded-full border border-black/[0.08] bg-black/[0.03] px-2 py-0 text-[10px] font-medium text-muted-foreground dark:border-white/[0.09] dark:bg-white/[0.05]"
-                        >
-                          Best for: {previewTemplate.bestFor}
-                        </Badge>
-                      </div>
-                    </div>
-                    <div className="flex shrink-0 items-center gap-1">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        aria-label="Previous template"
-                        onClick={() => handleStepPreviewTemplate(-1)}
-                        className="h-7 w-7 rounded-full border border-black/[0.08] bg-white/80 text-muted-foreground hover:text-foreground dark:border-white/[0.09] dark:bg-white/[0.04]"
-                      >
-                        <ChevronLeft className="size-3.5" />
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        aria-label="Next template"
-                        onClick={() => handleStepPreviewTemplate(1)}
-                        className="h-7 w-7 rounded-full border border-black/[0.08] bg-white/80 text-muted-foreground hover:text-foreground dark:border-white/[0.09] dark:bg-white/[0.04]"
-                      >
-                        <ChevronRight className="size-3.5" />
-                      </Button>
-                    </div>
-                  </div>
-
-                  <div className="max-h-[340px] overflow-y-auto rounded-lg border border-black/[0.08] bg-neutral-100/80 p-2 dark:border-white/[0.09] dark:bg-black/30">
-                    <WhitePdfPaperSheet
-                      blocks={previewTemplateBlocks}
-                      template={previewTemplate}
-                      docKind="resume"
-                    />
-                  </div>
-                </div>
-              </div>
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={onOpenTemplates}
+                className={`${GLASS_PILL_BUTTON_CLASS} h-8 px-3.5 text-xs`}
+              >
+                <LayoutTemplate className="size-3.5" />
+                <span>Choose from 10 Templates</span>
+              </Button>
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2">
@@ -2148,215 +2107,408 @@ const CreateFormPane = React.memo(function CreateFormPane({
               onRemoveExtraLink={onRemoveExtraLink}
             />
 
-            <div className="space-y-1">
-              <Label htmlFor="rb-skills" className="text-xs font-medium">
-                Skills
-              </Label>
-              <Input
-                id="rb-skills"
-                className={GLASS_INPUT_CLASS}
-                value={skills}
-                onChange={(e) => onSkillsChange(e.target.value)}
-                placeholder="e.g. TypeScript, React, Next.js, Node.js, SQL"
-              />
-            </div>
-
-            <div className="space-y-1">
-              <Label htmlFor="rb-summary" className="text-xs font-medium">
-                Short Summary / Career Goal
-              </Label>
-              <Textarea
-                id="rb-summary"
-                rows={2}
-                className={`${GLASS_TEXTAREA_CLASS} min-h-[68px] max-h-[120px]`}
-                value={summary}
-                onChange={(e) => onSummaryChange(e.target.value)}
-                placeholder="2–3 lines describing your background and target impact..."
-              />
-            </div>
-
-            <div className="space-y-2">
+            <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <Label htmlFor="rb-exp" className="text-xs font-medium">
-                  Work Experience &amp; Achievements *
-                </Label>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={onAddExperienceLink}
-                  className="h-7 rounded-full border border-black/[0.08] bg-white/80 px-2.5 text-[11px] font-medium text-foreground shadow-sm hover:bg-white dark:border-white/[0.09] dark:bg-white/[0.05] dark:hover:bg-white/[0.1]"
-                >
-                  <Plus className="mr-1 size-3" />
-                  Add Company / Org Link
-                </Button>
-              </div>
-              <Textarea
-                id="rb-exp"
-                rows={4}
-                className={`${GLASS_TEXTAREA_CLASS} min-h-[110px] max-h-[200px]`}
-                value={experience}
-                onChange={(e) => onExperienceChange(e.target.value)}
-                placeholder="Role — Company (Dates)&#10;• Key project or measurable achievement..."
-              />
-              {experienceLinks.length > 0 && (
-                <div className="space-y-2 rounded-xl border border-black/[0.08] bg-white/75 p-3 shadow-sm dark:border-white/[0.09] dark:bg-white/[0.025]">
-                  {experienceLinks.map((link) => (
-                    <div
-                      key={link.id}
-                      className="grid grid-cols-1 gap-2 sm:grid-cols-[200px_minmax(0,1fr)_auto] sm:items-end"
-                    >
-                      <div className="space-y-1">
-                        <Label
-                          htmlFor={`rb-exp-link-label-${link.id}`}
-                          className="text-[11px] font-medium text-muted-foreground"
-                        >
-                          Company / Role
-                        </Label>
-                        <Input
-                          id={`rb-exp-link-label-${link.id}`}
-                          className={GLASS_INPUT_CLASS}
-                          value={link.label}
-                          onChange={(e) =>
-                            onUpdateExperienceLink(link.id, "label", e.target.value)
-                          }
-                          placeholder="e.g. Acme Corp · Staff Eng"
-                        />
-                      </div>
-                      <div className="space-y-1">
-                        <Label
-                          htmlFor={`rb-exp-link-url-${link.id}`}
-                          className="text-[11px] font-medium text-muted-foreground"
-                        >
-                          URL
-                        </Label>
-                        <Input
-                          id={`rb-exp-link-url-${link.id}`}
-                          className={GLASS_INPUT_CLASS}
-                          value={link.url}
-                          onChange={(e) =>
-                            onUpdateExperienceLink(link.id, "url", e.target.value)
-                          }
-                          placeholder="https://company.com"
-                        />
-                      </div>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        aria-label="Remove company link"
-                        onClick={() => onRemoveExperienceLink(link.id)}
-                        className="h-9 w-9 shrink-0 rounded-xl border border-black/[0.08] bg-white/70 text-muted-foreground hover:border-rose-500/30 hover:bg-rose-500/10 hover:text-rose-600 dark:border-white/[0.09] dark:bg-white/[0.04] dark:hover:text-rose-400"
-                      >
-                        <Trash2 className="size-3.5" />
-                      </Button>
-                    </div>
-                  ))}
+                <div className="text-xs font-semibold text-foreground">
+                  Resume Sections (Drag or use arrows to reorder)
                 </div>
-              )}
-            </div>
+                <span className="text-[11px] text-muted-foreground">
+                  Live Preview, PDF &amp; AI follow this order
+                </span>
+              </div>
 
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="space-y-1">
-                <Label htmlFor="rb-edu" className="text-xs font-medium">
-                  Education (Optional)
-                </Label>
-                <Textarea
-                  id="rb-edu"
-                  rows={2}
-                  className={`${GLASS_TEXTAREA_CLASS} min-h-[68px] max-h-[120px]`}
-                  value={education}
-                  onChange={(e) => onEducationChange(e.target.value)}
-                  placeholder="Degree, University, Year..."
-                />
-              </div>
-              <div className="space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <Label htmlFor="rb-projects" className="text-xs font-medium">
-                    Projects (Optional)
-                  </Label>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={onAddProjectLink}
-                    className="h-7 rounded-full border border-black/[0.08] bg-white/80 px-2.5 text-[11px] font-medium text-foreground shadow-sm hover:bg-white dark:border-white/[0.09] dark:bg-white/[0.05] dark:hover:bg-white/[0.1]"
-                  >
-                    <Plus className="mr-1 size-3" />
-                    Add Project Link (GitHub / Live)
-                  </Button>
-                </div>
-                <Textarea
-                  id="rb-projects"
-                  rows={2}
-                  className={`${GLASS_TEXTAREA_CLASS} min-h-[68px] max-h-[120px]`}
-                  value={projects}
-                  onChange={(e) => onProjectsChange(e.target.value)}
-                  placeholder="Notable builds or links..."
-                />
-              </div>
-            </div>
+              {sectionOrder.map((sectionKey, index) => {
+                const isDragging = draggedSectionKey === sectionKey;
+                const isDropTarget =
+                  dragOverSectionKey === sectionKey &&
+                  draggedSectionKey !== sectionKey;
+                const customId = sectionKey.startsWith("custom:")
+                  ? sectionKey.slice("custom:".length)
+                  : null;
+                const customSec = customId
+                  ? customSections.find((s) => s.id === customId)
+                  : null;
 
-            {projectLinks.length > 0 && (
-              <div className="space-y-2 rounded-xl border border-black/[0.08] bg-white/75 p-3 shadow-sm dark:border-white/[0.09] dark:bg-white/[0.025]">
-                <div className="text-[11px] font-semibold text-muted-foreground">
-                  Project Links (GitHub / Live)
-                </div>
-                {projectLinks.map((link) => (
+                if (customId && !customSec) return null;
+
+                const sectionHeaderTitle =
+                  sectionKey === "summary"
+                    ? "Short Summary / Career Goal"
+                    : sectionKey === "skills"
+                      ? "Skills"
+                      : sectionKey === "experience"
+                        ? "Work Experience & Achievements *"
+                        : sectionKey === "education"
+                          ? "Education (Optional)"
+                          : sectionKey === "projects"
+                            ? "Projects (Optional)"
+                            : customSec?.title.trim() || "Custom Section";
+
+                const labelHtmlFor =
+                  sectionKey === "summary"
+                    ? "rb-summary"
+                    : sectionKey === "skills"
+                      ? "rb-skills"
+                      : sectionKey === "experience"
+                        ? "rb-exp"
+                        : sectionKey === "education"
+                          ? "rb-edu"
+                          : sectionKey === "projects"
+                            ? "rb-projects"
+                            : customSec
+                              ? `rb-custom-sec-title-${customSec.id}`
+                              : undefined;
+
+                return (
                   <div
-                    key={link.id}
-                    className="grid grid-cols-1 gap-2 sm:grid-cols-[200px_minmax(0,1fr)_auto] sm:items-end"
+                    key={sectionKey}
+                    draggable
+                    onDragStart={(e) => {
+                      setDraggedSectionKey(sectionKey);
+                      e.dataTransfer.effectAllowed = "move";
+                      e.dataTransfer.setData("text/plain", sectionKey);
+                    }}
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      e.dataTransfer.dropEffect = "move";
+                      if (dragOverSectionKey !== sectionKey) {
+                        setDragOverSectionKey(sectionKey);
+                      }
+                    }}
+                    onDragLeave={() => {
+                      if (dragOverSectionKey === sectionKey) {
+                        setDragOverSectionKey(null);
+                      }
+                    }}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      handleDropSection(sectionKey);
+                    }}
+                    onDragEnd={() => {
+                      setDraggedSectionKey(null);
+                      setDragOverSectionKey(null);
+                    }}
+                    className={`space-y-2.5 rounded-2xl border bg-white/80 p-3.5 shadow-sm transition-colors dark:bg-white/[0.03] ${
+                      isDropTarget
+                        ? "border-[var(--accent,var(--primary))] ring-2 ring-[var(--accent,var(--primary))]"
+                        : "border-black/[0.08] dark:border-white/[0.09]"
+                    } ${isDragging ? "opacity-60" : ""}`}
                   >
-                    <div className="space-y-1">
-                      <Label
-                        htmlFor={`rb-proj-link-label-${link.id}`}
-                        className="text-[11px] font-medium text-muted-foreground"
-                      >
-                        Project Name
-                      </Label>
-                      <Input
-                        id={`rb-proj-link-label-${link.id}`}
-                        className={GLASS_INPUT_CLASS}
-                        value={link.label}
-                        onChange={(e) =>
-                          onUpdateProjectLink(link.id, "label", e.target.value)
-                        }
-                        placeholder="e.g. JobPilot AI"
-                      />
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <GripVertical
+                          className="size-4 shrink-0 cursor-grab text-muted-foreground active:cursor-grabbing"
+                          aria-hidden="true"
+                        />
+                        <Label
+                          htmlFor={labelHtmlFor}
+                          className="truncate text-xs font-semibold text-foreground"
+                        >
+                          {sectionHeaderTitle}
+                        </Label>
+                      </div>
+                      <div className="flex items-center gap-1">
+                        {sectionKey === "experience" && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={onAddExperienceLink}
+                            className="mr-1 h-7 rounded-full border border-black/[0.08] bg-white/80 px-2.5 text-[11px] font-medium text-foreground shadow-sm hover:bg-white dark:border-white/[0.09] dark:bg-white/[0.05] dark:hover:bg-white/[0.1]"
+                          >
+                            <Plus className="mr-1 size-3" />
+                            Add Company / Org Link
+                          </Button>
+                        )}
+                        {sectionKey === "projects" && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={onAddProjectLink}
+                            className="mr-1 h-7 rounded-full border border-black/[0.08] bg-white/80 px-2.5 text-[11px] font-medium text-foreground shadow-sm hover:bg-white dark:border-white/[0.09] dark:bg-white/[0.05] dark:hover:bg-white/[0.1]"
+                          >
+                            <Plus className="mr-1 size-3" />
+                            Add Project Link (GitHub / Live)
+                          </Button>
+                        )}
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          aria-label={`Move ${sectionHeaderTitle} up`}
+                          disabled={index === 0}
+                          onClick={() => moveSectionByOffset(index, -1)}
+                          className="h-7 w-7 rounded-lg border border-black/[0.08] bg-white/70 text-muted-foreground hover:text-foreground disabled:opacity-40 dark:border-white/[0.09] dark:bg-white/[0.04]"
+                        >
+                          <ArrowUp className="size-3.5" />
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          aria-label={`Move ${sectionHeaderTitle} down`}
+                          disabled={index === sectionOrder.length - 1}
+                          onClick={() => moveSectionByOffset(index, 1)}
+                          className="h-7 w-7 rounded-lg border border-black/[0.08] bg-white/70 text-muted-foreground hover:text-foreground disabled:opacity-40 dark:border-white/[0.09] dark:bg-white/[0.04]"
+                        >
+                          <ArrowDown className="size-3.5" />
+                        </Button>
+                        {customSec && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            aria-label="Remove section"
+                            onClick={() => onRemoveCustomSection(customSec.id)}
+                            className="h-7 w-7 rounded-lg border border-black/[0.08] bg-white/70 text-muted-foreground hover:border-rose-500/30 hover:bg-rose-500/10 hover:text-rose-600 dark:border-white/[0.09] dark:bg-white/[0.04] dark:hover:text-rose-400"
+                          >
+                            <Trash2 className="size-3.5" />
+                          </Button>
+                        )}
+                      </div>
                     </div>
-                    <div className="space-y-1">
-                      <Label
-                        htmlFor={`rb-proj-link-url-${link.id}`}
-                        className="text-[11px] font-medium text-muted-foreground"
-                      >
-                        GitHub / Live URL
-                      </Label>
-                      <Input
-                        id={`rb-proj-link-url-${link.id}`}
-                        className={GLASS_INPUT_CLASS}
-                        value={link.url}
-                        onChange={(e) =>
-                          onUpdateProjectLink(link.id, "url", e.target.value)
-                        }
-                        placeholder="https://github.com/you/project"
-                      />
-                    </div>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      aria-label="Remove project link"
-                      onClick={() => onRemoveProjectLink(link.id)}
-                      className="h-9 w-9 shrink-0 rounded-xl border border-black/[0.08] bg-white/70 text-muted-foreground hover:border-rose-500/30 hover:bg-rose-500/10 hover:text-rose-600 dark:border-white/[0.09] dark:bg-white/[0.04] dark:hover:text-rose-400"
-                    >
-                      <Trash2 className="size-3.5" />
-                    </Button>
-                  </div>
-                ))}
-              </div>
-            )}
 
-            {/* Dynamic Custom Sections */}
+                    {sectionKey === "skills" && (
+                      <Input
+                        id="rb-skills"
+                        className={GLASS_INPUT_CLASS}
+                        value={skills}
+                        onChange={(e) => onSkillsChange(e.target.value)}
+                        placeholder="e.g. TypeScript, React, Next.js, Node.js, SQL"
+                      />
+                    )}
+
+                    {sectionKey === "summary" && (
+                      <Textarea
+                        id="rb-summary"
+                        rows={2}
+                        className={`${GLASS_TEXTAREA_CLASS} min-h-[68px] max-h-[120px]`}
+                        value={summary}
+                        onChange={(e) => onSummaryChange(e.target.value)}
+                        placeholder="2–3 lines describing your background and target impact..."
+                      />
+                    )}
+
+                    {sectionKey === "experience" && (
+                      <>
+                        <Textarea
+                          id="rb-exp"
+                          rows={4}
+                          className={`${GLASS_TEXTAREA_CLASS} min-h-[110px] max-h-[200px]`}
+                          value={experience}
+                          onChange={(e) => onExperienceChange(e.target.value)}
+                          placeholder="Role — Company (Dates)&#10;• Key project or measurable achievement..."
+                        />
+                        {experienceLinks.length > 0 && (
+                          <div className="space-y-2 rounded-xl border border-black/[0.08] bg-white/75 p-3 shadow-sm dark:border-white/[0.09] dark:bg-white/[0.025]">
+                            {experienceLinks.map((link) => (
+                              <div
+                                key={link.id}
+                                className="grid grid-cols-1 gap-2 sm:grid-cols-[200px_minmax(0,1fr)_auto] sm:items-end"
+                              >
+                                <div className="space-y-1">
+                                  <Label
+                                    htmlFor={`rb-exp-link-label-${link.id}`}
+                                    className="text-[11px] font-medium text-muted-foreground"
+                                  >
+                                    Company / Role
+                                  </Label>
+                                  <Input
+                                    id={`rb-exp-link-label-${link.id}`}
+                                    className={GLASS_INPUT_CLASS}
+                                    value={link.label}
+                                    onChange={(e) =>
+                                      onUpdateExperienceLink(
+                                        link.id,
+                                        "label",
+                                        e.target.value
+                                      )
+                                    }
+                                    placeholder="e.g. Acme Corp · Staff Eng"
+                                  />
+                                </div>
+                                <div className="space-y-1">
+                                  <Label
+                                    htmlFor={`rb-exp-link-url-${link.id}`}
+                                    className="text-[11px] font-medium text-muted-foreground"
+                                  >
+                                    URL
+                                  </Label>
+                                  <Input
+                                    id={`rb-exp-link-url-${link.id}`}
+                                    className={GLASS_INPUT_CLASS}
+                                    value={link.url}
+                                    onChange={(e) =>
+                                      onUpdateExperienceLink(
+                                        link.id,
+                                        "url",
+                                        e.target.value
+                                      )
+                                    }
+                                    placeholder="https://company.com"
+                                  />
+                                </div>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon"
+                                  aria-label="Remove company link"
+                                  onClick={() => onRemoveExperienceLink(link.id)}
+                                  className="h-9 w-9 shrink-0 rounded-xl border border-black/[0.08] bg-white/70 text-muted-foreground hover:border-rose-500/30 hover:bg-rose-500/10 hover:text-rose-600 dark:border-white/[0.09] dark:bg-white/[0.04] dark:hover:text-rose-400"
+                                >
+                                  <Trash2 className="size-3.5" />
+                                </Button>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </>
+                    )}
+
+                    {sectionKey === "education" && (
+                      <Textarea
+                        id="rb-edu"
+                        rows={2}
+                        className={`${GLASS_TEXTAREA_CLASS} min-h-[68px] max-h-[120px]`}
+                        value={education}
+                        onChange={(e) => onEducationChange(e.target.value)}
+                        placeholder="Degree, University, Year..."
+                      />
+                    )}
+
+                    {sectionKey === "projects" && (
+                      <>
+                        <Textarea
+                          id="rb-projects"
+                          rows={2}
+                          className={`${GLASS_TEXTAREA_CLASS} min-h-[68px] max-h-[120px]`}
+                          value={projects}
+                          onChange={(e) => onProjectsChange(e.target.value)}
+                          placeholder="Notable builds or links..."
+                        />
+                        {projectLinks.length > 0 && (
+                          <div className="space-y-2 rounded-xl border border-black/[0.08] bg-white/75 p-3 shadow-sm dark:border-white/[0.09] dark:bg-white/[0.025]">
+                            <div className="text-[11px] font-semibold text-muted-foreground">
+                              Project Links (GitHub / Live)
+                            </div>
+                            {projectLinks.map((link) => (
+                              <div
+                                key={link.id}
+                                className="grid grid-cols-1 gap-2 sm:grid-cols-[200px_minmax(0,1fr)_auto] sm:items-end"
+                              >
+                                <div className="space-y-1">
+                                  <Label
+                                    htmlFor={`rb-proj-link-label-${link.id}`}
+                                    className="text-[11px] font-medium text-muted-foreground"
+                                  >
+                                    Project Name
+                                  </Label>
+                                  <Input
+                                    id={`rb-proj-link-label-${link.id}`}
+                                    className={GLASS_INPUT_CLASS}
+                                    value={link.label}
+                                    onChange={(e) =>
+                                      onUpdateProjectLink(
+                                        link.id,
+                                        "label",
+                                        e.target.value
+                                      )
+                                    }
+                                    placeholder="e.g. JobPilot AI"
+                                  />
+                                </div>
+                                <div className="space-y-1">
+                                  <Label
+                                    htmlFor={`rb-proj-link-url-${link.id}`}
+                                    className="text-[11px] font-medium text-muted-foreground"
+                                  >
+                                    GitHub / Live URL
+                                  </Label>
+                                  <Input
+                                    id={`rb-proj-link-url-${link.id}`}
+                                    className={GLASS_INPUT_CLASS}
+                                    value={link.url}
+                                    onChange={(e) =>
+                                      onUpdateProjectLink(
+                                        link.id,
+                                        "url",
+                                        e.target.value
+                                      )
+                                    }
+                                    placeholder="https://github.com/you/project"
+                                  />
+                                </div>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon"
+                                  aria-label="Remove project link"
+                                  onClick={() => onRemoveProjectLink(link.id)}
+                                  className="h-9 w-9 shrink-0 rounded-xl border border-black/[0.08] bg-white/70 text-muted-foreground hover:border-rose-500/30 hover:bg-rose-500/10 hover:text-rose-600 dark:border-white/[0.09] dark:bg-white/[0.04] dark:hover:text-rose-400"
+                                >
+                                  <Trash2 className="size-3.5" />
+                                </Button>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </>
+                    )}
+
+                    {customSec && (
+                      <div className="space-y-2">
+                        <div className="space-y-1">
+                          <Label
+                            htmlFor={`rb-custom-sec-title-${customSec.id}`}
+                            className="text-[11px] font-medium text-muted-foreground"
+                          >
+                            Section Title
+                          </Label>
+                          <Input
+                            id={`rb-custom-sec-title-${customSec.id}`}
+                            className={GLASS_INPUT_CLASS}
+                            value={customSec.title}
+                            onChange={(e) =>
+                              onUpdateCustomSection(
+                                customSec.id,
+                                "title",
+                                e.target.value
+                              )
+                            }
+                            placeholder="e.g. Certifications, Awards, Publications"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <Label
+                            htmlFor={`rb-custom-sec-content-${customSec.id}`}
+                            className="text-[11px] font-medium text-muted-foreground"
+                          >
+                            Content / Bullets
+                          </Label>
+                          <Textarea
+                            id={`rb-custom-sec-content-${customSec.id}`}
+                            rows={2}
+                            className={`${GLASS_TEXTAREA_CLASS} min-h-[68px] max-h-[160px]`}
+                            value={customSec.content}
+                            onChange={(e) =>
+                              onUpdateCustomSection(
+                                customSec.id,
+                                "content",
+                                e.target.value
+                              )
+                            }
+                            placeholder="• Item or bullet point..."
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Add Custom Section Bar */}
             <div className={`${COMPACT_INNER_CARD_CLASS} space-y-3 p-3.5 sm:p-4`}>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
@@ -2391,73 +2543,6 @@ const CreateFormPane = React.memo(function CreateFormPane({
                   </button>
                 ))}
               </div>
-
-              {customSections.length > 0 && (
-                <div className="space-y-3 border-t border-black/[0.06] pt-3 dark:border-white/[0.08]">
-                  {customSections.map((section) => (
-                    <div
-                      key={section.id}
-                      className="space-y-2 rounded-xl border border-black/[0.08] bg-white/75 p-3 shadow-sm dark:border-white/[0.09] dark:bg-white/[0.025]"
-                    >
-                      <div className="flex items-end gap-2">
-                        <div className="min-w-0 flex-1 space-y-1">
-                          <Label
-                            htmlFor={`rb-custom-sec-title-${section.id}`}
-                            className="text-[11px] font-medium text-muted-foreground"
-                          >
-                            Section Title
-                          </Label>
-                          <Input
-                            id={`rb-custom-sec-title-${section.id}`}
-                            className={GLASS_INPUT_CLASS}
-                            value={section.title}
-                            onChange={(e) =>
-                              onUpdateCustomSection(
-                                section.id,
-                                "title",
-                                e.target.value
-                              )
-                            }
-                            placeholder="e.g. Certifications, Awards, Publications"
-                          />
-                        </div>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          aria-label="Remove section"
-                          onClick={() => onRemoveCustomSection(section.id)}
-                          className="h-9 w-9 shrink-0 rounded-xl border border-black/[0.08] bg-white/70 text-muted-foreground hover:border-rose-500/30 hover:bg-rose-500/10 hover:text-rose-600 dark:border-white/[0.09] dark:bg-white/[0.04] dark:hover:text-rose-400"
-                        >
-                          <Trash2 className="size-3.5" />
-                        </Button>
-                      </div>
-                      <div className="space-y-1">
-                        <Label
-                          htmlFor={`rb-custom-sec-content-${section.id}`}
-                          className="text-[11px] font-medium text-muted-foreground"
-                        >
-                          Content / Bullets
-                        </Label>
-                        <Textarea
-                          id={`rb-custom-sec-content-${section.id}`}
-                          rows={2}
-                          className={`${GLASS_TEXTAREA_CLASS} min-h-[68px] max-h-[160px]`}
-                          value={section.content}
-                          onChange={(e) =>
-                            onUpdateCustomSection(
-                              section.id,
-                              "content",
-                              e.target.value
-                            )
-                          }
-                          placeholder="• Item or bullet point..."
-                        />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
             </div>
           </div>
         )}
@@ -3259,11 +3344,11 @@ const TemplateGalleryModal = React.memo(function TemplateGalleryModal({
       onClick={onClose}
     >
       <div
-        className="flex h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-black/[0.12] bg-zinc-100/95 shadow-2xl backdrop-blur-xl animate-in zoom-in-95 duration-200 motion-reduce:animate-none dark:border-white/[0.12] dark:bg-zinc-950/95"
+        className="flex h-[90vh] w-[96vw] max-w-[1280px] flex-col overflow-hidden rounded-2xl border border-black/[0.12] bg-white shadow-2xl animate-in zoom-in-95 duration-200 motion-reduce:animate-none dark:border-white/[0.12] dark:bg-zinc-950"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Action Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-black/[0.08] bg-white/85 px-4 py-3 sm:px-5 dark:border-white/[0.08] dark:bg-zinc-900/85">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-black/[0.08] bg-white px-4 py-3 sm:px-5 dark:border-white/[0.08] dark:bg-zinc-900">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-mono text-xs font-semibold text-muted-foreground">
@@ -3355,9 +3440,9 @@ const TemplateGalleryModal = React.memo(function TemplateGalleryModal({
         </div>
 
         {/* Left Rail + Center Zoomable Preview */}
-        <div className="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[270px_minmax(0,1fr)]">
+        <div className="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[250px_minmax(0,1fr)]">
           {/* Left Rail: All 10 Templates */}
-          <aside className="max-h-48 overflow-y-auto border-b border-black/[0.08] bg-white/60 p-2.5 md:max-h-none md:border-r md:border-b-0 dark:border-white/[0.08] dark:bg-zinc-900/50">
+          <aside className="max-h-48 overflow-y-auto overscroll-contain border-b border-black/[0.08] bg-slate-50 p-2.5 md:max-h-none md:border-r md:border-b-0 dark:border-white/[0.08] dark:bg-zinc-950">
             <div className="grid grid-cols-2 gap-1.5 md:grid-cols-1">
               {RESUME_TEMPLATES.map((tpl, idx) => {
                 const selected = tpl.id === activeTemplate.id;
@@ -3367,10 +3452,10 @@ const TemplateGalleryModal = React.memo(function TemplateGalleryModal({
                     type="button"
                     aria-pressed={selected}
                     onClick={() => setGalleryTemplateId(tpl.id)}
-                    className={`flex flex-col gap-1 rounded-xl border p-2.5 text-left transition-all ${
+                    className={`flex flex-col gap-1 rounded-xl border p-2.5 text-left transition-colors ${
                       selected
                         ? "border-[var(--accent,var(--primary))] bg-[var(--accent,var(--primary))]/10 shadow-sm ring-1 ring-[var(--accent,var(--primary))]/25"
-                        : "border-black/[0.08] bg-white/80 hover:border-black/[0.18] hover:bg-white dark:border-white/[0.08] dark:bg-white/[0.03] dark:hover:border-white/[0.18] dark:hover:bg-white/[0.06]"
+                        : "border-black/[0.08] bg-white hover:border-black/[0.18] dark:border-white/[0.08] dark:bg-zinc-900 dark:hover:border-white/[0.18]"
                     }`}
                   >
                     <div className="flex items-center justify-between gap-1.5">
@@ -3394,24 +3479,19 @@ const TemplateGalleryModal = React.memo(function TemplateGalleryModal({
           </aside>
 
           {/* Center Preview: Interactive Zoom Container */}
-          <div className="min-h-0 flex-1 overflow-auto bg-zinc-200/80 p-4 sm:p-6 dark:bg-zinc-950/80">
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-slate-100 p-4 sm:p-8 dark:bg-zinc-900">
             <div
-              className="mx-auto transition-[width] duration-150"
-              style={{ width: `${Math.round(760 * zoom)}px` }}
+              className="mx-auto w-full max-w-[780px]"
+              style={{
+                transform: zoom === 1 ? undefined : `scale(${zoom})`,
+                transformOrigin: "top center",
+              }}
             >
-              <div
-                style={{
-                  width: "760px",
-                  transform: `scale(${zoom})`,
-                  transformOrigin: "top left",
-                }}
-              >
-                <WhitePdfPaperSheet
-                  blocks={templateBlocks}
-                  template={activeTemplate}
-                  docKind="resume"
-                />
-              </div>
+              <WhitePdfPaperSheet
+                blocks={templateBlocks}
+                template={activeTemplate}
+                docKind="resume"
+              />
             </div>
           </div>
         </div>
@@ -3867,6 +3947,7 @@ function buildDraftResumeText({
   projectLinks = [],
   education,
   customSections = [],
+  sectionOrder = DEFAULT_SECTION_ORDER,
   template,
 }: {
   buildMode: "old-resume" | "scratch";
@@ -3887,6 +3968,7 @@ function buildDraftResumeText({
   projectLinks?: ExtraProfileLink[];
   education: string;
   customSections?: CustomResumeSection[];
+  sectionOrder?: string[];
   template: ResumeTemplate;
 }): { text: string; isUserDraft: boolean } {
   if (buildMode === "old-resume") {
@@ -3950,43 +4032,79 @@ function buildDraftResumeText({
       : "City, Country | email@example.com"
   );
 
-  if (summary.trim()) {
-    lines.push("PROFESSIONAL SUMMARY", summary.trim());
-  }
-  if (skills.trim()) {
-    lines.push("CORE COMPETENCIES", skills.trim());
-  }
-  if (experience.trim() || validExperienceLinks.length > 0) {
-    lines.push("EXPERIENCE");
-    if (experience.trim()) {
-      lines.push(experience.trim());
+  const renderedCustomIds = new Set<string>();
+  const appendSectionByKey = (key: string) => {
+    if (key === "summary") {
+      if (summary.trim()) {
+        lines.push("PROFESSIONAL SUMMARY", summary.trim());
+      }
+      return;
     }
-    for (const link of validExperienceLinks) {
-      lines.push(
-        `• ${link.label.trim() ? `${link.label.trim()} — ` : ""}${link.url.trim()}`
-      );
+    if (key === "skills") {
+      if (skills.trim()) {
+        lines.push("CORE COMPETENCIES", skills.trim());
+      }
+      return;
     }
-  }
-  if (projects.trim() || validProjectLinks.length > 0) {
-    lines.push("KEY PROJECTS");
-    if (projects.trim()) {
-      lines.push(projects.trim());
+    if (key === "experience") {
+      if (experience.trim() || validExperienceLinks.length > 0) {
+        lines.push("EXPERIENCE");
+        if (experience.trim()) {
+          lines.push(experience.trim());
+        }
+        for (const link of validExperienceLinks) {
+          lines.push(
+            `• ${link.label.trim() ? `${link.label.trim()} — ` : ""}${link.url.trim()}`
+          );
+        }
+      }
+      return;
     }
-    for (const link of validProjectLinks) {
-      lines.push(
-        `• ${link.label.trim() ? `${link.label.trim()} — ` : ""}${link.url.trim()}`
-      );
+    if (key === "projects") {
+      if (projects.trim() || validProjectLinks.length > 0) {
+        lines.push("KEY PROJECTS");
+        if (projects.trim()) {
+          lines.push(projects.trim());
+        }
+        for (const link of validProjectLinks) {
+          lines.push(
+            `• ${link.label.trim() ? `${link.label.trim()} — ` : ""}${link.url.trim()}`
+          );
+        }
+      }
+      return;
     }
-  }
-  if (education.trim()) {
-    lines.push("EDUCATION", education.trim());
+    if (key === "education") {
+      if (education.trim()) {
+        lines.push("EDUCATION", education.trim());
+      }
+      return;
+    }
+    if (key.startsWith("custom:")) {
+      const id = key.slice("custom:".length);
+      const section = validCustomSections.find((s) => s.id === id);
+      if (!section) return;
+      renderedCustomIds.add(section.id);
+      const heading = (section.title.trim() || "CUSTOM SECTION").toUpperCase();
+      if (section.content.trim()) {
+        lines.push(heading, section.content.trim());
+      } else {
+        lines.push(heading);
+      }
+    }
+  };
+
+  for (const key of sectionOrder) {
+    appendSectionByKey(key);
   }
   for (const section of validCustomSections) {
-    const heading = (section.title.trim() || "CUSTOM SECTION").toUpperCase();
-    if (section.content.trim()) {
-      lines.push(heading, section.content.trim());
-    } else {
-      lines.push(heading);
+    if (!renderedCustomIds.has(section.id)) {
+      const heading = (section.title.trim() || "CUSTOM SECTION").toUpperCase();
+      if (section.content.trim()) {
+        lines.push(heading, section.content.trim());
+      } else {
+        lines.push(heading);
+      }
     }
   }
 
@@ -4163,6 +4281,9 @@ function ResumeBuilderWorkspace() {
   const [customSections, setCustomSections] = React.useState<
     CustomResumeSection[]
   >([]);
+  const [sectionOrder, setSectionOrder] = React.useState<string[]>(
+    DEFAULT_SECTION_ORDER
+  );
 
   // Profile links (persisted in localStorage + auto-extracted from resume text)
   const [linkedinUrl, setLinkedinUrl] = React.useState("");
@@ -4317,14 +4438,16 @@ function ResumeBuilderWorkspace() {
   }, []);
 
   const handleAddCustomSection = React.useCallback((presetTitle?: string) => {
+    const newId = `sec-${crypto.randomUUID()}`;
     setCustomSections((prev) => [
       ...prev,
       {
-        id: `sec-${crypto.randomUUID()}`,
+        id: newId,
         title: presetTitle ?? "",
         content: "",
       },
     ]);
+    setSectionOrder((prev) => [...prev, `custom:${newId}`]);
   }, []);
 
   const handleUpdateCustomSection = React.useCallback(
@@ -4340,6 +4463,7 @@ function ResumeBuilderWorkspace() {
 
   const handleRemoveCustomSection = React.useCallback((id: string) => {
     setCustomSections((prev) => prev.filter((sec) => sec.id !== id));
+    setSectionOrder((prev) => prev.filter((key) => key !== `custom:${id}`));
   }, []);
 
   // Auto-extract LinkedIn, GitHub, and website URLs when resume text changes
@@ -4698,6 +4822,13 @@ function ResumeBuilderWorkspace() {
               projectLinks: validProjectLinks,
               education,
               customSections: validCustomSections,
+              sectionOrder: sectionOrder
+                .filter((key) => {
+                  if (!key.startsWith("custom:")) return true;
+                  const id = key.slice("custom:".length);
+                  return validCustomSections.some((s) => s.id === id);
+                })
+                .map((key) => getSectionLabel(key, validCustomSections)),
             },
           }),
         });
@@ -4949,6 +5080,7 @@ function ResumeBuilderWorkspace() {
     projectLinks,
     education,
     customSections,
+    sectionOrder,
     jobTitle,
     company,
     tone,
@@ -5470,6 +5602,8 @@ function ResumeBuilderWorkspace() {
             onAddCustomSection={handleAddCustomSection}
             onUpdateCustomSection={handleUpdateCustomSection}
             onRemoveCustomSection={handleRemoveCustomSection}
+            sectionOrder={sectionOrder}
+            onSectionOrderChange={setSectionOrder}
             linkedinUrl={linkedinUrl}
             onLinkedinUrlChange={setLinkedinUrl}
             githubUrl={githubUrl}
