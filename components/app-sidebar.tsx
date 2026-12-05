@@ -137,7 +137,7 @@ export function AppSidebar() {
         </div>
       </SidebarHeader>
 
-      <SidebarSeparator />
+      <SidebarSeparator className="mx-2 w-auto group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:w-6" />
 
       <SidebarContent>
         <SidebarGroup>
@@ -187,27 +187,27 @@ export function AppSidebar() {
         </SidebarGroup>
       </SidebarContent>
 
-      <SidebarSeparator />
+      <SidebarSeparator className="mx-2 w-auto group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:w-6" />
 
       <SidebarFooter>
         <SidebarMenu>
           {user ? (
             <>
               <SidebarMenuItem>
-                <div className="flex items-center gap-1">
+                <div className="flex items-center gap-1.5 rounded-xl border border-black/[0.08] bg-white/65 p-1.5 dark:border-white/[0.08] dark:bg-white/[0.04] group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:border-0 group-data-[collapsible=icon]:bg-transparent group-data-[collapsible=icon]:p-0">
                   <SidebarMenuButton
                     size="lg"
                     tooltip={`${user.name} · Settings`}
                     render={<Link href="/settings" />}
                     isActive={isRouteActive("/settings")}
-                    className="flex-1"
+                    className="min-w-0 flex-1 group-data-[collapsible=icon]:flex-none group-data-[collapsible=icon]:justify-center"
                   >
-                    <Avatar size="sm" className="rounded-lg">
+                    <Avatar className="size-8 shrink-0 rounded-lg">
                       <AvatarFallback className="rounded-lg bg-primary/15 text-primary font-semibold">
                         {getInitials(user.name) || "JP"}
                       </AvatarFallback>
                     </Avatar>
-                    <div className="grid flex-1 text-left text-sm leading-tight">
+                    <div className="grid min-w-0 flex-1 text-left text-sm leading-tight group-data-[collapsible=icon]:hidden">
                       <span className="truncate font-medium">{user.name}</span>
                       <span className="truncate text-xs text-muted-foreground">
                         {user.target_role || user.email}
@@ -221,19 +221,20 @@ export function AppSidebar() {
                     title="Sign out"
                     aria-label="Sign out"
                     onClick={() => void logout()}
-                    className="shrink-0 text-muted-foreground hover:text-destructive group-data-[collapsible=icon]:hidden"
+                    className="shrink-0 rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive group-data-[collapsible=icon]:hidden"
                   >
                     <LogOut className="size-4" />
                   </Button>
                 </div>
               </SidebarMenuItem>
-              <SidebarMenuItem className="hidden group-data-[collapsible=icon]:block">
+              <SidebarMenuItem className="hidden group-data-[collapsible=icon]:flex justify-center">
                 <SidebarMenuButton
                   tooltip="Sign out"
+                  aria-label="Sign out"
                   onClick={() => void logout()}
+                  className="size-8 justify-center rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                 >
-                  <LogOut />
-                  <span>Sign out</span>
+                  <LogOut className="size-4" />
                 </SidebarMenuButton>
               </SidebarMenuItem>
             </>
@@ -244,13 +245,14 @@ export function AppSidebar() {
                 tooltip="Sign In / Create Account"
                 render={<Link href="/login" />}
                 isActive={pathname === "/login" || pathname === "/signup"}
+                className="rounded-xl border border-black/[0.08] bg-white/75 transition-colors hover:border-primary/30 dark:border-white/[0.09] dark:bg-white/[0.04] group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:border-0 group-data-[collapsible=icon]:bg-transparent"
               >
-                <div className="flex aspect-square size-8 items-center justify-center rounded-lg border bg-primary/10 text-primary">
+                <div className="flex aspect-square size-8 shrink-0 items-center justify-center rounded-lg border bg-primary/10 text-primary">
                   <LogIn className="size-4" />
                 </div>
-                <div className="grid flex-1 text-left text-sm leading-tight">
-                  <span className="truncate font-medium">
-                    Sign In / Create Account
+                <div className="grid min-w-0 flex-1 text-left text-sm leading-tight group-data-[collapsible=icon]:hidden">
+                  <span className="truncate font-semibold tracking-tight">
+                    Sign In / Account
                   </span>
                   <span className="truncate text-xs text-muted-foreground">
                     {settings.name ? `${settings.name} (Guest)` : "Sync saved jobs & runs"}
