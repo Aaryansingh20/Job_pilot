@@ -4720,6 +4720,7 @@ function ResumeBuilderWorkspace() {
       .filter((item) => Boolean(item.url));
     const validCustomSections = customSections
       .map((section) => ({
+        id: section.id,
         title: section.title.trim(),
         content: section.content.trim(),
       }))
