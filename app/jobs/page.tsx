@@ -1272,6 +1272,8 @@ function JobsWorkspace() {
   const [jobs, setJobs] = React.useState<LiveJobListing[]>([]);
   const [jobsOrigin, setJobsOrigin] = React.useState<JobsOrigin>("preview");
   const [sourcesQueried, setSourcesQueried] = React.useState<string[]>([]);
+  const [isSourcesDropdownOpen, setIsSourcesDropdownOpen] =
+    React.useState(false);
   const [cachedFallback, setCachedFallback] = React.useState(false);
   const [totalCorpus, setTotalCorpus] = React.useState(0);
   const [liveLocations, setLiveLocations] = React.useState<LocationFacet[]>([]);
@@ -1327,6 +1329,7 @@ function JobsWorkspace() {
   const analyzerSectionRef = React.useRef<HTMLDivElement>(null);
   const locationDropdownRef = React.useRef<HTMLDivElement>(null);
   const sortDropdownRef = React.useRef<HTMLDivElement>(null);
+  const sourcesDropdownRef = React.useRef<HTMLDivElement>(null);
   const locationDebounceRef = React.useRef<ReturnType<typeof setTimeout> | null>(
     null
   );
@@ -1358,11 +1361,18 @@ function JobsWorkspace() {
       ) {
         setIsSortDropdownOpen(false);
       }
+      if (
+        sourcesDropdownRef.current &&
+        !sourcesDropdownRef.current.contains(target)
+      ) {
+        setIsSourcesDropdownOpen(false);
+      }
     };
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setIsLocationDropdownOpen(false);
         setIsSortDropdownOpen(false);
+        setIsSourcesDropdownOpen(false);
       }
     };
     document.addEventListener("mousedown", handleOutside);
@@ -2353,21 +2363,20 @@ function JobsWorkspace() {
     ? getVerifyDomain(selectedVerifyUrl)
     : "";
 
+  const uniqueSources = React.useMemo(
+    () =>
+      Array.from(
+        new Set(sourcesQueried.map((src) => src.trim()).filter(Boolean))
+      ),
+    [sourcesQueried]
+  );
+
   const sortText =
     sortOption === "newest"
       ? "Sorted newest-first"
       : sortOption === "salary"
         ? "Sorted by highest salary"
         : "Sorted by relevance";
-
-  const sourceFreshnessText =
-    jobsOrigin === "live"
-      ? cachedFallback
-        ? `Cached live scraper snapshot · ${sortText}`
-        : sourcesQueried.length > 0
-          ? `Live from ${sourcesQueried.join(", ")} · ${sortText}`
-          : `Live multi-board scraper · ${sortText}`
-      : `Offline preview catalog · ${sortText}`;
 
   return (
     <div className="relative flex min-w-0 w-full flex-col gap-5 sm:gap-6">
@@ -3079,7 +3088,7 @@ function JobsWorkspace() {
           <div
             className={`${GLASS_SURFACE_CLASS} flex min-w-0 flex-col gap-3 rounded-xl p-3.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-4`}
           >
-            <div className="min-w-0 flex-1 space-y-0.5">
+            <div className="min-w-0 flex-1 space-y-1">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="font-heading text-base font-semibold text-foreground sm:text-lg">
                   Latest Jobs (
@@ -3099,9 +3108,107 @@ function JobsWorkspace() {
                   {locationInput.trim() ? ` · ${locationInput.trim()}` : ""}
                 </span>
               </div>
-              <p className="text-xs break-words text-muted-foreground sm:text-sm">
-                {sourceFreshnessText}
-              </p>
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground sm:text-sm">
+                {jobsOrigin === "live" ? (
+                  uniqueSources.length > 0 ? (
+                    <div
+                      ref={sourcesDropdownRef}
+                      className="relative inline-flex items-center"
+                    >
+                      <button
+                        type="button"
+                        aria-expanded={isSourcesDropdownOpen}
+                        aria-controls="jobs-sources-popover"
+                        onClick={() =>
+                          setIsSourcesDropdownOpen((prev) => !prev)
+                        }
+                        className={`inline-flex h-6 items-center gap-1.5 px-2.5 text-xs font-medium ${GLASS_CONTROL_CLASS}`}
+                      >
+                        <span
+                          aria-hidden="true"
+                          className={`size-1.5 shrink-0 rounded-full ${
+                            cachedFallback ? "bg-amber-500" : "bg-emerald-500"
+                          }`}
+                        />
+                        <span>
+                          {uniqueSources.length}{" "}
+                          {cachedFallback ? "Cached" : "Live"}{" "}
+                          {uniqueSources.length === 1 ? "Source" : "Sources"}
+                        </span>
+                        <ChevronDown
+                          className={`size-3 opacity-70 transition-transform duration-150 ${
+                            isSourcesDropdownOpen ? "rotate-180" : ""
+                          }`}
+                        />
+                      </button>
+
+                      {isSourcesDropdownOpen && (
+                        <div
+                          id="jobs-sources-popover"
+                          role="region"
+                          aria-label="Queried job sources"
+                          className="absolute left-0 top-full z-40 mt-2 w-[min(22rem,calc(100vw-3.75rem))] rounded-2xl border border-black/[0.10] bg-white/95 p-3 shadow-2xl backdrop-blur-xl animate-in fade-in slide-in-from-top-1 duration-150 sm:w-[26rem] lg:w-[34rem] dark:border-white/[0.14] dark:bg-neutral-950/95"
+                        >
+                          <div className="flex items-center justify-between gap-2 border-b border-black/[0.07] pb-2 dark:border-white/[0.08]">
+                            <div className="flex min-w-0 items-center gap-1.5">
+                              <span
+                                aria-hidden="true"
+                                className={`size-1.5 shrink-0 rounded-full ${
+                                  cachedFallback
+                                    ? "bg-amber-500"
+                                    : "bg-emerald-500"
+                                }`}
+                              />
+                              <p className="truncate text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                                {cachedFallback
+                                  ? "Cached Scraper Sources"
+                                  : "Live Sources Queried"}{" "}
+                                ({uniqueSources.length})
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              aria-label="Close sources list"
+                              onClick={() => setIsSourcesDropdownOpen(false)}
+                              className="shrink-0 rounded-full p-1 text-muted-foreground transition-colors hover:bg-black/[0.06] hover:text-foreground dark:hover:bg-white/[0.08]"
+                            >
+                              <X className="size-3.5" />
+                            </button>
+                          </div>
+                          <div className="custom-scrollbar mt-2.5 max-h-64 overflow-y-auto pr-0.5">
+                            <div className="flex flex-wrap gap-1.5">
+                              {uniqueSources.map((source) => (
+                                <SourceBoardBadge
+                                  key={source}
+                                  source={source}
+                                />
+                              ))}
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <span className="inline-flex h-6 items-center gap-1.5 rounded-full border border-black/[0.09] bg-white/60 px-2.5 text-xs font-medium text-foreground/90 shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] dark:border-white/[0.10] dark:bg-white/[0.05] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
+                      <span
+                        aria-hidden="true"
+                        className={`size-1.5 shrink-0 rounded-full ${
+                          cachedFallback ? "bg-amber-500" : "bg-emerald-500"
+                        }`}
+                      />
+                      {cachedFallback
+                        ? "Cached Live Snapshot"
+                        : "Live Multi-Board Scraper"}
+                    </span>
+                  )
+                ) : (
+                  <span className="inline-flex h-6 items-center gap-1.5 rounded-full border border-amber-500/35 bg-amber-500/10 px-2.5 text-xs font-medium text-amber-700 dark:text-amber-300">
+                    <Globe className="size-3 shrink-0" />
+                    Preview Catalog
+                  </span>
+                )}
+                <span>· {sortText}</span>
+              </div>
             </div>
 
             <div className="flex min-w-0 flex-wrap items-center gap-1.5">
