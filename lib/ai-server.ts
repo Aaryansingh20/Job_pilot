@@ -1,3 +1,4 @@
+import { inflateRawSync, inflateSync } from "node:zlib";
 import {
   getDefaultModelForProvider,
   getProviderConfig,
@@ -92,7 +93,308 @@ export function resolveServerProviderKey(provider: ProviderId): string | null {
   }
 }
 
-const UPSTREAM_TIMEOUT_MS = 25_000;
+const UPSTREAM_TIMEOUT_MS = 18_000;
+const TRANSCRIPTION_TIMEOUT_MS = 15_000;
+const MIN_LOCAL_PDF_TEXT_CHARS = 120;
+
+function unescapePdfString(raw: string): string {
+  let out = "";
+  for (let i = 0; i < raw.length; i++) {
+    const ch = raw[i];
+    if (ch !== "\\") {
+      out += ch;
+      continue;
+    }
+    const next = raw[i + 1];
+    if (next === undefined) break;
+    i++;
+    switch (next) {
+      case "n":
+        out += "\n";
+        break;
+      case "r":
+        out += "\r";
+        break;
+      case "t":
+        out += "\t";
+        break;
+      case "b":
+        out += "\b";
+        break;
+      case "f":
+        out += "\f";
+        break;
+      case "(":
+      case ")":
+      case "\\":
+        out += next;
+        break;
+      case "\r":
+        if (raw[i + 1] === "\n") i++;
+        break;
+      case "\n":
+        break;
+      default:
+        if (next >= "0" && next <= "7") {
+          let octal = next;
+          for (let k = 0; k < 2 && i + 1 < raw.length; k++) {
+            const d = raw[i + 1];
+            if (d >= "0" && d <= "7") {
+              octal += d;
+              i++;
+            } else {
+              break;
+            }
+          }
+          const code = Number.parseInt(octal, 8);
+          if (code >= 9) out += String.fromCharCode(code);
+        } else {
+          out += next;
+        }
+        break;
+    }
+  }
+  return out;
+}
+
+function decodePdfHexString(hex: string): string {
+  const cleaned = hex.replace(/\s+/g, "");
+  if (cleaned.length < 2) return "";
+  const padded = cleaned.length % 2 === 1 ? `${cleaned}0` : cleaned;
+  const bytes = Buffer.from(padded, "hex");
+  if (bytes.length >= 2 && bytes[0] === 0xfe && bytes[1] === 0xff) {
+    let out = "";
+    for (let i = 2; i + 1 < bytes.length; i += 2) {
+      const code = (bytes[i] << 8) | bytes[i + 1];
+      if (code >= 9) out += String.fromCharCode(code);
+    }
+    return out;
+  }
+  return bytes.toString("utf8").replace(/[^\x09\x0a\x0d\x20-\x7e\u00a0-\uffff]/g, "");
+}
+
+function extractPdfOperatorsText(streamText: string): string {
+  const chunks: string[] = [];
+  let i = 0;
+  const len = streamText.length;
+
+  const readLiteral = (): string => {
+    // Assumes streamText[i] === '('
+    i++;
+    let depth = 1;
+    let buf = "";
+    while (i < len && depth > 0) {
+      const ch = streamText[i];
+      if (ch === "\\") {
+        buf += ch;
+        if (i + 1 < len) {
+          buf += streamText[i + 1];
+          i += 2;
+        } else {
+          i++;
+        }
+        continue;
+      }
+      if (ch === "(") {
+        depth++;
+        buf += ch;
+        i++;
+        continue;
+      }
+      if (ch === ")") {
+        depth--;
+        if (depth === 0) {
+          i++;
+          break;
+        }
+        buf += ch;
+        i++;
+        continue;
+      }
+      buf += ch;
+      i++;
+    }
+    return unescapePdfString(buf);
+  };
+
+  while (i < len) {
+    const ch = streamText[i];
+
+    if (ch === "(") {
+      const text = readLiteral();
+      let j = i;
+      while (j < len && /\s/.test(streamText[j])) j++;
+      const op = streamText.slice(j, j + 2);
+      if (op === "Tj" || streamText[j] === "'" || streamText[j] === '"') {
+        if (text) chunks.push(text);
+        if (streamText[j] === "'" || streamText[j] === '"') {
+          chunks.push("\n");
+        }
+      }
+      continue;
+    }
+
+    if (ch === "<" && streamText[i + 1] !== "<") {
+      const endIdx = streamText.indexOf(">", i + 1);
+      if (endIdx !== -1) {
+        const hex = streamText.slice(i + 1, endIdx);
+        i = endIdx + 1;
+        let j = i;
+        while (j < len && /\s/.test(streamText[j])) j++;
+        if (streamText.slice(j, j + 2) === "Tj") {
+          const decoded = decodePdfHexString(hex);
+          if (decoded) chunks.push(decoded);
+        }
+        continue;
+      }
+    }
+
+    if (ch === "[") {
+      i++;
+      const arrayParts: string[] = [];
+      let numBuf = "";
+      while (i < len && streamText[i] !== "]") {
+        const c = streamText[i];
+        if (c === "(") {
+          if (numBuf) {
+            const kerning = Number.parseFloat(numBuf);
+            if (!Number.isNaN(kerning) && kerning <= -120) {
+              arrayParts.push(" ");
+            }
+            numBuf = "";
+          }
+          arrayParts.push(readLiteral());
+        } else if (c === "<" && streamText[i + 1] !== "<") {
+          const endIdx = streamText.indexOf(">", i + 1);
+          if (endIdx !== -1) {
+            if (numBuf) {
+              const kerning = Number.parseFloat(numBuf);
+              if (!Number.isNaN(kerning) && kerning <= -120) {
+                arrayParts.push(" ");
+              }
+              numBuf = "";
+            }
+            arrayParts.push(decodePdfHexString(streamText.slice(i + 1, endIdx)));
+            i = endIdx + 1;
+          } else {
+            i++;
+          }
+        } else if (/[0-9.\-+]/.test(c)) {
+          numBuf += c;
+          i++;
+        } else {
+          if (numBuf) {
+            const kerning = Number.parseFloat(numBuf);
+            if (!Number.isNaN(kerning) && kerning <= -120) {
+              arrayParts.push(" ");
+            }
+            numBuf = "";
+          }
+          i++;
+        }
+      }
+      if (i < len && streamText[i] === "]") i++;
+      let j = i;
+      while (j < len && /\s/.test(streamText[j])) j++;
+      if (streamText.slice(j, j + 2) === "TJ") {
+        const joined = arrayParts.join("");
+        if (joined) chunks.push(joined);
+      }
+      continue;
+    }
+
+    if (
+      (ch === "T" &&
+        (streamText[i + 1] === "d" ||
+          streamText[i + 1] === "D" ||
+          streamText[i + 1] === "*")) ||
+      (ch === "E" && streamText[i + 1] === "T")
+    ) {
+      const prev = i > 0 ? streamText[i - 1] : " ";
+      const next = i + 2 < len ? streamText[i + 2] : " ";
+      if (/\s/.test(prev) && (/\s/.test(next) || next === "")) {
+        chunks.push("\n");
+      }
+    }
+
+    i++;
+  }
+
+  return chunks.join("");
+}
+
+function extractReadableTextRuns(raw: string): string {
+  const matches = raw.match(/[\x20-\x7e\n\r\t]{4,}/g) ?? [];
+  return matches
+    .filter(
+      (segment) =>
+        !/^(?:obj|endobj|stream|endstream|xref|trailer|startxref|BT|ET|Tf|Td|TD|Tm|Tj|TJ)$/i.test(
+          segment.trim()
+        )
+    )
+    .join(" ");
+}
+
+export function extractTextFromPdfBase64(base64Data: string): string {
+  try {
+    const buffer = Buffer.from(base64Data, "base64");
+    if (!buffer.length) return "";
+
+    const latin1 = buffer.toString("latin1");
+    const streamRegex = /stream(?:\r\n|\n|\r)([\s\S]*?)(?:\r\n|\n|\r)?endstream/g;
+    const operatorTexts: string[] = [];
+    const fallbackTexts: string[] = [];
+
+    let match: RegExpExecArray | null;
+    while ((match = streamRegex.exec(latin1)) !== null) {
+      const rawStream = Buffer.from(match[1], "latin1");
+      if (!rawStream.length) continue;
+
+      let decoded: string;
+      try {
+        decoded = inflateSync(rawStream).toString("utf8");
+      } catch {
+        try {
+          decoded = inflateRawSync(rawStream).toString("utf8");
+        } catch {
+          decoded = rawStream.toString("latin1");
+        }
+      }
+
+      const opText = extractPdfOperatorsText(decoded).trim();
+      if (opText) {
+        operatorTexts.push(opText);
+      } else {
+        const readable = extractReadableTextRuns(decoded).trim();
+        if (readable) fallbackTexts.push(readable);
+      }
+    }
+
+    const combined =
+      operatorTexts.length > 0
+        ? operatorTexts.join("\n")
+        : fallbackTexts.join("\n");
+
+    const normalized = combined
+      .replace(/\r\n/g, "\n")
+      .replace(/[ \t]+/g, " ")
+      .replace(/\n{3,}/g, "\n\n")
+      .trim();
+
+    if (normalized) {
+      return clampInputText(normalized);
+    }
+
+    // Last-resort scan of uncompressed PDF body if no stream blocks yielded text
+    const directOp = extractPdfOperatorsText(latin1)
+      .replace(/[ \t]+/g, " ")
+      .replace(/\n{3,}/g, "\n\n")
+      .trim();
+    return directOp ? clampInputText(directOp) : "";
+  } catch {
+    return "";
+  }
+}
 
 function withTimeout<T>(
   promise: Promise<T>,
@@ -126,29 +428,50 @@ export async function transcribeDocumentWithGemini(
   base64Data: string
 ): Promise<string> {
   const ai = getGeminiClient();
-  const response = await withTimeout(
-    ai.models.generateContent({
-      model: "gemini-3.8-flash",
-      contents: [
-        {
-          inlineData: {
-            mimeType,
-            data: base64Data,
-          },
-        },
-        {
-          text: "Transcribe all readable text from this resume document cleanly in plain text. Preserve sections, bullet points, dates, and skills accurately without inventing anything.",
-        },
-      ],
-      config: {
-        temperature: 0.1,
-        maxOutputTokens: AI_LIMITS.maxOutputTokens,
-      },
-    }),
-    UPSTREAM_TIMEOUT_MS,
-    "Gemini document transcription"
+  const geminiModels = getProviderConfig("gemini").models;
+  let lastErr: unknown = new Error(
+    "No Gemini models configured for transcription."
   );
-  return clampInputText(response.text || "");
+
+  for (const modelOption of geminiModels) {
+    const modelId = normalizeModelId(modelOption.id);
+    try {
+      const response = await withTimeout(
+        ai.models.generateContent({
+          model: modelId,
+          contents: [
+            {
+              inlineData: {
+                mimeType,
+                data: base64Data,
+              },
+            },
+            {
+              text: "Transcribe all readable text from this resume document cleanly in plain text. Preserve sections, bullet points, dates, and skills accurately without inventing anything.",
+            },
+          ],
+          config: {
+            temperature: 0.1,
+            maxOutputTokens: AI_LIMITS.maxOutputTokens,
+          },
+        }),
+        TRANSCRIPTION_TIMEOUT_MS,
+        `Gemini document transcription (${modelId})`
+      );
+      const text = clampInputText(response.text || "");
+      if (!text) {
+        throw new Error(`Gemini (${modelId}) returned empty transcription.`);
+      }
+      return text;
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+
+  const formatted = formatGeminiError(lastErr);
+  const error = new Error(formatted.message) as Error & { status?: number };
+  error.status = (lastErr as { status?: number })?.status ?? formatted.status;
+  throw error;
 }
 
 const MIN_STRUCTURED_OUTPUT_TOKENS = 4096;
@@ -261,6 +584,8 @@ async function runProviderAttempt<T>(params: {
   model: string;
   prompt: string;
   inlineFile?: { mimeType: string; base64Data: string } | null;
+  localPdfText?: string;
+  transcribedTextCache?: { value?: string };
 }): Promise<{ data: T; modelUsed: string }> {
   const provider: ProviderId = params.provider === "groq" ? "groq" : "gemini";
   const requestedModel = params.model.trim() || getDefaultModelForProvider(provider);
@@ -347,10 +672,28 @@ async function runProviderAttempt<T>(params: {
 
   let finalPrompt = params.prompt;
   if (params.inlineFile) {
-    const extracted = await transcribeDocumentWithGemini(
-      params.inlineFile.mimeType,
-      params.inlineFile.base64Data
-    );
+    let extracted = "";
+    if (params.inlineFile.mimeType === "application/pdf") {
+      const localPdfText =
+        params.localPdfText ??
+        extractTextFromPdfBase64(params.inlineFile.base64Data);
+      if (localPdfText.length >= MIN_LOCAL_PDF_TEXT_CHARS) {
+        extracted = localPdfText;
+      }
+    }
+    if (!extracted) {
+      if (params.transcribedTextCache?.value) {
+        extracted = params.transcribedTextCache.value;
+      } else {
+        extracted = await transcribeDocumentWithGemini(
+          params.inlineFile.mimeType,
+          params.inlineFile.base64Data
+        );
+        if (params.transcribedTextCache) {
+          params.transcribedTextCache.value = extracted;
+        }
+      }
+    }
     finalPrompt = `EXTRACTED DOCUMENT TEXT:\n${extracted}\n\n${params.prompt}`;
   }
 
@@ -419,27 +762,55 @@ export async function generateStructuredJsonWithProvider<T>(params: {
   inlineFile?: { mimeType: string; base64Data: string } | null;
 }): Promise<{ data: T; modelUsed: string }> {
   const provider: ProviderId = params.provider === "groq" ? "groq" : "gemini";
+  const requestedModel =
+    params.model.trim() || getDefaultModelForProvider(provider);
 
-  try {
-    return await runProviderAttempt<T>(params);
-  } catch (primaryErr) {
-    const status = (primaryErr as { status?: number })?.status;
-    const altProvider: ProviderId = provider === "gemini" ? "groq" : "gemini";
-    const hasAltKey = Boolean(resolveServerProviderKey(altProvider));
+  if (!isAllowedProviderAndModel(provider, requestedModel)) {
+    const err = new Error(
+      `Model "${requestedModel}" is not enabled on the free tier for ${provider}.`
+    ) as Error & { status?: number };
+    err.status = 400;
+    throw err;
+  }
 
-    if (status === 400 || !hasAltKey) {
-      throw primaryErr;
-    }
+  const localPdfText =
+    params.inlineFile?.mimeType === "application/pdf"
+      ? extractTextFromPdfBase64(params.inlineFile.base64Data)
+      : undefined;
+  const transcribedTextCache: { value?: string } = {};
 
-    try {
-      return await runProviderAttempt<T>({
-        provider: altProvider,
-        model: getDefaultModelForProvider(altProvider),
-        prompt: params.prompt,
-        inlineFile: params.inlineFile,
-      });
-    } catch {
-      throw primaryErr;
+  const candidates: Array<{ provider: ProviderId; model: string }> = [
+    { provider, model: requestedModel },
+  ];
+
+  for (const modelOption of getProviderConfig(provider).models) {
+    if (modelOption.id !== requestedModel) {
+      candidates.push({ provider, model: modelOption.id });
     }
   }
+
+  const altProvider: ProviderId = provider === "gemini" ? "groq" : "gemini";
+  if (resolveServerProviderKey(altProvider) !== null) {
+    for (const modelOption of getProviderConfig(altProvider).models) {
+      candidates.push({ provider: altProvider, model: modelOption.id });
+    }
+  }
+
+  let lastErr: unknown = new Error("No AI provider models configured.");
+  for (const candidate of candidates) {
+    try {
+      return await runProviderAttempt<T>({
+        provider: candidate.provider,
+        model: candidate.model,
+        prompt: params.prompt,
+        inlineFile: params.inlineFile,
+        localPdfText,
+        transcribedTextCache,
+      });
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+
+  throw lastErr;
 }
