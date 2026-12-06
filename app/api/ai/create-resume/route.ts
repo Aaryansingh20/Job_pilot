@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getDefaultModelForProvider } from "@/lib/ai-providers";
 import {
   clampInputText,
+  extractLinksFromPdfBase64,
   generateStructuredJsonWithProvider,
   parseUploadedResumeFile,
 } from "@/lib/ai-server";
@@ -410,6 +411,11 @@ export async function POST(request: Request) {
       }
     }
 
+    const extractedLinks =
+      inlineFile?.mimeType === "application/pdf"
+        ? extractLinksFromPdfBase64(inlineFile.base64Data)
+        : [];
+
     if (mode === "old-resume") {
       if (!inlineFile && !oldResumeText) {
         return NextResponse.json(
@@ -454,10 +460,15 @@ ${resolvedRules}
     );
     const customSectionsBlock = buildCustomSectionsBlock(candidate);
     const sectionOrderBlock = buildSectionOrderBlock(candidate);
+    const extractedPdfLinksBlock =
+      extractedLinks.length > 0
+        ? `EXTRACTED EMBEDDED PDF LINKS (preserve real clickable URLs in "tailored_resume" where relevant):\n${extractedLinks.map((url) => `- ${url}`).join("\n")}`
+        : "";
     const oldResumeLinksBlocks = [
       profileLinksBlock,
       experienceLinksBlock,
       projectLinksBlock,
+      extractedPdfLinksBlock,
     ]
       .filter(Boolean)
       .join("\n\n");
@@ -465,6 +476,7 @@ ${resolvedRules}
       profileLinksBlock,
       experienceLinksBlock,
       projectLinksBlock,
+      extractedPdfLinksBlock,
       customSectionsBlock,
       sectionOrderBlock,
     ]
@@ -567,6 +579,7 @@ Return ONLY valid JSON matching this schema:
         template_name: template.name,
         extracted_resume_text:
           parsed.extracted_resume_text || oldResumeText || "",
+        extracted_links: extractedLinks,
         resume_quality_score: clamp(parsed.resume_quality_score),
         job_match_score: clamp(parsed.job_match_score),
         fit_verdict: parsed.fit_verdict || "Good Fit",

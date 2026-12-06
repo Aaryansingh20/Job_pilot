@@ -335,12 +335,93 @@ function extractReadableTextRuns(raw: string): string {
     .join(" ");
 }
 
-export function extractTextFromPdfBase64(base64Data: string): string {
+const MAX_EXTRACTED_PDF_LINKS = 25;
+const BLOCKED_PDF_URI_HOSTS = new Set([
+  "w3.org",
+  "ns.adobe.com",
+  "purl.org",
+  "schemas.openxmlformats.org",
+  "openxmlformats.org",
+]);
+
+function isBlockedPdfUriHost(hostname: string): boolean {
+  const host = hostname.toLowerCase().replace(/\.+$/, "");
+  for (const blocked of BLOCKED_PDF_URI_HOSTS) {
+    if (host === blocked || host.endsWith(`.${blocked}`)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function normalizeExtractedPdfUri(raw: string): string | null {
+  const cleaned = raw.replace(/[\u0000-\u001f\u007f]+/g, "").trim();
+  if (!cleaned || cleaned.length > 500) return null;
+  if (!/^(?:https?:\/\/|mailto:)/i.test(cleaned)) return null;
+  if (/\s/.test(cleaned)) return null;
+
+  try {
+    const parsed = new URL(cleaned);
+    const protocol = parsed.protocol.toLowerCase();
+    if (protocol === "http:" || protocol === "https:") {
+      if (!parsed.hostname || isBlockedPdfUriHost(parsed.hostname)) {
+        return null;
+      }
+      return cleaned;
+    }
+    if (protocol === "mailto:") {
+      const address = parsed.pathname.trim();
+      if (!address || !address.includes("@")) return null;
+      return cleaned;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function collectPdfUriMatches(
+  source: string,
+  out: string[],
+  seen: Set<string>
+): void {
+  if (out.length >= MAX_EXTRACTED_PDF_LINKS) return;
+
+  const literalRegex = /\/URI\s*\(((?:\\.|[^\\)])+)\)/g;
+  let match: RegExpExecArray | null;
+  while ((match = literalRegex.exec(source)) !== null) {
+    const candidate = normalizeExtractedPdfUri(unescapePdfString(match[1]));
+    if (candidate && !seen.has(candidate)) {
+      seen.add(candidate);
+      out.push(candidate);
+      if (out.length >= MAX_EXTRACTED_PDF_LINKS) return;
+    }
+  }
+
+  const hexRegex = /\/URI\s*<([0-9A-Fa-f\s]+)>/g;
+  while ((match = hexRegex.exec(source)) !== null) {
+    const candidate = normalizeExtractedPdfUri(decodePdfHexString(match[1]));
+    if (candidate && !seen.has(candidate)) {
+      seen.add(candidate);
+      out.push(candidate);
+      if (out.length >= MAX_EXTRACTED_PDF_LINKS) return;
+    }
+  }
+}
+
+export function extractPdfTextAndLinksFromBase64(base64Data: string): {
+  text: string;
+  links: string[];
+} {
   try {
     const buffer = Buffer.from(base64Data, "base64");
-    if (!buffer.length) return "";
+    if (!buffer.length) return { text: "", links: [] };
 
     const latin1 = buffer.toString("latin1");
+    const links: string[] = [];
+    const seenLinks = new Set<string>();
+    collectPdfUriMatches(latin1, links, seenLinks);
+
     const streamRegex = /stream(?:\r\n|\n|\r)([\s\S]*?)(?:\r\n|\n|\r)?endstream/g;
     const operatorTexts: string[] = [];
     const fallbackTexts: string[] = [];
@@ -351,6 +432,7 @@ export function extractTextFromPdfBase64(base64Data: string): string {
       if (!rawStream.length) continue;
 
       let decoded: string;
+      let wasInflated = true;
       try {
         decoded = inflateSync(rawStream).toString("utf8");
       } catch {
@@ -358,7 +440,12 @@ export function extractTextFromPdfBase64(base64Data: string): string {
           decoded = inflateRawSync(rawStream).toString("utf8");
         } catch {
           decoded = rawStream.toString("latin1");
+          wasInflated = false;
         }
+      }
+
+      if (wasInflated) {
+        collectPdfUriMatches(decoded, links, seenLinks);
       }
 
       const opText = extractPdfOperatorsText(decoded).trim();
@@ -382,7 +469,7 @@ export function extractTextFromPdfBase64(base64Data: string): string {
       .trim();
 
     if (normalized) {
-      return clampInputText(normalized);
+      return { text: clampInputText(normalized), links };
     }
 
     // Last-resort scan of uncompressed PDF body if no stream blocks yielded text
@@ -390,10 +477,31 @@ export function extractTextFromPdfBase64(base64Data: string): string {
       .replace(/[ \t]+/g, " ")
       .replace(/\n{3,}/g, "\n\n")
       .trim();
-    return directOp ? clampInputText(directOp) : "";
+    return {
+      text: directOp ? clampInputText(directOp) : "",
+      links,
+    };
   } catch {
-    return "";
+    return { text: "", links: [] };
   }
+}
+
+export function extractLinksFromPdfBase64(base64Data: string): string[] {
+  return extractPdfTextAndLinksFromBase64(base64Data).links;
+}
+
+export function extractTextFromPdfBase64(base64Data: string): string {
+  const { text, links } = extractPdfTextAndLinksFromBase64(base64Data);
+  if (!text) return "";
+
+  const missingLinks = links.filter((link) => !text.includes(link));
+  if (missingLinks.length === 0) {
+    return text;
+  }
+
+  return clampInputText(
+    `${text}\n\nEMBEDDED PDF LINKS:\n${missingLinks.map((link) => `- ${link}`).join("\n")}`
+  );
 }
 
 function withTimeout<T>(
