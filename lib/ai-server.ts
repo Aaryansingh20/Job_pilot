@@ -92,29 +92,62 @@ export function resolveServerProviderKey(provider: ProviderId): string | null {
   }
 }
 
+const UPSTREAM_TIMEOUT_MS = 25_000;
+
+function withTimeout<T>(
+  promise: Promise<T>,
+  ms: number,
+  label: string
+): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      const err = new Error(`${label} timed out after ${ms}ms.`) as Error & {
+        status?: number;
+      };
+      err.status = 504;
+      reject(err);
+    }, ms);
+
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (err) => {
+        clearTimeout(timer);
+        reject(err);
+      }
+    );
+  });
+}
+
 export async function transcribeDocumentWithGemini(
   mimeType: string,
   base64Data: string
 ): Promise<string> {
   const ai = getGeminiClient();
-  const response = await ai.models.generateContent({
-    model: "gemini-3.8-flash",
-    contents: [
-      {
-        inlineData: {
-          mimeType,
-          data: base64Data,
+  const response = await withTimeout(
+    ai.models.generateContent({
+      model: "gemini-3.8-flash",
+      contents: [
+        {
+          inlineData: {
+            mimeType,
+            data: base64Data,
+          },
         },
+        {
+          text: "Transcribe all readable text from this resume document cleanly in plain text. Preserve sections, bullet points, dates, and skills accurately without inventing anything.",
+        },
+      ],
+      config: {
+        temperature: 0.1,
+        maxOutputTokens: AI_LIMITS.maxOutputTokens,
       },
-      {
-        text: "Transcribe all readable text from this resume document cleanly in plain text. Preserve sections, bullet points, dates, and skills accurately without inventing anything.",
-      },
-    ],
-    config: {
-      temperature: 0.1,
-      maxOutputTokens: AI_LIMITS.maxOutputTokens,
-    },
-  });
+    }),
+    UPSTREAM_TIMEOUT_MS,
+    "Gemini document transcription"
+  );
   return clampInputText(response.text || "");
 }
 
@@ -223,7 +256,7 @@ export function parseModelJsonWithRepair<T>(raw: string): T {
   }
 }
 
-export async function generateStructuredJsonWithProvider<T>(params: {
+async function runProviderAttempt<T>(params: {
   provider: ProviderId;
   model: string;
   prompt: string;
@@ -265,15 +298,19 @@ export async function generateStructuredJsonWithProvider<T>(params: {
           attempt === 0
             ? params.prompt
             : `${params.prompt}\n\n${STRICT_JSON_REMINDER}`;
-        const response = await ai.models.generateContent({
-          model: modelId,
-          contents: [...baseParts, { text: promptText }],
-          config: {
-            responseMimeType: "application/json",
-            temperature: 0.3,
-            maxOutputTokens,
-          },
-        });
+        const response = await withTimeout(
+          ai.models.generateContent({
+            model: modelId,
+            contents: [...baseParts, { text: promptText }],
+            config: {
+              responseMimeType: "application/json",
+              temperature: 0.3,
+              maxOutputTokens,
+            },
+          }),
+          UPSTREAM_TIMEOUT_MS,
+          "Gemini generateContent"
+        );
 
         const raw = response.text;
         if (!raw) throw new Error("Gemini returned an empty response.");
@@ -291,7 +328,8 @@ export async function generateStructuredJsonWithProvider<T>(params: {
     } catch (err) {
       const formatted = formatGeminiError(err);
       const error = new Error(formatted.message) as Error & { status?: number };
-      error.status = formatted.status;
+      error.status =
+        (err as { status?: number })?.status ?? formatted.status;
       throw error;
     }
   }
@@ -328,6 +366,7 @@ export async function generateStructuredJsonWithProvider<T>(params: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${apiKey}`,
       },
+      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
       body: JSON.stringify({
         model: requestedModel,
         temperature: 0.3,
@@ -371,4 +410,36 @@ export async function generateStructuredJsonWithProvider<T>(params: {
   }
 
   throw new Error("Model did not return valid JSON.");
+}
+
+export async function generateStructuredJsonWithProvider<T>(params: {
+  provider: ProviderId;
+  model: string;
+  prompt: string;
+  inlineFile?: { mimeType: string; base64Data: string } | null;
+}): Promise<{ data: T; modelUsed: string }> {
+  const provider: ProviderId = params.provider === "groq" ? "groq" : "gemini";
+
+  try {
+    return await runProviderAttempt<T>(params);
+  } catch (primaryErr) {
+    const status = (primaryErr as { status?: number })?.status;
+    const altProvider: ProviderId = provider === "gemini" ? "groq" : "gemini";
+    const hasAltKey = Boolean(resolveServerProviderKey(altProvider));
+
+    if (status === 400 || !hasAltKey) {
+      throw primaryErr;
+    }
+
+    try {
+      return await runProviderAttempt<T>({
+        provider: altProvider,
+        model: getDefaultModelForProvider(altProvider),
+        prompt: params.prompt,
+        inlineFile: params.inlineFile,
+      });
+    } catch {
+      throw primaryErr;
+    }
+  }
 }
