@@ -103,7 +103,8 @@ function getSectionLabel(
 }
 
 type StudioView = "create" | "cover" | "templates";
-type ResultTab = "resume" | "cover" | "keywords" | "extracted";
+type ResultTab = "resume" | "cover" | "keywords" | "changes" | "extracted";
+type PdfLinksStatus = "idle" | "loading" | "done" | "error";
 type ToneOption = (typeof TONES)[number];
 type ExtraProfileLink = {
   id: string;
@@ -172,6 +173,7 @@ type BuilderResult = {
   template_id?: string;
   template_name?: string;
   extracted_resume_text?: string;
+  extracted_links?: string[];
   resume_quality_score: number;
   job_match_score: number;
   fit_verdict: FitVerdict;
@@ -530,6 +532,293 @@ function extractProfileLinksFromText(text: string): ProfileLinks {
   extracted.portfolioUrl = explicitPortfolioUrl || headerBarePortfolioUrl;
 
   return extracted;
+}
+
+function getShortSectionLabel(
+  key: string,
+  customSections: CustomResumeSection[]
+): string {
+  switch (key) {
+    case "summary":
+      return "Summary";
+    case "skills":
+      return "Skills";
+    case "experience":
+      return "Experience";
+    case "education":
+      return "Education";
+    case "projects":
+      return "Projects";
+    default: {
+      if (key.startsWith("custom:")) {
+        const id = key.slice("custom:".length);
+        const found = customSections.find((s) => s.id === id);
+        return found?.title.trim() || "Custom";
+      }
+      return key;
+    }
+  }
+}
+
+function deriveLinkLabelFromUrl(href: string): string {
+  if (href.startsWith("mailto:")) return "Email";
+  try {
+    const parsed = new URL(href);
+    const host = parsed.hostname.toLowerCase().replace(/^www\./, "");
+    if (host === "linkedin.com" || host.endsWith(".linkedin.com")) {
+      return "LinkedIn";
+    }
+    if (host === "github.com") return "GitHub";
+    if (host === "x.com" || host === "twitter.com") return "X";
+    return host;
+  } catch {
+    return "Link";
+  }
+}
+
+function mergeExtractedUrlsIntoProfile(
+  urls: string[],
+  current: {
+    linkedinUrl: string;
+    githubUrl: string;
+    portfolioUrl: string;
+    extraLinks: ExtraProfileLink[];
+  }
+): {
+  linkedinUrl: string;
+  githubUrl: string;
+  portfolioUrl: string;
+  extraLinks: ExtraProfileLink[];
+} {
+  let nextLinkedin = current.linkedinUrl;
+  let nextGithub = current.githubUrl;
+  let nextPortfolio = current.portfolioUrl;
+  const nextExtra = [...current.extraLinks];
+
+  const seen = new Set<string>();
+  for (const existing of [
+    nextLinkedin,
+    nextGithub,
+    nextPortfolio,
+    ...nextExtra.map((item) => item.url),
+  ]) {
+    const norm = normalizeLinkForComparison(existing);
+    if (norm) seen.add(norm);
+  }
+
+  for (const raw of urls) {
+    const trimmed = raw.trim();
+    if (!trimmed) continue;
+    const href = buildSafeHrefFromRawToken(trimmed);
+    if (!href || href.startsWith("mailto:")) continue;
+
+    const norm = normalizeLinkForComparison(href);
+    if (!norm || seen.has(norm)) continue;
+
+    try {
+      const parsed = new URL(href);
+      const host = parsed.hostname.toLowerCase().replace(/^www\./, "");
+      const pathname = parsed.pathname.replace(/\/+$/, "");
+
+      if (
+        (host === "linkedin.com" || host.endsWith(".linkedin.com")) &&
+        pathname.length > 1
+      ) {
+        if (!nextLinkedin.trim()) {
+          nextLinkedin = href;
+          seen.add(norm);
+          continue;
+        }
+      } else if (host === "github.com" && pathname.length > 1) {
+        if (!nextGithub.trim()) {
+          nextGithub = href;
+          seen.add(norm);
+          continue;
+        }
+      } else if (!nextPortfolio.trim()) {
+        nextPortfolio = href;
+        seen.add(norm);
+        continue;
+      }
+
+      nextExtra.push({
+        id: `extra-link-${crypto.randomUUID()}`,
+        label: deriveLinkLabelFromUrl(href),
+        url: href,
+      });
+      seen.add(norm);
+    } catch {
+      // Ignore unparseable URL
+    }
+  }
+
+  return {
+    linkedinUrl: nextLinkedin,
+    githubUrl: nextGithub,
+    portfolioUrl: nextPortfolio,
+    extraLinks: nextExtra,
+  };
+}
+
+function collectClickableLinks(
+  resumeText: string,
+  profileLinks: ProfileLinks,
+  extraSectionLinks: ExtraProfileLink[]
+): { label: string; url: string }[] {
+  const collected: { label: string; url: string }[] = [];
+  const seen = new Set<string>();
+
+  const pushCandidate = (label: string, rawUrl: string) => {
+    const trimmed = rawUrl.trim();
+    if (!trimmed) return;
+    const href = buildSafeHrefFromRawToken(trimmed);
+    if (!href || href.startsWith("mailto:")) return;
+    const norm = normalizeLinkForComparison(href);
+    if (!norm || seen.has(norm)) return;
+    seen.add(norm);
+    collected.push({
+      label: label.trim() || deriveLinkLabelFromUrl(href),
+      url: href,
+    });
+  };
+
+  pushCandidate("LinkedIn", profileLinks.linkedinUrl);
+  pushCandidate("GitHub", profileLinks.githubUrl);
+  pushCandidate("Portfolio", profileLinks.portfolioUrl);
+  for (const item of profileLinks.extraLinks ?? []) {
+    pushCandidate(item.label, item.url);
+  }
+  for (const item of extraSectionLinks) {
+    pushCandidate(item.label, item.url);
+  }
+
+  if (resumeText.trim()) {
+    const regex = new RegExp(LINK_SCANNER_PATTERN.source, "gi");
+    let match: RegExpExecArray | null;
+    while ((match = regex.exec(resumeText)) !== null) {
+      const start = match.index;
+      if (start > 0 && !/[\s(|[\]<>"',;:=]/.test(resumeText[start - 1])) {
+        continue;
+      }
+      const { core } = splitTrailingPunctuation(match[0]);
+      if (!core) continue;
+      pushCandidate("", core);
+    }
+  }
+
+  return collected;
+}
+
+type DiffLine = {
+  type: "unchanged" | "added" | "removed";
+  text: string;
+};
+
+function computeLineDiff(
+  originalText: string,
+  tailoredText: string
+): {
+  lines: DiffLine[];
+  addedCount: number;
+  removedCount: number;
+  unchangedCount: number;
+} {
+  const origLines = originalText
+    .replace(/\r\n/g, "\n")
+    .split("\n")
+    .map((line) => line.trimEnd())
+    .filter((line, idx, arr) => line.length > 0 || (idx > 0 && arr[idx - 1].length > 0));
+  const tailLines = tailoredText
+    .replace(/\r\n/g, "\n")
+    .split("\n")
+    .map((line) => line.trimEnd())
+    .filter((line, idx, arr) => line.length > 0 || (idx > 0 && arr[idx - 1].length > 0));
+
+  if (origLines.length === 0) {
+    const lines: DiffLine[] = tailLines.map((text) => ({
+      type: "added",
+      text,
+    }));
+    return {
+      lines,
+      addedCount: lines.filter((l) => l.text.trim().length > 0).length,
+      removedCount: 0,
+      unchangedCount: 0,
+    };
+  }
+
+  // Fallback for very large texts to keep UI responsive
+  if (origLines.length * tailLines.length > 90000) {
+    const origSet = new Set(origLines.map((l) => l.trim()));
+    const tailSet = new Set(tailLines.map((l) => l.trim()));
+    const lines: DiffLine[] = [
+      ...origLines
+        .filter((l) => l.trim() && !tailSet.has(l.trim()))
+        .map((text): DiffLine => ({ type: "removed", text })),
+      ...tailLines.map(
+        (text): DiffLine => ({
+          type: origSet.has(text.trim()) ? "unchanged" : "added",
+          text,
+        })
+      ),
+    ];
+    return {
+      lines,
+      addedCount: lines.filter((l) => l.type === "added" && l.text.trim()).length,
+      removedCount: lines.filter((l) => l.type === "removed" && l.text.trim()).length,
+      unchangedCount: lines.filter((l) => l.type === "unchanged" && l.text.trim()).length,
+    };
+  }
+
+  const m = origLines.length;
+  const n = tailLines.length;
+  const dp: Uint16Array[] = Array.from(
+    { length: m + 1 },
+    () => new Uint16Array(n + 1)
+  );
+
+  for (let i = m - 1; i >= 0; i -= 1) {
+    const origNorm = origLines[i].trim();
+    for (let j = n - 1; j >= 0; j -= 1) {
+      if (origNorm === tailLines[j].trim()) {
+        dp[i][j] = dp[i + 1][j + 1] + 1;
+      } else {
+        dp[i][j] = dp[i + 1][j] >= dp[i][j + 1] ? dp[i + 1][j] : dp[i][j + 1];
+      }
+    }
+  }
+
+  const lines: DiffLine[] = [];
+  let i = 0;
+  let j = 0;
+  while (i < m && j < n) {
+    if (origLines[i].trim() === tailLines[j].trim()) {
+      lines.push({ type: "unchanged", text: tailLines[j] });
+      i += 1;
+      j += 1;
+    } else if (dp[i + 1][j] >= dp[i][j + 1]) {
+      lines.push({ type: "removed", text: origLines[i] });
+      i += 1;
+    } else {
+      lines.push({ type: "added", text: tailLines[j] });
+      j += 1;
+    }
+  }
+  while (i < m) {
+    lines.push({ type: "removed", text: origLines[i] });
+    i += 1;
+  }
+  while (j < n) {
+    lines.push({ type: "added", text: tailLines[j] });
+    j += 1;
+  }
+
+  return {
+    lines,
+    addedCount: lines.filter((l) => l.type === "added" && l.text.trim()).length,
+    removedCount: lines.filter((l) => l.type === "removed" && l.text.trim()).length,
+    unchangedCount: lines.filter((l) => l.type === "unchanged" && l.text.trim()).length,
+  };
 }
 
 function appendMissingProfileLinksToResume(
@@ -1407,6 +1696,8 @@ type CreateFormPaneProps = {
   onBuildModeChange: (mode: "old-resume" | "scratch") => void;
   oldResumeFile: File | null;
   onOldResumeFileChange: (file: File | null) => void;
+  pdfLinksStatus: PdfLinksStatus;
+  pdfLinksCount: number;
   documents: { id: string; filename: string; extracted_text: string }[];
   onRemoveDocument: (id: string) => void;
   oldResumeText: string;
@@ -1542,6 +1833,12 @@ function ProfileLinksFields({
           Add Link
         </Button>
       </div>
+      <div className="flex items-start gap-2 rounded-xl border border-sky-500/20 bg-sky-500/[0.06] px-3 py-2 text-[11px] leading-relaxed text-muted-foreground dark:border-sky-400/20 dark:bg-sky-400/[0.06]">
+        <Link2 className="mt-0.5 size-3.5 shrink-0 text-sky-600 dark:text-sky-400" />
+        <p>
+          PDFs often hide URLs behind words like &ldquo;LinkedIn&rdquo; or &ldquo;GitHub&rdquo;. We auto-extract embedded PDF links when present, and adding your links here ensures every exported resume &amp; PDF keeps them clickable.
+        </p>
+      </div>
       <div className="grid gap-3 sm:grid-cols-3">
         <div className="space-y-1">
           <Label htmlFor="rb-linkedin" className="text-xs font-medium">
@@ -1648,6 +1945,8 @@ const CreateFormPane = React.memo(function CreateFormPane({
   onBuildModeChange,
   oldResumeFile,
   onOldResumeFileChange,
+  pdfLinksStatus,
+  pdfLinksCount,
   documents,
   onRemoveDocument,
   oldResumeText,
@@ -1878,6 +2177,29 @@ const CreateFormPane = React.memo(function CreateFormPane({
                       {(oldResumeFile.size / 1024).toFixed(1)} KB · Click to
                       replace
                     </p>
+                    {pdfLinksStatus === "loading" && (
+                      <div className="mt-1.5 inline-flex items-center gap-1.5 rounded-full border border-black/[0.08] bg-black/[0.04] px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground dark:border-white/[0.1] dark:bg-white/[0.06]">
+                        <Loader2 className="size-3 animate-spin" />
+                        <span>Scanning PDF for embedded links...</span>
+                      </div>
+                    )}
+                    {pdfLinksStatus === "done" && pdfLinksCount > 0 && (
+                      <div className="mt-1.5 inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+                        <Link2 className="size-3" />
+                        <span>
+                          Auto-detected {pdfLinksCount} embedded PDF{" "}
+                          {pdfLinksCount === 1 ? "link" : "links"}
+                        </span>
+                      </div>
+                    )}
+                    {pdfLinksStatus === "done" && pdfLinksCount === 0 && (
+                      <div className="mt-1.5 inline-flex items-center gap-1.5 rounded-full border border-amber-500/25 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-300">
+                        <AlertCircle className="size-3" />
+                        <span>
+                          No embedded links found in PDF — add your URLs below
+                        </span>
+                      </div>
+                    )}
                   </div>
                   <button
                     type="button"
@@ -3159,6 +3481,9 @@ type LivePreviewSheetProps = {
   coverBlocks: PaperBlock[];
   hasUserDraft: boolean;
   hasResult: boolean;
+  sectionOrder: string[];
+  customSections: CustomResumeSection[];
+  clickableLinksCount: number;
   copiedKey: string | null;
   savedApplied: boolean;
   onCopy: (kind: "resume" | "cover") => void;
@@ -3177,6 +3502,9 @@ const LivePreviewSheet = React.memo(function LivePreviewSheet({
   coverBlocks,
   hasUserDraft,
   hasResult,
+  sectionOrder,
+  customSections,
+  clickableLinksCount,
   copiedKey,
   savedApplied,
   onCopy,
@@ -3309,6 +3637,47 @@ const LivePreviewSheet = React.memo(function LivePreviewSheet({
               <X className="size-4" />
             </Button>
           </div>
+        </div>
+
+        {/* Live Changes Summary Bar */}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-black/[0.06] bg-white/60 px-4 py-2 text-[11px] text-muted-foreground sm:px-5 dark:border-white/[0.07] dark:bg-zinc-900/50">
+          <span className="inline-flex items-center gap-1 font-semibold text-foreground">
+            <Sparkles className="size-3 text-[var(--accent,var(--primary))]" />
+            <span>Live Changes</span>
+          </span>
+          <span className="inline-flex items-center gap-1 rounded-full border border-black/[0.08] bg-white/80 px-2 py-0.5 font-medium text-foreground dark:border-white/[0.1] dark:bg-white/[0.06]">
+            {selectedTemplate.name}
+          </span>
+          <span className="truncate">
+            {sectionOrder
+              .filter((key) => {
+                if (!key.startsWith("custom:")) return true;
+                const id = key.slice("custom:".length);
+                return customSections.some(
+                  (s) => s.id === id && (s.title.trim() || s.content.trim())
+                );
+              })
+              .map((key) => getShortSectionLabel(key, customSections))
+              .join(" → ")}
+          </span>
+          <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2 py-0.5 font-medium text-emerald-700 dark:text-emerald-300">
+            <Link2 className="size-3" />
+            {clickableLinksCount} clickable{" "}
+            {clickableLinksCount === 1 ? "link" : "links"}
+          </span>
+          <span className="inline-flex items-center gap-1 rounded-full border border-black/[0.08] bg-white/80 px-2 py-0.5 font-medium text-foreground/80 dark:border-white/[0.1] dark:bg-white/[0.06]">
+            {
+              customSections.filter(
+                (s) => s.title.trim() || s.content.trim()
+              ).length
+            }{" "}
+            custom{" "}
+            {customSections.filter(
+              (s) => s.title.trim() || s.content.trim()
+            ).length === 1
+              ? "section"
+              : "sections"}
+          </span>
         </div>
 
         {/* Full A4 Paper Body */}
@@ -3556,6 +3925,8 @@ type CreateResultsPaneProps = {
   includeCoverLetter: boolean;
   tone: ToneOption;
   oldResumeText: string;
+  originalDiffText: string;
+  clickableLinks: { label: string; url: string }[];
   copiedKey: string | null;
   savedApplied: boolean;
   activeExportLabel: string;
@@ -3578,6 +3949,8 @@ const CreateResultsPane = React.memo(function CreateResultsPane({
   includeCoverLetter,
   tone,
   oldResumeText,
+  originalDiffText,
+  clickableLinks,
   copiedKey,
   savedApplied,
   activeExportLabel,
@@ -3589,6 +3962,14 @@ const CreateResultsPane = React.memo(function CreateResultsPane({
 }: CreateResultsPaneProps) {
   const sheetTemplate = selectedTemplate;
   const canExportDocument = Boolean(result);
+  const diffSummary = React.useMemo(
+    () =>
+      computeLineDiff(
+        originalDiffText,
+        result?.tailored_resume ?? ""
+      ),
+    [originalDiffText, result?.tailored_resume]
+  );
 
   return (
     <section
@@ -3679,6 +4060,12 @@ const CreateResultsPane = React.memo(function CreateResultsPane({
               className="rounded-full px-3 text-xs font-medium"
             >
               ATS Score &amp; Tips
+            </TabsTrigger>
+            <TabsTrigger
+              value="changes"
+              className="rounded-full px-3 text-xs font-medium"
+            >
+              What Changed
             </TabsTrigger>
             <TabsTrigger
               value="extracted"
@@ -3937,7 +4324,156 @@ const CreateResultsPane = React.memo(function CreateResultsPane({
           )}
         </TabsContent>
 
-        {/* Tab 4: Extracted Text */}
+        {/* Tab 4: What Changed */}
+        <TabsContent value="changes" className="mt-3 space-y-3">
+          {!result ? (
+            <div className={`${COMPACT_INNER_CARD_CLASS} p-6 text-center`}>
+              <p className="text-sm text-muted-foreground">
+                Generate a tailored resume to inspect keyword emphasis, preserved links, and line-by-line changes.
+              </p>
+            </div>
+          ) : (
+            <>
+              <div className="grid gap-3 md:grid-cols-2">
+                {/* Matched Keywords & Skills Emphasized */}
+                <div className={`${COMPACT_INNER_CARD_CLASS} space-y-2.5 p-4`}>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                      Matched Keywords &amp; Skills Emphasized ({result.matched_skills.length})
+                    </div>
+                    <Badge
+                      variant="outline"
+                      className="rounded-full border-emerald-500/25 bg-emerald-500/10 px-2 py-0 text-[10px] text-emerald-700 dark:text-emerald-300"
+                    >
+                      {selectedTemplate.name}
+                    </Badge>
+                  </div>
+                  {result.matched_skills.length === 0 ? (
+                    <p className="text-xs text-muted-foreground">
+                      Add a target job description to highlight matched JD keywords.
+                    </p>
+                  ) : (
+                    <div className="flex flex-wrap gap-1.5">
+                      {result.matched_skills.map((skill) => (
+                        <span
+                          key={skill}
+                          className="inline-flex items-center gap-1 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-800 dark:text-emerald-300"
+                        >
+                          <CheckCircle2 className="size-3 text-emerald-600 dark:text-emerald-400" />
+                          {skill}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Clickable Links Preserved / Injected */}
+                <div className={`${COMPACT_INNER_CARD_CLASS} space-y-2.5 p-4`}>
+                  <div className="text-xs font-semibold text-foreground">
+                    Clickable Links Preserved / Injected ({clickableLinks.length})
+                  </div>
+                  {clickableLinks.length === 0 ? (
+                    <p className="text-xs text-muted-foreground">
+                      No profile or project URLs detected yet. Add URLs in Profile Links to keep them clickable in exported PDFs.
+                    </p>
+                  ) : (
+                    <div className="flex flex-wrap gap-1.5">
+                      {clickableLinks.map((item) => (
+                        <a
+                          key={item.url}
+                          href={item.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-sky-500/25 bg-sky-500/10 px-2.5 py-0.5 text-[11px] font-medium text-sky-700 transition-colors hover:bg-sky-500/20 dark:text-sky-300"
+                        >
+                          <Link2 className="size-3 shrink-0" />
+                          <span className="truncate">
+                            {item.label}:{" "}
+                            {item.url.replace(/^https?:\/\/(?:www\.)?/i, "")}
+                          </span>
+                        </a>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Original vs Tailored Diff */}
+              <div className={`${COMPACT_INNER_CARD_CLASS} overflow-hidden`}>
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/[0.07] px-4 py-2.5 dark:border-white/[0.08]">
+                  <div className="text-xs font-semibold text-foreground">
+                    Original vs Tailored Diff
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 text-[11px] font-medium tabular-nums">
+                    <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2 py-0.5 text-emerald-700 dark:text-emerald-300">
+                      +{diffSummary.addedCount} added / rewritten
+                    </span>
+                    <span className="inline-flex items-center gap-1 rounded-full border border-rose-500/25 bg-rose-500/10 px-2 py-0.5 text-rose-700 dark:text-rose-300">
+                      -{diffSummary.removedCount} removed / replaced
+                    </span>
+                  </div>
+                </div>
+                {!originalDiffText.trim() && (
+                  <div className="border-b border-black/[0.06] bg-black/[0.02] px-4 py-2 text-[11px] text-muted-foreground dark:border-white/[0.06] dark:bg-white/[0.02]">
+                    No prior resume text was provided, so all tailored lines below are shown as newly generated.
+                  </div>
+                )}
+                <div className="max-h-[520px] overflow-auto font-mono text-xs leading-relaxed">
+                  {diffSummary.lines.map((line, idx) => {
+                    if (!line.text.trim()) {
+                      return <div key={idx} className="h-2" />;
+                    }
+                    if (line.type === "added") {
+                      return (
+                        <div
+                          key={idx}
+                          className="flex gap-2.5 border-l-2 border-emerald-500 bg-emerald-500/10 px-3 py-1 text-emerald-950 dark:bg-emerald-500/15 dark:text-emerald-200"
+                        >
+                          <span className="w-3 shrink-0 select-none font-bold text-emerald-600 dark:text-emerald-400">
+                            +
+                          </span>
+                          <span className="min-w-0 whitespace-pre-wrap break-words">
+                            {line.text}
+                          </span>
+                        </div>
+                      );
+                    }
+                    if (line.type === "removed") {
+                      return (
+                        <div
+                          key={idx}
+                          className="flex gap-2.5 border-l-2 border-rose-400/70 bg-rose-500/10 px-3 py-1 text-rose-800/80 line-through dark:bg-rose-500/15 dark:text-rose-300/80"
+                        >
+                          <span className="w-3 shrink-0 select-none font-bold text-rose-500 dark:text-rose-400">
+                            -
+                          </span>
+                          <span className="min-w-0 whitespace-pre-wrap break-words">
+                            {line.text}
+                          </span>
+                        </div>
+                      );
+                    }
+                    return (
+                      <div
+                        key={idx}
+                        className="flex gap-2.5 border-l-2 border-transparent px-3 py-1 text-muted-foreground"
+                      >
+                        <span className="w-3 shrink-0 select-none opacity-40">
+                          {" "}
+                        </span>
+                        <span className="min-w-0 whitespace-pre-wrap break-words">
+                          {line.text}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </>
+          )}
+        </TabsContent>
+
+        {/* Tab 5: Extracted Text */}
         <TabsContent value="extracted" className="mt-3">
           <pre className="max-h-[680px] overflow-auto rounded-xl border border-black/[0.08] bg-white/80 p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap text-foreground/90 dark:border-white/[0.08] dark:bg-black/35 dark:text-zinc-200">
             {result?.extracted_resume_text?.trim()
@@ -4386,6 +4922,10 @@ function ResumeBuilderWorkspace() {
 
   // Old Resume mode state
   const [oldResumeFile, setOldResumeFile] = React.useState<File | null>(null);
+  const [pdfLinksStatus, setPdfLinksStatus] =
+    React.useState<PdfLinksStatus>("idle");
+  const [pdfLinksCount, setPdfLinksCount] = React.useState(0);
+  const pdfLinksReqIdRef = React.useRef(0);
   const [oldResumeText, setOldResumeText] = React.useState(
     workspaceDraft.resumeText || ""
   );
@@ -4521,6 +5061,100 @@ function ResumeBuilderWorkspace() {
   const handleRemoveExtraLink = React.useCallback((id: string) => {
     setExtraLinks((prev) => prev.filter((item) => item.id !== id));
   }, []);
+
+  const profileLinksRef = React.useRef({
+    linkedinUrl,
+    githubUrl,
+    portfolioUrl,
+    extraLinks,
+  });
+  React.useEffect(() => {
+    profileLinksRef.current = {
+      linkedinUrl,
+      githubUrl,
+      portfolioUrl,
+      extraLinks,
+    };
+  }, [linkedinUrl, githubUrl, portfolioUrl, extraLinks]);
+
+  const mergeExtractedUrlsIntoProfileLinks = React.useCallback(
+    (urls: string[]) => {
+      if (!Array.isArray(urls) || urls.length === 0) return;
+      const merged = mergeExtractedUrlsIntoProfile(
+        urls,
+        profileLinksRef.current
+      );
+      if (merged.linkedinUrl !== profileLinksRef.current.linkedinUrl) {
+        setLinkedinUrl(merged.linkedinUrl);
+      }
+      if (merged.githubUrl !== profileLinksRef.current.githubUrl) {
+        setGithubUrl(merged.githubUrl);
+      }
+      if (merged.portfolioUrl !== profileLinksRef.current.portfolioUrl) {
+        setPortfolioUrl(merged.portfolioUrl);
+      }
+      if (
+        merged.extraLinks.length !== profileLinksRef.current.extraLinks.length
+      ) {
+        setExtraLinks(merged.extraLinks);
+      }
+    },
+    []
+  );
+
+  const handleOldResumeFileChange = React.useCallback(
+    async (file: File | null) => {
+      setOldResumeFile(file);
+      const reqId = (pdfLinksReqIdRef.current += 1);
+
+      const isPdf =
+        Boolean(file) &&
+        (file?.type === "application/pdf" ||
+          file?.name.toLowerCase().endsWith(".pdf"));
+
+      if (!file || !isPdf) {
+        setPdfLinksStatus("idle");
+        setPdfLinksCount(0);
+        return;
+      }
+
+      setPdfLinksStatus("loading");
+      setPdfLinksCount(0);
+      try {
+        const formData = new FormData();
+        formData.append("file", file);
+        const res = await fetch("/api/pdf-links", {
+          method: "POST",
+          body: formData,
+        });
+        if (reqId !== pdfLinksReqIdRef.current) return;
+        if (!res.ok) {
+          setPdfLinksStatus("error");
+          return;
+        }
+        const data = (await res.json().catch(() => ({}))) as {
+          links?: unknown;
+        };
+        if (reqId !== pdfLinksReqIdRef.current) return;
+        const links = Array.isArray(data?.links)
+          ? data.links.filter(
+              (item): item is string =>
+                typeof item === "string" && item.trim().length > 0
+            )
+          : [];
+        if (links.length > 0) {
+          mergeExtractedUrlsIntoProfileLinks(links);
+        }
+        setPdfLinksCount(links.length);
+        setPdfLinksStatus("done");
+      } catch {
+        if (reqId === pdfLinksReqIdRef.current) {
+          setPdfLinksStatus("error");
+        }
+      }
+    },
+    [mergeExtractedUrlsIntoProfileLinks]
+  );
 
   const handleAddExperienceLink = React.useCallback(() => {
     setExperienceLinks((prev) => [
@@ -4979,6 +5613,12 @@ function ResumeBuilderWorkspace() {
       }
 
       const typedResult = data as BuilderResult;
+      if (
+        Array.isArray(typedResult.extracted_links) &&
+        typedResult.extracted_links.length > 0
+      ) {
+        mergeExtractedUrlsIntoProfileLinks(typedResult.extracted_links);
+      }
       setResult(typedResult);
       setResultTab("resume");
       setShowResultsView(true);
@@ -5518,6 +6158,35 @@ function ResumeBuilderWorkspace() {
     jobDescription,
   ]);
 
+  const clickableLinks = React.useMemo(
+    () =>
+      collectClickableLinks(
+        resolvedTailoredResume || liveDraft.resumeText,
+        {
+          linkedinUrl,
+          githubUrl,
+          portfolioUrl,
+          extraLinks,
+        },
+        [...experienceLinks, ...projectLinks]
+      ),
+    [
+      resolvedTailoredResume,
+      liveDraft.resumeText,
+      linkedinUrl,
+      githubUrl,
+      portfolioUrl,
+      extraLinks,
+      experienceLinks,
+      projectLinks,
+    ]
+  );
+
+  const originalDiffText =
+    result?.extracted_resume_text?.trim() ||
+    draftState.oldResumeText.trim() ||
+    liveDraft.resumeText.trim();
+
   const isBuildResumeActive = studioView === "create";
   const isCoverLetterActive = studioView === "cover";
   const isTemplatesActive = studioView === "templates";
@@ -5682,6 +6351,8 @@ function ResumeBuilderWorkspace() {
             includeCoverLetter={includeCoverLetter}
             tone={tone}
             oldResumeText={draftState.oldResumeText}
+            originalDiffText={originalDiffText}
+            clickableLinks={clickableLinks}
             copiedKey={copiedKey}
             savedApplied={savedApplied}
             activeExportLabel={activeExport.label}
@@ -5699,7 +6370,9 @@ function ResumeBuilderWorkspace() {
             buildMode={buildMode}
             onBuildModeChange={setBuildMode}
             oldResumeFile={oldResumeFile}
-            onOldResumeFileChange={setOldResumeFile}
+            onOldResumeFileChange={handleOldResumeFileChange}
+            pdfLinksStatus={pdfLinksStatus}
+            pdfLinksCount={pdfLinksCount}
             documents={documents}
             onRemoveDocument={removeDocument}
             oldResumeText={oldResumeText}
@@ -5783,6 +6456,9 @@ function ResumeBuilderWorkspace() {
         coverBlocks={coverBlocks}
         hasUserDraft={liveDraft.isUserDraft}
         hasResult={Boolean(result)}
+        sectionOrder={sectionOrder}
+        customSections={customSections}
+        clickableLinksCount={clickableLinks.length}
         copiedKey={copiedKey}
         savedApplied={savedApplied}
         onCopy={handleCopyForKind}
