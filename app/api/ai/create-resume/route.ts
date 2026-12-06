@@ -223,12 +223,13 @@ function buildProfileLinksBlock(
   if (providedLinks.length > 0) {
     return `PROFILE LINKS TO INCLUDE:
 ${providedLinks.join("\n")}
-- Include ONLY these exact provided URLs cleanly in the contact/header line of "tailored_resume" (separated by " | " alongside email/phone/location). Never modify them or invent fake URLs if any link is omitted.`;
+- Format each link in the contact/header line of "tailored_resume" as a clean markdown embedded link (e.g., [LinkedIn](https://...), [GitHub](https://...), [Portfolio](https://...), [LeetCode](https://...), or [Label](https://...) for custom links), separated by " | " alongside email/phone/location, so the visible resume shows clean anchor words instead of raw long URLs.
+- Preserve the EXACT user-provided URLs inside (...) and include ONLY these provided URLs. Never modify them or invent fake URLs if any link is omitted.`;
   }
 
   if (mode === "old-resume") {
     return `PROFILE LINKS TO INCLUDE:
-- None explicitly provided. Include only real URLs verified verbatim in the source resume if present, cleanly in the contact/header line of "tailored_resume" — never invent fake URLs if omitted.`;
+- None explicitly provided. Include only real URLs verified verbatim in the source resume if present, formatted as clean markdown embedded links (e.g., [LinkedIn](https://...), [GitHub](https://...), [Portfolio](https://...), [LeetCode](https://...)) in the contact/header line of "tailored_resume" (separated by " | ") so the visible resume shows clean anchor words instead of raw long URLs while preserving the exact URLs inside (...) — never invent fake URLs if omitted.`;
   }
 
   return `PROFILE LINKS TO INCLUDE:
@@ -251,7 +252,8 @@ function buildEntryLinksBlock(
 
   return `${heading}:
 ${lines.join("\n")}
-- Embed each provided URL inline on its matching ${targetSection} entry line in "tailored_resume" (e.g., "${targetSection} Name — https://..."). Include ONLY these exact provided URLs; never modify them or invent fake URLs.`;
+- Format each provided URL inline on its matching ${targetSection} entry line in "tailored_resume" as a clean markdown embedded link (e.g., [Company Name](https://...) for Experience or [Project Name](https://...) for Project), so the visible resume shows clean anchor words instead of raw long URLs.
+- Preserve the EXACT user-provided URLs inside (...) and include ONLY these provided URLs; never modify them or invent fake URLs.`;
 }
 
 function buildCustomSectionsBlock(candidate: CandidateInput): string {
