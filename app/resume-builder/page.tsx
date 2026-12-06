@@ -6161,7 +6161,7 @@ function ResumeBuilderWorkspace() {
   const clickableLinks = React.useMemo(
     () =>
       collectClickableLinks(
-        resolvedTailoredResume || liveDraft.resumeText,
+        resolvedTailoredResume || liveDraft.text,
         {
           linkedinUrl,
           githubUrl,
@@ -6172,7 +6172,7 @@ function ResumeBuilderWorkspace() {
       ),
     [
       resolvedTailoredResume,
-      liveDraft.resumeText,
+      liveDraft.text,
       linkedinUrl,
       githubUrl,
       portfolioUrl,
@@ -6185,7 +6185,7 @@ function ResumeBuilderWorkspace() {
   const originalDiffText =
     result?.extracted_resume_text?.trim() ||
     draftState.oldResumeText.trim() ||
-    liveDraft.resumeText.trim();
+    liveDraft.text.trim();
 
   const isBuildResumeActive = studioView === "create";
   const isCoverLetterActive = studioView === "cover";
