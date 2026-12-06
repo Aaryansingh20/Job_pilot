@@ -4111,6 +4111,74 @@ function buildDraftResumeText({
   return { text: lines.join("\n"), isUserDraft: true };
 }
 
+function formatDraftCoverLetterHighlight(raw: string, maxLength = 200): string {
+  const normalized = raw
+    .split(/\r?\n/)
+    .map((line) => line.replace(/^\s*[-•*]\s*/, "").trim())
+    .filter(Boolean)
+    .join(" ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!normalized) return "";
+  if (normalized.length <= maxLength) return normalized;
+  const truncated = normalized.slice(0, maxLength);
+  const lastSpace = truncated.lastIndexOf(" ");
+  const cleanCut = lastSpace > maxLength * 0.6 ? truncated.slice(0, lastSpace) : truncated;
+  return `${cleanCut.replace(/[,;:\-]+$/, "")}...`;
+}
+
+function buildDraftCoverLetterBodyParagraph({
+  roleLabel,
+  companyLabel,
+  summary,
+  skills,
+  experience,
+  oldResumeText,
+}: {
+  roleLabel: string;
+  companyLabel: string;
+  summary: string;
+  skills: string;
+  experience: string;
+  oldResumeText: string;
+}): string {
+  const topSkills = skills
+    .split(/[,;\n•|]+/)
+    .map((item) => item.trim())
+    .filter(Boolean)
+    .slice(0, 5);
+  const summaryHighlight = formatDraftCoverLetterHighlight(summary, 220);
+
+  if (summaryHighlight && topSkills.length > 0) {
+    const punctuatedSummary = /[.!?]$/.test(summaryHighlight)
+      ? summaryHighlight
+      : `${summaryHighlight}.`;
+    return `${punctuatedSummary} In particular, my experience with ${topSkills.join(", ")} aligns closely with the ${roleLabel} role at ${companyLabel}.`;
+  }
+
+  if (summaryHighlight) {
+    const punctuatedSummary = /[.!?]$/.test(summaryHighlight)
+      ? summaryHighlight
+      : `${summaryHighlight}.`;
+    return `${punctuatedSummary} I would welcome the opportunity to bring this background to ${companyLabel} as a ${roleLabel}.`;
+  }
+
+  if (topSkills.length > 0) {
+    return `My background includes hands-on experience with ${topSkills.join(", ")}, and I am eager to apply these strengths to deliver high-impact work for ${companyLabel} in the ${roleLabel} role.`;
+  }
+
+  const experienceHighlight = formatDraftCoverLetterHighlight(experience, 160);
+  if (experienceHighlight) {
+    return `Drawing on my background in ${experienceHighlight}, I am confident in my ability to ramp up quickly, collaborate across teams, and contribute meaningfully at ${companyLabel}.`;
+  }
+
+  if (oldResumeText.trim()) {
+    return `Grounded in the experience outlined in my resume, I am confident in my ability to collaborate across teams, solve complex problems, and contribute meaningfully to ${companyLabel} as a ${roleLabel}.`;
+  }
+
+  return `I bring a strong track record of cross-functional collaboration, thoughtful problem-solving, and reliable execution, and I would welcome the opportunity to contribute to ${companyLabel}'s continued success.`;
+}
+
 function buildDraftCoverLetterText({
   fullName,
   email,
@@ -4121,6 +4189,10 @@ function buildDraftCoverLetterText({
   company,
   tone,
   includeCoverLetter,
+  summary = "",
+  skills = "",
+  experience = "",
+  oldResumeText = "",
 }: {
   fullName: string;
   email: string;
@@ -4131,6 +4203,10 @@ function buildDraftCoverLetterText({
   company: string;
   tone: ToneOption;
   includeCoverLetter: boolean;
+  summary?: string;
+  skills?: string;
+  experience?: string;
+  oldResumeText?: string;
 }): string {
   const roleLabel = jobTitle.trim() || "Target Role";
   const companyLabel = company.trim() || "Hiring Team";
@@ -4152,12 +4228,21 @@ function buildDraftCoverLetterText({
     ].join("\n");
   }
 
+  const secondParagraph = buildDraftCoverLetterBodyParagraph({
+    roleLabel,
+    companyLabel,
+    summary,
+    skills,
+    experience,
+    oldResumeText,
+  });
+
   const lines = [
     `Dear Hiring Manager at ${companyLabel},`,
     "",
     `I am writing to express my interest in the ${roleLabel} opportunity at ${companyLabel}. With hands-on experience delivering measurable product and engineering outcomes, I would be excited to bring a ${tone.toLowerCase()} focus on execution and ownership to your team.`,
     "",
-    `Once you click "Generate Resume & Cover Letter", Job Pilot will craft a tailored cover letter grounded strictly in your uploaded or entered background and matched directly to the ${companyLabel} job description.`,
+    secondParagraph,
     "",
     "Sincerely,",
     signer,
@@ -5106,6 +5191,10 @@ function ResumeBuilderWorkspace() {
         company: draftState.company,
         tone: draftState.tone,
         includeCoverLetter: draftState.includeCoverLetter,
+        summary: draftState.summary,
+        skills: draftState.skills,
+        experience: draftState.experience,
+        oldResumeText: draftState.oldResumeText,
       }),
     [draftState]
   );
