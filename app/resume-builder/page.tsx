@@ -299,10 +299,81 @@ function splitTrailingPunctuation(raw: string): {
 
 type TextLinkToken =
   | { kind: "text"; value: string }
-  | { kind: "link"; label: string; href: string };
+  | { kind: "link"; label: string; href: string; isMarkdown?: boolean };
 
 const LINK_SCANNER_PATTERN =
   /(https?:\/\/[^\s<>"'`]+|(?:mailto:)?[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}|www\.[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)+(?:\/[^\s<>"'`]*)?|(?:linkedin\.com|github\.com|gitlab\.com|bitbucket\.org|scholar\.google\.com|huggingface\.co|kaggle\.com|arxiv\.org|orcid\.org|medium\.com|substack\.com|behance\.net|dribbble\.com|codepen\.io|stackoverflow\.com|x\.com|twitter\.com)\/[A-Za-z0-9._~:/?#[\]@!$&'()*+,;=%-]+|[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)*\.(?:dev|io|design|build|app|me|codes|studio|works)(?:\/[^\s<>"'`]*)?|[a-z0-9][a-z0-9\-]{1,}\.(?:com|org|net|co|edu|ai|xyz|tech|site|page)(?:\/[^\s<>"'`]*)?)/gi;
+
+const MARKDOWN_LINK_PATTERN_SOURCE =
+  "\\[([^\\]\\r\\n]+)\\]\\(((?:https?:\\/\\/|mailto:)[^\\s<>\"'`)]+(?:\\([^\\s<>\"'`)]*\\)[^\\s<>\"'`)]*)*)\\)";
+
+const ESCAPED_SAFE_LINK_CHAR =
+  "(?:(?!&(?:lt|gt|quot|#39);)[^\\s<>\"'`)])";
+
+const ESCAPED_MARKDOWN_LINK_PATTERN_SOURCE = `\\[([^\\]\\r\\n]+)\\]\\(((?:https?:\\/\\/|mailto:)${ESCAPED_SAFE_LINK_CHAR}+(?:\\(${ESCAPED_SAFE_LINK_CHAR}*\\)${ESCAPED_SAFE_LINK_CHAR}*)*)\\)`;
+
+function getEmbeddedPlatformLabel(href: string): string {
+  const trimmed = href.trim();
+  if (trimmed.toLowerCase().startsWith("mailto:")) {
+    return trimmed.slice("mailto:".length);
+  }
+  try {
+    const parsed = new URL(trimmed);
+    const host = parsed.hostname.toLowerCase().replace(/^www\./, "");
+    if (host === "linkedin.com" || host.endsWith(".linkedin.com")) {
+      return "LinkedIn";
+    }
+    if (host === "github.com" || host.endsWith(".github.com")) {
+      return "GitHub";
+    }
+    if (host === "gitlab.com" || host.endsWith(".gitlab.com")) {
+      return "GitLab";
+    }
+    if (host === "leetcode.com" || host.endsWith(".leetcode.com")) {
+      return "LeetCode";
+    }
+    if (host === "kaggle.com" || host.endsWith(".kaggle.com")) {
+      return "Kaggle";
+    }
+    if (host === "scholar.google.com") {
+      return "Google Scholar";
+    }
+    if (host === "huggingface.co" || host.endsWith(".huggingface.co")) {
+      return "HuggingFace";
+    }
+    if (host === "dribbble.com" || host.endsWith(".dribbble.com")) {
+      return "Dribbble";
+    }
+    if (host === "behance.net" || host.endsWith(".behance.net")) {
+      return "Behance";
+    }
+    if (host === "medium.com" || host.endsWith(".medium.com")) {
+      return "Medium";
+    }
+    if (
+      host === "x.com" ||
+      host.endsWith(".x.com") ||
+      host === "twitter.com" ||
+      host.endsWith(".twitter.com")
+    ) {
+      return "X";
+    }
+    if (host === "stackoverflow.com" || host.endsWith(".stackoverflow.com")) {
+      return "Stack Overflow";
+    }
+    return "Portfolio";
+  } catch {
+    return "Portfolio";
+  }
+}
+
+function formatMarkdownLink(label: string, rawUrl: string): string {
+  const trimmedUrl = rawUrl.trim();
+  if (!trimmedUrl) return "";
+  const safeHref = buildSafeHrefFromRawToken(trimmedUrl) ?? trimmedUrl;
+  const cleanLabel = (label.trim() || "Link").replace(/[\[\]\r\n]/g, "");
+  return `[${cleanLabel || "Link"}](${safeHref})`;
+}
 
 function buildSafeHrefFromRawToken(rawCore: string): string | null {
   const lower = rawCore.toLowerCase();
@@ -324,16 +395,42 @@ function buildSafeHrefFromRawToken(rawCore: string): string | null {
   return isSafeHref(candidate) ? candidate : null;
 }
 
-function tokenizeTextWithLinks(text: string): TextLinkToken[] {
+function tokenizeTextWithLinks(
+  text: string,
+  options?: { compactUrlDisplay?: boolean }
+): TextLinkToken[] {
   if (!text) return [];
   const tokens: TextLinkToken[] = [];
-  const regex = new RegExp(LINK_SCANNER_PATTERN.source, "gi");
+  const compact = Boolean(options?.compactUrlDisplay);
+  const regex = new RegExp(
+    `${MARKDOWN_LINK_PATTERN_SOURCE}|${LINK_SCANNER_PATTERN.source}`,
+    "gi"
+  );
   let lastIndex = 0;
   let match: RegExpExecArray | null;
 
   while ((match = regex.exec(text)) !== null) {
     const start = match.index;
     const rawMatch = match[0];
+
+    if (match[1] !== undefined && match[2] !== undefined) {
+      const mdLabel = match[1].trim();
+      const mdHref = match[2].trim();
+      if (!mdLabel || !isSafeHref(mdHref)) {
+        continue;
+      }
+      if (start > lastIndex) {
+        tokens.push({ kind: "text", value: text.slice(lastIndex, start) });
+      }
+      tokens.push({
+        kind: "link",
+        label: mdLabel,
+        href: mdHref,
+        isMarkdown: true,
+      });
+      lastIndex = start + rawMatch.length;
+      continue;
+    }
 
     // Ensure clean left boundary so partial sub-tokens inside words/emails/paths never split
     if (start > 0) {
@@ -352,7 +449,11 @@ function tokenizeTextWithLinks(text: string): TextLinkToken[] {
     if (start > lastIndex) {
       tokens.push({ kind: "text", value: text.slice(lastIndex, start) });
     }
-    tokens.push({ kind: "link", label: core, href });
+    tokens.push({
+      kind: "link",
+      label: compact ? getEmbeddedPlatformLabel(href) : core,
+      href,
+    });
     if (trailing) {
       tokens.push({ kind: "text", value: trailing });
     }
@@ -370,16 +471,13 @@ function renderClickableText(
   text: string,
   options?: { compactUrlDisplay?: boolean }
 ): React.ReactNode {
-  const tokens = tokenizeTextWithLinks(text);
+  const tokens = tokenizeTextWithLinks(text, options);
   if (tokens.length === 0) return text;
   const compact = Boolean(options?.compactUrlDisplay);
   return tokens.map((token, idx) => {
     if (token.kind === "text") {
       return <React.Fragment key={idx}>{token.value}</React.Fragment>;
     }
-    const displayLabel = compact
-      ? token.label.replace(/^(?:https?:\/\/)?(?:www\.)?/i, "")
-      : token.label;
     return (
       <a
         key={`${idx}-${token.href}`}
@@ -391,17 +489,25 @@ function renderClickableText(
           compact ? "px-0 whitespace-nowrap" : "px-0.5 break-words"
         }`}
       >
-        {displayLabel}
+        {token.label}
       </a>
     );
   });
 }
 
-function linkifyEscapedHtml(escaped: string): string {
+function linkifyEscapedHtml(
+  escaped: string,
+  options?: { compactUrlDisplay?: boolean }
+): string {
   if (!escaped) return "";
+  const compact = Boolean(options?.compactUrlDisplay);
   // Tokenize raw-equivalent text cleanly around HTML entities like &quot; / &lt; / &gt; / &#39;
-  const entitySafePattern =
-    /(https?:\/\/(?:(?!&(?:lt|gt|quot|#39);)[^\s<>"'`])+|(?:mailto:)?[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}|www\.[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)+(?:\/(?:(?!&(?:lt|gt|quot|#39);)[^\s<>"'`])*)?|(?:linkedin\.com|github\.com|gitlab\.com|bitbucket\.org|scholar\.google\.com|huggingface\.co|kaggle\.com|arxiv\.org|orcid\.org|medium\.com|substack\.com|behance\.net|dribbble\.com|codepen\.io|stackoverflow\.com|x\.com|twitter\.com)\/(?:(?!&(?:lt|gt|quot|#39);)[A-Za-z0-9._~:/?#[\]@!$&'()*+,;=%-])+|(?:[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)*\.(?:dev|io|design|build|app|me|codes|studio|works)|[a-z0-9][a-z0-9\-]{1,}\.(?:com|org|net|co|edu|ai|xyz|tech|site|page))(?:\/(?:(?!&(?:lt|gt|quot|#39);)[^\s<>"'`])*)?)/gi;
+  const bareEntitySafeSource =
+    "(https?:\\/\\/(?:(?!&(?:lt|gt|quot|#39);)[^\\s<>\"'`])+|(?:mailto:)?[A-Za-z0-9._%+\\-]+@[A-Za-z0-9.\\-]+\\.[A-Za-z]{2,}|www\\.[A-Za-z0-9\\-]+(?:\\.[A-Za-z0-9\\-]+)+(?:\\/(?:(?!&(?:lt|gt|quot|#39);)[^\\s<>\"'`])*)?|(?:linkedin\\.com|github\\.com|gitlab\\.com|bitbucket\\.org|scholar\\.google\\.com|huggingface\\.co|kaggle\\.com|arxiv\\.org|orcid\\.org|medium\\.com|substack\\.com|behance\\.net|dribbble\\.com|codepen\\.io|stackoverflow\\.com|x\\.com|twitter\\.com)\\/(?:(?!&(?:lt|gt|quot|#39);)[A-Za-z0-9._~:/?#\\[\\]@!$&'()*+,;=%-])+|(?:[A-Za-z0-9\\-]+(?:\\.[A-Za-z0-9\\-]+)*\\.(?:dev|io|design|build|app|me|codes|studio|works)|[a-z0-9][a-z0-9\\-]{1,}\\.(?:com|org|net|co|edu|ai|xyz|tech|site|page))(?:\\/(?:(?!&(?:lt|gt|quot|#39);)[^\\s<>\"'`])*)?)";
+  const entitySafePattern = new RegExp(
+    `${ESCAPED_MARKDOWN_LINK_PATTERN_SOURCE}|${bareEntitySafeSource}`,
+    "gi"
+  );
 
   let result = "";
   let lastIndex = 0;
@@ -410,6 +516,20 @@ function linkifyEscapedHtml(escaped: string): string {
   while ((match = entitySafePattern.exec(escaped)) !== null) {
     const start = match.index;
     const rawMatch = match[0];
+
+    if (match[1] !== undefined && match[2] !== undefined) {
+      const mdLabelHtml = match[1].trim();
+      const decodedUrl = unescapeBasicEntities(match[2]).trim();
+      if (!mdLabelHtml || !isSafeHref(decodedUrl)) {
+        continue;
+      }
+      if (start > lastIndex) {
+        result += escaped.slice(lastIndex, start);
+      }
+      result += `<a class="pdf-link" href="${escapeHtml(decodedUrl)}" target="_blank" rel="noopener noreferrer">${mdLabelHtml}</a>`;
+      lastIndex = start + rawMatch.length;
+      continue;
+    }
 
     if (start > 0) {
       const prevChar = escaped[start - 1];
@@ -430,7 +550,10 @@ function linkifyEscapedHtml(escaped: string): string {
     if (start > lastIndex) {
       result += escaped.slice(lastIndex, start);
     }
-    result += `<a class="pdf-link" href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">${core}</a>${trailing}`;
+    const displayHtml = compact
+      ? escapeHtml(getEmbeddedPlatformLabel(href))
+      : core;
+    result += `<a class="pdf-link" href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">${displayHtml}</a>${trailing}`;
     lastIndex = start + rawMatch.length;
   }
 
@@ -693,16 +816,11 @@ function collectClickableLinks(
   }
 
   if (resumeText.trim()) {
-    const regex = new RegExp(LINK_SCANNER_PATTERN.source, "gi");
-    let match: RegExpExecArray | null;
-    while ((match = regex.exec(resumeText)) !== null) {
-      const start = match.index;
-      if (start > 0 && !/[\s(|[\]<>"',;:=]/.test(resumeText[start - 1])) {
-        continue;
+    const tokens = tokenizeTextWithLinks(resumeText);
+    for (const token of tokens) {
+      if (token.kind === "link") {
+        pushCandidate(token.isMarkdown ? token.label : "", token.href);
       }
-      const { core } = splitTrailingPunctuation(match[0]);
-      if (!core) continue;
-      pushCandidate("", core);
     }
   }
 
@@ -829,12 +947,12 @@ function appendMissingProfileLinksToResume(
   if (!cleaned) return resumeText;
 
   const normalizedSource = cleaned.toLowerCase();
-  const candidates: { label?: string; url: string }[] = [
-    { url: links.linkedinUrl.trim() },
-    { url: links.githubUrl.trim() },
-    { url: links.portfolioUrl.trim() },
+  const candidates: { label: string; url: string }[] = [
+    { label: "LinkedIn", url: links.linkedinUrl.trim() },
+    { label: "GitHub", url: links.githubUrl.trim() },
+    { label: "Portfolio", url: links.portfolioUrl.trim() },
     ...(links.extraLinks ?? []).map((item) => ({
-      label: item.label.trim(),
+      label: item.label.trim() || "Link",
       url: item.url.trim(),
     })),
   ].filter((item) => Boolean(item.url));
@@ -844,7 +962,7 @@ function appendMissingProfileLinksToResume(
     const norm = normalizeLinkForComparison(item.url);
     if (!norm) continue;
     if (!normalizedSource.includes(norm)) {
-      missing.push(item.label ? `${item.label}: ${item.url}` : item.url);
+      missing.push(formatMarkdownLink(item.label, item.url));
     }
   }
 
@@ -961,7 +1079,7 @@ function buildPrintableResumeHtml(
           blocks.push(`<h1 class="candidate-name">${escapeHtml(trimmed)}</h1>`);
         } else {
           blocks.push(
-            `<p class="contact-line">${linkifyEscapedHtml(escapeHtml(trimmed))}</p>`
+            `<p class="contact-line">${linkifyEscapedHtml(escapeHtml(trimmed), { compactUrlDisplay: true })}</p>`
           );
         }
         headerLineCount += 1;
@@ -4599,11 +4717,11 @@ function buildDraftResumeText({
     location.trim(),
     email.trim(),
     phone.trim(),
-    linkedinUrl.trim(),
-    githubUrl.trim(),
-    portfolioUrl.trim(),
+    linkedinUrl.trim() ? formatMarkdownLink("LinkedIn", linkedinUrl) : "",
+    githubUrl.trim() ? formatMarkdownLink("GitHub", githubUrl) : "",
+    portfolioUrl.trim() ? formatMarkdownLink("Portfolio", portfolioUrl) : "",
     ...validExtraLinks.map((l) =>
-      l.label.trim() ? `${l.label.trim()}: ${l.url.trim()}` : l.url.trim()
+      formatMarkdownLink(l.label.trim() || "Link", l.url)
     ),
   ].filter(Boolean);
   lines.push(
@@ -4634,7 +4752,7 @@ function buildDraftResumeText({
         }
         for (const link of validExperienceLinks) {
           lines.push(
-            `• ${link.label.trim() ? `${link.label.trim()} — ` : ""}${link.url.trim()}`
+            `- ${formatMarkdownLink(link.label.trim() || "Link", link.url)}`
           );
         }
       }
@@ -4648,7 +4766,7 @@ function buildDraftResumeText({
         }
         for (const link of validProjectLinks) {
           lines.push(
-            `• ${link.label.trim() ? `${link.label.trim()} — ` : ""}${link.url.trim()}`
+            `- ${formatMarkdownLink(link.label.trim() || "Link", link.url)}`
           );
         }
       }
@@ -6161,7 +6279,7 @@ function ResumeBuilderWorkspace() {
   const clickableLinks = React.useMemo(
     () =>
       collectClickableLinks(
-        resolvedTailoredResume || liveDraft.resumeText,
+        resolvedTailoredResume || liveDraft.text,
         {
           linkedinUrl,
           githubUrl,
@@ -6172,7 +6290,7 @@ function ResumeBuilderWorkspace() {
       ),
     [
       resolvedTailoredResume,
-      liveDraft.resumeText,
+      liveDraft.text,
       linkedinUrl,
       githubUrl,
       portfolioUrl,
@@ -6185,7 +6303,7 @@ function ResumeBuilderWorkspace() {
   const originalDiffText =
     result?.extracted_resume_text?.trim() ||
     draftState.oldResumeText.trim() ||
-    liveDraft.resumeText.trim();
+    liveDraft.text.trim();
 
   const isBuildResumeActive = studioView === "create";
   const isCoverLetterActive = studioView === "cover";
