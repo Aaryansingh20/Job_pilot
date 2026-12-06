@@ -147,6 +147,26 @@ const GLASS_TEXTAREA_CLASS =
 const PRIMARY_PILL_CTA_CLASS =
   "group relative h-9 overflow-hidden rounded-full border border-transparent bg-[var(--accent,var(--primary))] px-4 text-xs font-semibold text-[var(--accent-ink,var(--primary-foreground))] shadow-[0_0_24px_-6px_color-mix(in_srgb,var(--accent,var(--primary))_60%,transparent)] transition-[transform,box-shadow,opacity] duration-150 hover:-translate-y-0.5 hover:bg-[var(--accent,var(--primary))] hover:shadow-[0_0_32px_-4px_color-mix(in_srgb,var(--accent,var(--primary))_80%,transparent)] sm:text-sm";
 
+function ClearTextButton({
+  ariaLabel,
+  onClear,
+}: {
+  ariaLabel: string;
+  onClear: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={ariaLabel}
+      onClick={onClear}
+      className="inline-flex h-6 items-center gap-1 rounded-full border border-black/[0.09] bg-white/75 px-2.5 text-[11px] font-medium text-muted-foreground transition-colors hover:border-black/20 hover:bg-white hover:text-foreground dark:border-white/[0.12] dark:bg-white/[0.05] dark:hover:border-white/25 dark:hover:bg-white/[0.1] dark:hover:text-foreground"
+    >
+      <X className="size-3" />
+      <span>Clear</span>
+    </button>
+  );
+}
+
 type BuilderResult = {
   model_used: string;
   template_id?: string;
@@ -1928,10 +1948,16 @@ const CreateFormPane = React.memo(function CreateFormPane({
                 <Label htmlFor="rb-old-text" className="text-xs font-medium">
                   Paste Resume Text
                 </Label>
-                {oldResumeText && (
-                  <span className="text-[11px] text-muted-foreground tabular-nums">
-                    {oldResumeText.length.toLocaleString()} chars
-                  </span>
+                {oldResumeText.length > 0 && (
+                  <div className="flex items-center gap-2">
+                    <span className="text-[11px] text-muted-foreground tabular-nums">
+                      {oldResumeText.length.toLocaleString()} chars
+                    </span>
+                    <ClearTextButton
+                      ariaLabel="Clear resume text"
+                      onClear={() => onOldResumeTextChange("")}
+                    />
+                  </div>
                 )}
               </div>
               <Textarea
@@ -2663,10 +2689,16 @@ const CreateFormPane = React.memo(function CreateFormPane({
             <Label htmlFor="rb-jd" className="text-xs font-medium">
               Target Job Description
             </Label>
-            {jobDescription && (
-              <span className="text-[11px] text-muted-foreground tabular-nums">
-                {jobDescription.length.toLocaleString()} chars
-              </span>
+            {jobDescription.length > 0 && (
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] text-muted-foreground tabular-nums">
+                  {jobDescription.length.toLocaleString()} chars
+                </span>
+                <ClearTextButton
+                  ariaLabel="Clear job description"
+                  onClear={() => onJobDescriptionChange("")}
+                />
+              </div>
             )}
           </div>
           <Textarea
@@ -2964,10 +2996,16 @@ const CoverLetterStudioView = React.memo(function CoverLetterStudioView({
           <Label htmlFor="cl-background" className="text-xs font-medium">
             Your Background / Resume Highlights
           </Label>
-          {backgroundText && (
-            <span className="text-[11px] text-muted-foreground tabular-nums">
-              {backgroundText.length.toLocaleString()} chars
-            </span>
+          {backgroundText.length > 0 && (
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] text-muted-foreground tabular-nums">
+                {backgroundText.length.toLocaleString()} chars
+              </span>
+              <ClearTextButton
+                ariaLabel="Clear background"
+                onClear={() => onBackgroundTextChange("")}
+              />
+            </div>
           )}
         </div>
 
@@ -3005,10 +3043,16 @@ const CoverLetterStudioView = React.memo(function CoverLetterStudioView({
           <Label htmlFor="cl-jd" className="text-xs font-medium">
             Target Job Description
           </Label>
-          {jobDescription && (
-            <span className="text-[11px] text-muted-foreground tabular-nums">
-              {jobDescription.length.toLocaleString()} chars
-            </span>
+          {jobDescription.length > 0 && (
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] text-muted-foreground tabular-nums">
+                {jobDescription.length.toLocaleString()} chars
+              </span>
+              <ClearTextButton
+                ariaLabel="Clear job description"
+                onClear={() => onJobDescriptionChange("")}
+              />
+            </div>
           )}
         </div>
         <Textarea
