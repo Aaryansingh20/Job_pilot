@@ -34,10 +34,12 @@ export async function POST(request: Request) {
     const { text, links } = extractPdfTextAndLinksFromBase64(
       parsed.inlineFile.base64Data
     );
+    const cappedText = text.slice(0, 20000);
 
     return NextResponse.json({
       links,
-      textLength: text.length,
+      text: cappedText,
+      textLength: cappedText.length,
     });
   } catch (err) {
     const status =
