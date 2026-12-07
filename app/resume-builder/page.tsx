@@ -3589,12 +3589,41 @@ const CoverLetterStudioView = React.memo(function CoverLetterStudioView({
   );
 });
 
+function advanceTypewriterCursor(text: string, rawEnd: number): number {
+  if (rawEnd >= text.length) return text.length;
+  let cursor = Math.max(0, rawEnd);
+
+  // Snap forward to the end of the current word so words aren't split mid-token.
+  while (cursor < text.length && !/\s/.test(text[cursor])) {
+    cursor += 1;
+  }
+
+  // Ensure complete markdown links ([Label](url)) on the current line are never cut mid-bracket.
+  const lineStart = text.lastIndexOf("\n", Math.max(0, cursor - 1)) + 1;
+  const nextNewline = text.indexOf("\n", cursor);
+  const lineEnd = nextNewline === -1 ? text.length : nextNewline;
+  const line = text.slice(lineStart, lineEnd);
+  const linkPattern = /\[[^\]\n]+\]\([^)\n]+\)/g;
+  let match: RegExpExecArray | null;
+  while ((match = linkPattern.exec(line)) !== null) {
+    const absStart = lineStart + match.index;
+    const absEnd = absStart + match[0].length;
+    if (cursor > absStart && cursor < absEnd) {
+      cursor = absEnd;
+    }
+  }
+
+  return Math.min(text.length, cursor);
+}
+
 type LivePreviewSheetProps = {
   isOpen: boolean;
   onClose: () => void;
   previewKind: "resume" | "cover";
   onPreviewKindChange: (kind: "resume" | "cover") => void;
   selectedTemplate: ResumeTemplate;
+  resumeText: string;
+  coverText: string;
   resumeBlocks: PaperBlock[];
   coverBlocks: PaperBlock[];
   hasUserDraft: boolean;
@@ -3616,6 +3645,8 @@ const LivePreviewSheet = React.memo(function LivePreviewSheet({
   previewKind,
   onPreviewKindChange,
   selectedTemplate,
+  resumeText,
+  coverText,
   resumeBlocks,
   coverBlocks,
   hasUserDraft,
@@ -3630,6 +3661,91 @@ const LivePreviewSheet = React.memo(function LivePreviewSheet({
   onSaveToApplied,
   onPrintPdf,
 }: LivePreviewSheetProps) {
+  const activeText = previewKind === "cover" ? coverText : resumeText;
+  const activeBlocks = previewKind === "cover" ? coverBlocks : resumeBlocks;
+  const animTriggerKey = isOpen ? `${previewKind}:${activeText}` : "";
+
+  const [typedState, setTypedState] = React.useState<{
+    key: string;
+    length: number;
+  }>({ key: "", length: 0 });
+  const rafRef = React.useRef<number | null>(null);
+
+  const prefersReducedMotion =
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  const revealedLength =
+    !isOpen || prefersReducedMotion
+      ? activeText.length
+      : typedState.key === animTriggerKey
+        ? Math.min(typedState.length, activeText.length)
+        : 0;
+
+  const isTyping =
+    isOpen &&
+    !prefersReducedMotion &&
+    activeText.length > 0 &&
+    revealedLength < activeText.length;
+
+  React.useEffect(() => {
+    if (rafRef.current !== null) {
+      window.cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+
+    if (!isOpen || !activeText || prefersReducedMotion) {
+      return;
+    }
+
+    // Advance ~28-36 chars per 16ms frame for typical resumes (~1.2-1.8s total),
+    // scaling gently for very long documents so they still finish promptly.
+    const charsPer16ms = Math.max(28, Math.ceil(activeText.length / 95));
+    const charsPerMs = charsPer16ms / 16;
+    const startTime = performance.now();
+
+    const tick = (now: number) => {
+      const elapsed = Math.max(16, now - startTime);
+      const rawEnd = Math.ceil(elapsed * charsPerMs);
+      const nextLength = advanceTypewriterCursor(activeText, rawEnd);
+
+      setTypedState({ key: animTriggerKey, length: nextLength });
+
+      if (nextLength < activeText.length) {
+        rafRef.current = window.requestAnimationFrame(tick);
+      } else {
+        rafRef.current = null;
+      }
+    };
+
+    rafRef.current = window.requestAnimationFrame(tick);
+
+    return () => {
+      if (rafRef.current !== null) {
+        window.cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+    };
+  }, [isOpen, activeText, animTriggerKey, prefersReducedMotion]);
+
+  const handleSkipTypewriter = React.useCallback(() => {
+    if (rafRef.current !== null) {
+      window.cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+    setTypedState({ key: animTriggerKey, length: activeText.length });
+  }, [animTriggerKey, activeText.length]);
+
+  const displayedBlocks = React.useMemo(() => {
+    if (!isOpen) return activeBlocks;
+    if (revealedLength >= activeText.length) return activeBlocks;
+    return parseResumeToBlocks(
+      activeText.slice(0, revealedLength),
+      previewKind
+    );
+  }, [isOpen, activeBlocks, activeText, revealedLength, previewKind]);
+
   React.useEffect(() => {
     if (!isOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -3650,15 +3766,15 @@ const LivePreviewSheet = React.memo(function LivePreviewSheet({
       role="dialog"
       aria-modal="true"
       aria-label="Live Document Preview"
-      className="fixed inset-0 z-50 flex justify-end bg-black/45 backdrop-blur-sm animate-in fade-in duration-200 motion-reduce:animate-none"
+      className="fixed inset-0 z-50 flex justify-end bg-black/50 animate-in fade-in duration-200 motion-reduce:animate-none"
       onClick={onClose}
     >
       <div
-        className="flex h-full w-full max-w-3xl flex-col border-l border-black/[0.10] bg-zinc-100/95 shadow-2xl backdrop-blur-xl animate-in slide-in-from-right-4 duration-200 motion-reduce:animate-none dark:border-white/[0.12] dark:bg-zinc-950/95"
+        className="flex h-full w-full max-w-3xl flex-col border-l border-black/[0.10] bg-white shadow-2xl animate-in slide-in-from-right-4 duration-200 motion-reduce:animate-none dark:border-white/[0.12] dark:bg-zinc-950"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Slide-Over Header */}
-        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-black/[0.08] bg-white/80 px-4 py-3 sm:px-5 dark:border-white/[0.08] dark:bg-zinc-900/80">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-black/[0.08] bg-white px-4 py-3 sm:px-5 dark:border-white/[0.08] dark:bg-zinc-950">
           <div className="flex flex-wrap items-center gap-2">
             <div className="inline-flex rounded-full border border-black/[0.08] bg-black/[0.04] p-0.5 dark:border-white/[0.08] dark:bg-white/[0.04]">
               <button
@@ -3698,6 +3814,23 @@ const LivePreviewSheet = React.memo(function LivePreviewSheet({
                   ? "Tailored Cover Letter"
                   : "Live Cover Letter Draft"}
             </span>
+
+            {isTyping && (
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+                <span
+                  aria-hidden="true"
+                  className="size-1.5 animate-pulse rounded-full bg-emerald-500 motion-reduce:animate-none"
+                />
+                <span>Writing preview...</span>
+                <button
+                  type="button"
+                  onClick={handleSkipTypewriter}
+                  className="ml-0.5 rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800 transition-colors hover:bg-emerald-500/25 dark:text-emerald-200 dark:hover:bg-emerald-500/30"
+                >
+                  Skip
+                </button>
+              </span>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
@@ -3758,7 +3891,7 @@ const LivePreviewSheet = React.memo(function LivePreviewSheet({
         </div>
 
         {/* Live Changes Summary Bar */}
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-black/[0.06] bg-white/60 px-4 py-2 text-[11px] text-muted-foreground sm:px-5 dark:border-white/[0.07] dark:bg-zinc-900/50">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-black/[0.06] bg-white px-4 py-2 text-[11px] text-muted-foreground sm:px-5 dark:border-white/[0.07] dark:bg-zinc-950">
           <span className="inline-flex items-center gap-1 font-semibold text-foreground">
             <Sparkles className="size-3 text-[var(--accent,var(--primary))]" />
             <span>Live Changes</span>
@@ -3799,9 +3932,9 @@ const LivePreviewSheet = React.memo(function LivePreviewSheet({
         </div>
 
         {/* Full A4 Paper Body */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6">
+        <div className="flex-1 overflow-y-auto overscroll-contain bg-slate-100 p-4 sm:p-6 dark:bg-zinc-900">
           <WhitePdfPaperSheet
-            blocks={previewKind === "cover" ? coverBlocks : resumeBlocks}
+            blocks={displayedBlocks}
             template={selectedTemplate}
             docKind={previewKind}
           />
@@ -6011,22 +6144,17 @@ function ResumeBuilderWorkspace() {
     });
   }, [result, linkedinUrl, githubUrl, portfolioUrl, extraLinks]);
 
+  const resumeText = result ? resolvedTailoredResume : liveDraft.text;
+  const coverText = result ? result.cover_letter : liveCoverDraft;
+
   const resumeBlocks = React.useMemo(
-    () =>
-      parseResumeToBlocks(
-        result ? resolvedTailoredResume : liveDraft.text,
-        "resume"
-      ),
-    [result, resolvedTailoredResume, liveDraft.text]
+    () => parseResumeToBlocks(resumeText, "resume"),
+    [resumeText]
   );
 
   const coverBlocks = React.useMemo(
-    () =>
-      parseResumeToBlocks(
-        result ? result.cover_letter : liveCoverDraft,
-        "cover"
-      ),
-    [result, liveCoverDraft]
+    () => parseResumeToBlocks(coverText, "cover"),
+    [coverText]
   );
 
   const activeExport = React.useMemo(() => {
@@ -6570,6 +6698,8 @@ function ResumeBuilderWorkspace() {
         previewKind={previewKind}
         onPreviewKindChange={setPreviewKind}
         selectedTemplate={selectedTemplate}
+        resumeText={resumeText}
+        coverText={coverText}
         resumeBlocks={resumeBlocks}
         coverBlocks={coverBlocks}
         hasUserDraft={liveDraft.isUserDraft}
