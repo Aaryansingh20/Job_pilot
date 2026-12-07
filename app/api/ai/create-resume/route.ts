@@ -194,6 +194,8 @@ function mergeCandidateProfileLinks(
 
   return {
     ...base,
+    experience: typeof base.experience === "string" ? base.experience : undefined,
+    projects: typeof base.projects === "string" ? base.projects : undefined,
     linkedin: linkedin || undefined,
     github: github || undefined,
     portfolio: portfolio || undefined,
@@ -293,13 +295,19 @@ const STRICT_SECTION_GROUNDING_RULES = `STRICT SECTION GROUNDING RULES:
 - Keep Experience (EXPERIENCE / PROFESSIONAL EXPERIENCE) and Projects (PROJECTS / KEY PROJECTS) as strictly separate sections when both exist; NEVER merge projects into Experience or work experience into Projects.
 - Conditional Inclusion:
   * Include an Experience section ONLY if the candidate actually provided work experience (in oldResumeText / uploaded resume or candidate.experience / experience links). If they have no work experience (e.g., student/fresher with only projects), OMIT the Experience section completely.
-  * Include a Projects section ONLY if the candidate actually provided projects or project links. If they have experience only and provided NO projects, OMIT the Projects section completely.`;
+  * Include a Projects section ONLY if the candidate actually provided projects or project links (in oldResumeText / uploaded resume or ADDITIONAL PROJECTS / candidate.projects / project links). Even if the selected ATS template does not list a PROJECTS section by default (e.g. Classic Chronological ATS), ALWAYS include a dedicated \`PROJECTS\` section whenever the source resume OR ADDITIONAL PROJECTS contains projects or project links. If they have experience only and provided NO projects, OMIT the Projects section completely.`;
 
-function buildSectionOrderBlock(candidate: CandidateInput): string {
+function buildSectionOrderBlock(
+  candidate: CandidateInput,
+  mode: "scratch" | "old-resume"
+): string {
   const hasExperience = hasCandidateExperience(candidate);
   const hasProjects = hasCandidateProjects(candidate);
 
   const order = (candidate.sectionOrder ?? []).filter((section) => {
+    if (mode === "old-resume") {
+      return true;
+    }
     const normalized = section.trim().toLowerCase();
     if (
       !hasExperience &&
@@ -464,11 +472,14 @@ export async function POST(request: Request) {
           { status: 400 }
         );
       }
-    } else if (!candidate.fullName?.trim() || !candidate.experience?.trim()) {
+    } else if (
+      !candidate.fullName?.trim() ||
+      (!candidate.experience?.trim() && !candidate.projects?.trim())
+    ) {
       return NextResponse.json(
         {
           error:
-            "Full name and experience details are required to build your resume.",
+            "Full name and either experience or project details are required to build your resume.",
         },
         { status: 400 }
       );
@@ -497,9 +508,15 @@ ${resolvedRules}
       "Project"
     );
     const customSectionsBlock = buildCustomSectionsBlock(candidate);
-    const sectionOrderBlock = buildSectionOrderBlock(candidate);
+    const sectionOrderBlock = buildSectionOrderBlock(candidate, mode);
     const hasExperience = hasCandidateExperience(candidate);
     const hasProjects = hasCandidateProjects(candidate);
+    const additionalExperienceBlock = candidate.experience?.trim()
+      ? `ADDITIONAL EXPERIENCE TO MERGE:\n${clampInputText(candidate.experience)}`
+      : "";
+    const additionalProjectsBlock = candidate.projects?.trim()
+      ? `ADDITIONAL PROJECTS TO MERGE:\n${clampInputText(candidate.projects)}`
+      : "";
     const experienceBlock = hasExperience
       ? `- Experience:\n${clampInputText(candidate.experience || "")}`
       : "- Experience: NONE PROVIDED (omit Experience section completely)";
@@ -510,11 +527,15 @@ ${resolvedRules}
       extractedLinks.length > 0
         ? `EXTRACTED EMBEDDED PDF LINKS (preserve real clickable URLs in "tailored_resume" where relevant):\n${extractedLinks.map((url) => `- ${url}`).join("\n")}`
         : "";
-    const oldResumeLinksBlocks = [
+    const oldResumeExtraBlocks = [
       profileLinksBlock,
+      additionalExperienceBlock,
+      additionalProjectsBlock,
       experienceLinksBlock,
       projectLinksBlock,
       extractedPdfLinksBlock,
+      customSectionsBlock,
+      sectionOrderBlock,
     ]
       .filter(Boolean)
       .join("\n\n");
@@ -532,7 +553,7 @@ ${resolvedRules}
     const prompt =
       mode === "old-resume"
         ? `You are Job Pilot's ATS Resume & Cover Letter Rebuilder.
-Rebuild, modernize, and tailor the user's OLD RESUME for the target job below using the selected ATS template. Keep EVERY fact, employer, date, degree, and metric strictly grounded in the source resume—NEVER invent fake experience.
+Rebuild, modernize, and tailor the user's OLD RESUME for the target job below using the selected ATS template. Keep EVERY fact, employer, date, degree, and metric strictly grounded in the source resume and any user-provided additional sections below—NEVER invent fake experience.
 
 TARGET JOB:
 - Role: ${jobTitle || "Target Role"}
@@ -548,7 +569,7 @@ ${STRICT_SECTION_GROUNDING_RULES}
 USER REBUILD PREFERENCES:
 ${upgradeNotes.trim() || "Modernize structure, sharpen impact bullets, maximize ATS keyword clarity, and tailor to the target role."}
 
-${oldResumeLinksBlocks}
+${oldResumeExtraBlocks}
 
 ${oldResumeText ? `OLD RESUME TEXT:\n${oldResumeText}` : "Use the attached old resume document above."}
 
