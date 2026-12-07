@@ -694,6 +694,7 @@ async function runProviderAttempt<T>(params: {
   inlineFile?: { mimeType: string; base64Data: string } | null;
   localPdfText?: string;
   transcribedTextCache?: { value?: string };
+  validate?: (data: T) => boolean;
 }): Promise<{ data: T; modelUsed: string }> {
   const provider: ProviderId = params.provider === "groq" ? "groq" : "gemini";
   const requestedModel = params.model.trim() || getDefaultModelForProvider(provider);
@@ -748,8 +749,12 @@ async function runProviderAttempt<T>(params: {
         const raw = response.text;
         if (!raw) throw new Error("Gemini returned an empty response.");
         try {
+          const parsed = parseModelJsonWithRepair<T>(raw);
+          if (params.validate && !params.validate(parsed)) {
+            throw new Error("Model returned an incomplete JSON payload.");
+          }
           return {
-            data: parseModelJsonWithRepair<T>(raw),
+            data: parsed,
             modelUsed: `gemini / ${modelId}`,
           };
         } catch (parseErr) {
@@ -851,8 +856,12 @@ async function runProviderAttempt<T>(params: {
     }
 
     try {
+      const parsed = parseModelJsonWithRepair<T>(content);
+      if (params.validate && !params.validate(parsed)) {
+        throw new Error("Model returned an incomplete JSON payload.");
+      }
       return {
-        data: parseModelJsonWithRepair<T>(content),
+        data: parsed,
         modelUsed: `groq / ${requestedModel}`,
       };
     } catch (parseErr) {
@@ -868,6 +877,7 @@ export async function generateStructuredJsonWithProvider<T>(params: {
   model: string;
   prompt: string;
   inlineFile?: { mimeType: string; base64Data: string } | null;
+  validate?: (data: T) => boolean;
 }): Promise<{ data: T; modelUsed: string }> {
   const provider: ProviderId = params.provider === "groq" ? "groq" : "gemini";
   const requestedModel =
@@ -914,6 +924,7 @@ export async function generateStructuredJsonWithProvider<T>(params: {
         inlineFile: params.inlineFile,
         localPdfText,
         transcribedTextCache,
+        validate: params.validate,
       });
     } catch (err) {
       lastErr = err;

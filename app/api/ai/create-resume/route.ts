@@ -636,6 +636,11 @@ Return ONLY valid JSON matching this schema:
         model: resolvedModel,
         prompt,
         inlineFile,
+        validate: (payload) =>
+          Boolean(
+            payload?.tailored_resume &&
+              payload.tailored_resume.trim().length >= 40
+          ),
       });
 
     const clamp = (n: number) =>
