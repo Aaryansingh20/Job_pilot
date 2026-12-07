@@ -274,8 +274,44 @@ Preserve and include these user-provided sections in "tailored_resume" using ALL
 ${formatted}`;
 }
 
+function hasCandidateExperience(candidate: CandidateInput): boolean {
+  return Boolean(
+    candidate.experience?.trim() ||
+      (candidate.experienceLinks && candidate.experienceLinks.length > 0)
+  );
+}
+
+function hasCandidateProjects(candidate: CandidateInput): boolean {
+  return Boolean(
+    candidate.projects?.trim() ||
+      (candidate.projectLinks && candidate.projectLinks.length > 0)
+  );
+}
+
+const STRICT_SECTION_GROUNDING_RULES = `STRICT SECTION GROUNDING RULES:
+- The ATS template is ONLY a layout, typography, and structural pattern — NEVER copy sample entries from the template or output bracketed placeholders like [Project Name], [Company], or [Role].
+- Keep Experience (EXPERIENCE / PROFESSIONAL EXPERIENCE) and Projects (PROJECTS / KEY PROJECTS) as strictly separate sections when both exist; NEVER merge projects into Experience or work experience into Projects.
+- Conditional Inclusion:
+  * Include an Experience section ONLY if the candidate actually provided work experience (in oldResumeText / uploaded resume or candidate.experience / experience links). If they have no work experience (e.g., student/fresher with only projects), OMIT the Experience section completely.
+  * Include a Projects section ONLY if the candidate actually provided projects or project links. If they have experience only and provided NO projects, OMIT the Projects section completely.`;
+
 function buildSectionOrderBlock(candidate: CandidateInput): string {
-  const order = candidate.sectionOrder ?? [];
+  const hasExperience = hasCandidateExperience(candidate);
+  const hasProjects = hasCandidateProjects(candidate);
+
+  const order = (candidate.sectionOrder ?? []).filter((section) => {
+    const normalized = section.trim().toLowerCase();
+    if (
+      !hasExperience &&
+      (normalized === "work experience" || normalized === "experience")
+    ) {
+      return false;
+    }
+    if (!hasProjects && normalized === "projects") {
+      return false;
+    }
+    return true;
+  });
   if (order.length === 0) return "";
 
   const numbered = order
@@ -462,6 +498,14 @@ ${resolvedRules}
     );
     const customSectionsBlock = buildCustomSectionsBlock(candidate);
     const sectionOrderBlock = buildSectionOrderBlock(candidate);
+    const hasExperience = hasCandidateExperience(candidate);
+    const hasProjects = hasCandidateProjects(candidate);
+    const experienceBlock = hasExperience
+      ? `- Experience:\n${clampInputText(candidate.experience || "")}`
+      : "- Experience: NONE PROVIDED (omit Experience section completely)";
+    const projectsBlock = hasProjects
+      ? `- Projects:\n${clampInputText(candidate.projects || "")}`
+      : "- Projects: NONE PROVIDED (omit Projects section completely)";
     const extractedPdfLinksBlock =
       extractedLinks.length > 0
         ? `EXTRACTED EMBEDDED PDF LINKS (preserve real clickable URLs in "tailored_resume" where relevant):\n${extractedLinks.map((url) => `- ${url}`).join("\n")}`
@@ -499,6 +543,8 @@ ${jobDescription || "General role alignment"}
 
 ${templateBlock}
 
+${STRICT_SECTION_GROUNDING_RULES}
+
 USER REBUILD PREFERENCES:
 ${upgradeNotes.trim() || "Modernize structure, sharpen impact bullets, maximize ATS keyword clarity, and tailor to the target role."}
 
@@ -532,6 +578,8 @@ ${jobDescription || "General role alignment"}
 
 ${templateBlock}
 
+${STRICT_SECTION_GROUNDING_RULES}
+
 CANDIDATE PROFILE:
 - Name: ${candidate.fullName}
 - Email: ${candidate.email || ""}
@@ -539,10 +587,8 @@ CANDIDATE PROFILE:
 - Location: ${candidate.location || ""}
 - Summary / Goal: ${candidate.summary || ""}
 - Skills: ${candidate.skills || ""}
-- Experience:
-${clampInputText(candidate.experience || "")}
-- Projects:
-${clampInputText(candidate.projects || "")}
+${experienceBlock}
+${projectsBlock}
 - Education:
 ${clampInputText(candidate.education || "")}
 
