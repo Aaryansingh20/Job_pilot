@@ -464,11 +464,14 @@ export async function POST(request: Request) {
           { status: 400 }
         );
       }
-    } else if (!candidate.fullName?.trim() || !candidate.experience?.trim()) {
+    } else if (
+      !candidate.fullName?.trim() ||
+      (!candidate.experience?.trim() && !candidate.projects?.trim())
+    ) {
       return NextResponse.json(
         {
           error:
-            "Full name and experience details are required to build your resume.",
+            "Full name and either experience or project details are required to build your resume.",
         },
         { status: 400 }
       );

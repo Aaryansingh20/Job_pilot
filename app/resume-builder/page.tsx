@@ -5692,8 +5692,10 @@ function ResumeBuilderWorkspace() {
         );
         return;
       }
-    } else if (!fullName.trim() || !experience.trim()) {
-      setErrorMsg("Enter at least your full name and experience details.");
+    } else if (!fullName.trim() || (!experience.trim() && !projects.trim())) {
+      setErrorMsg(
+        "Enter at least your full name and either experience or project details."
+      );
       return;
     }
 
