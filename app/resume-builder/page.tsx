@@ -11,10 +11,8 @@ import {
   BookmarkCheck,
   Check,
   CheckCircle2,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
-  ChevronUp,
   Copy,
   Download,
   Eye,
@@ -102,6 +100,233 @@ function getSectionLabel(
       return key;
     }
   }
+}
+
+type ParsedResumeFormFields = {
+  fullName: string;
+  email: string;
+  phone: string;
+  location: string;
+  summary: string;
+  skills: string;
+  experience: string;
+  education: string;
+  projects: string;
+};
+
+function parseResumeTextToFormFields(text: string): ParsedResumeFormFields {
+  const empty: ParsedResumeFormFields = {
+    fullName: "",
+    email: "",
+    phone: "",
+    location: "",
+    summary: "",
+    skills: "",
+    experience: "",
+    education: "",
+    projects: "",
+  };
+  const normalized = text.replace(/\r\n?/g, "\n").trim();
+  if (!normalized) return empty;
+
+  const lines = normalized.split("\n").map((line) => line.replace(/\s+$/g, ""));
+
+  type SectionTarget =
+    | "summary"
+    | "skills"
+    | "experience"
+    | "education"
+    | "projects"
+    | "other";
+
+  const matchSectionHeading = (
+    rawLine: string
+  ): { section: SectionTarget; inlineContent: string } | null => {
+    const trimmed = rawLine
+      .trim()
+      .replace(/^#+\s*/, "")
+      .replace(/^[*_=\-~•]+\s*/, "")
+      .replace(/\s*[*_=\-~]+$/, "")
+      .trim();
+    if (!trimmed || trimmed.length > 65) return null;
+
+    const colonMatch = trimmed.match(/^([A-Za-z &/+.-]{3,40}?)\s*[:|—-]\s*(.+)$/);
+    const headingCandidate = (colonMatch ? colonMatch[1] : trimmed)
+      .replace(/[:.]+$/, "")
+      .trim()
+      .toLowerCase();
+    const inlineContent = colonMatch ? colonMatch[2].trim() : "";
+
+    if (headingCandidate.split(/\s+/).length > 5) return null;
+
+    if (
+      /^(professional\s+summary|executive\s+summary|career\s+summary|summary|profile|about(\s+me)?|career\s+goal|career\s+objective|objective)$/.test(
+        headingCandidate
+      )
+    ) {
+      return { section: "summary", inlineContent };
+    }
+    if (
+      /^(technical\s+skills|core\s+competencies|skills|key\s+skills|competencies|technologies|tech\s+stack|tools(\s*&\s*technologies)?|skills\s*&\s*tools)$/.test(
+        headingCandidate
+      )
+    ) {
+      return { section: "skills", inlineContent };
+    }
+    if (
+      /^(work\s+experience|professional\s+experience|experience|employment(\s+history)?|work\s+history|career\s+history|internships|relevant\s+experience)$/.test(
+        headingCandidate
+      )
+    ) {
+      return { section: "experience", inlineContent };
+    }
+    if (
+      /^(education|academic\s+background|academics|qualifications|education\s*&\s*training)$/.test(
+        headingCandidate
+      )
+    ) {
+      return { section: "education", inlineContent };
+    }
+    if (
+      /^(projects|key\s+projects|notable\s+projects|personal\s+projects|selected\s+projects|academic\s+projects|open\s+source(\s+projects)?)$/.test(
+        headingCandidate
+      )
+    ) {
+      return { section: "projects", inlineContent };
+    }
+    if (
+      /^(certifications?|licenses?(\s*&\s*certifications?)?|awards?(\s*&\s*honors?)?|honors?|publications?|languages?|volunteer(\s+experience)?|achievements?|interests?|references?)$/.test(
+        headingCandidate
+      )
+    ) {
+      return { section: "other", inlineContent };
+    }
+    return null;
+  };
+
+  let firstSectionIdx = lines.length;
+  for (let i = 0; i < lines.length; i += 1) {
+    if (matchSectionHeading(lines[i])) {
+      firstSectionIdx = i;
+      break;
+    }
+  }
+
+  const headerLines = lines
+    .slice(0, Math.min(firstSectionIdx, 12))
+    .map((l) => l.trim())
+    .filter(Boolean);
+  const headerText = headerLines.join("\n");
+
+  const emailMatch = headerText.match(
+    /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/
+  );
+  const email = emailMatch ? emailMatch[0] : "";
+
+  const phoneMatches = headerText.match(
+    /(?:\+?\d{1,3}[\s.-]?)?(?:\(?\d{2,4}\)?[\s.-]?)?\d{3,4}[\s.-]?\d{4}/g
+  );
+  const phone =
+    phoneMatches?.find((candidate) => {
+      const digits = candidate.replace(/\D/g, "");
+      return digits.length >= 10 && digits.length <= 15;
+    })?.trim() ?? "";
+
+  let fullName = "";
+  for (const line of headerLines) {
+    const firstPart = line.split(/[|•·]/)[0]?.trim() ?? "";
+    if (!firstPart) continue;
+    if (
+      /@|https?:\/\/|www\.|linkedin\.com|github\.com/i.test(firstPart) ||
+      matchSectionHeading(firstPart)
+    ) {
+      continue;
+    }
+    const wordCount = firstPart.split(/\s+/).filter(Boolean).length;
+    if (
+      firstPart.length <= 55 &&
+      wordCount >= 1 &&
+      wordCount <= 5 &&
+      /[A-Za-z]{2}/.test(firstPart) &&
+      !/^\+?\d[\d\s().-]+$/.test(firstPart)
+    ) {
+      fullName = firstPart;
+      break;
+    }
+  }
+
+  let location = "";
+  for (const line of headerLines) {
+    const parts = line
+      .split(/[|•·//]+/)
+      .map((p) => p.trim())
+      .filter(Boolean);
+    for (const part of parts) {
+      if (
+        part === fullName ||
+        (email && part.includes(email)) ||
+        (phone && part.includes(phone)) ||
+        /@|https?:\/\/|www\.|linkedin|github/i.test(part)
+      ) {
+        continue;
+      }
+      if (
+        /^remote$/i.test(part) ||
+        (/^[A-Za-z][A-Za-z .'-]{1,30},\s*[A-Za-z][A-Za-z .'-]{1,25}$/.test(
+          part
+        ) &&
+          part.length <= 50)
+      ) {
+        location = part;
+        break;
+      }
+    }
+    if (location) break;
+  }
+
+  const buckets: Record<Exclude<SectionTarget, "other">, string[]> = {
+    summary: [],
+    skills: [],
+    experience: [],
+    education: [],
+    projects: [],
+  };
+  let currentSection: SectionTarget | null = null;
+
+  for (let i = firstSectionIdx; i < lines.length; i += 1) {
+    const line = lines[i];
+    const matched = matchSectionHeading(line);
+    if (matched) {
+      currentSection = matched.section;
+      if (matched.inlineContent && currentSection !== "other") {
+        buckets[currentSection].push(matched.inlineContent);
+      }
+      continue;
+    }
+    if (currentSection && currentSection !== "other") {
+      buckets[currentSection].push(line);
+    }
+  }
+
+  const cleanBlock = (arr: string[]) => arr.join("\n").trim();
+  const cleanSkills = buckets.skills
+    .map((line) => line.replace(/^\s*[-•*]\s*/, "").trim())
+    .filter(Boolean)
+    .join(", ")
+    .replace(/\s*,\s*/g, ", ")
+    .trim();
+
+  return {
+    fullName,
+    email,
+    phone,
+    location,
+    summary: cleanBlock(buckets.summary),
+    skills: cleanSkills,
+    experience: cleanBlock(buckets.experience),
+    education: cleanBlock(buckets.education),
+    projects: cleanBlock(buckets.projects),
+  };
 }
 
 type StudioView = "create" | "cover" | "templates";
@@ -1810,18 +2035,21 @@ const TemplateShowcaseView = React.memo(function TemplateShowcaseView({
 
 type CreateFormPaneProps = {
   selectedTemplateId: ResumeTemplateId;
-  onTemplateChange: (id: ResumeTemplateId) => void;
   onOpenTemplates: () => void;
-  buildMode: "old-resume" | "scratch";
-  onBuildModeChange: (mode: "old-resume" | "scratch") => void;
   oldResumeFile: File | null;
   onOldResumeFileChange: (file: File | null) => void;
   pdfLinksStatus: PdfLinksStatus;
   pdfLinksCount: number;
   documents: { id: string; filename: string; extracted_text: string }[];
+  onSelectSavedDocument: (doc: {
+    id: string;
+    filename: string;
+    extracted_text: string;
+  }) => void;
   onRemoveDocument: (id: string) => void;
   oldResumeText: string;
   onOldResumeTextChange: (text: string) => void;
+  onAutoFillFromText: (text: string) => void;
   upgradeNotes: string;
   onUpgradeNotesChange: (notes: string) => void;
   fullName: string;
@@ -2352,18 +2580,17 @@ function ReorderableSectionCard({
 
 const CreateFormPane = React.memo(function CreateFormPane({
   selectedTemplateId,
-  onTemplateChange,
   onOpenTemplates,
-  buildMode,
-  onBuildModeChange,
   oldResumeFile,
   onOldResumeFileChange,
   pdfLinksStatus,
   pdfLinksCount,
   documents,
+  onSelectSavedDocument,
   onRemoveDocument,
   oldResumeText,
   onOldResumeTextChange,
+  onAutoFillFromText,
   upgradeNotes,
   onUpgradeNotesChange,
   fullName,
@@ -2443,8 +2670,6 @@ const CreateFormPane = React.memo(function CreateFormPane({
   const [dragOverSectionKey, setDragOverSectionKey] = React.useState<
     string | null
   >(null);
-  const [isEnhanceSectionsOpen, setIsEnhanceSectionsOpen] =
-    React.useState(false);
 
   const moveSectionByOffset = (index: number, delta: -1 | 1) => {
     const targetIdx = index + delta;
@@ -2515,19 +2740,11 @@ const CreateFormPane = React.memo(function CreateFormPane({
     setDragOverSectionKey(null);
   };
 
-  const activeEnhancementCount =
-    (projects.trim() ? 1 : 0) +
-    projectLinks.filter((l) => l.url.trim()).length +
-    experienceLinks.filter((l) => l.url.trim()).length +
-    (experience.trim() ? 1 : 0) +
-    customSections.filter((s) => s.title.trim() || s.content.trim()).length;
-
   return (
     <form
       onSubmit={onSubmit}
       className={`${STUDIO_PANEL_CLASS} mx-auto w-full max-w-5xl space-y-5 p-5 sm:p-6`}
     >
-      {/* Mode Cards (auto-height grid, no fixed-height TabsList overlap) */}
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
           <div>
@@ -2535,7 +2752,7 @@ const CreateFormPane = React.memo(function CreateFormPane({
               Build Tailored ATS Resume
             </h2>
             <p className="text-xs text-muted-foreground">
-              Start from an existing resume or craft one from scratch with an ATS-verified template.
+              Import an existing resume to auto-fill sections, or start typing directly with an ATS-verified template.
             </p>
           </div>
           {hasResult && (
@@ -2551,777 +2768,486 @@ const CreateFormPane = React.memo(function CreateFormPane({
           )}
         </div>
 
-        <div
-          role="group"
-          aria-label="Resume creation mode"
-          className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2"
-        >
-          <button
-            type="button"
-            aria-pressed={buildMode === "old-resume"}
-            onClick={() => onBuildModeChange("old-resume")}
-            className={`flex h-auto min-h-0 w-full items-start justify-start gap-3 rounded-2xl border px-4 py-3 text-left whitespace-normal transition-all ${
-              buildMode === "old-resume"
-                ? "border-[var(--accent,var(--primary))]/60 bg-white shadow-sm ring-1 ring-[var(--accent,var(--primary))]/25 dark:border-[var(--accent,var(--primary))]/60 dark:bg-white/[0.08]"
-                : "border-black/[0.08] bg-white/80 shadow-sm hover:border-black/[0.16] hover:bg-white dark:border-white/[0.09] dark:bg-white/[0.03] dark:hover:border-white/[0.18] dark:hover:bg-white/[0.06]"
-            }`}
-          >
-            <Upload className="mt-0.5 size-4 shrink-0 text-[var(--accent,var(--primary))]" />
-            <div className="min-w-0">
-              <div className="text-xs font-semibold text-foreground sm:text-sm">
-                Existing Resume
-              </div>
-              <p className="mt-0.5 text-[11px] leading-snug font-normal text-muted-foreground">
-                Upgrade &amp; tailor a PDF, image, or pasted resume
-              </p>
+        {/* Step 1: Quick Import Existing Resume (Optional) */}
+        <div className={`${COMPACT_INNER_CARD_CLASS} space-y-3.5 p-3.5 sm:p-4`}>
+          <div>
+            <div className="text-xs font-semibold text-foreground">
+              Step 1 · Quick Import Existing Resume (Optional)
             </div>
-          </button>
-          <button
-            type="button"
-            aria-pressed={buildMode === "scratch"}
-            onClick={() => onBuildModeChange("scratch")}
-            className={`flex h-auto min-h-0 w-full items-start justify-start gap-3 rounded-2xl border px-4 py-3 text-left whitespace-normal transition-all ${
-              buildMode === "scratch"
-                ? "border-[var(--accent,var(--primary))]/60 bg-white shadow-sm ring-1 ring-[var(--accent,var(--primary))]/25 dark:border-[var(--accent,var(--primary))]/60 dark:bg-white/[0.08]"
-                : "border-black/[0.08] bg-white/80 shadow-sm hover:border-black/[0.16] hover:bg-white dark:border-white/[0.09] dark:bg-white/[0.03] dark:hover:border-white/[0.18] dark:hover:bg-white/[0.06]"
-            }`}
-          >
-            <LayoutTemplate className="mt-0.5 size-4 shrink-0 text-[var(--accent,var(--primary))]" />
-            <div className="min-w-0">
-              <div className="text-xs font-semibold text-foreground sm:text-sm">
-                From Scratch
-              </div>
-              <p className="mt-0.5 text-[11px] leading-snug font-normal text-muted-foreground">
-                Pick an ATS template and arrange your sections
-              </p>
-            </div>
-          </button>
-        </div>
+            <p className="mt-0.5 text-[11px] text-muted-foreground">
+              Drop a file, pick a saved doc, or paste text to auto-fill your editable sections below
+            </p>
+          </div>
 
-        {buildMode === "old-resume" ? (
-          <div className="mt-4 space-y-4">
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept=".pdf,application/pdf,.txt,.md,image/png,image/jpeg,image/webp"
-              className="hidden"
-              onChange={(e) =>
-                onOldResumeFileChange(e.target.files?.[0] ?? null)
-              }
-            />
-            <div
-              role="button"
-              tabIndex={0}
-              onClick={() => fileInputRef.current?.click()}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  fileInputRef.current?.click();
-                }
-              }}
-              onDragOver={(e) => e.preventDefault()}
-              onDrop={(e) => {
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".pdf,application/pdf,.txt,.md,image/png,image/jpeg,image/webp"
+            className="hidden"
+            onChange={(e) =>
+              onOldResumeFileChange(e.target.files?.[0] ?? null)
+            }
+          />
+          <div
+            role="button"
+            tabIndex={0}
+            onClick={() => fileInputRef.current?.click()}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
                 e.preventDefault();
-                const dropped = e.dataTransfer.files?.[0] ?? null;
-                if (dropped) onOldResumeFileChange(dropped);
-              }}
-              className="flex cursor-pointer items-center gap-4 rounded-2xl border border-dashed border-black/[0.16] bg-white/80 px-5 py-5 shadow-sm transition-colors duration-150 hover:border-black/[0.30] hover:bg-white dark:border-white/[0.15] dark:bg-white/[0.03] dark:hover:border-white/[0.30] dark:hover:bg-white/[0.06]"
-            >
-              {oldResumeFile ? (
-                <>
-                  <FileCheck2 className="size-7 shrink-0 text-emerald-500" />
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-sm font-medium">
-                      {oldResumeFile.name}
-                    </div>
-                    <p className="text-xs text-muted-foreground">
-                      {(oldResumeFile.size / 1024).toFixed(1)} KB · Click to
-                      replace
-                    </p>
-                    {pdfLinksStatus === "loading" && (
-                      <div className="mt-1.5 inline-flex items-center gap-1.5 rounded-full border border-black/[0.08] bg-black/[0.04] px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground dark:border-white/[0.1] dark:bg-white/[0.06]">
-                        <Loader2 className="size-3 animate-spin" />
-                        <span>Scanning PDF for embedded links...</span>
-                      </div>
-                    )}
-                    {pdfLinksStatus === "done" && pdfLinksCount > 0 && (
-                      <div className="mt-1.5 inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
-                        <Link2 className="size-3" />
-                        <span>
-                          Auto-detected {pdfLinksCount} embedded PDF{" "}
-                          {pdfLinksCount === 1 ? "link" : "links"}
-                        </span>
-                      </div>
-                    )}
-                    {pdfLinksStatus === "done" && pdfLinksCount === 0 && (
-                      <div className="mt-1.5 inline-flex items-center gap-1.5 rounded-full border border-amber-500/25 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-300">
-                        <AlertCircle className="size-3" />
-                        <span>
-                          No embedded links found in PDF — add your URLs below
-                        </span>
-                      </div>
-                    )}
+                fileInputRef.current?.click();
+              }
+            }}
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={(e) => {
+              e.preventDefault();
+              const dropped = e.dataTransfer.files?.[0] ?? null;
+              if (dropped) onOldResumeFileChange(dropped);
+            }}
+            className="flex cursor-pointer items-center gap-4 rounded-2xl border border-dashed border-black/[0.16] bg-white/80 px-5 py-4 shadow-sm transition-colors duration-150 hover:border-black/[0.30] hover:bg-white dark:border-white/[0.15] dark:bg-white/[0.03] dark:hover:border-white/[0.30] dark:hover:bg-white/[0.06]"
+          >
+            {oldResumeFile ? (
+              <>
+                <FileCheck2 className="size-7 shrink-0 text-emerald-500" />
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-sm font-medium">
+                    {oldResumeFile.name}
                   </div>
-                  <button
-                    type="button"
-                    aria-label="Remove uploaded file"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onOldResumeFileChange(null);
-                    }}
-                    className="rounded-full p-1.5 text-muted-foreground hover:bg-black/10 hover:text-foreground dark:hover:bg-white/10"
-                  >
-                    <X className="size-4" />
-                  </button>
-                </>
-              ) : (
-                <>
-                  <Upload className="size-6 shrink-0 text-muted-foreground" />
-                  <div className="min-w-0">
-                    <div className="text-sm font-medium">
-                      Drop or upload old resume (PDF, TXT, Image)
-                    </div>
-                    <p className="text-xs text-muted-foreground">
-                      Supports PDF, TXT, MD, or PNG/JPEG — we extract and restructure cleanly
-                    </p>
-                  </div>
-                </>
-              )}
-            </div>
-
-            {documents.length > 0 && (
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs font-medium text-muted-foreground">
-                  Saved docs:
-                </span>
-                {documents.slice(0, 6).map((doc) => (
-                  <div
-                    key={doc.id}
-                    className="inline-flex h-7 items-center gap-1 rounded-full border border-black/[0.08] bg-white/80 pl-3 pr-1.5 text-xs font-medium text-foreground/85 shadow-sm transition-colors hover:border-black/25 hover:bg-white dark:border-white/[0.09] dark:bg-white/[0.04] dark:hover:border-white/25 dark:hover:bg-white/[0.09]"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onOldResumeFileChange(null);
-                        onOldResumeTextChange(doc.extracted_text);
-                      }}
-                      className="inline-flex min-w-0 items-center gap-1.5"
-                    >
-                      <FileText className="size-3.5 shrink-0 text-muted-foreground" />
-                      <span className="max-w-[160px] truncate">{doc.filename}</span>
-                    </button>
-                    <button
-                      type="button"
-                      aria-label="Delete saved document"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onRemoveDocument(doc.id);
-                      }}
-                      className="rounded-full p-0.5 text-muted-foreground transition-colors hover:bg-black/10 hover:text-foreground dark:hover:bg-white/10"
-                    >
-                      <X className="size-3" />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between gap-2">
-                <Label htmlFor="rb-old-text" className="text-xs font-medium">
-                  Paste Resume Text
-                </Label>
-                {oldResumeText.length > 0 && (
-                  <div className="flex items-center gap-2">
-                    <span className="text-[11px] text-muted-foreground tabular-nums">
-                      {oldResumeText.length.toLocaleString()} chars
-                    </span>
-                    <ClearTextButton
-                      ariaLabel="Clear resume text"
-                      onClear={() => onOldResumeTextChange("")}
-                    />
-                  </div>
-                )}
-              </div>
-              <Textarea
-                id="rb-old-text"
-                rows={6}
-                className={`${GLASS_TEXTAREA_CLASS} min-h-[140px] max-h-[260px] resize-y font-mono text-xs`}
-                value={oldResumeText}
-                onChange={(e) => onOldResumeTextChange(e.target.value)}
-                placeholder="Paste your existing resume content here..."
-              />
-            </div>
-
-            {/* Step 2: Choose ATS Template */}
-            <div className={`${COMPACT_INNER_CARD_CLASS} space-y-2.5 p-3.5`}>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <div className="text-xs font-semibold text-foreground">
-                    Step 2 · Choose ATS Template
-                  </div>
-                  <p className="text-[11px] text-muted-foreground">
-                    Pick a layout or open the interactive gallery to zoom &amp; print
+                  <p className="text-xs text-muted-foreground">
+                    {(oldResumeFile.size / 1024).toFixed(1)} KB · Click to
+                    replace
                   </p>
-                </div>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={onOpenTemplates}
-                  className={`${GLASS_PILL_BUTTON_CLASS} border-[var(--accent,var(--primary))]/35 text-[var(--accent,var(--primary))] hover:border-[var(--accent,var(--primary))]/60`}
-                >
-                  <LayoutTemplate className="size-3.5" />
-                  <span>Preview &amp; Choose from 10 Templates</span>
-                </Button>
-              </div>
-              <div className="flex min-w-0 items-center gap-2.5">
-                <Label
-                  htmlFor="rb-create-template"
-                  className="text-xs font-medium whitespace-nowrap text-muted-foreground"
-                >
-                  ATS Template
-                </Label>
-                <select
-                  id="rb-create-template"
-                  value={selectedTemplateId}
-                  onChange={(e) =>
-                    onTemplateChange(e.target.value as ResumeTemplateId)
-                  }
-                  className={`${GLASS_SELECT_CLASS} h-8 min-w-0 flex-1 text-xs`}
-                >
-                  {RESUME_TEMPLATES.map((tpl, idx) => (
-                    <option key={tpl.id} value={tpl.id}>
-                      {idx + 1}. {tpl.name} ({tpl.atsScore})
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="rb-upgrade-notes" className="text-xs font-medium">
-                What should we improve? (Optional)
-              </Label>
-              <Input
-                id="rb-upgrade-notes"
-                className={GLASS_INPUT_CLASS}
-                value={upgradeNotes}
-                onChange={(e) => onUpgradeNotesChange(e.target.value)}
-                placeholder="e.g. Quantify bullets, highlight React & TypeScript, tighten summary..."
-              />
-            </div>
-
-            <ProfileLinksFields
-              linkedinUrl={linkedinUrl}
-              onLinkedinUrlChange={onLinkedinUrlChange}
-              githubUrl={githubUrl}
-              onGithubUrlChange={onGithubUrlChange}
-              portfolioUrl={portfolioUrl}
-              onPortfolioUrlChange={onPortfolioUrlChange}
-              extraLinks={extraLinks}
-              onAddExtraLink={onAddExtraLink}
-              onUpdateExtraLink={onUpdateExtraLink}
-              onRemoveExtraLink={onRemoveExtraLink}
-            />
-
-            <div className={`${COMPACT_INNER_CARD_CLASS} p-3.5 sm:p-4`}>
-              <button
-                type="button"
-                aria-expanded={isEnhanceSectionsOpen}
-                onClick={() => setIsEnhanceSectionsOpen((prev) => !prev)}
-                className="flex w-full items-center justify-between gap-2 text-left"
-              >
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-xs font-semibold text-foreground">
-                      Enhance Sections: Add Projects, Links &amp; Reorder (Optional)
-                    </span>
-                    {activeEnhancementCount > 0 && (
-                      <Badge
-                        variant="secondary"
-                        className="h-5 rounded-full px-2 text-[10px] font-medium"
-                      >
-                        {activeEnhancementCount} added
-                      </Badge>
-                    )}
-                  </div>
-                  <p className="mt-0.5 text-[11px] text-muted-foreground">
-                    Add projects, GitHub/live/company links, custom sections, or reorder sections
-                  </p>
-                </div>
-                {isEnhanceSectionsOpen ? (
-                  <ChevronUp className="size-4 shrink-0 text-muted-foreground" />
-                ) : (
-                  <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
-                )}
-              </button>
-
-              {isEnhanceSectionsOpen && (
-                <div className="mt-3.5 space-y-4 border-t border-black/[0.06] pt-3.5 dark:border-white/[0.08]">
-                  {/* Add Projects & Project Links */}
-                  <div className="space-y-2">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <Label
-                        htmlFor="rb-old-projects"
-                        className="text-xs font-semibold text-foreground"
-                      >
-                        Add Projects (Optional)
-                      </Label>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={onAddProjectLink}
-                        className="h-7 rounded-full border border-black/[0.08] bg-white/80 px-2.5 text-[11px] font-medium text-foreground shadow-sm hover:bg-white dark:border-white/[0.09] dark:bg-white/[0.05] dark:hover:bg-white/[0.1]"
-                      >
-                        <Plus className="mr-1 size-3" />
-                        Add Project Link (GitHub / Live)
-                      </Button>
+                  {pdfLinksStatus === "loading" && (
+                    <div className="mt-1.5 inline-flex items-center gap-1.5 rounded-full border border-black/[0.08] bg-black/[0.04] px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground dark:border-white/[0.1] dark:bg-white/[0.06]">
+                      <Loader2 className="size-3 animate-spin" />
+                      <span>Scanning PDF for text &amp; embedded links...</span>
                     </div>
-                    <Textarea
-                      id="rb-old-projects"
-                      rows={2}
-                      className={`${GLASS_TEXTAREA_CLASS} min-h-[68px] max-h-[160px]`}
-                      value={projects}
-                      onChange={(e) => onProjectsChange(e.target.value)}
-                      placeholder="Add notable projects even if your uploaded resume or template has no Projects section..."
-                    />
-                    <EntryLinksList
-                      heading="Project Links (GitHub / Live)"
-                      labelTitle="Project Name"
-                      labelPlaceholder="e.g. JobPilot AI"
-                      urlTitle="GitHub / Live URL"
-                      urlPlaceholder="https://github.com/you/project"
-                      removeAriaLabel="Remove project link"
-                      idPrefix="rb-old-proj-link"
-                      links={projectLinks}
-                      onUpdate={onUpdateProjectLink}
-                      onRemove={onRemoveProjectLink}
-                    />
-                  </div>
-
-                  {/* Company / Experience Links & Additional Experience */}
-                  <div className="space-y-2 border-t border-black/[0.06] pt-3 dark:border-white/[0.08]">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <Label
-                        htmlFor="rb-old-exp"
-                        className="text-xs font-semibold text-foreground"
-                      >
-                        Company / Experience Links &amp; Additional Experience (Optional)
-                      </Label>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={onAddExperienceLink}
-                        className="h-7 rounded-full border border-black/[0.08] bg-white/80 px-2.5 text-[11px] font-medium text-foreground shadow-sm hover:bg-white dark:border-white/[0.09] dark:bg-white/[0.05] dark:hover:bg-white/[0.1]"
-                      >
-                        <Plus className="mr-1 size-3" />
-                        Add Company / Org Link
-                      </Button>
-                    </div>
-                    <EntryLinksList
-                      labelTitle="Company / Role"
-                      labelPlaceholder="e.g. Acme Corp · Staff Eng"
-                      urlTitle="URL"
-                      urlPlaceholder="https://company.com"
-                      removeAriaLabel="Remove company link"
-                      idPrefix="rb-old-exp-link"
-                      links={experienceLinks}
-                      onUpdate={onUpdateExperienceLink}
-                      onRemove={onRemoveExperienceLink}
-                    />
-                    <Textarea
-                      id="rb-old-exp"
-                      rows={2}
-                      className={`${GLASS_TEXTAREA_CLASS} min-h-[68px] max-h-[160px]`}
-                      value={experience}
-                      onChange={(e) => onExperienceChange(e.target.value)}
-                      placeholder="Optional role not in the uploaded PDF (Role — Company, Dates, bullets)..."
-                    />
-                  </div>
-
-                  {/* Custom Sections */}
-                  <CustomSectionsAdderCard
-                    onAddCustomSection={onAddCustomSection}
-                  >
-                    {customSections.length > 0 && (
-                      <div className="space-y-3 border-t border-black/[0.06] pt-3 dark:border-white/[0.08]">
-                        {customSections.map((sec) => (
-                          <div
-                            key={sec.id}
-                            className="space-y-2 rounded-xl border border-black/[0.08] bg-white/75 p-3 shadow-sm dark:border-white/[0.09] dark:bg-white/[0.025]"
-                          >
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="text-xs font-semibold text-foreground">
-                                {sec.title.trim() || "Custom Section"}
-                              </span>
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon"
-                                aria-label="Remove section"
-                                onClick={() => onRemoveCustomSection(sec.id)}
-                                className="h-7 w-7 rounded-lg border border-black/[0.08] bg-white/70 text-muted-foreground hover:border-rose-500/30 hover:bg-rose-500/10 hover:text-rose-600 dark:border-white/[0.09] dark:bg-white/[0.04] dark:hover:text-rose-400"
-                              >
-                                <Trash2 className="size-3.5" />
-                              </Button>
-                            </div>
-                            <CustomSectionFields
-                              section={sec}
-                              idPrefix="rb-old-custom-sec"
-                              onUpdate={onUpdateCustomSection}
-                            />
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </CustomSectionsAdderCard>
-
-                  {/* Section Order */}
-                  <div className="space-y-2 border-t border-black/[0.06] pt-3 dark:border-white/[0.08]">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="text-xs font-semibold text-foreground">
-                        Section Order (Drag or use arrows to reorder)
-                      </div>
-                      <span className="text-[11px] text-muted-foreground">
-                        AI output follows this order
+                  )}
+                  {pdfLinksStatus === "done" && pdfLinksCount > 0 && (
+                    <div className="mt-1.5 inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+                      <Link2 className="size-3" />
+                      <span>
+                        Auto-detected {pdfLinksCount} embedded PDF{" "}
+                        {pdfLinksCount === 1 ? "link" : "links"}
                       </span>
                     </div>
-                    <div className="space-y-2">
-                      {sectionOrder.map((sectionKey, index) => {
-                        const customId = sectionKey.startsWith("custom:")
-                          ? sectionKey.slice("custom:".length)
-                          : null;
-                        const customSec = customId
-                          ? customSections.find((s) => s.id === customId)
-                          : null;
-                        if (customId && !customSec) return null;
-
-                        return (
-                          <ReorderableSectionCard
-                            key={sectionKey}
-                            sectionKey={sectionKey}
-                            title={getSectionLabel(sectionKey, customSections)}
-                            index={index}
-                            totalCount={sectionOrder.length}
-                            compact
-                            isDragging={draggedSectionKey === sectionKey}
-                            isDropTarget={
-                              dragOverSectionKey === sectionKey &&
-                              draggedSectionKey !== sectionKey
-                            }
-                            canRemove={Boolean(customSec)}
-                            onRemove={
-                              customSec
-                                ? () => onRemoveCustomSection(customSec.id)
-                                : undefined
-                            }
-                            onMoveOffset={moveSectionByOffset}
-                            onDragStart={handleSectionDragStart}
-                            onDragOver={handleSectionDragOver}
-                            onDragLeave={handleSectionDragLeave}
-                            onDrop={handleSectionDrop}
-                            onDragEnd={handleSectionDragEnd}
-                          />
-                        );
-                      })}
+                  )}
+                  {pdfLinksStatus === "done" && pdfLinksCount === 0 && (
+                    <div className="mt-1.5 inline-flex items-center gap-1.5 rounded-full border border-amber-500/25 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-300">
+                      <AlertCircle className="size-3" />
+                      <span>
+                        No embedded links found in PDF — add your URLs below
+                      </span>
                     </div>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  aria-label="Remove uploaded file"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onOldResumeFileChange(null);
+                  }}
+                  className="rounded-full p-1.5 text-muted-foreground hover:bg-black/10 hover:text-foreground dark:hover:bg-white/10"
+                >
+                  <X className="size-4" />
+                </button>
+              </>
+            ) : (
+              <>
+                <Upload className="size-6 shrink-0 text-muted-foreground" />
+                <div className="min-w-0">
+                  <div className="text-sm font-medium">
+                    Drop or upload resume (PDF, TXT, MD, PNG/JPEG)
                   </div>
+                  <p className="text-xs text-muted-foreground">
+                    Supports PDF, TXT, MD, or PNG/JPEG — auto-fills editable sections below
+                  </p>
+                </div>
+              </>
+            )}
+          </div>
+
+          {documents.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-medium text-muted-foreground">
+                Saved docs:
+              </span>
+              {documents.slice(0, 6).map((doc) => (
+                <div
+                  key={doc.id}
+                  className="inline-flex h-7 items-center gap-1 rounded-full border border-black/[0.08] bg-white/80 pl-3 pr-1.5 text-xs font-medium text-foreground/85 shadow-sm transition-colors hover:border-black/25 hover:bg-white dark:border-white/[0.09] dark:bg-white/[0.04] dark:hover:border-white/25 dark:hover:bg-white/[0.09]"
+                >
+                  <button
+                    type="button"
+                    onClick={() => onSelectSavedDocument(doc)}
+                    className="inline-flex min-w-0 items-center gap-1.5"
+                  >
+                    <FileText className="size-3.5 shrink-0 text-muted-foreground" />
+                    <span className="max-w-[160px] truncate">{doc.filename}</span>
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Delete saved document"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onRemoveDocument(doc.id);
+                    }}
+                    className="rounded-full p-0.5 text-muted-foreground transition-colors hover:bg-black/10 hover:text-foreground dark:hover:bg-white/10"
+                  >
+                    <X className="size-3" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Label htmlFor="rb-old-text" className="text-xs font-medium">
+                Paste Resume Text
+              </Label>
+              {oldResumeText.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[11px] text-muted-foreground tabular-nums">
+                    {oldResumeText.length.toLocaleString()} chars
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => onAutoFillFromText(oldResumeText)}
+                    className="inline-flex h-6 items-center gap-1 rounded-full border border-[var(--accent,var(--primary))]/35 bg-[var(--accent,var(--primary))]/10 px-2.5 text-[11px] font-medium text-[var(--accent,var(--primary))] transition-colors hover:bg-[var(--accent,var(--primary))]/20"
+                  >
+                    <Sparkles className="size-3" />
+                    <span>Auto-Fill Form Fields</span>
+                  </button>
+                  <ClearTextButton
+                    ariaLabel="Clear resume text"
+                    onClear={() => onOldResumeTextChange("")}
+                  />
                 </div>
               )}
             </div>
-          </div>
-        ) : (
-          <div className="mt-4 space-y-4">
-            {/* Unified Choose ATS Template Row */}
-            <div
-              className={`${COMPACT_INNER_CARD_CLASS} flex flex-wrap items-center justify-between gap-3 p-3.5 sm:px-4`}
-            >
-              <div className="min-w-0">
-                <div className="text-xs font-semibold text-foreground">
-                  Choose ATS Template
-                </div>
-                <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                  #{String(selectedTemplateIdx + 1).padStart(2, "0")}{" "}
-                  {selectedTemplate.name} · ATS {selectedTemplate.atsScore}
-                </p>
-              </div>
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={onOpenTemplates}
-                className={`${GLASS_PILL_BUTTON_CLASS} h-8 px-3.5 text-xs`}
-              >
-                <LayoutTemplate className="size-3.5" />
-                <span>Choose from 10 Templates</span>
-              </Button>
-            </div>
-
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="space-y-1">
-                <Label htmlFor="rb-name" className="text-xs font-medium">
-                  Full Name *
-                </Label>
-                <Input
-                  id="rb-name"
-                  className={GLASS_INPUT_CLASS}
-                  value={fullName}
-                  onChange={(e) => onFullNameChange(e.target.value)}
-                  placeholder="Your full name"
-                />
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="rb-email" className="text-xs font-medium">
-                  Email
-                </Label>
-                <Input
-                  id="rb-email"
-                  className={GLASS_INPUT_CLASS}
-                  type="email"
-                  value={email}
-                  onChange={(e) => onEmailChange(e.target.value)}
-                  placeholder="you@example.com"
-                />
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="rb-phone" className="text-xs font-medium">
-                  Phone
-                </Label>
-                <Input
-                  id="rb-phone"
-                  className={GLASS_INPUT_CLASS}
-                  value={phone}
-                  onChange={(e) => onPhoneChange(e.target.value)}
-                  placeholder="+1 555-0100"
-                />
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="rb-location" className="text-xs font-medium">
-                  Location
-                </Label>
-                <Input
-                  id="rb-location"
-                  className={GLASS_INPUT_CLASS}
-                  value={location}
-                  onChange={(e) => onLocationChange(e.target.value)}
-                  placeholder="City, Country or Remote"
-                />
-              </div>
-            </div>
-
-            <ProfileLinksFields
-              linkedinUrl={linkedinUrl}
-              onLinkedinUrlChange={onLinkedinUrlChange}
-              githubUrl={githubUrl}
-              onGithubUrlChange={onGithubUrlChange}
-              portfolioUrl={portfolioUrl}
-              onPortfolioUrlChange={onPortfolioUrlChange}
-              extraLinks={extraLinks}
-              onAddExtraLink={onAddExtraLink}
-              onUpdateExtraLink={onUpdateExtraLink}
-              onRemoveExtraLink={onRemoveExtraLink}
+            <Textarea
+              id="rb-old-text"
+              rows={4}
+              className={`${GLASS_TEXTAREA_CLASS} min-h-[108px] max-h-[240px] resize-y font-mono text-xs`}
+              value={oldResumeText}
+              onChange={(e) => onOldResumeTextChange(e.target.value)}
+              placeholder="Paste your existing resume content here, then click Auto-Fill Form Fields..."
             />
+          </div>
+        </div>
 
-            <div className="space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="text-xs font-semibold text-foreground">
-                  Resume Sections (Drag or use arrows to reorder)
-                </div>
-                <span className="text-[11px] text-muted-foreground">
-                  Live Preview, PDF &amp; AI follow this order
-                </span>
+        {/* Step 2: Choose ATS Template */}
+        <div
+          className={`${COMPACT_INNER_CARD_CLASS} flex flex-wrap items-center justify-between gap-3 p-3.5 sm:px-4`}
+        >
+          <div className="min-w-0">
+            <div className="text-xs font-semibold text-foreground">
+              Step 2 · Choose ATS Template
+            </div>
+            <p className="mt-0.5 truncate text-xs text-muted-foreground">
+              #{String(selectedTemplateIdx + 1).padStart(2, "0")}{" "}
+              {selectedTemplate.name} · ATS {selectedTemplate.atsScore}
+            </p>
+          </div>
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={onOpenTemplates}
+            className={`${GLASS_PILL_BUTTON_CLASS} h-8 px-3.5 text-xs`}
+          >
+            <LayoutTemplate className="size-3.5" />
+            <span>Choose from 10 Templates</span>
+          </Button>
+        </div>
+
+        {/* Step 3: Editable Personal Info, Profile Links & Drag-and-Drop Sections */}
+        <div className="space-y-4">
+          <div>
+            <div className="text-xs font-semibold text-foreground">
+              Step 3 · Personal Info, Links &amp; Resume Sections
+            </div>
+            <p className="mt-0.5 text-[11px] text-muted-foreground">
+              Edit any pre-filled fields or write from scratch — drag or use arrows to reorder sections
+            </p>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-1">
+              <Label htmlFor="rb-name" className="text-xs font-medium">
+                Full Name *
+              </Label>
+              <Input
+                id="rb-name"
+                className={GLASS_INPUT_CLASS}
+                value={fullName}
+                onChange={(e) => onFullNameChange(e.target.value)}
+                placeholder="Your full name"
+              />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="rb-email" className="text-xs font-medium">
+                Email
+              </Label>
+              <Input
+                id="rb-email"
+                className={GLASS_INPUT_CLASS}
+                type="email"
+                value={email}
+                onChange={(e) => onEmailChange(e.target.value)}
+                placeholder="you@example.com"
+              />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="rb-phone" className="text-xs font-medium">
+                Phone
+              </Label>
+              <Input
+                id="rb-phone"
+                className={GLASS_INPUT_CLASS}
+                value={phone}
+                onChange={(e) => onPhoneChange(e.target.value)}
+                placeholder="+1 555-0100"
+              />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="rb-location" className="text-xs font-medium">
+                Location
+              </Label>
+              <Input
+                id="rb-location"
+                className={GLASS_INPUT_CLASS}
+                value={location}
+                onChange={(e) => onLocationChange(e.target.value)}
+                placeholder="City, Country or Remote"
+              />
+            </div>
+          </div>
+
+          <ProfileLinksFields
+            linkedinUrl={linkedinUrl}
+            onLinkedinUrlChange={onLinkedinUrlChange}
+            githubUrl={githubUrl}
+            onGithubUrlChange={onGithubUrlChange}
+            portfolioUrl={portfolioUrl}
+            onPortfolioUrlChange={onPortfolioUrlChange}
+            extraLinks={extraLinks}
+            onAddExtraLink={onAddExtraLink}
+            onUpdateExtraLink={onUpdateExtraLink}
+            onRemoveExtraLink={onRemoveExtraLink}
+          />
+
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="text-xs font-semibold text-foreground">
+                Resume Sections (Drag or use arrows to reorder)
               </div>
-
-              {sectionOrder.map((sectionKey, index) => {
-                const customId = sectionKey.startsWith("custom:")
-                  ? sectionKey.slice("custom:".length)
-                  : null;
-                const customSec = customId
-                  ? customSections.find((s) => s.id === customId)
-                  : null;
-
-                if (customId && !customSec) return null;
-
-                const sectionHeaderTitle =
-                  sectionKey === "summary"
-                    ? "Short Summary / Career Goal"
-                    : sectionKey === "skills"
-                      ? "Skills"
-                      : sectionKey === "experience"
-                        ? "Work Experience & Achievements *"
-                        : sectionKey === "education"
-                          ? "Education (Optional)"
-                          : sectionKey === "projects"
-                            ? "Projects (Optional)"
-                            : customSec?.title.trim() || "Custom Section";
-
-                const labelHtmlFor =
-                  sectionKey === "summary"
-                    ? "rb-summary"
-                    : sectionKey === "skills"
-                      ? "rb-skills"
-                      : sectionKey === "experience"
-                        ? "rb-exp"
-                        : sectionKey === "education"
-                          ? "rb-edu"
-                          : sectionKey === "projects"
-                            ? "rb-projects"
-                            : customSec
-                              ? `rb-custom-sec-title-${customSec.id}`
-                              : undefined;
-
-                const headerAction =
-                  sectionKey === "experience" ? (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={onAddExperienceLink}
-                      className="mr-1 h-7 rounded-full border border-black/[0.08] bg-white/80 px-2.5 text-[11px] font-medium text-foreground shadow-sm hover:bg-white dark:border-white/[0.09] dark:bg-white/[0.05] dark:hover:bg-white/[0.1]"
-                    >
-                      <Plus className="mr-1 size-3" />
-                      Add Company / Org Link
-                    </Button>
-                  ) : sectionKey === "projects" ? (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={onAddProjectLink}
-                      className="mr-1 h-7 rounded-full border border-black/[0.08] bg-white/80 px-2.5 text-[11px] font-medium text-foreground shadow-sm hover:bg-white dark:border-white/[0.09] dark:bg-white/[0.05] dark:hover:bg-white/[0.1]"
-                    >
-                      <Plus className="mr-1 size-3" />
-                      Add Project Link (GitHub / Live)
-                    </Button>
-                  ) : undefined;
-
-                return (
-                  <ReorderableSectionCard
-                    key={sectionKey}
-                    sectionKey={sectionKey}
-                    title={sectionHeaderTitle}
-                    labelHtmlFor={labelHtmlFor}
-                    index={index}
-                    totalCount={sectionOrder.length}
-                    isDragging={draggedSectionKey === sectionKey}
-                    isDropTarget={
-                      dragOverSectionKey === sectionKey &&
-                      draggedSectionKey !== sectionKey
-                    }
-                    headerAction={headerAction}
-                    canRemove={Boolean(customSec)}
-                    onRemove={
-                      customSec
-                        ? () => onRemoveCustomSection(customSec.id)
-                        : undefined
-                    }
-                    onMoveOffset={moveSectionByOffset}
-                    onDragStart={handleSectionDragStart}
-                    onDragOver={handleSectionDragOver}
-                    onDragLeave={handleSectionDragLeave}
-                    onDrop={handleSectionDrop}
-                    onDragEnd={handleSectionDragEnd}
-                  >
-
-                    {sectionKey === "skills" && (
-                      <Input
-                        id="rb-skills"
-                        className={GLASS_INPUT_CLASS}
-                        value={skills}
-                        onChange={(e) => onSkillsChange(e.target.value)}
-                        placeholder="e.g. TypeScript, React, Next.js, Node.js, SQL"
-                      />
-                    )}
-
-                    {sectionKey === "summary" && (
-                      <Textarea
-                        id="rb-summary"
-                        rows={2}
-                        className={`${GLASS_TEXTAREA_CLASS} min-h-[68px] max-h-[120px]`}
-                        value={summary}
-                        onChange={(e) => onSummaryChange(e.target.value)}
-                        placeholder="2–3 lines describing your background and target impact..."
-                      />
-                    )}
-
-                    {sectionKey === "experience" && (
-                      <>
-                        <Textarea
-                          id="rb-exp"
-                          rows={4}
-                          className={`${GLASS_TEXTAREA_CLASS} min-h-[110px] max-h-[200px]`}
-                          value={experience}
-                          onChange={(e) => onExperienceChange(e.target.value)}
-                          placeholder="Role — Company (Dates)&#10;• Key project or measurable achievement..."
-                        />
-                        <EntryLinksList
-                          labelTitle="Company / Role"
-                          labelPlaceholder="e.g. Acme Corp · Staff Eng"
-                          urlTitle="URL"
-                          urlPlaceholder="https://company.com"
-                          removeAriaLabel="Remove company link"
-                          idPrefix="rb-exp-link"
-                          links={experienceLinks}
-                          onUpdate={onUpdateExperienceLink}
-                          onRemove={onRemoveExperienceLink}
-                        />
-                      </>
-                    )}
-
-                    {sectionKey === "education" && (
-                      <Textarea
-                        id="rb-edu"
-                        rows={2}
-                        className={`${GLASS_TEXTAREA_CLASS} min-h-[68px] max-h-[120px]`}
-                        value={education}
-                        onChange={(e) => onEducationChange(e.target.value)}
-                        placeholder="Degree, University, Year..."
-                      />
-                    )}
-
-                    {sectionKey === "projects" && (
-                      <>
-                        <Textarea
-                          id="rb-projects"
-                          rows={2}
-                          className={`${GLASS_TEXTAREA_CLASS} min-h-[68px] max-h-[120px]`}
-                          value={projects}
-                          onChange={(e) => onProjectsChange(e.target.value)}
-                          placeholder="Notable builds or links..."
-                        />
-                        <EntryLinksList
-                          heading="Project Links (GitHub / Live)"
-                          labelTitle="Project Name"
-                          labelPlaceholder="e.g. JobPilot AI"
-                          urlTitle="GitHub / Live URL"
-                          urlPlaceholder="https://github.com/you/project"
-                          removeAriaLabel="Remove project link"
-                          idPrefix="rb-proj-link"
-                          links={projectLinks}
-                          onUpdate={onUpdateProjectLink}
-                          onRemove={onRemoveProjectLink}
-                        />
-                      </>
-                    )}
-
-                    {customSec && (
-                      <CustomSectionFields
-                        section={customSec}
-                        idPrefix="rb-custom-sec"
-                        onUpdate={onUpdateCustomSection}
-                      />
-                    )}
-                  </ReorderableSectionCard>
-                );
-              })}
+              <span className="text-[11px] text-muted-foreground">
+                Live Preview, PDF &amp; AI follow this order
+              </span>
             </div>
 
-            {/* Add Custom Section Bar */}
-            <CustomSectionsAdderCard onAddCustomSection={onAddCustomSection} />
+            {sectionOrder.map((sectionKey, index) => {
+              const customId = sectionKey.startsWith("custom:")
+                ? sectionKey.slice("custom:".length)
+                : null;
+              const customSec = customId
+                ? customSections.find((s) => s.id === customId)
+                : null;
+
+              if (customId && !customSec) return null;
+
+              const sectionHeaderTitle =
+                sectionKey === "summary"
+                  ? "Short Summary / Career Goal"
+                  : sectionKey === "skills"
+                    ? "Skills"
+                    : sectionKey === "experience"
+                      ? "Work Experience & Achievements *"
+                      : sectionKey === "education"
+                        ? "Education (Optional)"
+                        : sectionKey === "projects"
+                          ? "Projects (Optional)"
+                          : customSec?.title.trim() || "Custom Section";
+
+              const labelHtmlFor =
+                sectionKey === "summary"
+                  ? "rb-summary"
+                  : sectionKey === "skills"
+                    ? "rb-skills"
+                    : sectionKey === "experience"
+                      ? "rb-exp"
+                      : sectionKey === "education"
+                        ? "rb-edu"
+                        : sectionKey === "projects"
+                          ? "rb-projects"
+                          : customSec
+                            ? `rb-custom-sec-title-${customSec.id}`
+                            : undefined;
+
+              const headerAction =
+                sectionKey === "experience" ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={onAddExperienceLink}
+                    className="mr-1 h-7 rounded-full border border-black/[0.08] bg-white/80 px-2.5 text-[11px] font-medium text-foreground shadow-sm hover:bg-white dark:border-white/[0.09] dark:bg-white/[0.05] dark:hover:bg-white/[0.1]"
+                  >
+                    <Plus className="mr-1 size-3" />
+                    Add Company / Org Link
+                  </Button>
+                ) : sectionKey === "projects" ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={onAddProjectLink}
+                    className="mr-1 h-7 rounded-full border border-black/[0.08] bg-white/80 px-2.5 text-[11px] font-medium text-foreground shadow-sm hover:bg-white dark:border-white/[0.09] dark:bg-white/[0.05] dark:hover:bg-white/[0.1]"
+                  >
+                    <Plus className="mr-1 size-3" />
+                    Add Project Link (GitHub / Live)
+                  </Button>
+                ) : undefined;
+
+              return (
+                <ReorderableSectionCard
+                  key={sectionKey}
+                  sectionKey={sectionKey}
+                  title={sectionHeaderTitle}
+                  labelHtmlFor={labelHtmlFor}
+                  index={index}
+                  totalCount={sectionOrder.length}
+                  isDragging={draggedSectionKey === sectionKey}
+                  isDropTarget={
+                    dragOverSectionKey === sectionKey &&
+                    draggedSectionKey !== sectionKey
+                  }
+                  headerAction={headerAction}
+                  canRemove={Boolean(customSec)}
+                  onRemove={
+                    customSec
+                      ? () => onRemoveCustomSection(customSec.id)
+                      : undefined
+                  }
+                  onMoveOffset={moveSectionByOffset}
+                  onDragStart={handleSectionDragStart}
+                  onDragOver={handleSectionDragOver}
+                  onDragLeave={handleSectionDragLeave}
+                  onDrop={handleSectionDrop}
+                  onDragEnd={handleSectionDragEnd}
+                >
+                  {sectionKey === "skills" && (
+                    <Input
+                      id="rb-skills"
+                      className={GLASS_INPUT_CLASS}
+                      value={skills}
+                      onChange={(e) => onSkillsChange(e.target.value)}
+                      placeholder="e.g. TypeScript, React, Next.js, Node.js, SQL"
+                    />
+                  )}
+
+                  {sectionKey === "summary" && (
+                    <Textarea
+                      id="rb-summary"
+                      rows={2}
+                      className={`${GLASS_TEXTAREA_CLASS} min-h-[68px] max-h-[120px]`}
+                      value={summary}
+                      onChange={(e) => onSummaryChange(e.target.value)}
+                      placeholder="2–3 lines describing your background and target impact..."
+                    />
+                  )}
+
+                  {sectionKey === "experience" && (
+                    <>
+                      <Textarea
+                        id="rb-exp"
+                        rows={4}
+                        className={`${GLASS_TEXTAREA_CLASS} min-h-[110px] max-h-[200px]`}
+                        value={experience}
+                        onChange={(e) => onExperienceChange(e.target.value)}
+                        placeholder="Role — Company (Dates)&#10;• Key project or measurable achievement..."
+                      />
+                      <EntryLinksList
+                        labelTitle="Company / Role"
+                        labelPlaceholder="e.g. Acme Corp · Staff Eng"
+                        urlTitle="URL"
+                        urlPlaceholder="https://company.com"
+                        removeAriaLabel="Remove company link"
+                        idPrefix="rb-exp-link"
+                        links={experienceLinks}
+                        onUpdate={onUpdateExperienceLink}
+                        onRemove={onRemoveExperienceLink}
+                      />
+                    </>
+                  )}
+
+                  {sectionKey === "education" && (
+                    <Textarea
+                      id="rb-edu"
+                      rows={2}
+                      className={`${GLASS_TEXTAREA_CLASS} min-h-[68px] max-h-[120px]`}
+                      value={education}
+                      onChange={(e) => onEducationChange(e.target.value)}
+                      placeholder="Degree, University, Year..."
+                    />
+                  )}
+
+                  {sectionKey === "projects" && (
+                    <>
+                      <Textarea
+                        id="rb-projects"
+                        rows={2}
+                        className={`${GLASS_TEXTAREA_CLASS} min-h-[68px] max-h-[120px]`}
+                        value={projects}
+                        onChange={(e) => onProjectsChange(e.target.value)}
+                        placeholder="Notable builds or links..."
+                      />
+                      <EntryLinksList
+                        heading="Project Links (GitHub / Live)"
+                        labelTitle="Project Name"
+                        labelPlaceholder="e.g. JobPilot AI"
+                        urlTitle="GitHub / Live URL"
+                        urlPlaceholder="https://github.com/you/project"
+                        removeAriaLabel="Remove project link"
+                        idPrefix="rb-proj-link"
+                        links={projectLinks}
+                        onUpdate={onUpdateProjectLink}
+                        onRemove={onRemoveProjectLink}
+                      />
+                    </>
+                  )}
+
+                  {customSec && (
+                    <CustomSectionFields
+                      section={customSec}
+                      idPrefix="rb-custom-sec"
+                      onUpdate={onUpdateCustomSection}
+                    />
+                  )}
+                </ReorderableSectionCard>
+              );
+            })}
           </div>
-        )}
+
+          {/* Add Custom Section Bar */}
+          <CustomSectionsAdderCard onAddCustomSection={onAddCustomSection} />
+
+          {/* Optional Tailoring Notes */}
+          <div className="space-y-1.5">
+            <Label htmlFor="rb-upgrade-notes" className="text-xs font-medium">
+              Tailoring Notes (Optional)
+            </Label>
+            <Input
+              id="rb-upgrade-notes"
+              className={GLASS_INPUT_CLASS}
+              value={upgradeNotes}
+              onChange={(e) => onUpgradeNotesChange(e.target.value)}
+              placeholder="e.g. Quantify bullets, highlight React & TypeScript, tighten summary..."
+            />
+          </div>
+        </div>
       </div>
 
       {/* Target Role & AI Engine Card */}
@@ -5070,7 +4996,6 @@ const CreateResultsPane = React.memo(function CreateResultsPane({
 });
 
 function buildDraftResumeText({
-  buildMode,
   oldResumeText,
   fullName,
   email,
@@ -5091,7 +5016,6 @@ function buildDraftResumeText({
   sectionOrder = DEFAULT_SECTION_ORDER,
   template,
 }: {
-  buildMode: "old-resume" | "scratch";
   oldResumeText: string;
   fullName: string;
   email: string;
@@ -5119,72 +5043,7 @@ function buildDraftResumeText({
     (s) => s.title.trim() || s.content.trim()
   );
 
-  if (buildMode === "old-resume") {
-    const cleaned = oldResumeText.trim();
-    const enhancementLines: string[] = [];
-
-    if (experience.trim() || validExperienceLinks.length > 0) {
-      enhancementLines.push(
-        experience.trim() ? "ADDITIONAL EXPERIENCE" : "COMPANY LINKS"
-      );
-      if (experience.trim()) {
-        enhancementLines.push(experience.trim());
-      }
-      for (const link of validExperienceLinks) {
-        enhancementLines.push(
-          `- ${formatMarkdownLink(link.label.trim() || "Link", link.url)}`
-        );
-      }
-    }
-
-    if (projects.trim() || validProjectLinks.length > 0) {
-      enhancementLines.push("KEY PROJECTS");
-      if (projects.trim()) {
-        enhancementLines.push(projects.trim());
-      }
-      for (const link of validProjectLinks) {
-        enhancementLines.push(
-          `- ${formatMarkdownLink(link.label.trim() || "Link", link.url)}`
-        );
-      }
-    }
-
-    for (const section of validCustomSections) {
-      const heading = (section.title.trim() || "CUSTOM SECTION").toUpperCase();
-      if (section.content.trim()) {
-        enhancementLines.push(heading, section.content.trim());
-      } else {
-        enhancementLines.push(heading);
-      }
-    }
-
-    if (cleaned) {
-      const withProfileLinks = appendMissingProfileLinksToResume(cleaned, {
-        linkedinUrl,
-        githubUrl,
-        portfolioUrl,
-        extraLinks,
-      });
-      return {
-        text:
-          enhancementLines.length > 0
-            ? `${withProfileLinks}\n${enhancementLines.join("\n")}`
-            : withProfileLinks,
-        isUserDraft: true,
-      };
-    }
-
-    if (enhancementLines.length > 0) {
-      return {
-        text: enhancementLines.join("\n"),
-        isUserDraft: true,
-      };
-    }
-
-    return { text: template.previewSkeleton.join("\n"), isUserDraft: false };
-  }
-
-  const hasScratchData = Boolean(
+  const hasStructuredContent = Boolean(
     fullName.trim() ||
       summary.trim() ||
       skills.trim() ||
@@ -5193,14 +5052,32 @@ function buildDraftResumeText({
       projects.trim() ||
       validProjectLinks.length > 0 ||
       education.trim() ||
-      linkedinUrl.trim() ||
-      githubUrl.trim() ||
-      portfolioUrl.trim() ||
-      validExtraLinks.length > 0 ||
       validCustomSections.length > 0
   );
-  if (!hasScratchData) {
-    return { text: template.previewSkeleton.join("\n"), isUserDraft: false };
+
+  if (!hasStructuredContent) {
+    const cleaned = oldResumeText.trim();
+    if (cleaned) {
+      return {
+        text: appendMissingProfileLinksToResume(cleaned, {
+          linkedinUrl,
+          githubUrl,
+          portfolioUrl,
+          extraLinks,
+        }),
+        isUserDraft: true,
+      };
+    }
+
+    const hasAnyLink = Boolean(
+      linkedinUrl.trim() ||
+        githubUrl.trim() ||
+        portfolioUrl.trim() ||
+        validExtraLinks.length > 0
+    );
+    if (!hasAnyLink) {
+      return { text: template.previewSkeleton.join("\n"), isUserDraft: false };
+    }
   }
 
   const lines: string[] = [];
@@ -5511,9 +5388,6 @@ function ResumeBuilderWorkspace() {
     "next"
   );
 
-  const [buildMode, setBuildMode] = React.useState<"old-resume" | "scratch">(
-    "old-resume"
-  );
   const [jobTitle, setJobTitle] = React.useState(
     selectedJob?.title || workspaceDraft.role || ""
   );
@@ -5712,17 +5586,86 @@ function ResumeBuilderWorkspace() {
     []
   );
 
+  const autoFillFromResumeText = React.useCallback(
+    (text: string, overwrite = false) => {
+      if (!text.trim()) return;
+      const parsed = parseResumeTextToFormFields(text);
+      const applyField = (
+        setter: React.Dispatch<React.SetStateAction<string>>,
+        nextVal: string
+      ) => {
+        if (!nextVal) return;
+        setter((prev) => (overwrite || !prev.trim() ? nextVal : prev));
+      };
+
+      applyField(setFullName, parsed.fullName);
+      applyField(setEmail, parsed.email);
+      applyField(setPhone, parsed.phone);
+      applyField(setLocation, parsed.location);
+      applyField(setSummary, parsed.summary);
+      applyField(setSkills, parsed.skills);
+      applyField(setExperience, parsed.experience);
+      applyField(setEducation, parsed.education);
+      applyField(setProjects, parsed.projects);
+
+      const extractedLinks = extractProfileLinksFromText(text);
+      if (extractedLinks.linkedinUrl) {
+        setLinkedinUrl((prev) =>
+          overwrite || !prev.trim() ? extractedLinks.linkedinUrl : prev
+        );
+      }
+      if (extractedLinks.githubUrl) {
+        setGithubUrl((prev) =>
+          overwrite || !prev.trim() ? extractedLinks.githubUrl : prev
+        );
+      }
+      if (extractedLinks.portfolioUrl) {
+        setPortfolioUrl((prev) =>
+          overwrite || !prev.trim() ? extractedLinks.portfolioUrl : prev
+        );
+      }
+    },
+    []
+  );
+
   const handleOldResumeFileChange = React.useCallback(
     async (file: File | null) => {
       setOldResumeFile(file);
       const reqId = (pdfLinksReqIdRef.current += 1);
 
-      const isPdf =
-        Boolean(file) &&
-        (file?.type === "application/pdf" ||
-          file?.name.toLowerCase().endsWith(".pdf"));
+      if (!file) {
+        setPdfLinksStatus("idle");
+        setPdfLinksCount(0);
+        return;
+      }
 
-      if (!file || !isPdf) {
+      const lowerName = file.name.toLowerCase();
+      const isPlainText =
+        lowerName.endsWith(".txt") ||
+        lowerName.endsWith(".md") ||
+        file.type === "text/plain" ||
+        file.type === "text/markdown";
+
+      if (isPlainText) {
+        setPdfLinksStatus("idle");
+        setPdfLinksCount(0);
+        try {
+          const text = await file.text();
+          if (reqId !== pdfLinksReqIdRef.current) return;
+          if (text.trim()) {
+            setOldResumeText(text);
+            autoFillFromResumeText(text, false);
+          }
+        } catch {
+          // Ignore file read errors for plain text
+        }
+        return;
+      }
+
+      const isPdf =
+        file.type === "application/pdf" || lowerName.endsWith(".pdf");
+
+      if (!isPdf) {
         setPdfLinksStatus("idle");
         setPdfLinksCount(0);
         return;
@@ -5744,6 +5687,7 @@ function ResumeBuilderWorkspace() {
         }
         const data = (await res.json().catch(() => ({}))) as {
           links?: unknown;
+          text?: unknown;
         };
         if (reqId !== pdfLinksReqIdRef.current) return;
         const links = Array.isArray(data?.links)
@@ -5755,6 +5699,10 @@ function ResumeBuilderWorkspace() {
         if (links.length > 0) {
           mergeExtractedUrlsIntoProfileLinks(links);
         }
+        if (typeof data?.text === "string" && data.text.trim()) {
+          setOldResumeText(data.text);
+          autoFillFromResumeText(data.text, false);
+        }
         setPdfLinksCount(links.length);
         setPdfLinksStatus("done");
       } catch {
@@ -5763,7 +5711,25 @@ function ResumeBuilderWorkspace() {
         }
       }
     },
-    [mergeExtractedUrlsIntoProfileLinks]
+    [autoFillFromResumeText, mergeExtractedUrlsIntoProfileLinks]
+  );
+
+  const handleSelectSavedDocument = React.useCallback(
+    (doc: { id: string; filename: string; extracted_text: string }) => {
+      setOldResumeFile(null);
+      setPdfLinksStatus("idle");
+      setPdfLinksCount(0);
+      setOldResumeText(doc.extracted_text);
+      autoFillFromResumeText(doc.extracted_text, false);
+    },
+    [autoFillFromResumeText]
+  );
+
+  const handleAutoFillFromText = React.useCallback(
+    (text: string) => {
+      autoFillFromResumeText(text, true);
+    },
+    [autoFillFromResumeText]
   );
 
   const handleAddExperienceLink = React.useCallback(() => {
@@ -6044,16 +6010,14 @@ function ResumeBuilderWorkspace() {
 
   const handleBuild = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (buildMode === "old-resume") {
-      if (!oldResumeFile && !oldResumeText.trim()) {
-        setErrorMsg(
-          "Upload your old resume PDF/file or paste your old resume text."
-        );
-        return;
-      }
-    } else if (!fullName.trim() || (!experience.trim() && !projects.trim())) {
+    const hasStructuredRequired = Boolean(
+      fullName.trim() && (experience.trim() || projects.trim())
+    );
+    const hasOldResumeSource = Boolean(oldResumeFile || oldResumeText.trim());
+
+    if (!hasStructuredRequired && !hasOldResumeSource) {
       setErrorMsg(
-        "Enter at least your full name and either experience or project details."
+        "Upload or paste an existing resume, or enter your full name and either experience or project details."
       );
       return;
     }
@@ -6110,7 +6074,7 @@ function ResumeBuilderWorkspace() {
 
     try {
       let res: Response;
-      if (buildMode === "old-resume") {
+      if (!hasStructuredRequired) {
         const formData = new FormData();
         formData.append("provider", provider);
         formData.append("model", modelId);
@@ -6295,7 +6259,7 @@ function ResumeBuilderWorkspace() {
           {
             role: "user",
             content:
-              buildMode === "old-resume"
+              !hasStructuredRequired
                 ? `Rebuilt new resume (${selectedTemplate.name}) from old resume for ${jobTitle || "target role"}`
                 : `Created job-specific resume (${selectedTemplate.name}) and cover letter for ${jobTitle || "target role"}`,
             timestamp: "Just now",
@@ -6471,7 +6435,6 @@ function ResumeBuilderWorkspace() {
 
   // Defer live form preview typing so typing stays 60fps
   const draftState = React.useDeferredValue({
-    buildMode,
     oldResumeText,
     fullName,
     email,
@@ -6999,18 +6962,17 @@ function ResumeBuilderWorkspace() {
         ) : (
           <CreateFormPane
             selectedTemplateId={selectedTemplateId}
-            onTemplateChange={setSelectedTemplateId}
             onOpenTemplates={() => setIsTemplateGalleryOpen(true)}
-            buildMode={buildMode}
-            onBuildModeChange={setBuildMode}
             oldResumeFile={oldResumeFile}
             onOldResumeFileChange={handleOldResumeFileChange}
             pdfLinksStatus={pdfLinksStatus}
             pdfLinksCount={pdfLinksCount}
             documents={documents}
+            onSelectSavedDocument={handleSelectSavedDocument}
             onRemoveDocument={removeDocument}
             oldResumeText={oldResumeText}
             onOldResumeTextChange={setOldResumeText}
+            onAutoFillFromText={handleAutoFillFromText}
             upgradeNotes={upgradeNotes}
             onUpgradeNotesChange={setUpgradeNotes}
             fullName={fullName}
