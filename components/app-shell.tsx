@@ -117,12 +117,12 @@ function ShellLayout({ children }: { children: React.ReactNode }) {
       {/* Lightweight zero-blur ambient backdrop visible beside & around main content */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[var(--bg)] dark:bg-[#09090b]"
+        className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[var(--bg)]"
         style={{ contain: "strict", transform: "translateZ(0)" }}
       >
         {/* Top-right pre-feathered curved sphere arc */}
         <div
-          className="pointer-events-none absolute -top-[260px] -right-[160px] size-[820px] rounded-full sm:size-[980px] dark:hidden"
+          className="pointer-events-none absolute -top-[260px] -right-[160px] size-[820px] rounded-full sm:size-[980px]"
           style={{
             transform: "translateZ(0)",
             background: [
@@ -138,7 +138,7 @@ function ShellLayout({ children }: { children: React.ReactNode }) {
 
         {/* Bottom-left pre-feathered ambient glow */}
         <div
-          className="pointer-events-none absolute -bottom-[180px] -left-[110px] h-[640px] w-[820px] rounded-full dark:hidden"
+          className="pointer-events-none absolute -bottom-[180px] -left-[110px] h-[640px] w-[820px] rounded-full"
           style={{
             transform: "translateZ(0)",
             background:
@@ -148,7 +148,7 @@ function ShellLayout({ children }: { children: React.ReactNode }) {
 
         {/* Bottom-right soft counterweight glow */}
         <div
-          className="pointer-events-none absolute -right-[140px] -bottom-[220px] h-[520px] w-[660px] rounded-full dark:hidden"
+          className="pointer-events-none absolute -right-[140px] -bottom-[220px] h-[520px] w-[660px] rounded-full"
           style={{
             transform: "translateZ(0)",
             background:
@@ -158,7 +158,7 @@ function ShellLayout({ children }: { children: React.ReactNode }) {
 
         {/* Soft center-diagonal ambient wash behind glass panels */}
         <div
-          className="pointer-events-none absolute inset-0 dark:opacity-15"
+          className="pointer-events-none absolute inset-0"
           style={{
             backgroundImage: [
               "radial-gradient(68rem 44rem at 82% 16%, color-mix(in srgb, var(--glow-1) 20%, transparent) 0%, color-mix(in srgb, var(--glow-1) 7%, transparent) 44%, transparent 76%)",
