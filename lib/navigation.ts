@@ -64,13 +64,14 @@ export const NAV_ITEMS: NavItem[] = [
     iconName: "scan-search",
     group: "tools",
   },
-  {
-    title: "Salary Insights",
-    href: "/salary-insights",
-    description: "Total compensation calculator & offer checklist",
-    iconName: "badge-dollar-sign",
-    group: "tools",
-  },
+  // Hidden from sidebar navigation for now; keep app/salary-insights/page.tsx for future use.
+  // {
+  //   title: "Salary Insights",
+  //   href: "/salary-insights",
+  //   description: "Total compensation calculator & offer checklist",
+  //   iconName: "badge-dollar-sign",
+  //   group: "tools",
+  // },
 ];
 
 export function getNavItemByPath(pathname: string): NavItem {
