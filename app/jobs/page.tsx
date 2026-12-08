@@ -67,6 +67,14 @@ type LiveJobListing = Omit<JobListing, "source"> & {
   sourceUrl?: string;
 };
 
+type JobDetailHydrationResponse = {
+  fetched: boolean;
+  fullDescription: string;
+  responsibilities: string[];
+  requirements: string[];
+  benefits?: string[];
+};
+
 type JobsOrigin = "live" | "preview";
 type MobileView = "list" | "details";
 type DatePostedFilter = "any" | "24h" | "7d" | "30d";
@@ -573,6 +581,63 @@ const JobListCard = React.memo(function JobListCard({
 
 function getResponsibilityItems(job: LiveJobListing): string[] {
   return job.responsibilities;
+}
+
+function mergeHydratedJobDetail(
+  job: LiveJobListing,
+  detail: JobDetailHydrationResponse
+): { job: LiveJobListing; changed: boolean } {
+  if (!detail.fetched) {
+    return { job, changed: false };
+  }
+
+  const nextResponsibilities =
+    detail.responsibilities.length > 0 &&
+    (job.responsibilities.length === 0 ||
+      detail.responsibilities.length > job.responsibilities.length)
+      ? detail.responsibilities
+      : job.responsibilities;
+
+  const nextRequirements =
+    detail.requirements.length > 0 &&
+    (job.requirements.length === 0 ||
+      detail.requirements.length > job.requirements.length)
+      ? detail.requirements
+      : job.requirements;
+
+  const nextBenefits =
+    Array.isArray(detail.benefits) &&
+    detail.benefits.length > 0 &&
+    job.benefits.length === 0
+      ? detail.benefits
+      : job.benefits;
+
+  const trimmedDetailDescription = detail.fullDescription.trim();
+  const nextFullDescription =
+    trimmedDetailDescription.length > job.fullDescription.trim().length
+      ? trimmedDetailDescription
+      : job.fullDescription;
+
+  const changed =
+    nextResponsibilities !== job.responsibilities ||
+    nextRequirements !== job.requirements ||
+    nextBenefits !== job.benefits ||
+    nextFullDescription !== job.fullDescription;
+
+  if (!changed) {
+    return { job, changed: false };
+  }
+
+  return {
+    changed: true,
+    job: {
+      ...job,
+      responsibilities: nextResponsibilities,
+      requirements: nextRequirements,
+      benefits: nextBenefits,
+      fullDescription: nextFullDescription,
+    },
+  };
 }
 
 function scoreColor(score: number) {
@@ -1321,6 +1386,9 @@ function JobsWorkspace() {
   const [copiedKey, setCopiedKey] = React.useState<string | null>(null);
   const [savedApplied, setSavedApplied] = React.useState(false);
   const [isPostingExpanded, setIsPostingExpanded] = React.useState(false);
+  const [hydratingDetailUrl, setHydratingDetailUrl] = React.useState<
+    string | null
+  >(null);
   const [isLaunchingBuilder, setIsLaunchingBuilder] = React.useState(false);
   const [launchStep, setLaunchStep] = React.useState(0);
 
@@ -1345,6 +1413,9 @@ function JobsWorkspace() {
   const restoredJobIdRef = React.useRef<string | null>(
     searchParams.get("job_id")?.trim() || null
   );
+  const jobDetailCacheRef = React.useRef<
+    Map<string, JobDetailHydrationResponse>
+  >(new Map());
 
   React.useEffect(() => {
     const handleOutside = (e: MouseEvent) => {
@@ -1982,6 +2053,134 @@ function JobsWorkspace() {
       window.open(selectedVerifyUrl, "_blank", "noopener,noreferrer");
     }
   };
+
+  const isHydratingJobDetail = Boolean(
+    selectedJob?.applyUrl &&
+      hydratingDetailUrl === selectedJob.applyUrl.trim() &&
+      (selectedJob.responsibilities.length === 0 ||
+        selectedJob.requirements.length === 0)
+  );
+
+  React.useEffect(() => {
+    if (!selectedJob) return;
+    const applyUrl = selectedJob.applyUrl?.trim() ?? "";
+    const needsHydration =
+      selectedJob.responsibilities.length === 0 ||
+      selectedJob.requirements.length === 0;
+    if (!needsHydration || !applyUrl.startsWith("http")) {
+      return;
+    }
+
+    const applyHydratedResponse = (
+      targetJob: LiveJobListing,
+      detail: JobDetailHydrationResponse
+    ) => {
+      const mergedSelected = mergeHydratedJobDetail(targetJob, detail);
+      if (mergedSelected.changed) {
+        setSelectedJob(mergedSelected.job);
+        setWorkspaceDraft((prev) =>
+          prev.role === targetJob.title && prev.company === targetJob.company
+            ? {
+                ...prev,
+                jobDescription: mergedSelected.job.fullDescription,
+              }
+            : prev
+        );
+      }
+      setJobs((prevJobs) => {
+        let anyUpdated = false;
+        const nextJobs = prevJobs.map((item) => {
+          if (item.id !== targetJob.id) return item;
+          const mergedItem = mergeHydratedJobDetail(item, detail);
+          if (mergedItem.changed) {
+            anyUpdated = true;
+            return mergedItem.job;
+          }
+          return item;
+        });
+        return anyUpdated ? nextJobs : prevJobs;
+      });
+    };
+
+    const cached = jobDetailCacheRef.current.get(applyUrl);
+    if (cached) {
+      applyHydratedResponse(selectedJob, cached);
+      return;
+    }
+
+    const controller = new AbortController();
+    let cancelled = false;
+
+    const hydrateDetail = async () => {
+      setHydratingDetailUrl(applyUrl);
+      try {
+        const response = await fetch(
+          `/api/jobs/detail?url=${encodeURIComponent(applyUrl)}`,
+          { signal: controller.signal }
+        );
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
+        }
+        const payload = (await response.json()) as Partial<JobDetailHydrationResponse>;
+        if (cancelled) return;
+
+        const normalized: JobDetailHydrationResponse = {
+          fetched: Boolean(payload.fetched),
+          fullDescription:
+            typeof payload.fullDescription === "string"
+              ? payload.fullDescription
+              : "",
+          responsibilities: Array.isArray(payload.responsibilities)
+            ? payload.responsibilities.filter(
+                (item): item is string =>
+                  typeof item === "string" && item.trim().length > 0
+              )
+            : [],
+          requirements: Array.isArray(payload.requirements)
+            ? payload.requirements.filter(
+                (item): item is string =>
+                  typeof item === "string" && item.trim().length > 0
+              )
+            : [],
+          benefits: Array.isArray(payload.benefits)
+            ? payload.benefits.filter(
+                (item): item is string =>
+                  typeof item === "string" && item.trim().length > 0
+              )
+            : [],
+        };
+
+        jobDetailCacheRef.current.set(applyUrl, normalized);
+        if (normalized.fetched) {
+          applyHydratedResponse(selectedJob, normalized);
+        }
+      } catch (err: unknown) {
+        if (
+          cancelled ||
+          (err instanceof DOMException && err.name === "AbortError")
+        ) {
+          return;
+        }
+        jobDetailCacheRef.current.set(applyUrl, {
+          fetched: false,
+          fullDescription: "",
+          responsibilities: [],
+          requirements: [],
+        });
+      } finally {
+        if (!cancelled) {
+          setHydratingDetailUrl((prev) => (prev === applyUrl ? null : prev));
+        }
+      }
+    };
+
+    void hydrateDetail();
+
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [selectedJob, setSelectedJob, setWorkspaceDraft]);
 
   const responsibilityItems = React.useMemo(
     () => (selectedJob ? getResponsibilityItems(selectedJob) : []),
@@ -3601,6 +3800,14 @@ function JobsWorkspace() {
                         </h3>
 
                         {responsibilityItems.length === 0 ? (
+                          isHydratingJobDetail ? (
+                            <div className="flex items-center gap-2.5 rounded-xl border border-black/[0.07] bg-white/40 px-4 py-3 text-sm leading-relaxed text-muted-foreground dark:border-white/[0.08] dark:bg-white/[0.025]">
+                              <Loader2 className="size-4 shrink-0 animate-spin text-[var(--accent,var(--primary))]" />
+                              <span>
+                                Loading full responsibilities &amp; requirements from posting...
+                              </span>
+                            </div>
+                          ) : (
                           <div className="space-y-4">
                             <p className="rounded-xl border border-black/[0.07] bg-white/40 px-4 py-3 text-sm leading-relaxed text-muted-foreground/80 dark:border-white/[0.08] dark:bg-white/[0.025]">
                               Responsibilities were not provided by the company on this listing.
@@ -3620,6 +3827,7 @@ function JobsWorkspace() {
                               </div>
                             )}
                           </div>
+                          )
                         ) : !isPostingExpanded ? (
                           <div>
                             <ol className="mask-fade-bottom space-y-3 pb-4">
@@ -3796,6 +4004,13 @@ function JobsWorkspace() {
                                   </li>
                                 ))}
                               </ul>
+                            ) : isHydratingJobDetail ? (
+                              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                                <Loader2 className="size-3.5 shrink-0 animate-spin text-[var(--accent,var(--primary))]" />
+                                <span>
+                                  Loading full responsibilities &amp; requirements from posting...
+                                </span>
+                              </div>
                             ) : (
                               <p className="text-sm text-muted-foreground/80">
                                 Not provided by company
