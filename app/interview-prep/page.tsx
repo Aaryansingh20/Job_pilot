@@ -146,8 +146,11 @@ const OPTION_LABELS = ["A", "B", "C", "D"] as const;
 const SCROLL_AREA_CLASS =
   "overflow-y-auto overscroll-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden";
 
+const GLASS_SURFACE_CLASS =
+  "rounded-2xl border border-black/[0.09] bg-white/65 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_18px_42px_-20px_rgba(11,14,13,0.10)] dark:border-white/[0.08] dark:bg-[#111216] dark:shadow-[0_18px_42px_-20px_rgba(0,0,0,0.65)]";
+
 const SELECT_CLASS =
-  "h-10 w-full rounded-xl border border-border bg-card px-3 text-sm text-foreground outline-none transition-colors focus:border-[var(--accent,var(--primary))]";
+  "h-10 w-full rounded-xl border border-border bg-card px-3 text-sm text-foreground outline-none transition-colors focus:border-[var(--accent,var(--primary))] dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b] dark:[color-scheme:dark]";
 
 const PRIMARY_PILL_CLASS =
   "rounded-full bg-[var(--accent,var(--primary))] text-[var(--accent-ink,var(--primary-foreground))] shadow-sm transition-colors hover:opacity-90";
@@ -498,7 +501,7 @@ export default function InterviewPrepPage() {
   return (
     <div className="flex flex-col gap-5">
       {/* Header */}
-      <div className="glass-card flex flex-col justify-between gap-4 rounded-2xl p-5 sm:flex-row sm:items-center sm:p-6">
+      <div className={`${GLASS_SURFACE_CLASS} flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center sm:p-6`}>
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2.5">
             <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">
@@ -531,7 +534,7 @@ export default function InterviewPrepPage() {
           <Button
             variant="outline"
             size="sm"
-            className="h-9 rounded-full px-4"
+            className="h-9 rounded-full px-4 dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b]"
             nativeButton={false}
             render={<Link href="/jobs" />}
           >
@@ -541,7 +544,7 @@ export default function InterviewPrepPage() {
       </div>
 
       {/* Setup Bar */}
-      <Card className="glass-card rounded-2xl border p-5 [--card-spacing:--spacing(4)]">
+      <Card className={`${GLASS_SURFACE_CLASS} p-5 [--card-spacing:--spacing(4)]`}>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
           <div className="space-y-1.5">
             <Label htmlFor="setup-role" className="text-xs font-medium">
@@ -552,7 +555,7 @@ export default function InterviewPrepPage() {
               value={role}
               onChange={(e) => setRole(e.target.value)}
               placeholder="e.g. Full-Stack Engineer"
-              className="h-10 rounded-xl bg-card text-sm"
+              className="h-10 rounded-xl bg-card text-sm dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b]"
             />
           </div>
 
@@ -565,7 +568,7 @@ export default function InterviewPrepPage() {
               value={company}
               onChange={(e) => setCompany(e.target.value)}
               placeholder="e.g. Stripe, Vercel"
-              className="h-10 rounded-xl bg-card text-sm"
+              className="h-10 rounded-xl bg-card text-sm dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b]"
             />
           </div>
 
@@ -640,7 +643,7 @@ export default function InterviewPrepPage() {
                 className={`cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors ${
                   isActive
                     ? "bg-[var(--accent,var(--primary))] text-[var(--accent-ink,var(--primary-foreground))]"
-                    : "border border-border bg-card text-foreground hover:border-foreground/30"
+                    : "border border-border bg-card text-foreground hover:border-foreground/30 dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b]"
                 }`}
               >
                 {t}
@@ -656,7 +659,7 @@ export default function InterviewPrepPage() {
         onValueChange={(value) => setActiveTab(value as StudioTab)}
         className="w-full"
       >
-        <TabsList className="h-auto rounded-full border border-border bg-card p-1">
+        <TabsList className="h-auto rounded-full border border-border bg-card p-1 dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none">
           <TabsTrigger
             value="chat"
             className="gap-2 rounded-full px-4 py-2 text-xs sm:text-sm"
@@ -675,7 +678,7 @@ export default function InterviewPrepPage() {
 
         {/* TAB 1: AI TUTOR CHAT */}
         <TabsContent value="chat" className="mt-4">
-          <Card className="glass-card rounded-2xl border [--card-spacing:--spacing(5)]">
+          <Card className={`${GLASS_SURFACE_CLASS} [--card-spacing:--spacing(5)]`}>
             <CardHeader className="flex flex-col gap-3 border-b border-border/60 pb-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="space-y-1">
                 <CardTitle className="text-lg">
@@ -712,8 +715,8 @@ export default function InterviewPrepPage() {
               {chatError && <ErrorBanner error={chatError} />}
 
               {thread.length === 0 && !isStartingChat ? (
-                <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-card/60 px-6 py-12 text-center">
-                  <div className="mb-3 flex size-11 items-center justify-center rounded-full border border-border bg-card">
+                <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-card/60 px-6 py-12 text-center dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none">
+                  <div className="mb-3 flex size-11 items-center justify-center rounded-full border border-border bg-card dark:border-white/[0.08] dark:bg-[#111216]">
                     <MessageSquare className="size-5 text-muted-foreground" />
                   </div>
                   <h3 className="text-base font-medium">
@@ -739,7 +742,7 @@ export default function InterviewPrepPage() {
                       return (
                         <div
                           key={item.id}
-                          className="rounded-2xl border border-border bg-card p-4 sm:p-5"
+                          className="rounded-2xl border border-border bg-card p-4 sm:p-5 dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none"
                         >
                           <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
                             <div className="flex items-center gap-2">
@@ -777,7 +780,7 @@ export default function InterviewPrepPage() {
                           </p>
 
                           {isHintOpen && item.hint && (
-                            <div className="mt-3 rounded-xl border border-border bg-muted/35 p-3.5 text-xs leading-relaxed text-muted-foreground sm:text-sm">
+                            <div className="mt-3 rounded-xl border border-border bg-muted/35 p-3.5 text-xs leading-relaxed text-muted-foreground sm:text-sm dark:border-white/[0.08] dark:bg-[#111216]">
                               <p>
                                 <span className="font-semibold text-foreground">
                                   Interviewer Hint:{" "}
@@ -801,7 +804,7 @@ export default function InterviewPrepPage() {
                       return (
                         <div
                           key={item.id}
-                          className="ml-4 rounded-2xl border border-border bg-muted/40 p-4 sm:ml-10 sm:p-5"
+                          className="ml-4 rounded-2xl border border-border bg-muted/40 p-4 sm:ml-10 sm:p-5 dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none"
                         >
                           <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                             Your Answer
@@ -816,7 +819,7 @@ export default function InterviewPrepPage() {
                     return (
                       <div
                         key={item.id}
-                        className="rounded-2xl border border-border bg-card p-4 sm:p-5"
+                        className="rounded-2xl border border-border bg-card p-4 sm:p-5 dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none"
                       >
                         <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-3">
                           <div className="flex items-center gap-2">
@@ -870,7 +873,7 @@ export default function InterviewPrepPage() {
                         </div>
 
                         {item.idealTakeaway && (
-                          <div className="mt-3 rounded-xl border border-border bg-muted/35 p-3.5 text-xs leading-relaxed sm:text-sm">
+                          <div className="mt-3 rounded-xl border border-border bg-muted/35 p-3.5 text-xs leading-relaxed sm:text-sm dark:border-white/[0.08] dark:bg-[#111216]">
                             <span className="font-semibold text-foreground">
                               Ideal Takeaway:{" "}
                             </span>
@@ -884,7 +887,7 @@ export default function InterviewPrepPage() {
                   })}
 
                   {isSubmittingTurn && (
-                    <div className="flex items-center gap-2.5 rounded-2xl border border-border bg-card p-4 text-sm text-muted-foreground">
+                    <div className="flex items-center gap-2.5 rounded-2xl border border-border bg-card p-4 text-sm text-muted-foreground dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none">
                       <Loader2 className="size-4 animate-spin" />
                       Evaluating your answer and preparing the next question...
                     </div>
@@ -930,7 +933,7 @@ export default function InterviewPrepPage() {
                     }}
                     disabled={isSubmittingTurn || isStartingChat}
                     placeholder="Type your structured answer here... (Ctrl/Cmd + Enter to submit)"
-                    className="rounded-xl bg-card p-3.5 text-sm leading-relaxed"
+                    className="rounded-xl bg-card p-3.5 text-sm leading-relaxed dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b]"
                   />
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-xs text-muted-foreground">
@@ -961,7 +964,7 @@ export default function InterviewPrepPage() {
 
         {/* TAB 2: PRACTICE QUIZ */}
         <TabsContent value="quiz" className="mt-4">
-          <Card className="glass-card rounded-2xl border [--card-spacing:--spacing(5)]">
+          <Card className={`${GLASS_SURFACE_CLASS} [--card-spacing:--spacing(5)]`}>
             <CardHeader className="flex flex-col gap-3 border-b border-border/60 pb-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="space-y-1">
                 <CardTitle className="text-lg">
@@ -1006,7 +1009,7 @@ export default function InterviewPrepPage() {
               {quizError && <ErrorBanner error={quizError} />}
 
               {isGeneratingQuiz && (
-                <div className="flex flex-col items-center justify-center rounded-2xl border border-border bg-card/60 px-6 py-12 text-center">
+                <div className="flex flex-col items-center justify-center rounded-2xl border border-border bg-card/60 px-6 py-12 text-center dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none">
                   <Loader2 className="mb-3 size-6 animate-spin text-muted-foreground" />
                   <p className="text-sm font-medium">
                     Generating 5 {topic} questions for {level}{" "}
@@ -1016,8 +1019,8 @@ export default function InterviewPrepPage() {
               )}
 
               {!isGeneratingQuiz && quizQuestions.length === 0 && (
-                <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-card/60 px-6 py-12 text-center">
-                  <div className="mb-3 flex size-11 items-center justify-center rounded-full border border-border bg-card">
+                <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-card/60 px-6 py-12 text-center dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none">
+                  <div className="mb-3 flex size-11 items-center justify-center rounded-full border border-border bg-card dark:border-white/[0.08] dark:bg-[#111216]">
                     <HelpCircle className="size-5 text-muted-foreground" />
                   </div>
                   <h3 className="text-base font-medium">
@@ -1046,7 +1049,7 @@ export default function InterviewPrepPage() {
                     return (
                       <div
                         key={q.id}
-                        className="rounded-2xl border border-border bg-card p-4 sm:p-5"
+                        className="rounded-2xl border border-border bg-card p-4 sm:p-5 dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none"
                       >
                         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                           <div className="flex items-center gap-2">
@@ -1097,7 +1100,7 @@ export default function InterviewPrepPage() {
                             const isRightOption = optIdx === q.correctIndex;
 
                             let optionStyle =
-                              "border-border bg-background/60 hover:border-foreground/30";
+                              "border-border bg-background/60 hover:border-foreground/30 dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b]";
                             if (!quizSubmitted && isSelected) {
                               optionStyle =
                                 "border-[var(--accent,var(--primary))] bg-[var(--accent,var(--primary))]/10 ring-1 ring-[var(--accent,var(--primary))]";
@@ -1110,7 +1113,7 @@ export default function InterviewPrepPage() {
                                   "border-rose-500/50 bg-rose-500/10 text-foreground";
                               } else {
                                 optionStyle =
-                                  "border-border/60 bg-background/30 opacity-70";
+                                  "border-border/60 bg-background/30 opacity-70 dark:border-white/[0.08] dark:bg-[#171920]";
                               }
                             }
 
@@ -1127,7 +1130,7 @@ export default function InterviewPrepPage() {
                                 }
                                 className={`flex w-full cursor-pointer items-start gap-3 rounded-xl border p-3 text-left text-sm transition-colors disabled:cursor-default ${optionStyle}`}
                               >
-                                <span className="flex size-6 shrink-0 items-center justify-center rounded-full border border-border bg-card text-xs font-semibold">
+                                <span className="flex size-6 shrink-0 items-center justify-center rounded-full border border-border bg-card text-xs font-semibold dark:border-white/[0.08] dark:bg-[#111216]">
                                   {OPTION_LABELS[optIdx] ?? optIdx + 1}
                                 </span>
                                 <span className="pt-0.5 leading-relaxed">
@@ -1139,7 +1142,7 @@ export default function InterviewPrepPage() {
                         </div>
 
                         {quizSubmitted && q.explanation && (
-                          <div className="mt-3.5 rounded-xl border border-border bg-muted/35 p-3.5 text-xs leading-relaxed text-muted-foreground sm:text-sm">
+                          <div className="mt-3.5 rounded-xl border border-border bg-muted/35 p-3.5 text-xs leading-relaxed text-muted-foreground sm:text-sm dark:border-white/[0.08] dark:bg-[#111216]">
                             <span className="font-semibold text-foreground">
                               Explanation:{" "}
                             </span>
@@ -1175,7 +1178,7 @@ export default function InterviewPrepPage() {
                     type="button"
                     variant="outline"
                     onClick={handleGenerateQuiz}
-                    className="h-10 rounded-full px-5"
+                    className="h-10 rounded-full px-5 dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b]"
                   >
                     <RotateCcw className="size-4" />
                     Try Another Quiz

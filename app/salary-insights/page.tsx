@@ -31,19 +31,19 @@ const OFFERS_STORAGE_KEY = "job_pilot_salary_offers_v1";
 const CHECKLIST_STORAGE_KEY = "job_pilot_salary_checklist_v1";
 
 const GLASS_SURFACE_CLASS =
-  "rounded-2xl border border-black/[0.09] bg-white/65 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_18px_42px_-20px_rgba(11,14,13,0.10)] backdrop-blur-[12px] dark:border-white/[0.10] dark:border-t-white/[0.16] dark:border-l-white/[0.14] dark:bg-white/[0.045] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_20px_48px_-20px_rgba(0,0,0,0.55)]";
+  "rounded-2xl border border-black/[0.09] bg-white/65 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_18px_42px_-20px_rgba(11,14,13,0.10)] dark:border-white/[0.08] dark:bg-[#111216] dark:shadow-[0_18px_42px_-20px_rgba(0,0,0,0.65)]";
 
 const GLASS_CARD_STATIC_CLASS =
-  "rounded-2xl border border-black/[0.09] bg-white/65 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_12px_30px_-18px_rgba(11,14,13,0.10)] backdrop-blur-none transition-all duration-200 dark:border-white/[0.10] dark:border-t-white/[0.16] dark:border-l-white/[0.14] dark:bg-white/[0.045] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_16px_36px_-20px_rgba(0,0,0,0.5)]";
+  "rounded-2xl border border-black/[0.09] bg-white/65 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_12px_30px_-18px_rgba(11,14,13,0.10)] transition-all duration-200 dark:border-white/[0.08] dark:bg-[#111216] dark:shadow-[0_18px_42px_-20px_rgba(0,0,0,0.65)]";
 
 const GLASS_PILL_BUTTON_CLASS =
-  "rounded-full border border-black/[0.09] bg-white/60 text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] transition-all duration-200 hover:-translate-y-0.5 hover:border-black/[0.18] hover:bg-white/80 dark:border-white/[0.10] dark:border-t-white/[0.16] dark:bg-white/[0.045] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] dark:hover:border-white/[0.22] dark:hover:bg-white/[0.08]";
+  "rounded-full border border-black/[0.09] bg-white/60 text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] transition-all duration-200 hover:-translate-y-0.5 hover:border-black/[0.18] hover:bg-white/80 dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b]";
 
 const PRIMARY_PILL_CLASS =
   "group relative overflow-hidden rounded-full bg-[var(--accent,var(--primary))] text-[var(--accent-ink,var(--primary-foreground))] shadow-[0_0_24px_-6px_color-mix(in_srgb,var(--accent,var(--primary))_60%,transparent)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[var(--accent,var(--primary))] hover:shadow-[0_0_32px_-4px_color-mix(in_srgb,var(--accent,var(--primary))_80%,transparent)]";
 
 const GLASS_INNER_PANEL_CLASS =
-  "rounded-2xl border border-black/[0.08] bg-black/[0.025] dark:border-white/[0.10] dark:border-t-white/[0.14] dark:bg-white/[0.03]";
+  "rounded-2xl border border-black/[0.08] bg-black/[0.025] dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none";
 
 type SavedOffer = {
   id: string;
@@ -233,7 +233,7 @@ export default function SalaryInsightsPage() {
               </Label>
               <Input
                 id="sal-label"
-                className="h-10 rounded-full border-black/[0.09] bg-white/60 px-4 text-sm dark:border-white/[0.10] dark:bg-white/[0.045]"
+                className="h-10 rounded-full border-black/[0.09] bg-white/60 px-4 text-sm dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b]"
                 value={offerLabel}
                 onChange={(e) => setOfferLabel(e.target.value)}
                 placeholder="e.g. Stripe — Senior Frontend"
@@ -247,7 +247,7 @@ export default function SalaryInsightsPage() {
                 </Label>
                 <Input
                   id="sal-base"
-                  className="h-10 rounded-full border-black/[0.09] bg-white/60 px-4 text-sm dark:border-white/[0.10] dark:bg-white/[0.045]"
+                  className="h-10 rounded-full border-black/[0.09] bg-white/60 px-4 text-sm dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b]"
                   type="number"
                   min={0}
                   value={base}
@@ -261,7 +261,7 @@ export default function SalaryInsightsPage() {
                 </Label>
                 <Input
                   id="sal-bonus"
-                  className="h-10 rounded-full border-black/[0.09] bg-white/60 px-4 text-sm dark:border-white/[0.10] dark:bg-white/[0.045]"
+                  className="h-10 rounded-full border-black/[0.09] bg-white/60 px-4 text-sm dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b]"
                   type="number"
                   min={0}
                   value={bonusPct}
@@ -275,7 +275,7 @@ export default function SalaryInsightsPage() {
                 </Label>
                 <Input
                   id="sal-equity"
-                  className="h-10 rounded-full border-black/[0.09] bg-white/60 px-4 text-sm dark:border-white/[0.10] dark:bg-white/[0.045]"
+                  className="h-10 rounded-full border-black/[0.09] bg-white/60 px-4 text-sm dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b]"
                   type="number"
                   min={0}
                   value={equityAnnual}
@@ -289,7 +289,7 @@ export default function SalaryInsightsPage() {
                 </Label>
                 <Input
                   id="sal-signon"
-                  className="h-10 rounded-full border-black/[0.09] bg-white/60 px-4 text-sm dark:border-white/[0.10] dark:bg-white/[0.045]"
+                  className="h-10 rounded-full border-black/[0.09] bg-white/60 px-4 text-sm dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b]"
                   type="number"
                   min={0}
                   value={signOn}
@@ -379,7 +379,7 @@ export default function SalaryInsightsPage() {
                   className={`flex w-full items-start gap-2.5 rounded-2xl border p-3 text-left transition-colors ${
                     checked
                       ? "border-emerald-500/30 bg-emerald-500/[0.06] text-foreground"
-                      : "border-black/[0.08] bg-black/[0.02] text-muted-foreground hover:text-foreground dark:border-white/[0.08] dark:bg-white/[0.02]"
+                      : "border-black/[0.08] bg-black/[0.02] text-muted-foreground hover:text-foreground dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b]"
                   }`}
                 >
                   {checked ? (
