@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { generateStructuredJsonWithProvider } from "@/lib/ai-server";
 import {
   extractStructuredSections,
   stripHtmlToText,
@@ -10,6 +11,7 @@ interface JobDetailResponse {
   responsibilities: string[];
   requirements: string[];
   benefits: string[];
+  translatedFrom?: string;
 }
 
 interface DetailCacheEntry {
@@ -322,6 +324,128 @@ function extractHtmlJobText(html: string): string {
   return stripHtmlToText(cleanedHtml);
 }
 
+const LANGUAGE_INDICATORS: Array<{ language: string; pattern: RegExp }> = [
+  {
+    language: "German",
+    pattern:
+      /(?:^|[^\p{L}])(und|mit|für|der|die|das|wir|sie|über|erfahrung|kenntnisse|aufgaben|qualifikationen|unser|bereich|zusammenarbeit)(?=$|[^\p{L}])/giu,
+  },
+  {
+    language: "French",
+    pattern:
+      /(?:^|[^\p{L}])(avec|pour|dans|les|des|nous|vous|expérience|compétences)(?=$|[^\p{L}])/giu,
+  },
+  {
+    language: "Spanish",
+    pattern:
+      /(?:^|[^\p{L}])(para|con|los|las|experiencia|requisitos|habilidades)(?=$|[^\p{L}])/giu,
+  },
+  {
+    language: "Dutch",
+    pattern:
+      /(?:^|[^\p{L}])(het|een|van|met|voor|ervaring)(?=$|[^\p{L}])/giu,
+  },
+];
+
+const MIN_LANGUAGE_INDICATOR_MATCHES = 3;
+
+function detectNonEnglishLanguage(text: string): string | null {
+  const sample = text.slice(0, 4000);
+  if (!sample.trim()) return null;
+
+  let bestLanguage: string | null = null;
+  let bestCount = 0;
+
+  for (const { language, pattern } of LANGUAGE_INDICATORS) {
+    pattern.lastIndex = 0;
+    const matches = sample.match(pattern);
+    const count = matches ? matches.length : 0;
+    if (count >= MIN_LANGUAGE_INDICATOR_MATCHES && count > bestCount) {
+      bestCount = count;
+      bestLanguage = language;
+    }
+  }
+
+  return bestLanguage;
+}
+
+interface TranslatedJobDetailPayload {
+  fullDescription: string;
+  responsibilities: string[];
+  requirements: string[];
+  benefits: string[];
+}
+
+function normalizeTranslatedList(
+  value: unknown,
+  fallback: string[]
+): string[] {
+  if (!Array.isArray(value)) return fallback;
+  return value
+    .map((item) => (typeof item === "string" ? item.trim() : ""))
+    .filter(Boolean);
+}
+
+async function translateJobDetailToEnglish(params: {
+  sourceLanguage: string;
+  fullDescription: string;
+  responsibilities: string[];
+  requirements: string[];
+  benefits: string[];
+}): Promise<TranslatedJobDetailPayload> {
+  const inputPayload = {
+    fullDescription: params.fullDescription,
+    responsibilities: params.responsibilities,
+    requirements: params.requirements,
+    benefits: params.benefits,
+  };
+
+  const prompt = `Translate the following ${params.sourceLanguage} job posting JSON into natural, accurate English.
+
+Rules:
+- Return ONLY a valid JSON object with keys: "fullDescription" (string), "responsibilities" (string[]), "requirements" (string[]), "benefits" (string[]).
+- Translate all non-English text into clear, professional English while strictly preserving all facts, numbers, tools, technologies, company names, and meaning.
+- Never invent, add, or extrapolate extra bullets or details. Keep the same items in "responsibilities", "requirements", and "benefits" (if an array is empty, return []).
+- Preserve paragraph structure in "fullDescription".
+
+Input JSON:
+${JSON.stringify(inputPayload)}`;
+
+  const { data } =
+    await generateStructuredJsonWithProvider<TranslatedJobDetailPayload>({
+      provider: "groq",
+      model: "qwen/qwen3.8-27b",
+      prompt,
+      validate: (parsed) =>
+        Boolean(
+          parsed &&
+            typeof parsed.fullDescription === "string" &&
+            parsed.fullDescription.trim().length > 0 &&
+            Array.isArray(parsed.responsibilities) &&
+            Array.isArray(parsed.requirements) &&
+            Array.isArray(parsed.benefits)
+        ),
+    });
+
+  const translatedDescription = data.fullDescription.trim();
+  if (!translatedDescription) {
+    throw new Error("Translated description was empty.");
+  }
+
+  return {
+    fullDescription: translatedDescription.slice(0, MAX_DESCRIPTION_CHARS),
+    responsibilities: normalizeTranslatedList(
+      data.responsibilities,
+      params.responsibilities
+    ),
+    requirements: normalizeTranslatedList(
+      data.requirements,
+      params.requirements
+    ),
+    benefits: normalizeTranslatedList(data.benefits, params.benefits),
+  };
+}
+
 export async function GET(request: NextRequest) {
   const rawUrl = request.nextUrl.searchParams.get("url") ?? "";
   const safeUrl = isSafeExternalUrl(rawUrl);
@@ -382,13 +506,51 @@ export async function GET(request: NextRequest) {
     }
 
     const sections = extractStructuredSections(fullDescription);
-    const result: JobDetailResponse = {
+    let result: JobDetailResponse = {
       fetched: true,
       fullDescription,
       responsibilities: sections.responsibilities,
       requirements: sections.requirements,
       benefits: sections.benefits,
     };
+
+    const detectedLanguage = detectNonEnglishLanguage(fullDescription);
+    if (detectedLanguage) {
+      try {
+        const translated = await translateJobDetailToEnglish({
+          sourceLanguage: detectedLanguage,
+          fullDescription: result.fullDescription,
+          responsibilities: result.responsibilities,
+          requirements: result.requirements,
+          benefits: result.benefits,
+        });
+        const translatedSections = extractStructuredSections(
+          translated.fullDescription
+        );
+        result = {
+          fetched: true,
+          fullDescription: translated.fullDescription,
+          responsibilities:
+            translated.responsibilities.length > 0
+              ? translated.responsibilities
+              : translatedSections.responsibilities,
+          requirements:
+            translated.requirements.length > 0
+              ? translated.requirements
+              : translatedSections.requirements,
+          benefits:
+            translated.benefits.length > 0
+              ? translated.benefits
+              : translatedSections.benefits,
+          translatedFrom: detectedLanguage,
+        };
+      } catch {
+        result = {
+          ...result,
+          translatedFrom: undefined,
+        };
+      }
+    }
 
     setCachedDetail(cacheKey, result);
 
