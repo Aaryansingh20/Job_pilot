@@ -300,7 +300,7 @@ export default function HistoryPage() {
                   return (
                     <Card
                       key={run.id}
-                      className={`cursor-pointer [--card-spacing:--spacing(5)] ${GLASS_CARD_STATIC_CLASS} ${
+                      className={`shrink-0 cursor-pointer [--card-spacing:--spacing(5)] ${GLASS_CARD_STATIC_CLASS} ${
                         isSelected
                           ? "ring-2 ring-[var(--accent,var(--primary))] bg-white/80 dark:bg-[#171920]"
                           : "hover:border-black/[0.18] hover:bg-white/75 dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b]"
@@ -491,7 +491,7 @@ export default function HistoryPage() {
                   return (
                     <Card
                       key={doc.id}
-                      className={`cursor-pointer [--card-spacing:--spacing(5)] ${GLASS_CARD_STATIC_CLASS} ${
+                      className={`shrink-0 cursor-pointer [--card-spacing:--spacing(5)] ${GLASS_CARD_STATIC_CLASS} ${
                         isSelected
                           ? "ring-2 ring-[var(--accent,var(--primary))] bg-white/80 dark:bg-[#171920]"
                           : "hover:border-black/[0.18] hover:bg-white/75 dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b]"
