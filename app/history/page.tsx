@@ -44,7 +44,7 @@ const FIT_FILTERS: Array<"All" | FitVerdict> = [
 ];
 
 const GLASS_SURFACE_CLASS =
-  "rounded-2xl border border-black/[0.09] bg-white/65 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_18px_42px_-20px_rgba(11,14,13,0.10)] backdrop-blur-[12px] dark:border-white/[0.10] dark:border-t-white/[0.16] dark:border-l-white/[0.14] dark:bg-white/[0.045] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_20px_48px_-20px_rgba(0,0,0,0.55)]";
+  "rounded-2xl border border-black/[0.09] bg-white/65 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_18px_42px_-20px_rgba(11,14,13,0.10)] dark:border-white/[0.10] dark:border-t-white/[0.16] dark:border-l-white/[0.14] dark:bg-white/[0.045] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_20px_48px_-20px_rgba(0,0,0,0.55)]";
 
 const GLASS_CARD_STATIC_CLASS =
   "rounded-2xl border border-black/[0.09] bg-white/65 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_12px_30px_-18px_rgba(11,14,13,0.10)] backdrop-blur-none transition-all duration-200 dark:border-white/[0.10] dark:border-t-white/[0.16] dark:border-l-white/[0.14] dark:bg-white/[0.045] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_16px_36px_-20px_rgba(0,0,0,0.5)]";
@@ -294,7 +294,7 @@ export default function HistoryPage() {
             </Card>
           ) : (
             <div className="grid gap-6 lg:grid-cols-12">
-              <div className="flex flex-col gap-3.5 p-0.5 lg:col-span-5">
+              <div className="flex flex-col gap-3.5 overscroll-contain p-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:col-span-5 lg:max-h-[calc(100vh-14rem)] lg:overflow-y-auto">
                 {filteredRuns.map((run) => {
                   const isSelected = selectedRun?.id === run.id;
                   return (
@@ -429,7 +429,7 @@ export default function HistoryPage() {
                         </Button>
                       </div>
                       <pre
-                        className={`max-h-72 overflow-auto p-5 font-mono text-sm leading-relaxed whitespace-pre-wrap ${GLASS_INNER_PANEL_CLASS}`}
+                        className={`max-h-72 overflow-auto overscroll-contain p-5 font-mono text-sm leading-relaxed whitespace-pre-wrap [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${GLASS_INNER_PANEL_CLASS}`}
                       >
                         {selectedRun.result.tailored_resume}
                       </pre>
@@ -485,7 +485,7 @@ export default function HistoryPage() {
             </Card>
           ) : (
             <div className="grid gap-6 lg:grid-cols-12">
-              <div className="flex flex-col gap-3.5 p-0.5 lg:col-span-5">
+              <div className="flex flex-col gap-3.5 overscroll-contain p-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:col-span-5 lg:max-h-[calc(100vh-14rem)] lg:overflow-y-auto">
                 {filteredDocs.map((doc) => {
                   const isSelected = selectedDoc?.id === doc.id;
                   return (
@@ -558,7 +558,7 @@ export default function HistoryPage() {
                   </CardHeader>
                   <CardContent>
                     <pre
-                      className={`max-h-96 overflow-auto p-5 font-mono text-sm leading-relaxed whitespace-pre-wrap ${GLASS_INNER_PANEL_CLASS}`}
+                      className={`max-h-96 overflow-auto overscroll-contain p-5 font-mono text-sm leading-relaxed whitespace-pre-wrap [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${GLASS_INNER_PANEL_CLASS}`}
                     >
                       {selectedDoc.extracted_text}
                     </pre>
