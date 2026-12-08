@@ -437,6 +437,13 @@ function detectSectionHeading(line: string): SectionKind | null {
     "day-to-day",
     "duties",
     "tareas principales",
+    "verantwortlichkeiten",
+    "deine aufgaben",
+    "ihre aufgaben",
+    "aufgaben",
+    "was dich erwartet",
+    "tätigkeitsbereich",
+    "dein beitrag",
   ];
   if (respKeywords.some((kw) => lower.includes(kw))) return "responsibilities";
 
@@ -455,6 +462,16 @@ function detectSectionHeading(line: string): SectionKind | null {
     "nice to have",
     "preferred qualifications",
     "requisitos",
+    "qualifikationen",
+    "anforderungen",
+    "dein profil",
+    "ihr profil",
+    "was du mitbringst",
+    "was sie mitbringen",
+    "voraussetzungen",
+    "gut zu haben",
+    "wünschenswert",
+    "nice-to-have",
   ];
   if (reqKeywords.some((kw) => lower.includes(kw))) return "requirements";
 
@@ -466,6 +483,10 @@ function detectSectionHeading(line: string): SectionKind | null {
     "why join",
     "we offer",
     "que te brindamos",
+    "was wir bieten",
+    "wir bieten",
+    "deine vorteile",
+    "unsere benefits",
   ];
   if (benefitKeywords.some((kw) => lower.includes(kw))) return "benefits";
 
@@ -625,6 +646,8 @@ export function extractJobSections(plainText: string): {
 
   return { responsibilities, requirements, benefits };
 }
+
+export const extractStructuredSections = extractJobSections;
 
 function extractSalaryFromText(plainText: string): string | null {
   if (!plainText) return null;
