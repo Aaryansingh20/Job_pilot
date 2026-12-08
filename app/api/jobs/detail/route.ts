@@ -225,6 +225,89 @@ function extractJsonLdJobText(html: string): string {
   return "";
 }
 
+function extractLongestJsonStringField(
+  scriptBodies: string[],
+  fieldNames: string[]
+): string {
+  let best = "";
+  for (const fieldName of fieldNames) {
+    const pattern = new RegExp(
+      `"${fieldName}"\\s*:\\s*"((?:\\\\.|[^"\\\\]){30,})"`,
+      "g"
+    );
+    for (const body of scriptBodies) {
+      if (!body.includes(`"${fieldName}"`)) continue;
+      let match: RegExpExecArray | null;
+      pattern.lastIndex = 0;
+      while ((match = pattern.exec(body)) !== null) {
+        const encoded = match[1];
+        if (!encoded) continue;
+        try {
+          const decoded = JSON.parse(`"${encoded}"`) as string;
+          if (typeof decoded !== "string" || decoded.includes("Almost ready")) {
+            continue;
+          }
+          const normalized = stripHtmlToText(
+            decoded.replace(/\\n/g, "\n").replace(/\r\n/g, "\n")
+          );
+          if (normalized.length > best.length) {
+            best = normalized;
+          }
+        } catch {
+          continue;
+        }
+      }
+    }
+  }
+  return best;
+}
+
+function extractEmbeddedScriptJobText(html: string): string {
+  const scriptRegex = /<script\b[^>]*>([\s\S]*?)<\/script>/gi;
+  const scriptBodies: string[] = [];
+  let scriptMatch: RegExpExecArray | null;
+
+  while ((scriptMatch = scriptRegex.exec(html)) !== null) {
+    const scriptBody = scriptMatch[1] || "";
+    if (
+      scriptBody.includes('"description"') ||
+      scriptBody.includes('"responsibilitiesTextArea"') ||
+      scriptBody.includes('"requirementsMustTextArea"')
+    ) {
+      scriptBodies.push(scriptBody);
+    }
+  }
+
+  if (scriptBodies.length === 0) return "";
+
+  const description = extractLongestJsonStringField(scriptBodies, [
+    "description",
+  ]);
+  const responsibilities = extractLongestJsonStringField(scriptBodies, [
+    "responsibilitiesTextArea",
+    "responsibilities",
+  ]);
+  const mustHave = extractLongestJsonStringField(scriptBodies, [
+    "requirementsMustTextArea",
+    "requirements",
+    "qualifications",
+  ]);
+  const niceToHave = extractLongestJsonStringField(scriptBodies, [
+    "requirementsNiceTextArea",
+  ]);
+
+  const parts: string[] = [];
+  if (description) parts.push(description);
+  if (responsibilities) parts.push(`Responsibilities:\n${responsibilities}`);
+  if (mustHave || niceToHave) {
+    const reqText = [mustHave, niceToHave].filter(Boolean).join("\n");
+    parts.push(`Requirements:\n${reqText}`);
+  }
+
+  const combined = parts.join("\n\n").trim();
+  return combined.length >= 160 ? combined : "";
+}
+
 function extractHtmlJobText(html: string): string {
   const cleanedHtml = html
     .replace(
@@ -285,10 +368,13 @@ export async function GET(request: NextRequest) {
     }
 
     const html = await response.text();
-    const extracted = extractJsonLdJobText(html) || extractHtmlJobText(html);
+    const extracted =
+      extractJsonLdJobText(html) ||
+      extractEmbeddedScriptJobText(html) ||
+      extractHtmlJobText(html);
     const fullDescription = extracted.slice(0, MAX_DESCRIPTION_CHARS).trim();
 
-    if (!fullDescription) {
+    if (!fullDescription || /almost ready[\s\S]{0,60}please refresh/i.test(fullDescription)) {
       return Response.json(emptyFailureResponse(), {
         status: 200,
         headers: { "Cache-Control": "no-store" },

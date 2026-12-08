@@ -2055,15 +2055,15 @@ function JobsWorkspace() {
   };
 
   const isHydratingJobDetail = Boolean(
-    selectedJob?.applyUrl &&
-      hydratingDetailUrl === selectedJob.applyUrl.trim() &&
+    selectedJob?.sourceUrl &&
+      hydratingDetailUrl === selectedJob.sourceUrl.trim() &&
       (selectedJob.responsibilities.length === 0 ||
         selectedJob.requirements.length === 0)
   );
 
   React.useEffect(() => {
     if (!selectedJob) return;
-    const applyUrl = selectedJob.applyUrl?.trim() ?? "";
+    const applyUrl = selectedJob.sourceUrl?.trim() ?? "";
     const needsHydration =
       selectedJob.responsibilities.length === 0 ||
       selectedJob.requirements.length === 0;
