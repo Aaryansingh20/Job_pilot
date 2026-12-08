@@ -352,25 +352,25 @@ type ProfileLinks = {
 
 // Crisp subtle card tokens for airy light mode & clean dark mode
 const STATIC_GLASS_TOOLBAR_CLASS =
-  "rounded-2xl border border-black/[0.08] bg-white/80 shadow-sm backdrop-blur-[10px] dark:border-white/[0.09] dark:bg-[#111216] dark:backdrop-blur-none";
+  "rounded-2xl border border-black/[0.08] bg-white/80 shadow-sm dark:border-white/[0.08] dark:bg-[#111216]";
 
 const STUDIO_PANEL_CLASS =
-  "rounded-2xl border border-black/[0.08] bg-white/80 shadow-sm dark:border-white/[0.09] dark:bg-[#111216]";
+  "rounded-2xl border border-black/[0.08] bg-white/80 shadow-sm dark:border-white/[0.08] dark:bg-[#111216]";
 
 const COMPACT_INNER_CARD_CLASS =
-  "rounded-xl border border-black/[0.08] bg-white/80 shadow-sm dark:border-white/[0.09] dark:bg-[#171920]";
+  "rounded-xl border border-black/[0.08] bg-white/80 shadow-sm dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none";
 
 const GLASS_PILL_BUTTON_CLASS =
-  "h-8 rounded-full border border-black/[0.09] bg-white/75 px-3.5 text-xs font-medium text-muted-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] transition-[border-color,background-color,color,transform] duration-150 hover:-translate-y-0.5 hover:border-black/[0.18] hover:bg-white/95 hover:text-foreground dark:border-white/[0.10] dark:border-t-white/[0.16] dark:bg-white/[0.05] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] dark:hover:border-white/[0.22] dark:hover:bg-white/[0.09] dark:hover:text-foreground";
+  "h-8 rounded-full border border-black/[0.09] bg-white/75 px-3.5 text-xs font-medium text-muted-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] transition-[border-color,background-color,color,transform] duration-150 hover:-translate-y-0.5 hover:border-black/[0.18] hover:bg-white/95 hover:text-foreground dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b] dark:hover:text-foreground";
 
 const GLASS_SELECT_CLASS =
-  "flex h-9 w-full min-w-0 cursor-pointer rounded-full border border-black/[0.09] bg-white/75 px-3.5 text-xs font-medium text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] outline-none transition-[border-color,background-color] duration-150 hover:border-black/[0.18] focus-visible:border-[var(--accent,var(--primary))]/60 focus-visible:ring-2 focus-visible:ring-[var(--accent,var(--primary))]/20 sm:text-sm dark:border-white/[0.10] dark:border-t-white/[0.16] dark:bg-white/[0.05] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] dark:hover:border-white/[0.22] dark:[color-scheme:dark]";
+  "flex h-9 w-full min-w-0 cursor-pointer rounded-full border border-black/[0.09] bg-white/75 px-3.5 text-xs font-medium text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] outline-none transition-[border-color,background-color] duration-150 hover:border-black/[0.18] focus-visible:border-[var(--accent,var(--primary))]/60 focus-visible:ring-2 focus-visible:ring-[var(--accent,var(--primary))]/20 sm:text-sm dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none dark:hover:border-white/[0.18] dark:[color-scheme:dark]";
 
 const GLASS_INPUT_CLASS =
-  "h-9 rounded-xl border border-black/[0.09] bg-white/75 text-sm shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] transition-[border-color,background-color] duration-150 focus-visible:border-[var(--accent,var(--primary))]/60 dark:border-white/[0.10] dark:bg-white/[0.035] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]";
+  "h-9 rounded-xl border border-black/[0.09] bg-white/75 text-sm shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] transition-[border-color,background-color] duration-150 focus-visible:border-[var(--accent,var(--primary))]/60 dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none";
 
 const GLASS_TEXTAREA_CLASS =
-  "rounded-xl border border-black/[0.09] bg-white/75 text-sm leading-relaxed shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] transition-[border-color,background-color] duration-150 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden focus-visible:border-[var(--accent,var(--primary))]/60 dark:border-white/[0.10] dark:bg-white/[0.035] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]";
+  "rounded-xl border border-black/[0.09] bg-white/75 text-sm leading-relaxed shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] transition-[border-color,background-color] duration-150 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden focus-visible:border-[var(--accent,var(--primary))]/60 dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none";
 
 const PRIMARY_PILL_CTA_CLASS =
   "group relative h-9 overflow-hidden rounded-full border border-transparent bg-[var(--accent,var(--primary))] px-4 text-xs font-semibold text-[var(--accent-ink,var(--primary-foreground))] shadow-[0_0_24px_-6px_color-mix(in_srgb,var(--accent,var(--primary))_60%,transparent)] transition-[transform,box-shadow,opacity] duration-150 hover:-translate-y-0.5 hover:bg-[var(--accent,var(--primary))] hover:shadow-[0_0_32px_-4px_color-mix(in_srgb,var(--accent,var(--primary))_80%,transparent)] sm:text-sm";
@@ -387,7 +387,7 @@ function ClearTextButton({
       type="button"
       aria-label={ariaLabel}
       onClick={onClear}
-      className="inline-flex h-6 items-center gap-1 rounded-full border border-black/[0.09] bg-white/75 px-2.5 text-[11px] font-medium text-muted-foreground transition-colors hover:border-black/20 hover:bg-white hover:text-foreground dark:border-white/[0.12] dark:bg-white/[0.05] dark:hover:border-white/25 dark:hover:bg-white/[0.1] dark:hover:text-foreground"
+      className="inline-flex h-6 items-center gap-1 rounded-full border border-black/[0.09] bg-white/75 px-2.5 text-[11px] font-medium text-muted-foreground transition-colors hover:border-black/20 hover:bg-white hover:text-foreground dark:border-white/[0.08] dark:bg-[#171920] dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b] dark:hover:text-foreground"
     >
       <X className="size-3" />
       <span>Clear</span>
@@ -1859,7 +1859,7 @@ const TemplateShowcaseView = React.memo(function TemplateShowcaseView({
               <ShieldCheck className="size-3" />
               ATS {selectedTemplate.atsScore}
             </span>
-            <span className="inline-flex items-center rounded-full border border-black/[0.08] bg-white/70 px-2.5 py-0.5 font-mono text-[11px] font-medium text-muted-foreground tabular-nums dark:border-white/[0.10] dark:bg-white/[0.05]">
+            <span className="inline-flex items-center rounded-full border border-black/[0.08] bg-white/70 px-2.5 py-0.5 font-mono text-[11px] font-medium text-muted-foreground tabular-nums dark:border-white/[0.08] dark:bg-[#171920]">
               {activeIndex + 1} / {filteredTemplates.length}
             </span>
             <span className="hidden text-xs text-muted-foreground md:inline">
@@ -1905,7 +1905,7 @@ const TemplateShowcaseView = React.memo(function TemplateShowcaseView({
                 className={`inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-[11px] font-medium transition-colors duration-150 ${
                   active
                     ? "border-transparent bg-[var(--accent,var(--primary))] text-[var(--accent-ink,var(--primary-foreground))] shadow-sm"
-                    : "border-black/[0.09] bg-white/60 text-muted-foreground hover:border-black/[0.18] hover:bg-white/90 hover:text-foreground dark:border-white/[0.10] dark:bg-white/[0.04] dark:hover:border-white/[0.20] dark:hover:bg-white/[0.08] dark:hover:text-foreground"
+                    : "border-black/[0.09] bg-white/60 text-muted-foreground hover:border-black/[0.18] hover:bg-white/90 hover:text-foreground dark:border-white/[0.08] dark:bg-[#171920] dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b] dark:hover:text-foreground"
                 }`}
               >
                 <span>{category}</span>
@@ -1913,7 +1913,7 @@ const TemplateShowcaseView = React.memo(function TemplateShowcaseView({
                   className={`rounded-full px-1 text-[10px] tabular-nums ${
                     active
                       ? "bg-black/15 text-current dark:bg-black/20"
-                      : "bg-black/[0.06] text-muted-foreground dark:bg-white/[0.08]"
+                      : "bg-black/[0.06] text-muted-foreground dark:bg-[#111216]"
                   }`}
                 >
                   {count}
@@ -1933,7 +1933,7 @@ const TemplateShowcaseView = React.memo(function TemplateShowcaseView({
         <div
           onTouchStart={handleTouchStart}
           onTouchEnd={handleTouchEnd}
-          className="relative flex touch-pan-y items-center justify-center gap-3 bg-zinc-200/75 px-3 py-5 sm:gap-5 sm:px-6 sm:py-8 dark:bg-zinc-950/70"
+          className="relative flex touch-pan-y items-center justify-center gap-3 bg-zinc-200/75 px-3 py-5 sm:gap-5 sm:px-6 sm:py-8 dark:bg-[#111216]"
         >
           <Button
             type="button"
@@ -1942,7 +1942,7 @@ const TemplateShowcaseView = React.memo(function TemplateShowcaseView({
             disabled={!canSwipe}
             aria-label="Previous template"
             onClick={() => onStepTemplate(-1)}
-            className="hidden h-10 shrink-0 self-start rounded-full border border-black/[0.10] bg-white/90 px-3 text-xs font-medium text-zinc-800 shadow-sm transition-[transform,background-color] duration-150 hover:-translate-x-0.5 hover:bg-white disabled:opacity-35 lg:sticky lg:top-[42vh] lg:inline-flex dark:border-white/[0.14] dark:bg-zinc-900/90 dark:text-zinc-100 dark:hover:bg-zinc-800"
+            className="hidden h-10 shrink-0 self-start rounded-full border border-black/[0.10] bg-white/90 px-3 text-xs font-medium text-zinc-800 shadow-sm transition-[transform,background-color] duration-150 hover:-translate-x-0.5 hover:bg-white disabled:opacity-35 lg:sticky lg:top-[42vh] lg:inline-flex dark:border-white/[0.08] dark:bg-[#171920] dark:text-zinc-100 dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b]"
           >
             <ChevronLeft className="size-4" />
             <span>Prev</span>
@@ -1966,7 +1966,7 @@ const TemplateShowcaseView = React.memo(function TemplateShowcaseView({
             disabled={!canSwipe}
             aria-label="Next template"
             onClick={() => onStepTemplate(1)}
-            className="hidden h-10 shrink-0 self-start rounded-full border border-black/[0.10] bg-white/90 px-3 text-xs font-medium text-zinc-800 shadow-sm transition-[transform,background-color] duration-150 hover:translate-x-0.5 hover:bg-white disabled:opacity-35 lg:sticky lg:top-[42vh] lg:inline-flex dark:border-white/[0.14] dark:bg-zinc-900/90 dark:text-zinc-100 dark:hover:bg-zinc-800"
+            className="hidden h-10 shrink-0 self-start rounded-full border border-black/[0.10] bg-white/90 px-3 text-xs font-medium text-zinc-800 shadow-sm transition-[transform,background-color] duration-150 hover:translate-x-0.5 hover:bg-white disabled:opacity-35 lg:sticky lg:top-[42vh] lg:inline-flex dark:border-white/[0.08] dark:bg-[#171920] dark:text-zinc-100 dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b]"
           >
             <span>Next</span>
             <ChevronRight className="size-4" />
@@ -2006,7 +2006,7 @@ const TemplateShowcaseView = React.memo(function TemplateShowcaseView({
                   className={`inline-flex h-7 min-w-8 items-center justify-center rounded-full border px-2.5 font-mono text-xs font-medium tabular-nums transition-colors duration-150 ${
                     active
                       ? "border-transparent bg-[var(--accent,var(--primary))] font-semibold text-[var(--accent-ink,var(--primary-foreground))] shadow-sm"
-                      : "border-black/[0.09] bg-white/65 text-muted-foreground hover:border-black/[0.2] hover:bg-white hover:text-foreground dark:border-white/[0.10] dark:bg-white/[0.04] dark:hover:border-white/[0.22] dark:hover:bg-white/[0.10] dark:hover:text-foreground"
+                      : "border-black/[0.09] bg-white/65 text-muted-foreground hover:border-black/[0.2] hover:bg-white hover:text-foreground dark:border-white/[0.08] dark:bg-[#171920] dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b] dark:hover:text-foreground"
                   }`}
                 >
                   {idx + 1}
@@ -2175,7 +2175,7 @@ function ProfileLinksFields({
           variant="ghost"
           size="sm"
           onClick={onAddExtraLink}
-          className="h-7 rounded-full border border-black/[0.08] bg-white/80 px-2.5 text-[11px] font-medium text-foreground shadow-sm hover:bg-white dark:border-white/[0.09] dark:bg-white/[0.05] dark:hover:bg-white/[0.1]"
+          className="h-7 rounded-full border border-black/[0.08] bg-white/80 px-2.5 text-[11px] font-medium text-foreground shadow-sm hover:bg-white dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b]"
         >
           <Plus className="mr-1 size-3" />
           Add Link
@@ -2273,7 +2273,7 @@ function ProfileLinksFields({
                 size="icon"
                 aria-label="Remove link"
                 onClick={() => onRemoveExtraLink(link.id)}
-                className="h-9 w-9 shrink-0 rounded-xl border border-black/[0.08] bg-white/70 text-muted-foreground hover:border-rose-500/30 hover:bg-rose-500/10 hover:text-rose-600 dark:border-white/[0.09] dark:bg-white/[0.04] dark:hover:text-rose-400"
+                className="h-9 w-9 shrink-0 rounded-xl border border-black/[0.08] bg-white/70 text-muted-foreground hover:border-rose-500/30 hover:bg-rose-500/10 hover:text-rose-600 dark:border-white/[0.08] dark:bg-[#171920] dark:hover:border-rose-500/30 dark:hover:bg-[#1e212b] dark:hover:text-rose-400"
               >
                 <Trash2 className="size-3.5" />
               </Button>
@@ -2310,7 +2310,7 @@ function EntryLinksList({
 }) {
   if (links.length === 0) return null;
   return (
-    <div className="space-y-2 rounded-xl border border-black/[0.08] bg-white/75 p-3 shadow-sm dark:border-white/[0.09] dark:bg-white/[0.025]">
+    <div className="space-y-2 rounded-xl border border-black/[0.08] bg-white/75 p-3 shadow-sm dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none">
       {heading && (
         <div className="text-[11px] font-semibold text-muted-foreground">
           {heading}
@@ -2357,7 +2357,7 @@ function EntryLinksList({
             size="icon"
             aria-label={removeAriaLabel}
             onClick={() => onRemove(link.id)}
-            className="h-9 w-9 shrink-0 rounded-xl border border-black/[0.08] bg-white/70 text-muted-foreground hover:border-rose-500/30 hover:bg-rose-500/10 hover:text-rose-600 dark:border-white/[0.09] dark:bg-white/[0.04] dark:hover:text-rose-400"
+            className="h-9 w-9 shrink-0 rounded-xl border border-black/[0.08] bg-white/70 text-muted-foreground hover:border-rose-500/30 hover:bg-rose-500/10 hover:text-rose-600 dark:border-white/[0.08] dark:bg-[#171920] dark:hover:border-rose-500/30 dark:hover:bg-[#1e212b] dark:hover:text-rose-400"
           >
             <Trash2 className="size-3.5" />
           </Button>
@@ -2436,7 +2436,7 @@ function CustomSectionsAdderCard({
           variant="ghost"
           size="sm"
           onClick={() => onAddCustomSection()}
-          className="h-7 rounded-full border border-black/[0.08] bg-white/80 px-2.5 text-[11px] font-medium text-foreground shadow-sm hover:bg-white dark:border-white/[0.09] dark:bg-white/[0.05] dark:hover:bg-white/[0.1]"
+          className="h-7 rounded-full border border-black/[0.08] bg-white/80 px-2.5 text-[11px] font-medium text-foreground shadow-sm hover:bg-white dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b]"
         >
           <Plus className="mr-1 size-3" />
           Add Section
@@ -2449,7 +2449,7 @@ function CustomSectionsAdderCard({
             key={preset}
             type="button"
             onClick={() => onAddCustomSection(preset)}
-            className="inline-flex h-7 items-center rounded-full border border-black/[0.08] bg-white/80 px-2.5 text-[11px] font-medium text-muted-foreground shadow-sm transition-colors hover:border-black/[0.18] hover:bg-white hover:text-foreground dark:border-white/[0.09] dark:bg-white/[0.04] dark:hover:border-white/[0.2] dark:hover:text-foreground"
+            className="inline-flex h-7 items-center rounded-full border border-black/[0.08] bg-white/80 px-2.5 text-[11px] font-medium text-muted-foreground shadow-sm transition-colors hover:border-black/[0.18] hover:bg-white hover:text-foreground dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b] dark:hover:text-foreground"
           >
             + {preset}
           </button>
@@ -2508,12 +2508,12 @@ function ReorderableSectionCard({
       onDragLeave={() => onDragLeave(sectionKey)}
       onDrop={(e) => onDrop(e, sectionKey)}
       onDragEnd={onDragEnd}
-      className={`rounded-2xl border bg-white/80 shadow-sm transition-colors dark:bg-white/[0.03] ${
+      className={`rounded-2xl border bg-white/80 shadow-sm transition-colors dark:bg-[#171920] dark:shadow-none ${
         compact ? "space-y-1.5 px-3 py-2" : "space-y-2.5 p-3.5"
       } ${
         isDropTarget
           ? "border-[var(--accent,var(--primary))] ring-2 ring-[var(--accent,var(--primary))]"
-          : "border-black/[0.08] dark:border-white/[0.09]"
+          : "border-black/[0.08] dark:border-white/[0.08]"
       } ${isDragging ? "opacity-60" : ""}`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -2544,7 +2544,7 @@ function ReorderableSectionCard({
             aria-label={`Move ${title} up`}
             disabled={index === 0}
             onClick={() => onMoveOffset(index, -1)}
-            className="h-7 w-7 rounded-lg border border-black/[0.08] bg-white/70 text-muted-foreground hover:text-foreground disabled:opacity-40 dark:border-white/[0.09] dark:bg-white/[0.04]"
+            className="h-7 w-7 rounded-lg border border-black/[0.08] bg-white/70 text-muted-foreground hover:text-foreground disabled:opacity-40 dark:border-white/[0.08] dark:bg-[#171920] dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b]"
           >
             <ArrowUp className="size-3.5" />
           </Button>
@@ -2555,7 +2555,7 @@ function ReorderableSectionCard({
             aria-label={`Move ${title} down`}
             disabled={index === totalCount - 1}
             onClick={() => onMoveOffset(index, 1)}
-            className="h-7 w-7 rounded-lg border border-black/[0.08] bg-white/70 text-muted-foreground hover:text-foreground disabled:opacity-40 dark:border-white/[0.09] dark:bg-white/[0.04]"
+            className="h-7 w-7 rounded-lg border border-black/[0.08] bg-white/70 text-muted-foreground hover:text-foreground disabled:opacity-40 dark:border-white/[0.08] dark:bg-[#171920] dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b]"
           >
             <ArrowDown className="size-3.5" />
           </Button>
@@ -2566,7 +2566,7 @@ function ReorderableSectionCard({
               size="icon"
               aria-label="Remove section"
               onClick={onRemove}
-              className="h-7 w-7 rounded-lg border border-black/[0.08] bg-white/70 text-muted-foreground hover:border-rose-500/30 hover:bg-rose-500/10 hover:text-rose-600 dark:border-white/[0.09] dark:bg-white/[0.04] dark:hover:text-rose-400"
+              className="h-7 w-7 rounded-lg border border-black/[0.08] bg-white/70 text-muted-foreground hover:border-rose-500/30 hover:bg-rose-500/10 hover:text-rose-600 dark:border-white/[0.08] dark:bg-[#171920] dark:hover:border-rose-500/30 dark:hover:bg-[#1e212b] dark:hover:text-rose-400"
             >
               <Trash2 className="size-3.5" />
             </Button>
@@ -2804,7 +2804,7 @@ const CreateFormPane = React.memo(function CreateFormPane({
               const dropped = e.dataTransfer.files?.[0] ?? null;
               if (dropped) onOldResumeFileChange(dropped);
             }}
-            className="flex cursor-pointer items-center gap-4 rounded-2xl border border-dashed border-black/[0.16] bg-white/80 px-5 py-4 shadow-sm transition-colors duration-150 hover:border-black/[0.30] hover:bg-white dark:border-white/[0.15] dark:bg-white/[0.03] dark:hover:border-white/[0.30] dark:hover:bg-white/[0.06]"
+            className="flex cursor-pointer items-center gap-4 rounded-2xl border border-dashed border-black/[0.16] bg-white/80 px-5 py-4 shadow-sm transition-colors duration-150 hover:border-black/[0.30] hover:bg-white dark:border-white/[0.15] dark:bg-[#171920] dark:shadow-none dark:hover:border-white/[0.25] dark:hover:bg-[#1e212b]"
           >
             {oldResumeFile ? (
               <>
@@ -2818,7 +2818,7 @@ const CreateFormPane = React.memo(function CreateFormPane({
                     replace
                   </p>
                   {pdfLinksStatus === "loading" && (
-                    <div className="mt-1.5 inline-flex items-center gap-1.5 rounded-full border border-black/[0.08] bg-black/[0.04] px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground dark:border-white/[0.1] dark:bg-white/[0.06]">
+                    <div className="mt-1.5 inline-flex items-center gap-1.5 rounded-full border border-black/[0.08] bg-black/[0.04] px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground dark:border-white/[0.08] dark:bg-[#111216]">
                       <Loader2 className="size-3 animate-spin" />
                       <span>Scanning PDF for text &amp; embedded links...</span>
                     </div>
@@ -2876,7 +2876,7 @@ const CreateFormPane = React.memo(function CreateFormPane({
               {documents.slice(0, 6).map((doc) => (
                 <div
                   key={doc.id}
-                  className="inline-flex h-7 items-center gap-1 rounded-full border border-black/[0.08] bg-white/80 pl-3 pr-1.5 text-xs font-medium text-foreground/85 shadow-sm transition-colors hover:border-black/25 hover:bg-white dark:border-white/[0.09] dark:bg-white/[0.04] dark:hover:border-white/25 dark:hover:bg-white/[0.09]"
+                  className="inline-flex h-7 items-center gap-1 rounded-full border border-black/[0.08] bg-white/80 pl-3 pr-1.5 text-xs font-medium text-foreground/85 shadow-sm transition-colors hover:border-black/25 hover:bg-white dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b]"
                 >
                   <button
                     type="button"
@@ -3093,7 +3093,7 @@ const CreateFormPane = React.memo(function CreateFormPane({
                     variant="ghost"
                     size="sm"
                     onClick={onAddExperienceLink}
-                    className="mr-1 h-7 rounded-full border border-black/[0.08] bg-white/80 px-2.5 text-[11px] font-medium text-foreground shadow-sm hover:bg-white dark:border-white/[0.09] dark:bg-white/[0.05] dark:hover:bg-white/[0.1]"
+                    className="mr-1 h-7 rounded-full border border-black/[0.08] bg-white/80 px-2.5 text-[11px] font-medium text-foreground shadow-sm hover:bg-white dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b]"
                   >
                     <Plus className="mr-1 size-3" />
                     Add Company / Org Link
@@ -3104,7 +3104,7 @@ const CreateFormPane = React.memo(function CreateFormPane({
                     variant="ghost"
                     size="sm"
                     onClick={onAddProjectLink}
-                    className="mr-1 h-7 rounded-full border border-black/[0.08] bg-white/80 px-2.5 text-[11px] font-medium text-foreground shadow-sm hover:bg-white dark:border-white/[0.09] dark:bg-white/[0.05] dark:hover:bg-white/[0.1]"
+                    className="mr-1 h-7 rounded-full border border-black/[0.08] bg-white/80 px-2.5 text-[11px] font-medium text-foreground shadow-sm hover:bg-white dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b]"
                   >
                     <Plus className="mr-1 size-3" />
                     Add Project Link (GitHub / Live)
@@ -3263,7 +3263,7 @@ const CreateFormPane = React.memo(function CreateFormPane({
             className={`inline-flex h-7 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors ${
               includeCoverLetter
                 ? "border-emerald-500/35 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300"
-                : "border-black/[0.09] bg-white/60 text-muted-foreground hover:text-foreground dark:border-white/[0.10] dark:bg-white/[0.04]"
+                : "border-black/[0.09] bg-white/60 text-muted-foreground hover:text-foreground dark:border-white/[0.08] dark:bg-[#171920] dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b]"
             }`}
           >
             {includeCoverLetter && <Check className="size-3.5" />}
@@ -3350,7 +3350,7 @@ const CreateFormPane = React.memo(function CreateFormPane({
                   className={`h-7 rounded-full border px-3 text-xs font-medium transition-colors duration-150 ${
                     active
                       ? "border-transparent bg-[var(--accent,var(--primary))] text-[var(--accent-ink,var(--primary-foreground))] shadow-sm"
-                      : "border-black/[0.09] bg-white/65 text-muted-foreground hover:border-black/[0.18] hover:bg-white/90 hover:text-foreground dark:border-white/[0.10] dark:bg-white/[0.04] dark:hover:border-white/[0.20] dark:hover:bg-white/[0.08] dark:hover:text-foreground"
+                      : "border-black/[0.09] bg-white/65 text-muted-foreground hover:border-black/[0.18] hover:bg-white/90 hover:text-foreground dark:border-white/[0.08] dark:bg-[#171920] dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b] dark:hover:text-foreground"
                   }`}
                 >
                   {t}
@@ -3578,7 +3578,7 @@ const CoverLetterStudioView = React.memo(function CoverLetterStudioView({
           </div>
         </div>
 
-        <div className="overflow-y-auto rounded-xl border border-black/[0.08] bg-zinc-200/80 p-3 sm:p-5 dark:border-white/[0.08] dark:bg-zinc-950/75">
+        <div className="overflow-y-auto rounded-xl border border-black/[0.08] bg-zinc-200/80 p-3 sm:p-5 dark:border-white/[0.08] dark:bg-[#111216]">
           <WhitePdfPaperSheet
             blocks={coverBlocks}
             template={selectedTemplate}
@@ -3657,7 +3657,7 @@ const CoverLetterStudioView = React.memo(function CoverLetterStudioView({
                 className={`h-8 rounded-full border px-4 text-xs font-medium transition-colors duration-150 ${
                   active
                     ? "border-transparent bg-[var(--accent,var(--primary))] text-[var(--accent-ink,var(--primary-foreground))] shadow-sm"
-                    : "border-black/[0.09] bg-white/65 text-muted-foreground hover:border-black/[0.18] hover:bg-white/90 hover:text-foreground dark:border-white/[0.10] dark:bg-white/[0.04] dark:hover:border-white/[0.20] dark:hover:bg-white/[0.08] dark:hover:text-foreground"
+                    : "border-black/[0.09] bg-white/65 text-muted-foreground hover:border-black/[0.18] hover:bg-white/90 hover:text-foreground dark:border-white/[0.08] dark:bg-[#171920] dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b] dark:hover:text-foreground"
                 }`}
               >
                 {t}
@@ -3695,7 +3695,7 @@ const CoverLetterStudioView = React.memo(function CoverLetterStudioView({
                 key={doc.id}
                 type="button"
                 onClick={() => onBackgroundTextChange(doc.extracted_text)}
-                className="inline-flex h-7 items-center gap-1.5 rounded-full border border-black/[0.09] bg-white/70 px-3 text-xs font-medium text-foreground/85 transition-colors hover:border-black/25 hover:bg-white dark:border-white/[0.12] dark:bg-white/[0.05] dark:hover:border-white/25 dark:hover:bg-white/[0.1]"
+                className="inline-flex h-7 items-center gap-1.5 rounded-full border border-black/[0.09] bg-white/70 px-3 text-xs font-medium text-foreground/85 transition-colors hover:border-black/25 hover:bg-white dark:border-white/[0.08] dark:bg-[#171920] dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b]"
               >
                 <FileText className="size-3.5 text-muted-foreground" />
                 <span className="max-w-[160px] truncate">{doc.filename}</span>
@@ -4006,13 +4006,13 @@ const LivePreviewSheet = React.memo(function LivePreviewSheet({
       onClick={onClose}
     >
       <div
-        className="flex h-full w-full max-w-3xl flex-col border-l border-black/[0.10] bg-white shadow-2xl animate-in slide-in-from-right-4 duration-200 motion-reduce:animate-none dark:border-white/[0.12] dark:bg-zinc-950"
+        className="flex h-full w-full max-w-3xl flex-col border-l border-black/[0.10] bg-white shadow-2xl animate-in slide-in-from-right-4 duration-200 motion-reduce:animate-none dark:border-white/[0.08] dark:bg-[#111216]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Slide-Over Header */}
-        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-black/[0.08] bg-white px-4 py-3 sm:px-5 dark:border-white/[0.08] dark:bg-zinc-950">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-black/[0.08] bg-white px-4 py-3 sm:px-5 dark:border-white/[0.08] dark:bg-[#111216]">
           <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex rounded-full border border-black/[0.08] bg-black/[0.04] p-0.5 dark:border-white/[0.08] dark:bg-white/[0.04]">
+            <div className="inline-flex rounded-full border border-black/[0.08] bg-black/[0.04] p-0.5 dark:border-white/[0.08] dark:bg-[#171920]">
               <button
                 type="button"
                 aria-pressed={previewKind === "resume"}
@@ -4119,7 +4119,7 @@ const LivePreviewSheet = React.memo(function LivePreviewSheet({
               variant="ghost"
               aria-label="Close live preview"
               onClick={onClose}
-              className="h-8 w-8 rounded-full border border-black/[0.09] bg-white/75 p-0 text-muted-foreground hover:bg-white hover:text-foreground dark:border-white/[0.10] dark:bg-white/[0.05] dark:hover:bg-white/[0.1]"
+              className="h-8 w-8 rounded-full border border-black/[0.09] bg-white/75 p-0 text-muted-foreground hover:bg-white hover:text-foreground dark:border-white/[0.08] dark:bg-[#171920] dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b]"
             >
               <X className="size-4" />
             </Button>
@@ -4127,12 +4127,12 @@ const LivePreviewSheet = React.memo(function LivePreviewSheet({
         </div>
 
         {/* Live Changes Summary Bar */}
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-black/[0.06] bg-white px-4 py-2 text-[11px] text-muted-foreground sm:px-5 dark:border-white/[0.07] dark:bg-zinc-950">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-black/[0.06] bg-white px-4 py-2 text-[11px] text-muted-foreground sm:px-5 dark:border-white/[0.08] dark:bg-[#111216]">
           <span className="inline-flex items-center gap-1 font-semibold text-foreground">
             <Sparkles className="size-3 text-[var(--accent,var(--primary))]" />
             <span>Live Changes</span>
           </span>
-          <span className="inline-flex items-center gap-1 rounded-full border border-black/[0.08] bg-white/80 px-2 py-0.5 font-medium text-foreground dark:border-white/[0.1] dark:bg-white/[0.06]">
+          <span className="inline-flex items-center gap-1 rounded-full border border-black/[0.08] bg-white/80 px-2 py-0.5 font-medium text-foreground dark:border-white/[0.08] dark:bg-[#171920]">
             {selectedTemplate.name}
           </span>
           <span className="truncate">
@@ -4152,7 +4152,7 @@ const LivePreviewSheet = React.memo(function LivePreviewSheet({
             {clickableLinksCount} clickable{" "}
             {clickableLinksCount === 1 ? "link" : "links"}
           </span>
-          <span className="inline-flex items-center gap-1 rounded-full border border-black/[0.08] bg-white/80 px-2 py-0.5 font-medium text-foreground/80 dark:border-white/[0.1] dark:bg-white/[0.06]">
+          <span className="inline-flex items-center gap-1 rounded-full border border-black/[0.08] bg-white/80 px-2 py-0.5 font-medium text-foreground/80 dark:border-white/[0.08] dark:bg-[#171920]">
             {
               customSections.filter(
                 (s) => s.title.trim() || s.content.trim()
@@ -4168,7 +4168,7 @@ const LivePreviewSheet = React.memo(function LivePreviewSheet({
         </div>
 
         {/* Full A4 Paper Body */}
-        <div className="flex-1 overflow-y-auto overscroll-contain bg-slate-100 p-4 sm:p-6 dark:bg-zinc-900">
+        <div className="flex-1 overflow-y-auto overscroll-contain bg-slate-100 p-4 sm:p-6 dark:bg-[#171920]">
           <WhitePdfPaperSheet
             blocks={displayedBlocks}
             template={selectedTemplate}
@@ -4240,15 +4240,15 @@ const TemplateGalleryModal = React.memo(function TemplateGalleryModal({
       role="dialog"
       aria-modal="true"
       aria-label="ATS Template Gallery"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-3 backdrop-blur-sm animate-in fade-in duration-200 motion-reduce:animate-none sm:p-5"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-3 backdrop-blur-sm animate-in fade-in duration-200 motion-reduce:animate-none sm:p-5 dark:backdrop-blur-none"
       onClick={onClose}
     >
       <div
-        className="flex h-[90vh] w-[96vw] max-w-[1280px] flex-col overflow-hidden rounded-2xl border border-black/[0.12] bg-white shadow-2xl animate-in zoom-in-95 duration-200 motion-reduce:animate-none dark:border-white/[0.12] dark:bg-zinc-950"
+        className="flex h-[90vh] w-[96vw] max-w-[1280px] flex-col overflow-hidden rounded-2xl border border-black/[0.12] bg-white shadow-2xl animate-in zoom-in-95 duration-200 motion-reduce:animate-none dark:border-white/[0.08] dark:bg-[#111216]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Action Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-black/[0.08] bg-white px-4 py-3 sm:px-5 dark:border-white/[0.08] dark:bg-zinc-900">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-black/[0.08] bg-white px-4 py-3 sm:px-5 dark:border-white/[0.08] dark:bg-[#111216]">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-mono text-xs font-semibold text-muted-foreground">
@@ -4268,7 +4268,7 @@ const TemplateGalleryModal = React.memo(function TemplateGalleryModal({
 
           <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
             {/* Zoom Controls */}
-            <div className="inline-flex items-center gap-1 rounded-full border border-black/[0.09] bg-white/80 px-1.5 py-1 dark:border-white/[0.10] dark:bg-white/[0.05]">
+            <div className="inline-flex items-center gap-1 rounded-full border border-black/[0.09] bg-white/80 px-1.5 py-1 dark:border-white/[0.08] dark:bg-[#171920]">
               <Button
                 type="button"
                 variant="ghost"
@@ -4332,7 +4332,7 @@ const TemplateGalleryModal = React.memo(function TemplateGalleryModal({
               variant="ghost"
               aria-label="Close template gallery"
               onClick={onClose}
-              className="h-8 w-8 rounded-full border border-black/[0.09] bg-white/75 p-0 text-muted-foreground hover:bg-white hover:text-foreground dark:border-white/[0.10] dark:bg-white/[0.05] dark:hover:bg-white/[0.1]"
+              className="h-8 w-8 rounded-full border border-black/[0.09] bg-white/75 p-0 text-muted-foreground hover:bg-white hover:text-foreground dark:border-white/[0.08] dark:bg-[#171920] dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b]"
             >
               <X className="size-4" />
             </Button>
@@ -4342,7 +4342,7 @@ const TemplateGalleryModal = React.memo(function TemplateGalleryModal({
         {/* Left Rail + Center Zoomable Preview */}
         <div className="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[250px_minmax(0,1fr)]">
           {/* Left Rail: All 10 Templates */}
-          <aside className="max-h-48 overflow-y-auto overscroll-contain border-b border-black/[0.08] bg-slate-50 p-2.5 md:max-h-none md:border-r md:border-b-0 dark:border-white/[0.08] dark:bg-zinc-950">
+          <aside className="max-h-48 overflow-y-auto overscroll-contain border-b border-black/[0.08] bg-slate-50 p-2.5 md:max-h-none md:border-r md:border-b-0 dark:border-white/[0.08] dark:bg-[#111216]">
             <div className="grid grid-cols-2 gap-1.5 md:grid-cols-1">
               {RESUME_TEMPLATES.map((tpl, idx) => {
                 const selected = tpl.id === activeTemplate.id;
@@ -4355,7 +4355,7 @@ const TemplateGalleryModal = React.memo(function TemplateGalleryModal({
                     className={`flex flex-col gap-1 rounded-xl border p-2.5 text-left transition-colors ${
                       selected
                         ? "border-[var(--accent,var(--primary))] bg-[var(--accent,var(--primary))]/10 shadow-sm ring-1 ring-[var(--accent,var(--primary))]/25"
-                        : "border-black/[0.08] bg-white hover:border-black/[0.18] dark:border-white/[0.08] dark:bg-zinc-900 dark:hover:border-white/[0.18]"
+                        : "border-black/[0.08] bg-white hover:border-black/[0.18] dark:border-white/[0.08] dark:bg-[#171920] dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b]"
                     }`}
                   >
                     <div className="flex items-center justify-between gap-1.5">
@@ -4379,7 +4379,7 @@ const TemplateGalleryModal = React.memo(function TemplateGalleryModal({
           </aside>
 
           {/* Center Preview: Interactive Zoom Container */}
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-slate-100 p-4 sm:p-8 dark:bg-zinc-900">
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-slate-100 p-4 sm:p-8 dark:bg-[#171920]">
             <div
               className="mx-auto w-full max-w-[780px]"
               style={{
@@ -4529,7 +4529,7 @@ const CreateResultsPane = React.memo(function CreateResultsPane({
         onValueChange={(v) => onResultTabChange(v as ResultTab)}
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <TabsList className="h-9 flex-wrap rounded-full border border-black/[0.08] bg-black/[0.04] p-1 dark:border-white/[0.08] dark:bg-white/[0.04]">
+          <TabsList className="h-9 flex-wrap rounded-full border border-black/[0.08] bg-black/[0.04] p-1 dark:border-white/[0.08] dark:bg-[#171920]">
             <TabsTrigger
               value="resume"
               className="rounded-full px-3 text-xs font-medium"
@@ -4656,7 +4656,7 @@ const CreateResultsPane = React.memo(function CreateResultsPane({
                   </span>
                 </div>
               )}
-              <div className="max-h-[680px] overflow-y-auto rounded-xl border border-black/[0.08] bg-zinc-200/80 p-2 sm:p-3 dark:border-white/[0.08] dark:bg-zinc-950/75">
+              <div className="max-h-[680px] overflow-y-auto rounded-xl border border-black/[0.08] bg-zinc-200/80 p-2 sm:p-3 dark:border-white/[0.08] dark:bg-[#171920]">
                 <WhitePdfPaperSheet
                   blocks={resumeBlocks}
                   template={sheetTemplate}
@@ -4690,7 +4690,7 @@ const CreateResultsPane = React.memo(function CreateResultsPane({
                   <span>Ready to tailor on generate</span>
                 </div>
               )}
-              <div className="max-h-[680px] overflow-y-auto rounded-xl border border-black/[0.08] bg-zinc-200/80 p-2 sm:p-3 dark:border-white/[0.08] dark:bg-zinc-950/75">
+              <div className="max-h-[680px] overflow-y-auto rounded-xl border border-black/[0.08] bg-zinc-200/80 p-2 sm:p-3 dark:border-white/[0.08] dark:bg-[#171920]">
                 <WhitePdfPaperSheet
                   blocks={coverBlocks}
                   template={sheetTemplate}
@@ -4726,7 +4726,7 @@ const CreateResultsPane = React.memo(function CreateResultsPane({
                   {selectedTemplate.sectionOrder.map((sec) => (
                     <span
                       key={sec}
-                      className="rounded-full border border-black/[0.08] bg-white/70 px-2.5 py-0.5 text-[11px] font-medium text-foreground dark:border-white/[0.10] dark:bg-white/[0.05]"
+                      className="rounded-full border border-black/[0.08] bg-white/70 px-2.5 py-0.5 text-[11px] font-medium text-foreground dark:border-white/[0.08] dark:bg-[#111216]"
                     >
                       {sec}
                     </span>
@@ -4901,7 +4901,7 @@ const CreateResultsPane = React.memo(function CreateResultsPane({
                   </div>
                 </div>
                 {!originalDiffText.trim() && (
-                  <div className="border-b border-black/[0.06] bg-black/[0.02] px-4 py-2 text-[11px] text-muted-foreground dark:border-white/[0.06] dark:bg-white/[0.02]">
+                  <div className="border-b border-black/[0.06] bg-black/[0.02] px-4 py-2 text-[11px] text-muted-foreground dark:border-white/[0.08] dark:bg-[#111216]">
                     No prior resume text was provided, so all tailored lines below are shown as newly generated.
                   </div>
                 )}
@@ -4962,7 +4962,7 @@ const CreateResultsPane = React.memo(function CreateResultsPane({
 
         {/* Tab 5: Extracted Text */}
         <TabsContent value="extracted" className="mt-3">
-          <pre className="max-h-[680px] overflow-auto rounded-xl border border-black/[0.08] bg-white/80 p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap text-foreground/90 dark:border-white/[0.08] dark:bg-black/35 dark:text-zinc-200">
+          <pre className="max-h-[680px] overflow-auto rounded-xl border border-black/[0.08] bg-white/80 p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap text-foreground/90 dark:border-white/[0.08] dark:bg-[#171920] dark:text-zinc-200">
             {result?.extracted_resume_text?.trim()
               ? result.extracted_resume_text
               : oldResumeText.trim()
@@ -6803,7 +6803,7 @@ function ResumeBuilderWorkspace() {
             className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold whitespace-nowrap transition-colors duration-150 ${
               isBuildResumeActive
                 ? "border-transparent bg-[var(--accent,var(--primary))] text-[var(--accent-ink,var(--primary-foreground))] shadow-sm"
-                : "border-black/[0.09] bg-white/65 text-muted-foreground hover:border-black/[0.18] hover:bg-white/90 hover:text-foreground dark:border-white/[0.10] dark:bg-white/[0.04] dark:hover:border-white/[0.20] dark:hover:bg-white/[0.08] dark:hover:text-foreground"
+                : "border-black/[0.09] bg-white/65 text-muted-foreground hover:border-black/[0.18] hover:bg-white/90 hover:text-foreground dark:border-white/[0.08] dark:bg-[#171920] dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b] dark:hover:text-foreground"
             }`}
           >
             <Sparkles className="size-3.5" />
@@ -6817,7 +6817,7 @@ function ResumeBuilderWorkspace() {
             className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold whitespace-nowrap transition-colors duration-150 ${
               isCoverLetterActive
                 ? "border-transparent bg-[var(--accent,var(--primary))] text-[var(--accent-ink,var(--primary-foreground))] shadow-sm"
-                : "border-black/[0.09] bg-white/65 text-muted-foreground hover:border-black/[0.18] hover:bg-white/90 hover:text-foreground dark:border-white/[0.10] dark:bg-white/[0.04] dark:hover:border-white/[0.20] dark:hover:bg-white/[0.08] dark:hover:text-foreground"
+                : "border-black/[0.09] bg-white/65 text-muted-foreground hover:border-black/[0.18] hover:bg-white/90 hover:text-foreground dark:border-white/[0.08] dark:bg-[#171920] dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b] dark:hover:text-foreground"
             }`}
           >
             <FileText className="size-3.5" />
@@ -6831,7 +6831,7 @@ function ResumeBuilderWorkspace() {
             className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold whitespace-nowrap transition-colors duration-150 ${
               isTemplatesActive
                 ? "border-transparent bg-[var(--accent,var(--primary))] text-[var(--accent-ink,var(--primary-foreground))] shadow-sm"
-                : "border-black/[0.09] bg-white/65 text-muted-foreground hover:border-black/[0.18] hover:bg-white/90 hover:text-foreground dark:border-white/[0.10] dark:bg-white/[0.04] dark:hover:border-white/[0.20] dark:hover:bg-white/[0.08] dark:hover:text-foreground"
+                : "border-black/[0.09] bg-white/65 text-muted-foreground hover:border-black/[0.18] hover:bg-white/90 hover:text-foreground dark:border-white/[0.08] dark:bg-[#171920] dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b] dark:hover:text-foreground"
             }`}
           >
             <LayoutTemplate className="size-3.5" />
@@ -6839,7 +6839,7 @@ function ResumeBuilderWorkspace() {
           </button>
 
           {(jobTitle || company) && (
-            <span className="hidden max-w-[220px] truncate items-center rounded-full border border-black/[0.08] bg-white/60 px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground 2xl:inline-flex dark:border-white/[0.10] dark:bg-white/[0.04]">
+            <span className="hidden max-w-[220px] truncate items-center rounded-full border border-black/[0.08] bg-white/60 px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground 2xl:inline-flex dark:border-white/[0.08] dark:bg-[#171920]">
               {jobTitle || "Role"} {company ? `@ ${company}` : ""}
             </span>
           )}
