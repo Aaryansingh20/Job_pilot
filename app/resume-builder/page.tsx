@@ -352,13 +352,13 @@ type ProfileLinks = {
 
 // Crisp subtle card tokens for airy light mode & clean dark mode
 const STATIC_GLASS_TOOLBAR_CLASS =
-  "rounded-2xl border border-black/[0.08] bg-white/80 shadow-sm backdrop-blur-[10px] dark:border-white/[0.09] dark:bg-white/[0.03]";
+  "rounded-2xl border border-black/[0.08] bg-white/80 shadow-sm backdrop-blur-[10px] dark:border-white/[0.09] dark:bg-[#0b0d12]/90";
 
 const STUDIO_PANEL_CLASS =
-  "rounded-2xl border border-black/[0.08] bg-white/80 shadow-sm dark:border-white/[0.09] dark:bg-white/[0.03]";
+  "rounded-2xl border border-black/[0.08] bg-white/80 shadow-sm dark:border-white/[0.09] dark:bg-[#0b0d12]/90";
 
 const COMPACT_INNER_CARD_CLASS =
-  "rounded-xl border border-black/[0.08] bg-white/80 shadow-sm dark:border-white/[0.09] dark:bg-white/[0.03]";
+  "rounded-xl border border-black/[0.08] bg-white/80 shadow-sm dark:border-white/[0.09] dark:bg-[#11141c]/90";
 
 const GLASS_PILL_BUTTON_CLASS =
   "h-8 rounded-full border border-black/[0.09] bg-white/75 px-3.5 text-xs font-medium text-muted-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] transition-[border-color,background-color,color,transform] duration-150 hover:-translate-y-0.5 hover:border-black/[0.18] hover:bg-white/95 hover:text-foreground dark:border-white/[0.10] dark:border-t-white/[0.16] dark:bg-white/[0.05] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] dark:hover:border-white/[0.22] dark:hover:bg-white/[0.09] dark:hover:text-foreground";
