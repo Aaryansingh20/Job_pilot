@@ -49,22 +49,22 @@ const COMMON_SKILLS = [
 
 // Calm translucent glass tokens matching `/` and `/jobs`
 const GLASS_SURFACE_CLASS =
-  "rounded-2xl border border-black/[0.09] bg-white/65 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_18px_42px_-20px_rgba(11,14,13,0.10)] backdrop-blur-[12px] dark:border-white/[0.10] dark:border-t-white/[0.16] dark:border-l-white/[0.14] dark:bg-white/[0.045] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_20px_48px_-20px_rgba(0,0,0,0.55)]";
+  "rounded-2xl border border-black/[0.09] bg-white/65 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_18px_42px_-20px_rgba(11,14,13,0.10)] dark:border-white/[0.08] dark:bg-[#111216] dark:shadow-[0_18px_42px_-20px_rgba(0,0,0,0.65)]";
 
 const GLASS_INNER_CARD_CLASS =
-  "rounded-xl border border-black/[0.08] bg-white/50 shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] dark:border-white/[0.08] dark:border-t-white/[0.13] dark:bg-white/[0.03] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]";
+  "rounded-xl border border-black/[0.08] bg-white/50 shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none";
 
 const GLASS_PILL_BUTTON_CLASS =
-  "h-9 rounded-full border border-black/[0.09] bg-white/60 px-4 text-xs font-medium text-muted-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] transition-[border-color,background-color,color,transform] duration-200 hover:-translate-y-0.5 hover:border-black/[0.18] hover:bg-white/85 hover:text-foreground sm:text-sm dark:border-white/[0.10] dark:border-t-white/[0.16] dark:bg-white/[0.045] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] dark:hover:border-white/[0.22] dark:hover:bg-white/[0.08] dark:hover:text-foreground";
+  "h-9 rounded-full border border-black/[0.09] bg-white/60 px-4 text-xs font-medium text-muted-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] transition-[border-color,background-color,color,transform] duration-200 hover:-translate-y-0.5 hover:border-black/[0.18] hover:bg-white/85 hover:text-foreground sm:text-sm dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b] dark:hover:text-foreground";
 
 const GLASS_SELECT_CLASS =
-  "flex h-10 w-full min-w-0 cursor-pointer rounded-full border border-black/[0.09] bg-white/60 px-4 text-sm font-medium text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] outline-none transition-[border-color,background-color] duration-150 hover:border-black/[0.18] focus-visible:border-[var(--accent,var(--primary))]/60 focus-visible:ring-2 focus-visible:ring-[var(--accent,var(--primary))]/20 dark:border-white/[0.10] dark:border-t-white/[0.16] dark:bg-white/[0.045] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] dark:hover:border-white/[0.22] dark:[color-scheme:dark]";
+  "flex h-10 w-full min-w-0 cursor-pointer rounded-full border border-black/[0.09] bg-white/60 px-4 text-sm font-medium text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] outline-none transition-[border-color,background-color] duration-150 hover:border-black/[0.18] focus-visible:border-[var(--accent,var(--primary))]/60 focus-visible:ring-2 focus-visible:ring-[var(--accent,var(--primary))]/20 dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b] dark:[color-scheme:dark]";
 
 const GLASS_INPUT_CLASS =
-  "h-10 rounded-xl border border-black/[0.09] bg-white/60 text-sm shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] transition-[border-color,background-color] duration-150 focus-visible:border-[var(--accent,var(--primary))]/60 dark:border-white/[0.10] dark:bg-white/[0.035] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]";
+  "h-10 rounded-xl border border-black/[0.09] bg-white/60 text-sm shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] transition-[border-color,background-color] duration-150 focus-visible:border-[var(--accent,var(--primary))]/60 dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none";
 
 const GLASS_TEXTAREA_CLASS =
-  "rounded-xl border border-black/[0.09] bg-white/60 text-sm leading-relaxed shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] transition-[border-color,background-color] duration-150 focus-visible:border-[var(--accent,var(--primary))]/60 dark:border-white/[0.10] dark:bg-white/[0.035] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]";
+  "rounded-xl border border-black/[0.09] bg-white/60 text-sm leading-relaxed shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] transition-[border-color,background-color] duration-150 focus-visible:border-[var(--accent,var(--primary))]/60 dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none";
 
 const PRIMARY_PILL_CTA_CLASS =
   "group relative h-10 overflow-hidden rounded-full border border-transparent bg-[var(--accent,var(--primary))] px-5 text-sm font-medium text-[var(--accent-ink,var(--primary-foreground))] shadow-[0_0_24px_-6px_color-mix(in_srgb,var(--accent,var(--primary))_60%,transparent)] transition-[transform,box-shadow,opacity] duration-200 hover:-translate-y-0.5 hover:bg-[var(--accent,var(--primary))] hover:shadow-[0_0_32px_-4px_color-mix(in_srgb,var(--accent,var(--primary))_80%,transparent)]";
@@ -388,7 +388,7 @@ export default function AtsScannerPage() {
         className={`${GLASS_SURFACE_CLASS} flex flex-col justify-between gap-5 p-6 md:p-7 sm:flex-row sm:items-center`}
       >
         <div className="space-y-2">
-          <div className="inline-flex items-center gap-1.5 rounded-full border border-black/[0.08] bg-black/[0.04] px-3 py-1 text-xs font-medium text-foreground/85 dark:border-white/[0.12] dark:bg-white/[0.06]">
+          <div className="inline-flex items-center gap-1.5 rounded-full border border-black/[0.08] bg-black/[0.04] px-3 py-1 text-xs font-medium text-foreground/85 dark:border-white/[0.08] dark:bg-[#171920]">
             <ScanSearch className="size-3.5" />
             ATS Keyword &amp; AI Match Scanner
           </div>
@@ -423,7 +423,7 @@ export default function AtsScannerPage() {
       {errorMsg && (
         <div
           role="alert"
-          className="flex items-center justify-between gap-3 rounded-2xl border border-destructive/35 bg-destructive/10 px-5 py-3.5 text-sm text-destructive backdrop-blur-[8px]"
+          className="flex items-center justify-between gap-3 rounded-2xl border border-destructive/35 bg-destructive/10 px-5 py-3.5 text-sm text-destructive"
         >
           <span className="flex items-center gap-2.5">
             <AlertCircle className="size-4 shrink-0" />
@@ -549,7 +549,7 @@ export default function AtsScannerPage() {
                 setSaved(false);
               }
             }}
-            className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-black/[0.16] bg-white/40 px-5 py-6 text-center transition-colors duration-150 hover:border-black/[0.3] hover:bg-white/65 dark:border-white/[0.16] dark:bg-white/[0.025] dark:hover:border-white/[0.3] dark:hover:bg-white/[0.05]"
+            className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-black/[0.16] bg-white/40 px-5 py-6 text-center transition-colors duration-150 hover:border-black/[0.3] hover:bg-white/65 dark:border-white/[0.14] dark:bg-[#171920] dark:hover:border-white/[0.25] dark:hover:bg-[#1e212b]"
           >
             {resumeFile ? (
               <>
