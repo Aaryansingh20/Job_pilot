@@ -65,6 +65,7 @@ import type {
 type LiveJobListing = Omit<JobListing, "source"> & {
   source: string;
   sourceUrl?: string;
+  translatedFrom?: string;
 };
 
 type JobDetailHydrationResponse = {
@@ -73,6 +74,7 @@ type JobDetailHydrationResponse = {
   responsibilities: string[];
   requirements: string[];
   benefits?: string[];
+  translatedFrom?: string;
 };
 
 type JobsOrigin = "live" | "preview";
@@ -379,7 +381,7 @@ function SourceBoardBadge({
 
   return (
     <span
-      className={`inline-flex max-w-full items-center gap-1.5 rounded-full border border-black/[0.09] bg-white/60 px-2.5 py-0.5 text-xs font-medium text-foreground/90 shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] dark:border-white/[0.10] dark:bg-white/[0.05] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] ${className}`.trim()}
+      className={`inline-flex max-w-full items-center gap-1.5 rounded-full border border-black/[0.09] bg-white/60 px-2.5 py-0.5 text-xs font-medium text-foreground/90 shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] dark:border-white/[0.10] dark:bg-[#11141c]/90 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] ${className}`.trim()}
     >
       {boardSrc && !failed ? (
         <Image
@@ -408,7 +410,7 @@ function SourceBoardIconBadge({ source }: { source: string }) {
     <span
       title={`Posted via ${source}`}
       aria-label={`Posted via ${source}`}
-      className="inline-flex size-7 shrink-0 items-center justify-center rounded-full border border-black/[0.08] bg-white/65 shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] dark:border-white/[0.10] dark:bg-white/[0.05] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
+      className="inline-flex size-7 shrink-0 items-center justify-center rounded-full border border-black/[0.08] bg-white/65 shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] dark:border-white/[0.10] dark:bg-[#11141c]/90 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
     >
       {boardSrc && !failed ? (
         <Image
@@ -563,7 +565,7 @@ const JobListCard = React.memo(function JobListCard({
           <span
             className={`max-w-[165px] truncate rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
               salaryMissing
-                ? "border-black/[0.08] bg-white/50 text-muted-foreground dark:border-white/[0.08] dark:bg-white/[0.04]"
+                ? "border-black/[0.08] bg-white/50 text-muted-foreground dark:border-white/[0.08] dark:bg-[#11141c]/90"
                 : "border-[var(--accent,var(--primary))]/25 bg-[var(--accent,var(--primary))]/10 text-[var(--accent,var(--primary))]"
             }`}
           >
@@ -618,11 +620,21 @@ function mergeHydratedJobDetail(
       ? trimmedDetailDescription
       : job.fullDescription;
 
+  const trimmedTranslatedFrom =
+    typeof detail.translatedFrom === "string"
+      ? detail.translatedFrom.trim()
+      : "";
+  const nextTranslatedFrom =
+    trimmedTranslatedFrom.length > 0
+      ? trimmedTranslatedFrom
+      : job.translatedFrom;
+
   const changed =
     nextResponsibilities !== job.responsibilities ||
     nextRequirements !== job.requirements ||
     nextBenefits !== job.benefits ||
-    nextFullDescription !== job.fullDescription;
+    nextFullDescription !== job.fullDescription ||
+    nextTranslatedFrom !== job.translatedFrom;
 
   if (!changed) {
     return { job, changed: false };
@@ -636,6 +648,7 @@ function mergeHydratedJobDetail(
       requirements: nextRequirements,
       benefits: nextBenefits,
       fullDescription: nextFullDescription,
+      ...(nextTranslatedFrom ? { translatedFrom: nextTranslatedFrom } : {}),
     },
   };
 }
@@ -2055,15 +2068,15 @@ function JobsWorkspace() {
   };
 
   const isHydratingJobDetail = Boolean(
-    selectedJob?.applyUrl &&
-      hydratingDetailUrl === selectedJob.applyUrl.trim() &&
+    selectedJob?.sourceUrl &&
+      hydratingDetailUrl === selectedJob.sourceUrl.trim() &&
       (selectedJob.responsibilities.length === 0 ||
         selectedJob.requirements.length === 0)
   );
 
   React.useEffect(() => {
     if (!selectedJob) return;
-    const applyUrl = selectedJob.applyUrl?.trim() ?? "";
+    const applyUrl = selectedJob.sourceUrl?.trim() ?? "";
     const needsHydration =
       selectedJob.responsibilities.length === 0 ||
       selectedJob.requirements.length === 0;
@@ -2148,6 +2161,11 @@ function JobsWorkspace() {
                   typeof item === "string" && item.trim().length > 0
               )
             : [],
+          translatedFrom:
+            typeof payload.translatedFrom === "string" &&
+            payload.translatedFrom.trim().length > 0
+              ? payload.translatedFrom.trim()
+              : undefined,
         };
 
         jobDetailCacheRef.current.set(applyUrl, normalized);
@@ -2657,7 +2675,7 @@ function JobsWorkspace() {
                   <Sparkles className="size-3.5 text-[var(--accent,var(--primary))]" />
                   Find Jobs Workspace
                 </span>
-                <span className="inline-flex items-center rounded-full border border-black/[0.09] bg-white/50 px-3 py-0.5 text-xs font-medium text-muted-foreground dark:border-white/[0.10] dark:bg-white/[0.04]">
+                <span className="inline-flex items-center rounded-full border border-black/[0.09] bg-white/50 px-3 py-0.5 text-xs font-medium text-muted-foreground dark:border-white/[0.10] dark:bg-[#11141c]/90">
                   Gemini &amp; Groq Free Tier
                 </span>
                 {jobsOrigin === "live" ? (
@@ -2873,7 +2891,7 @@ function JobsWorkspace() {
                                 {loc.count}
                               </span>
                             ) : loc.type ? (
-                              <span className="shrink-0 rounded-full border border-black/[0.06] bg-black/[0.03] px-2 py-0.5 text-[10px] font-medium capitalize text-muted-foreground/80 dark:border-white/[0.08] dark:bg-white/[0.04]">
+                              <span className="shrink-0 rounded-full border border-black/[0.06] bg-black/[0.03] px-2 py-0.5 text-[10px] font-medium capitalize text-muted-foreground/80 dark:border-white/[0.08] dark:bg-[#11141c]/90">
                                 {loc.type}
                               </span>
                             ) : null}
@@ -3008,7 +3026,7 @@ function JobsWorkspace() {
 
           {/* Progressive Glass Filter Drawer */}
           {isFiltersOpen && (
-            <div className="rounded-2xl border border-black/[0.08] bg-white/55 p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] animate-in fade-in slide-in-from-top-2 duration-200 dark:border-white/[0.10] dark:bg-white/[0.035] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
+            <div className="rounded-2xl border border-black/[0.08] bg-white/55 p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] animate-in fade-in slide-in-from-top-2 duration-200 dark:border-white/[0.10] dark:bg-[#0b0d12]/90 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <div className="space-y-1.5">
                   <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
@@ -3241,7 +3259,7 @@ function JobsWorkspace() {
           <Card
             className={`${GLASS_SURFACE_CLASS} min-w-0 gap-2 border-dashed p-5 [--card-spacing:--spacing(5)] sm:p-6 sm:[--card-spacing:--spacing(6)]`}
           >
-            <span className="inline-flex w-fit items-center rounded-full border border-black/[0.09] bg-white/60 px-2.5 py-0.5 text-xs font-medium text-muted-foreground dark:border-white/[0.10] dark:bg-white/[0.05]">
+            <span className="inline-flex w-fit items-center rounded-full border border-black/[0.09] bg-white/60 px-2.5 py-0.5 text-xs font-medium text-muted-foreground dark:border-white/[0.10] dark:bg-[#11141c]/90">
               Step 1
             </span>
             <h2 className="font-heading mt-1 text-lg font-semibold">
@@ -3255,7 +3273,7 @@ function JobsWorkspace() {
           <Card
             className={`${GLASS_SURFACE_CLASS} min-w-0 gap-2 border-dashed p-5 [--card-spacing:--spacing(5)] sm:p-6 sm:[--card-spacing:--spacing(6)]`}
           >
-            <span className="inline-flex w-fit items-center rounded-full border border-black/[0.09] bg-white/60 px-2.5 py-0.5 text-xs font-medium text-muted-foreground dark:border-white/[0.10] dark:bg-white/[0.05]">
+            <span className="inline-flex w-fit items-center rounded-full border border-black/[0.09] bg-white/60 px-2.5 py-0.5 text-xs font-medium text-muted-foreground dark:border-white/[0.10] dark:bg-[#11141c]/90">
               Step 2
             </span>
             <h2 className="font-heading mt-1 text-lg font-semibold">
@@ -3269,7 +3287,7 @@ function JobsWorkspace() {
           <Card
             className={`${GLASS_SURFACE_CLASS} min-w-0 gap-2 border-dashed p-5 [--card-spacing:--spacing(5)] sm:p-6 sm:[--card-spacing:--spacing(6)]`}
           >
-            <span className="inline-flex w-fit items-center rounded-full border border-black/[0.09] bg-white/60 px-2.5 py-0.5 text-xs font-medium text-muted-foreground dark:border-white/[0.10] dark:bg-white/[0.05]">
+            <span className="inline-flex w-fit items-center rounded-full border border-black/[0.09] bg-white/60 px-2.5 py-0.5 text-xs font-medium text-muted-foreground dark:border-white/[0.10] dark:bg-[#11141c]/90">
               Step 3
             </span>
             <h2 className="font-heading mt-1 text-lg font-semibold">
@@ -3388,7 +3406,7 @@ function JobsWorkspace() {
                       )}
                     </div>
                   ) : (
-                    <span className="inline-flex h-6 items-center gap-1.5 rounded-full border border-black/[0.09] bg-white/60 px-2.5 text-xs font-medium text-foreground/90 shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] dark:border-white/[0.10] dark:bg-white/[0.05] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
+                    <span className="inline-flex h-6 items-center gap-1.5 rounded-full border border-black/[0.09] bg-white/60 px-2.5 text-xs font-medium text-foreground/90 shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] dark:border-white/[0.10] dark:bg-[#11141c]/90 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
                       <span
                         aria-hidden="true"
                         className={`size-1.5 shrink-0 rounded-full ${
@@ -3779,6 +3797,29 @@ function JobsWorkspace() {
 
                     {/* Restrained Overview + Numbered Responsibilities */}
                     <div className="mx-auto mt-8 w-full max-w-2xl space-y-6">
+                      {selectedJob.translatedFrom && (
+                        <div className="flex items-start gap-2.5 rounded-xl border border-black/[0.08] bg-white/55 px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] dark:border-white/[0.10] dark:bg-[#0b0d12]/90 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
+                          <Globe className="mt-0.5 size-3.5 shrink-0 text-[var(--accent,var(--primary))]" />
+                          <p className="min-w-0">
+                            Translated from {selectedJob.translatedFrom} into English — see{" "}
+                            {selectedVerifyUrl ? (
+                              <a
+                                href={selectedVerifyUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 font-medium text-foreground underline decoration-black/25 underline-offset-4 transition-colors hover:text-[var(--accent,var(--primary))] hover:decoration-[var(--accent,var(--primary))] dark:decoration-white/25"
+                              >
+                                <span>the original job posting</span>
+                                <ExternalLink className="size-3 shrink-0" />
+                              </a>
+                            ) : (
+                              "the original job posting"
+                            )}{" "}
+                            for more details.
+                          </p>
+                        </div>
+                      )}
+
                       <div className="min-w-0 space-y-2">
                         <h3 className="font-heading text-sm font-semibold text-foreground sm:text-base">
                           Job Description
@@ -3801,7 +3842,7 @@ function JobsWorkspace() {
 
                         {responsibilityItems.length === 0 ? (
                           isHydratingJobDetail ? (
-                            <div className="flex items-center gap-2.5 rounded-xl border border-black/[0.07] bg-white/40 px-4 py-3 text-sm leading-relaxed text-muted-foreground dark:border-white/[0.08] dark:bg-white/[0.025]">
+                            <div className="flex items-center gap-2.5 rounded-xl border border-black/[0.07] bg-white/40 px-4 py-3 text-sm leading-relaxed text-muted-foreground dark:border-white/[0.08] dark:bg-[#0b0d12]/90">
                               <Loader2 className="size-4 shrink-0 animate-spin text-[var(--accent,var(--primary))]" />
                               <span>
                                 Loading full responsibilities &amp; requirements from posting...
@@ -3809,7 +3850,7 @@ function JobsWorkspace() {
                             </div>
                           ) : (
                           <div className="space-y-4">
-                            <p className="rounded-xl border border-black/[0.07] bg-white/40 px-4 py-3 text-sm leading-relaxed text-muted-foreground/80 dark:border-white/[0.08] dark:bg-white/[0.025]">
+                            <p className="rounded-xl border border-black/[0.07] bg-white/40 px-4 py-3 text-sm leading-relaxed text-muted-foreground/80 dark:border-white/[0.08] dark:bg-[#0b0d12]/90">
                               Responsibilities were not provided by the company on this listing.
                             </p>
                             {!isPostingExpanded && (
@@ -3987,7 +4028,7 @@ function JobsWorkspace() {
                           </div>
 
                           {/* Requirements */}
-                          <div className="min-w-0 space-y-3 rounded-2xl border border-black/[0.08] bg-white/45 p-4 sm:p-5 dark:border-white/[0.08] dark:bg-white/[0.03]">
+                          <div className="min-w-0 space-y-3 rounded-2xl border border-black/[0.08] bg-white/45 p-4 sm:p-5 dark:border-white/[0.08] dark:bg-[#0b0d12]/90">
                             <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                               Requirements
                             </div>
@@ -4020,7 +4061,7 @@ function JobsWorkspace() {
 
                           {/* Full Posting Description (when available) */}
                           {selectedJob.fullDescription.trim().length > 0 && (
-                            <div className="min-w-0 space-y-3 rounded-2xl border border-black/[0.08] bg-white/45 p-4 sm:p-5 dark:border-white/[0.08] dark:bg-white/[0.03]">
+                            <div className="min-w-0 space-y-3 rounded-2xl border border-black/[0.08] bg-white/45 p-4 sm:p-5 dark:border-white/[0.08] dark:bg-[#0b0d12]/90">
                               <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                                 Full Posting Description
                               </div>
@@ -4031,7 +4072,7 @@ function JobsWorkspace() {
                           )}
 
                           {/* Benefits & Perks */}
-                          <div className="min-w-0 space-y-3 rounded-2xl border border-black/[0.08] bg-white/45 p-4 sm:p-5 dark:border-white/[0.08] dark:bg-white/[0.03]">
+                          <div className="min-w-0 space-y-3 rounded-2xl border border-black/[0.08] bg-white/45 p-4 sm:p-5 dark:border-white/[0.08] dark:bg-[#0b0d12]/90">
                             <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                               <Gift className="size-4" />
                               Benefits &amp; Perks
@@ -4041,7 +4082,7 @@ function JobsWorkspace() {
                                 {selectedJob.benefits.map((b) => (
                                   <span
                                     key={b}
-                                    className="max-w-full rounded-full border border-black/[0.08] bg-white/60 px-3 py-1 text-left text-xs leading-snug text-foreground/85 whitespace-normal break-words dark:border-white/[0.10] dark:bg-white/[0.05]"
+                                    className="max-w-full rounded-full border border-black/[0.08] bg-white/60 px-3 py-1 text-left text-xs leading-snug text-foreground/85 whitespace-normal break-words dark:border-white/[0.10] dark:bg-[#11141c]/90"
                                   >
                                     {b}
                                   </span>
@@ -4061,7 +4102,7 @@ function JobsWorkspace() {
                               Job Highlights
                             </div>
                             <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
-                              <div className="min-w-0 rounded-2xl border border-black/[0.08] bg-white/45 p-4 dark:border-white/[0.08] dark:bg-white/[0.03]">
+                              <div className="min-w-0 rounded-2xl border border-black/[0.08] bg-white/45 p-4 dark:border-white/[0.08] dark:bg-[#0b0d12]/90">
                                 <div className="text-xs font-medium text-muted-foreground">
                                   Company &amp; Board
                                 </div>
@@ -4073,7 +4114,7 @@ function JobsWorkspace() {
                               {selectedJob.highlights.map((item) => (
                                 <div
                                   key={item.label}
-                                  className="min-w-0 rounded-2xl border border-black/[0.08] bg-white/45 p-4 transition-colors hover:bg-white/60 dark:border-white/[0.08] dark:bg-white/[0.03] dark:hover:bg-white/[0.05]"
+                                  className="min-w-0 rounded-2xl border border-black/[0.08] bg-white/45 p-4 transition-colors hover:bg-white/60 dark:border-white/[0.08] dark:bg-[#0b0d12]/90 dark:hover:bg-[#11141c]/90"
                                 >
                                   <div className="text-xs font-medium text-muted-foreground">
                                     {item.label}
@@ -4170,7 +4211,7 @@ function JobsWorkspace() {
                           setResumeMode(v as "upload" | "paste")
                         }
                       >
-                        <TabsList className="h-auto w-full flex-wrap border border-black/[0.08] bg-black/[0.04] p-1 sm:w-fit dark:border-white/[0.10] dark:bg-white/[0.05]">
+                        <TabsList className="h-auto w-full flex-wrap border border-black/[0.08] bg-black/[0.04] p-1 sm:w-fit dark:border-white/[0.10] dark:bg-[#11141c]/90">
                           <TabsTrigger value="upload">
                             Upload PDF / File
                           </TabsTrigger>
@@ -4205,7 +4246,7 @@ function JobsWorkspace() {
                               const dropped = e.dataTransfer.files?.[0] ?? null;
                               handleFilePick(dropped);
                             }}
-                            className="flex min-w-0 cursor-pointer flex-col items-center justify-center gap-2.5 rounded-xl border border-dashed border-black/[0.14] bg-black/[0.025] px-4 py-7 text-center transition-[background-color,border-color,box-shadow,transform,opacity] duration-300 hover:border-[var(--accent,var(--primary))]/55 hover:bg-black/[0.045] sm:px-6 sm:py-8 dark:border-white/[0.16] dark:bg-white/[0.03] dark:hover:border-[var(--accent,var(--primary))]/55 dark:hover:bg-white/[0.05]"
+                            className="flex min-w-0 cursor-pointer flex-col items-center justify-center gap-2.5 rounded-xl border border-dashed border-black/[0.14] bg-black/[0.025] px-4 py-7 text-center transition-[background-color,border-color,box-shadow,transform,opacity] duration-300 hover:border-[var(--accent,var(--primary))]/55 hover:bg-black/[0.045] sm:px-6 sm:py-8 dark:border-white/[0.16] dark:bg-[#0b0d12]/90 dark:hover:border-[var(--accent,var(--primary))]/55 dark:hover:bg-[#11141c]/90"
                           >
                             {uploadedFile ? (
                               <>
@@ -4268,7 +4309,7 @@ function JobsWorkspace() {
                         <TabsContent value="paste" className="mt-4 space-y-2">
                           <Textarea
                             rows={7}
-                            className="w-full min-w-0 rounded-xl border-black/[0.09] bg-white/60 font-mono text-sm leading-relaxed dark:border-white/[0.10] dark:bg-white/[0.04]"
+                            className="w-full min-w-0 rounded-xl border-black/[0.09] bg-white/60 font-mono text-sm leading-relaxed dark:border-white/[0.10] dark:bg-[#11141c]/90"
                             value={workspaceDraft.resumeText}
                             onChange={(e) =>
                               setWorkspaceDraft((prev) => ({
@@ -4290,7 +4331,7 @@ function JobsWorkspace() {
                         </Label>
                         <Input
                           id="custom-focus"
-                          className="h-10 w-full min-w-0 rounded-xl border-black/[0.09] bg-white/60 text-sm dark:border-white/[0.10] dark:bg-white/[0.04]"
+                          className="h-10 w-full min-w-0 rounded-xl border-black/[0.09] bg-white/60 text-sm dark:border-white/[0.10] dark:bg-[#11141c]/90"
                           value={customPrompt}
                           onChange={(e) => setCustomPrompt(e.target.value)}
                           placeholder="e.g. Check if my React experience fits or keep the cover letter brief..."
@@ -4299,7 +4340,7 @@ function JobsWorkspace() {
 
                       {/* Animated Paced Scoring Progress Card */}
                       {isAnalyzing && (
-                        <div className="min-w-0 space-y-3.5 rounded-xl border border-black/[0.08] bg-black/[0.03] p-4 animate-in fade-in slide-in-from-bottom-2 duration-400 sm:p-5 dark:border-white/[0.08] dark:bg-white/[0.03]">
+                        <div className="min-w-0 space-y-3.5 rounded-xl border border-black/[0.08] bg-black/[0.03] p-4 animate-in fade-in slide-in-from-bottom-2 duration-400 sm:p-5 dark:border-white/[0.08] dark:bg-[#0b0d12]/90">
                           <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-medium">
                             <span className="flex items-center gap-2">
                               <Loader2 className="size-4 animate-spin text-[var(--accent,var(--primary))]" />
@@ -4396,14 +4437,14 @@ function JobsWorkspace() {
                             {selectedJob.company}
                           </p>
                         </div>
-                        <span className="max-w-full truncate rounded-full border border-black/[0.09] bg-white/60 px-3 py-0.5 font-mono text-xs text-muted-foreground dark:border-white/[0.10] dark:bg-white/[0.05]">
+                        <span className="max-w-full truncate rounded-full border border-black/[0.09] bg-white/60 px-3 py-0.5 font-mono text-xs text-muted-foreground dark:border-white/[0.10] dark:bg-[#11141c]/90">
                           {analysisResult.provider_used}
                         </span>
                       </div>
 
                       {/* Dual Score Gauges */}
                       <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
-                        <div className="min-w-0 space-y-2.5 rounded-xl border border-black/[0.08] bg-black/[0.025] p-4 sm:p-5 dark:border-white/[0.08] dark:bg-white/[0.03]">
+                        <div className="min-w-0 space-y-2.5 rounded-xl border border-black/[0.08] bg-black/[0.025] p-4 sm:p-5 dark:border-white/[0.08] dark:bg-[#0b0d12]/90">
                           <div className="flex items-center justify-between gap-2">
                             <span className="text-sm font-medium text-muted-foreground">
                               Job Description Match
@@ -4427,7 +4468,7 @@ function JobsWorkspace() {
                           </p>
                         </div>
 
-                        <div className="min-w-0 space-y-2.5 rounded-xl border border-black/[0.08] bg-black/[0.025] p-4 sm:p-5 dark:border-white/[0.08] dark:bg-white/[0.03]">
+                        <div className="min-w-0 space-y-2.5 rounded-xl border border-black/[0.08] bg-black/[0.025] p-4 sm:p-5 dark:border-white/[0.08] dark:bg-[#0b0d12]/90">
                           <div className="flex items-center justify-between gap-2">
                             <span className="text-sm font-medium text-muted-foreground">
                               Resume Quality Score
@@ -4472,7 +4513,7 @@ function JobsWorkspace() {
 
                       {/* Resume Feedback */}
                       {analysisResult.resume_feedback.length > 0 && (
-                        <div className="min-w-0 space-y-2.5 rounded-xl border border-black/[0.08] bg-black/[0.025] p-4 sm:p-5 dark:border-white/[0.08] dark:bg-white/[0.03]">
+                        <div className="min-w-0 space-y-2.5 rounded-xl border border-black/[0.08] bg-black/[0.025] p-4 sm:p-5 dark:border-white/[0.08] dark:bg-[#0b0d12]/90">
                           <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                             Resume Improvement Tips
                           </div>
@@ -4493,7 +4534,7 @@ function JobsWorkspace() {
 
                       {/* Skills Comparison */}
                       <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
-                        <div className="min-w-0 space-y-3 rounded-xl border border-black/[0.08] bg-black/[0.02] p-4 dark:border-white/[0.08] dark:bg-white/[0.025]">
+                        <div className="min-w-0 space-y-3 rounded-xl border border-black/[0.08] bg-black/[0.02] p-4 dark:border-white/[0.08] dark:bg-[#0b0d12]/90">
                           <div className="text-sm font-semibold text-emerald-700 dark:text-emerald-400">
                             Matched Skills (
                             {analysisResult.matched_skills.length})
@@ -4512,7 +4553,7 @@ function JobsWorkspace() {
                           </div>
                         </div>
 
-                        <div className="min-w-0 space-y-3 rounded-xl border border-black/[0.08] bg-black/[0.02] p-4 dark:border-white/[0.08] dark:bg-white/[0.025]">
+                        <div className="min-w-0 space-y-3 rounded-xl border border-black/[0.08] bg-black/[0.02] p-4 dark:border-white/[0.08] dark:bg-[#0b0d12]/90">
                           <div className="text-sm font-semibold text-amber-700 dark:text-amber-400">
                             Missing Skills (
                             {analysisResult.missing_skills.length})
@@ -4548,7 +4589,7 @@ function JobsWorkspace() {
                         }
                       >
                         <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
-                          <TabsList className="h-auto max-w-full flex-wrap border border-black/[0.08] bg-black/[0.04] p-1 dark:border-white/[0.10] dark:bg-white/[0.05]">
+                          <TabsList className="h-auto max-w-full flex-wrap border border-black/[0.08] bg-black/[0.04] p-1 dark:border-white/[0.10] dark:bg-[#11141c]/90">
                             <TabsTrigger value="resume">
                               Tailored Resume
                             </TabsTrigger>
@@ -4605,19 +4646,19 @@ function JobsWorkspace() {
                         </div>
 
                         <TabsContent value="resume" className="mt-4 min-w-0">
-                          <pre className="max-h-80 w-full min-w-0 overflow-auto rounded-xl border border-black/[0.08] bg-black/[0.03] p-4 font-mono text-sm leading-relaxed break-words whitespace-pre-wrap sm:p-5 dark:border-white/[0.08] dark:bg-white/[0.03]">
+                          <pre className="max-h-80 w-full min-w-0 overflow-auto rounded-xl border border-black/[0.08] bg-black/[0.03] p-4 font-mono text-sm leading-relaxed break-words whitespace-pre-wrap sm:p-5 dark:border-white/[0.08] dark:bg-[#0b0d12]/90">
                             {analysisResult.tailored_resume}
                           </pre>
                         </TabsContent>
 
                         <TabsContent value="cover" className="mt-4 min-w-0">
-                          <pre className="max-h-80 w-full min-w-0 overflow-auto rounded-xl border border-black/[0.08] bg-black/[0.03] p-4 text-sm leading-relaxed break-words whitespace-pre-wrap sm:p-5 dark:border-white/[0.08] dark:bg-white/[0.03]">
+                          <pre className="max-h-80 w-full min-w-0 overflow-auto rounded-xl border border-black/[0.08] bg-black/[0.03] p-4 text-sm leading-relaxed break-words whitespace-pre-wrap sm:p-5 dark:border-white/[0.08] dark:bg-[#0b0d12]/90">
                             {analysisResult.cover_letter}
                           </pre>
                         </TabsContent>
 
                         <TabsContent value="extracted" className="mt-4 min-w-0">
-                          <pre className="max-h-80 w-full min-w-0 overflow-auto rounded-xl border border-black/[0.08] bg-black/[0.03] p-4 font-mono text-sm leading-relaxed break-words whitespace-pre-wrap sm:p-5 dark:border-white/[0.08] dark:bg-white/[0.03]">
+                          <pre className="max-h-80 w-full min-w-0 overflow-auto rounded-xl border border-black/[0.08] bg-black/[0.03] p-4 font-mono text-sm leading-relaxed break-words whitespace-pre-wrap sm:p-5 dark:border-white/[0.08] dark:bg-[#0b0d12]/90">
                             {analysisResult.extracted_resume_text}
                           </pre>
                         </TabsContent>
