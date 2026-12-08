@@ -59,19 +59,19 @@ import {
 import type { ProviderId } from "@/types/job-pilot";
 
 const GLASS_SURFACE_CLASS =
-  "rounded-2xl border border-black/[0.09] bg-white/65 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_18px_42px_-20px_rgba(11,14,13,0.10)] backdrop-blur-[12px] dark:border-white/[0.10] dark:border-t-white/[0.16] dark:border-l-white/[0.14] dark:bg-white/[0.045] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_20px_48px_-20px_rgba(0,0,0,0.55)]";
+  "rounded-2xl border border-black/[0.09] bg-white/65 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_18px_42px_-20px_rgba(11,14,13,0.10)] dark:border-white/[0.08] dark:bg-[#111216] dark:shadow-[0_18px_42px_-20px_rgba(0,0,0,0.65)]";
 
 const GLASS_PILL_BUTTON_CLASS =
-  "rounded-full border border-black/[0.09] bg-white/60 text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] transition-all duration-200 hover:-translate-y-0.5 hover:border-black/[0.18] hover:bg-white/80 dark:border-white/[0.10] dark:border-t-white/[0.16] dark:bg-white/[0.045] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] dark:hover:border-white/[0.22] dark:hover:bg-white/[0.08]";
+  "rounded-full border border-black/[0.09] bg-white/60 text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] transition-all duration-200 hover:-translate-y-0.5 hover:border-black/[0.18] hover:bg-white/80 dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b]";
 
 const PRIMARY_PILL_CLASS =
   "group relative overflow-hidden rounded-full bg-[var(--accent,var(--primary))] text-[var(--accent-ink,var(--primary-foreground))] shadow-[0_0_24px_-6px_color-mix(in_srgb,var(--accent,var(--primary))_60%,transparent)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[var(--accent,var(--primary))] hover:shadow-[0_0_32px_-4px_color-mix(in_srgb,var(--accent,var(--primary))_80%,transparent)]";
 
 const GLASS_INNER_PANEL_CLASS =
-  "rounded-2xl border border-black/[0.08] bg-black/[0.025] dark:border-white/[0.10] dark:border-t-white/[0.14] dark:bg-white/[0.03]";
+  "rounded-2xl border border-black/[0.08] bg-black/[0.025] dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none";
 
 const SELECT_BASE_CLASS =
-  "h-9 w-full appearance-none rounded-full border border-black/[0.09] bg-white/60 pl-4 pr-9 text-sm font-medium text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] outline-none transition-all hover:border-black/[0.18] focus:border-[var(--accent,var(--primary))]/60 focus:ring-2 focus:ring-[var(--accent,var(--primary))]/25 dark:border-white/[0.10] dark:border-t-white/[0.16] dark:bg-white/[0.045] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] dark:[color-scheme:dark]";
+  "h-9 w-full appearance-none rounded-full border border-black/[0.09] bg-white/60 pl-4 pr-9 text-sm font-medium text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] outline-none transition-all hover:border-black/[0.18] focus:border-[var(--accent,var(--primary))]/60 focus:ring-2 focus:ring-[var(--accent,var(--primary))]/25 dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b] dark:[color-scheme:dark]";
 
 type ColorHexRowProps = {
   id: string;
@@ -133,7 +133,7 @@ function ColorHexRow({
             }
           }}
           onBlur={() => setEditingText(null)}
-          className="h-9 w-28 rounded-full border-black/[0.09] bg-white/60 text-center font-mono text-sm uppercase tracking-wide dark:border-white/[0.10] dark:bg-white/[0.045]"
+          className="h-9 w-28 rounded-full border-black/[0.09] bg-white/60 text-center font-mono text-sm uppercase tracking-wide dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b]"
         />
       </div>
     </div>
@@ -412,7 +412,7 @@ export default function SettingsPage() {
                 Match your system preference or lock Light or Dark mode.
               </p>
             </div>
-            <div className="inline-grid grid-cols-3 gap-1 rounded-full border border-black/[0.09] bg-black/[0.04] p-1 sm:min-w-[260px] dark:border-white/[0.10] dark:bg-white/[0.04]">
+            <div className="inline-grid grid-cols-3 gap-1 rounded-full border border-black/[0.09] bg-black/[0.04] p-1 sm:min-w-[260px] dark:border-white/[0.08] dark:bg-[#171920]">
               {(
                 [
                   { id: "system", label: "System", icon: Monitor },
@@ -434,7 +434,7 @@ export default function SettingsPage() {
                     }
                     className={`flex items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-sm transition-all duration-150 ${
                       active
-                        ? "bg-white/90 font-medium text-foreground shadow-sm dark:bg-white/[0.14]"
+                        ? "bg-white/90 font-medium text-foreground shadow-sm dark:bg-[#1e212b]"
                         : "text-muted-foreground hover:text-foreground"
                     }`}
                   >
@@ -456,7 +456,7 @@ export default function SettingsPage() {
                 Boost border visibility and secondary text contrast.
               </p>
             </div>
-            <div className="inline-grid grid-cols-2 gap-1 rounded-full border border-black/[0.09] bg-black/[0.04] p-1 sm:min-w-[200px] dark:border-white/[0.10] dark:bg-white/[0.04]">
+            <div className="inline-grid grid-cols-2 gap-1 rounded-full border border-black/[0.09] bg-black/[0.04] p-1 sm:min-w-[200px] dark:border-white/[0.08] dark:bg-[#171920]">
               {(
                 [
                   { id: "default", label: "Default" },
@@ -471,7 +471,7 @@ export default function SettingsPage() {
                     onClick={() => updateSettings({ contrastMode: option.id })}
                     className={`rounded-full px-3 py-1.5 text-sm transition-all duration-150 ${
                       active
-                        ? "bg-white/90 font-medium text-foreground shadow-sm dark:bg-white/[0.14]"
+                        ? "bg-white/90 font-medium text-foreground shadow-sm dark:bg-[#1e212b]"
                         : "text-muted-foreground hover:text-foreground"
                     }`}
                   >
@@ -650,7 +650,7 @@ export default function SettingsPage() {
           />
         </CardContent>
 
-        <CardFooter className="flex flex-wrap items-center justify-between gap-3 border-t border-black/[0.08] bg-black/[0.02] px-6 py-3.5 dark:border-white/[0.08] dark:bg-white/[0.02]">
+        <CardFooter className="flex flex-wrap items-center justify-between gap-3 border-t border-black/[0.08] bg-black/[0.02] px-6 py-3.5 dark:border-white/[0.08] dark:bg-[#171920]">
           <span className="text-xs font-medium text-muted-foreground">
             Generated Surface Scale
           </span>
@@ -665,7 +665,7 @@ export default function SettingsPage() {
             ].map((swatch) => (
               <div
                 key={swatch.name}
-                className="flex items-center gap-1.5 rounded-full border border-black/[0.08] bg-white/50 px-2.5 py-1 text-[11px] text-muted-foreground dark:border-white/[0.10] dark:bg-white/[0.04]"
+                className="flex items-center gap-1.5 rounded-full border border-black/[0.08] bg-white/50 px-2.5 py-1 text-[11px] text-muted-foreground dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none"
               >
                 <span
                   className={`size-3 rounded-full border border-border ${swatch.cls}`}
@@ -697,7 +697,7 @@ export default function SettingsPage() {
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="Your full name"
-                    className="h-10 rounded-full border-black/[0.09] bg-white/60 px-4 dark:border-white/[0.10] dark:bg-white/[0.045]"
+                    className="h-10 rounded-full border-black/[0.09] bg-white/60 px-4 dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b]"
                   />
                 </div>
                 <div className="space-y-1.5">
@@ -708,7 +708,7 @@ export default function SettingsPage() {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="you@example.com"
-                    className="h-10 rounded-full border-black/[0.09] bg-white/60 px-4 dark:border-white/[0.10] dark:bg-white/[0.045]"
+                    className="h-10 rounded-full border-black/[0.09] bg-white/60 px-4 dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b]"
                   />
                 </div>
               </div>
@@ -721,7 +721,7 @@ export default function SettingsPage() {
                     value={targetRole}
                     onChange={(e) => setTargetRole(e.target.value)}
                     placeholder="e.g. Frontend Engineer"
-                    className="h-10 rounded-full border-black/[0.09] bg-white/60 px-4 dark:border-white/[0.10] dark:bg-white/[0.045]"
+                    className="h-10 rounded-full border-black/[0.09] bg-white/60 px-4 dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b]"
                   />
                 </div>
                 <div className="space-y-1.5">
@@ -731,7 +731,7 @@ export default function SettingsPage() {
                     value={apiBaseUrl}
                     onChange={(e) => setApiBaseUrl(e.target.value)}
                     placeholder="http://127.0.0.1:8080"
-                    className="h-10 rounded-full border-black/[0.09] bg-white/60 px-4 dark:border-white/[0.10] dark:bg-white/[0.045]"
+                    className="h-10 rounded-full border-black/[0.09] bg-white/60 px-4 dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b]"
                   />
                 </div>
               </div>
@@ -812,7 +812,7 @@ export default function SettingsPage() {
                 <Textarea
                   id="set-resume"
                   rows={6}
-                  className="rounded-2xl border-black/[0.09] bg-white/60 p-4 font-mono text-xs leading-relaxed dark:border-white/[0.10] dark:bg-white/[0.045]"
+                  className="rounded-2xl border-black/[0.09] bg-white/60 p-4 font-mono text-xs leading-relaxed dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b]"
                   value={defaultResumeText}
                   onChange={(e) => setDefaultResumeText(e.target.value)}
                   placeholder="Paste your default resume text here to pre-fill Find Jobs..."
