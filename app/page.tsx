@@ -228,7 +228,7 @@ export default function LandingPage() {
     <div className="relative isolate min-h-screen overflow-x-clip bg-white text-foreground selection:bg-[var(--accent,var(--primary))]/25 selection:text-foreground dark:bg-transparent">
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 -z-10 opacity-35 dark:opacity-100"
+        className="pointer-events-none absolute inset-0 -z-10"
       >
         <AmbientOrbBackground variant="theme" enableParallax={true} />
       </div>
