@@ -28,7 +28,7 @@ function SectionPlaceholder({ heightClass }: { heightClass: string }) {
   return (
     <div
       aria-hidden="true"
-      className={`mt-24 rounded-2xl border border-black/[0.05] bg-black/[0.02] dark:border-white/[0.06] dark:bg-white/[0.02] ${heightClass}`}
+      className={`mt-24 rounded-2xl border border-black/[0.07] bg-[#F4F5F7]/70 dark:border-white/[0.06] dark:bg-white/[0.02] ${heightClass}`}
     />
   );
 }
@@ -225,8 +225,13 @@ export default function LandingPage() {
   };
 
   return (
-    <div className="relative isolate min-h-screen overflow-x-clip bg-transparent text-foreground selection:bg-[var(--accent,var(--primary))]/25 selection:text-foreground">
-      <AmbientOrbBackground variant="theme" enableParallax={true} />
+    <div className="relative isolate min-h-screen overflow-x-clip bg-white text-foreground selection:bg-[var(--accent,var(--primary))]/25 selection:text-foreground dark:bg-transparent">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 -z-10 opacity-35 dark:opacity-100"
+      >
+        <AmbientOrbBackground variant="theme" enableParallax={true} />
+      </div>
 
       {/* S1. Navbar */}
       <header className="relative z-30 mx-auto max-w-7xl px-4 pt-5 sm:px-6 lg:px-8">
@@ -322,7 +327,7 @@ export default function LandingPage() {
                   key={item.label}
                   href={item.href}
                   onClick={() => setMobileMenuOpen(false)}
-                  className="rounded-lg px-3 py-2 text-sm font-medium text-[var(--muted-foreground)] transition-colors hover:bg-black/[0.04] hover:text-foreground dark:hover:bg-white/[0.06]"
+                  className="rounded-lg px-3 py-2 text-sm font-medium text-[var(--muted-foreground)] transition-colors hover:bg-[#F4F5F7] hover:text-foreground dark:hover:bg-white/[0.06]"
                 >
                   {item.label}
                 </Link>

@@ -33,13 +33,13 @@ import { Button } from "@/components/ui/button";
 
 // Shared translucent glass tokens: allows ambient multi-color orb & hazes to bleed through.
 export const GLASS_CARD_CLASS =
-  "group relative rounded-[16px] border border-black/[0.09] bg-white/70 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_18px_42px_-20px_rgba(11,14,13,0.12)] backdrop-blur-[12px] transition-all duration-300 ease-out hover:-translate-y-1 hover:border-black/[0.2] hover:bg-white/85 dark:border-white/[0.10] dark:border-t-white/[0.16] dark:border-l-white/[0.14] dark:bg-white/[0.05] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_20px_48px_-20px_rgba(0,0,0,0.55)] dark:hover:border-white/[0.24] dark:hover:bg-white/[0.08]";
+  "group relative rounded-[16px] border border-black/[0.09] bg-white shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_18px_42px_-20px_rgba(15,23,42,0.08)] backdrop-blur-[12px] transition-all duration-300 ease-out hover:-translate-y-1 hover:border-black/[0.18] hover:bg-white dark:border-white/[0.10] dark:border-t-white/[0.16] dark:border-l-white/[0.14] dark:bg-white/[0.05] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_20px_48px_-20px_rgba(0,0,0,0.55)] dark:hover:border-white/[0.24] dark:hover:bg-white/[0.08]";
 
 export const GLASS_PILL_CLASS =
-  "rounded-full border border-black/[0.09] bg-white/70 shadow-[inset_0_1px_0_rgba(255,255,255,0.85)] backdrop-blur-[12px] transition-all duration-200 hover:border-black/[0.2] hover:bg-white/85 dark:border-white/[0.10] dark:bg-white/[0.05] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] dark:hover:border-white/[0.22] dark:hover:bg-white/[0.08]";
+  "rounded-full border border-black/[0.09] bg-white shadow-[inset_0_1px_0_rgba(255,255,255,0.9)] backdrop-blur-[12px] transition-all duration-200 hover:border-black/[0.18] hover:bg-[#F4F5F7] dark:border-white/[0.10] dark:bg-white/[0.05] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] dark:hover:border-white/[0.22] dark:hover:bg-white/[0.08]";
 
 export const NEUTRAL_ICON_TILE_CLASS =
-  "flex items-center justify-center border border-black/[0.1] bg-black/[0.04] text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.5)] dark:border-white/[0.12] dark:bg-white/[0.06] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]";
+  "flex items-center justify-center border border-black/[0.08] bg-[#F4F5F7] text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.7)] dark:border-white/[0.12] dark:bg-white/[0.06] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]";
 
 export type BrandKey =
   | "linear"
@@ -257,7 +257,7 @@ function CompanyGlassCard({
                 {company.tags.map((tag) => (
                   <span
                     key={tag}
-                    className="rounded-full border border-black/[0.08] bg-black/[0.04] px-2.5 py-0.5 text-[11px] font-medium text-[var(--muted-foreground)] dark:border-white/[0.1] dark:bg-white/[0.05]"
+                    className="rounded-full border border-black/[0.08] bg-[#F4F5F7] px-2.5 py-0.5 text-[11px] font-medium text-[var(--muted-foreground)] dark:border-white/[0.1] dark:bg-white/[0.05]"
                   >
                     {tag}
                   </span>
@@ -311,7 +311,7 @@ function CategoryGlassCard({
               {avatarBrands.map((brand) => (
                 <span
                   key={brand}
-                  className="flex size-8 shrink-0 items-center justify-center rounded-full border border-black/[0.12] bg-white/85 p-1.5 shadow-sm ring-2 ring-[var(--bg,var(--background))] backdrop-blur-md dark:border-white/[0.16] dark:bg-white/[0.08]"
+                  className="flex size-8 shrink-0 items-center justify-center rounded-full border border-black/[0.10] bg-white p-1.5 shadow-sm ring-2 ring-[var(--bg,var(--background))] backdrop-blur-md dark:border-white/[0.16] dark:bg-white/[0.08]"
                 >
                   <BrandLogo
                     brand={brand}
@@ -655,10 +655,10 @@ export function FeaturedRemoteJobsSection() {
                     <span className="rounded-full border border-[var(--accent,var(--primary))]/35 bg-[var(--accent,var(--primary))]/10 px-2.5 py-0.5 font-semibold text-[var(--accent,var(--primary))]">
                       {job.compensation}
                     </span>
-                    <span className="rounded-full border border-black/[0.08] bg-black/[0.04] px-2.5 py-0.5 font-medium text-foreground/90 dark:border-white/[0.1] dark:bg-white/[0.06]">
+                    <span className="rounded-full border border-black/[0.08] bg-[#F4F5F7] px-2.5 py-0.5 font-medium text-foreground/90 dark:border-white/[0.1] dark:bg-white/[0.06]">
                       {job.workMode}
                     </span>
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-black/[0.08] bg-black/[0.04] px-2.5 py-0.5 text-[11px] font-medium text-[var(--muted-foreground)] dark:border-white/[0.1] dark:bg-white/[0.05]">
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-black/[0.08] bg-[#F4F5F7] px-2.5 py-0.5 text-[11px] font-medium text-[var(--muted-foreground)] dark:border-white/[0.1] dark:bg-white/[0.05]">
                       <CheckCircle2 className="size-4 text-[var(--muted-foreground)]" />
                       {job.source}
                     </span>
@@ -670,7 +670,7 @@ export function FeaturedRemoteJobsSection() {
                     {job.tags.map((tag) => (
                       <span
                         key={tag}
-                        className="rounded-md border border-black/[0.07] bg-black/[0.03] px-2 py-0.5 text-[11px] text-[var(--muted-foreground)] dark:border-white/[0.08] dark:bg-white/[0.04]"
+                        className="rounded-md border border-black/[0.07] bg-[#F4F5F7] px-2 py-0.5 text-[11px] text-[var(--muted-foreground)] dark:border-white/[0.08] dark:bg-white/[0.04]"
                       >
                         {tag}
                       </span>
@@ -878,7 +878,7 @@ export function AtsMatchShowcaseSection() {
 
             {/* Dual Gauges */}
             <div className="mt-5 grid grid-cols-2 gap-4">
-              <div className="rounded-2xl border border-black/[0.08] bg-black/[0.03] p-4 dark:border-white/[0.1] dark:bg-white/[0.04]">
+              <div className="rounded-2xl border border-black/[0.08] bg-[#F4F5F7] p-4 dark:border-white/[0.1] dark:bg-white/[0.04]">
                 <div className="flex items-baseline justify-between">
                   <span className="text-xs font-medium text-[var(--muted-foreground)]">
                     Job Match
@@ -902,7 +902,7 @@ export function AtsMatchShowcaseSection() {
                 </p>
               </div>
 
-              <div className="rounded-2xl border border-black/[0.08] bg-black/[0.03] p-4 dark:border-white/[0.1] dark:bg-white/[0.04]">
+              <div className="rounded-2xl border border-black/[0.08] bg-[#F4F5F7] p-4 dark:border-white/[0.1] dark:bg-white/[0.04]">
                 <div className="flex items-baseline justify-between">
                   <span className="text-xs font-medium text-[var(--muted-foreground)]">
                     Resume Craft
@@ -924,7 +924,7 @@ export function AtsMatchShowcaseSection() {
             </div>
 
             {/* Highlighted Missing Keywords */}
-            <div className="mt-5 rounded-2xl border border-black/[0.08] bg-black/[0.03] p-4 dark:border-white/[0.1] dark:bg-white/[0.04]">
+            <div className="mt-5 rounded-2xl border border-black/[0.08] bg-[#F4F5F7] p-4 dark:border-white/[0.1] dark:bg-white/[0.04]">
               <div className="text-xs font-semibold text-foreground">
                 Missing JD keywords to surface truthfully
               </div>
@@ -941,7 +941,7 @@ export function AtsMatchShowcaseSection() {
             </div>
 
             {/* Preserved Fact Diff */}
-            <div className="mt-4 space-y-2.5 rounded-2xl border border-black/[0.08] bg-black/[0.03] p-4 dark:border-white/[0.1] dark:bg-white/[0.04]">
+            <div className="mt-4 space-y-2.5 rounded-2xl border border-black/[0.08] bg-[#F4F5F7] p-4 dark:border-white/[0.1] dark:bg-white/[0.04]">
               <div className="flex items-center justify-between text-xs">
                 <span className="font-semibold text-foreground">
                   Preserved Fact Rewrite (Gemini / Groq)
@@ -1330,7 +1330,7 @@ export function FinalCtaSection() {
         <GlassSpotlightCard className="px-6 py-12 text-center sm:px-12 sm:py-16">
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -bottom-24 left-1/2 h-64 w-[580px] -translate-x-1/2 rounded-full opacity-75"
+            className="pointer-events-none absolute -bottom-24 left-1/2 h-64 w-[580px] -translate-x-1/2 rounded-full opacity-35 dark:opacity-75"
             style={{
               background:
                 "radial-gradient(ellipse at center, color-mix(in srgb, var(--glow-1, #B8F36B) 26%, transparent) 0%, color-mix(in srgb, var(--glow-2, #2DD4BF) 18%, transparent) 38%, color-mix(in srgb, var(--glow-3, #8B5CF6) 9%, transparent) 64%, transparent 86%)",

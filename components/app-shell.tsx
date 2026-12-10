@@ -36,7 +36,7 @@ function AppHeader() {
   const { health, appliedJobs } = useJobPilot();
 
   return (
-    <header className="sticky top-0 z-30 flex h-14 w-full min-w-0 shrink-0 items-center justify-between gap-3 border-b border-black/[0.06] bg-white/60 px-3 backdrop-blur-[8px] sm:px-5 dark:border-white/[0.08] dark:bg-[#111216] dark:backdrop-blur-none">
+    <header className="sticky top-0 z-30 flex h-14 w-full min-w-0 shrink-0 items-center justify-between gap-3 border-b border-black/[0.07] bg-white/95 px-3 backdrop-blur-[8px] sm:px-5 dark:border-white/[0.08] dark:bg-[#111216] dark:backdrop-blur-none">
       <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-hidden">
         <SidebarTrigger className="-ml-1 shrink-0" />
         <Separator
@@ -63,7 +63,7 @@ function AppHeader() {
       <div className="flex shrink-0 items-center gap-2">
         <Badge
           variant="outline"
-          className="hidden h-8 items-center gap-1.5 rounded-full border-black/[0.08] bg-white/70 px-3 text-xs font-medium text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.85)] sm:inline-flex dark:border-white/[0.10] dark:bg-[#171920] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
+          className="hidden h-8 items-center gap-1.5 rounded-full border-black/[0.08] bg-white px-3 text-xs font-medium text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.85)] sm:inline-flex dark:border-white/[0.10] dark:bg-[#171920] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
         >
           <span className="size-1.5 rounded-full bg-emerald-500" />
           {health.status === "online" ? "Live / AI" : "Gemini & Groq Free"}
@@ -74,7 +74,7 @@ function AppHeader() {
           size="sm"
           nativeButton={false}
           render={<Link href="/applied" />}
-          className="hidden h-8 rounded-full border border-black/[0.08] bg-white/70 px-3 text-xs font-medium text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.85)] transition-[transform,background-color,border-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-black/[0.16] hover:bg-white/90 md:inline-flex dark:border-white/[0.10] dark:bg-[#171920] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] dark:hover:border-white/[0.20] dark:hover:bg-[#1e212b]"
+          className="hidden h-8 rounded-full border border-black/[0.08] bg-white px-3 text-xs font-medium text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.85)] transition-[transform,background-color,border-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-black/[0.16] hover:bg-[#F4F5F7] md:inline-flex dark:border-white/[0.10] dark:bg-[#171920] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] dark:hover:border-white/[0.20] dark:hover:bg-[#1e212b]"
         >
           <BriefcaseBusiness className="size-3.5 text-muted-foreground" />
           Applied ({appliedJobs.length})
@@ -123,6 +123,7 @@ function ShellLayout({ children }: { children: React.ReactNode }) {
         className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[var(--bg)]"
         style={{ contain: "strict", transform: "translateZ(0)" }}
       >
+        <div className="pointer-events-none absolute inset-0 opacity-30 dark:opacity-100">
         {/* Top-right pre-feathered curved sphere arc */}
         <div
           className="pointer-events-none absolute -top-[260px] -right-[160px] size-[820px] rounded-full sm:size-[980px]"
@@ -194,6 +195,7 @@ function ShellLayout({ children }: { children: React.ReactNode }) {
             backgroundSize: "3px 3px",
           }}
         />
+        </div>
       </div>
       <AppSidebar />
       <SidebarInset
