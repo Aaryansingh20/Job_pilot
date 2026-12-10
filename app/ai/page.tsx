@@ -226,11 +226,23 @@ const INTENT_LABELS: Record<string, string> = {
   general: "AI Assistant",
 };
 
-const PEARL_PILL_CLASS =
-  "inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border border-black/[0.08] bg-[#f4f6fb]/90 px-3 py-1.5 text-xs font-medium text-[#2c3242] transition-colors hover:border-black/[0.14] hover:bg-white hover:text-[#0b0e14] disabled:cursor-not-allowed disabled:opacity-50 dark:border-black/[0.07] dark:bg-white/75 dark:hover:bg-white";
+const PROMPT_PILL_CLASS =
+  "inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border border-black/[0.08] bg-[#f4f6fa] px-3 py-1.5 text-xs font-medium text-[#1e293b] transition-colors hover:border-black/[0.14] hover:bg-[#e8edf5] hover:text-[#0f172a] disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/[0.10] dark:bg-[#1a1d27] dark:text-white/85 dark:hover:border-[var(--accent,var(--primary))]/40 dark:hover:bg-[#232836] dark:hover:text-white";
 
-const PEARL_PILL_COMPACT_CLASS =
-  "inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border border-black/[0.08] bg-[#f4f6fb]/90 px-3 py-1 text-[11px] font-medium text-[#2c3242] transition-colors hover:border-black/[0.14] hover:bg-white hover:text-[#0b0e14] disabled:cursor-not-allowed disabled:opacity-50 dark:border-black/[0.07] dark:bg-white/75 dark:hover:bg-white";
+const PROMPT_PILL_COMPACT_CLASS =
+  "inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border border-black/[0.08] bg-[#f4f6fa] px-3 py-1 text-[11px] font-medium text-[#1e293b] transition-colors hover:border-black/[0.14] hover:bg-[#e8edf5] hover:text-[#0f172a] disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/[0.10] dark:bg-[#1a1d27] dark:text-white/85 dark:hover:border-[var(--accent,var(--primary))]/40 dark:hover:bg-[#232836] dark:hover:text-white";
+
+const THINKING_STATUS_LABELS = [
+  "Thinking...",
+  "Understanding your request...",
+  "Drafting response...",
+] as const;
+
+const UPLOADING_STATUS_LABELS = [
+  "Reading your resume...",
+  "Extracting profile details...",
+  "Organizing skills & experience...",
+] as const;
 
 function computeProfileCompleteness(profile: UserProfile): number {
   let score = 0;
@@ -410,16 +422,130 @@ function renderInlineFormatted(text: string): React.ReactNode {
   });
 }
 
-function FormattedReplyContent({ content }: { content: string }) {
+function StreamingCursor() {
+  return (
+    <span
+      aria-hidden="true"
+      className="ml-0.5 inline-block h-4 w-1.5 animate-pulse rounded-[1px] bg-[var(--accent,var(--primary))] align-middle"
+    />
+  );
+}
+
+function AiThinkingCard({
+  mode,
+  modelLabel,
+}: {
+  mode: "thinking" | "uploading";
+  modelLabel: string;
+}) {
+  const [stepIndex, setStepIndex] = React.useState(0);
+  const labels =
+    mode === "uploading" ? UPLOADING_STATUS_LABELS : THINKING_STATUS_LABELS;
+
+  React.useEffect(() => {
+    const intervalId = window.setInterval(() => {
+      setStepIndex((prev) => (prev + 1) % labels.length);
+    }, 1600);
+    return () => {
+      window.clearInterval(intervalId);
+    };
+  }, [labels.length]);
+
+  const activeLabel = labels[stepIndex % labels.length];
+
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="flex shrink-0 flex-col items-start"
+    >
+      <div className="w-full rounded-2xl border border-black/[0.08] bg-white/95 p-4 shadow-lg sm:p-5 dark:border-white/[0.10] dark:bg-[#111216]/95">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-3">
+            {/* Animated pulsing theme-accented AI orb icon */}
+            <span className="relative flex size-8 shrink-0 items-center justify-center">
+              <span
+                aria-hidden="true"
+                className="absolute inset-0 animate-pulse rounded-full opacity-40 ring-2 ring-[var(--accent,var(--primary))]"
+                style={{
+                  boxShadow:
+                    "0 0 18px -2px color-mix(in srgb, var(--accent, var(--primary)) 70%, transparent)",
+                }}
+              />
+              <span className="relative flex size-6 items-center justify-center rounded-full bg-[var(--accent,var(--primary))] text-[var(--accent-ink,var(--primary-foreground))] shadow-xs">
+                <Sparkles className="size-3.5 animate-pulse" />
+              </span>
+            </span>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-semibold text-foreground sm:text-[13px]">
+                {activeLabel}
+              </span>
+
+              {/* Animated 3-dot wave */}
+              <span
+                aria-hidden="true"
+                className="inline-flex items-center gap-1 pt-0.5"
+              >
+                <span
+                  className="size-1.5 animate-bounce rounded-full bg-[var(--accent,var(--primary))]"
+                  style={{ animationDelay: "0ms" }}
+                />
+                <span
+                  className="size-1.5 animate-bounce rounded-full bg-[var(--accent,var(--primary))]"
+                  style={{ animationDelay: "150ms" }}
+                />
+                <span
+                  className="size-1.5 animate-bounce rounded-full bg-[var(--accent,var(--primary))]"
+                  style={{ animationDelay: "300ms" }}
+                />
+              </span>
+            </div>
+          </div>
+
+          <span className="inline-flex items-center rounded-full border border-black/[0.08] bg-black/[0.03] px-2.5 py-0.5 text-[10px] font-medium text-muted-foreground dark:border-white/[0.09] dark:bg-[#171920]">
+            {modelLabel}
+          </span>
+        </div>
+
+        {/* Two subtle pulsing skeleton lines */}
+        <div className="mt-4 space-y-2.5 pl-11" aria-hidden="true">
+          <div className="h-2.5 w-4/5 animate-pulse rounded-full bg-black/[0.06] dark:bg-white/[0.08]" />
+          <div
+            className="h-2.5 w-3/5 animate-pulse rounded-full bg-black/[0.06] dark:bg-white/[0.08]"
+            style={{ animationDelay: "200ms" }}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function FormattedReplyContent({
+  content,
+  isStreaming = false,
+}: {
+  content: string;
+  isStreaming?: boolean;
+}) {
   const blocks = content
     .replace(/\r\n?/g, "\n")
     .split(/\n{2,}/)
     .map((block) => block.trim())
     .filter(Boolean);
 
+  if (blocks.length === 0 && isStreaming) {
+    return (
+      <div className="min-h-[1.5rem] text-sm leading-relaxed text-foreground/95">
+        <StreamingCursor />
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-2.5 text-sm leading-relaxed text-foreground/95">
       {blocks.map((block, blockIdx) => {
+        const isLastBlock = blockIdx === blocks.length - 1;
         const lines = block
           .split("\n")
           .map((line) => line.trim())
@@ -434,6 +560,7 @@ function FormattedReplyContent({ content }: { content: string }) {
             <ul key={blockIdx} className="space-y-1.5 pl-1">
               {lines.map((line, lineIdx) => {
                 const cleaned = line.replace(/^([-•*]|\d+[.)])\s+/, "");
+                const isLastLine = isLastBlock && lineIdx === lines.length - 1;
                 return (
                   <li key={lineIdx} className="flex items-start gap-2.5">
                     <span
@@ -442,6 +569,7 @@ function FormattedReplyContent({ content }: { content: string }) {
                     />
                     <span className="min-w-0 flex-1">
                       {renderInlineFormatted(cleaned)}
+                      {isStreaming && isLastLine && <StreamingCursor />}
                     </span>
                   </li>
                 );
@@ -458,6 +586,7 @@ function FormattedReplyContent({ content }: { content: string }) {
             <div key={blockIdx} className="space-y-1.5">
               {lines.map((line, lineIdx) => {
                 const isBullet = /^([-•*]|\d+[.)])\s+/.test(line);
+                const isLastLine = isLastBlock && lineIdx === lines.length - 1;
                 if (isBullet) {
                   const cleaned = line.replace(/^([-•*]|\d+[.)])\s+/, "");
                   return (
@@ -471,6 +600,7 @@ function FormattedReplyContent({ content }: { content: string }) {
                       />
                       <span className="min-w-0 flex-1">
                         {renderInlineFormatted(cleaned)}
+                        {isStreaming && isLastLine && <StreamingCursor />}
                       </span>
                     </div>
                   );
@@ -478,6 +608,7 @@ function FormattedReplyContent({ content }: { content: string }) {
                 return (
                   <p key={lineIdx} className="leading-relaxed">
                     {renderInlineFormatted(line)}
+                    {isStreaming && isLastLine && <StreamingCursor />}
                   </p>
                 );
               })}
@@ -488,6 +619,7 @@ function FormattedReplyContent({ content }: { content: string }) {
         return (
           <p key={blockIdx} className="whitespace-pre-line leading-relaxed">
             {renderInlineFormatted(block)}
+            {isStreaming && isLastBlock && <StreamingCursor />}
           </p>
         );
       })}
@@ -906,6 +1038,10 @@ export default function AiCopilotPage() {
   const [draft, setDraft] = React.useState("");
   const [isSending, setIsSending] = React.useState(false);
   const [isUploadingResume, setIsUploadingResume] = React.useState(false);
+  const [streamingMessageId, setStreamingMessageId] = React.useState<
+    string | null
+  >(null);
+  const [streamingVisibleChars, setStreamingVisibleChars] = React.useState(0);
   const [errorState, setErrorState] = React.useState<ApiErrorState | null>(
     null
   );
@@ -1023,12 +1159,68 @@ export default function AiCopilotPage() {
     }
   }, [messages, remainingDay, sessionHydrated]);
 
-  // Auto-scroll when messages or loading state change
+  const streamingMessage = React.useMemo(
+    () =>
+      streamingMessageId
+        ? (messages.find((m) => m.id === streamingMessageId) ?? null)
+        : null,
+    [messages, streamingMessageId]
+  );
+
+  // Progressive streaming reveal for newly arrived assistant replies
+  React.useEffect(() => {
+    if (!streamingMessage) return;
+
+    const totalLength = streamingMessage.content.length;
+    let rafId = 0;
+    let lastTick = performance.now();
+    let visible = 0;
+
+    if (totalLength === 0) {
+      rafId = window.requestAnimationFrame(() => {
+        setStreamingVisibleChars(0);
+        setStreamingMessageId(null);
+      });
+      return () => window.cancelAnimationFrame(rafId);
+    }
+
+    const step = (now: number) => {
+      const elapsed = now - lastTick;
+      if (elapsed >= 16) {
+        const charsToAdd = Math.max(
+          24,
+          Math.round((elapsed / 16) * 24)
+        );
+        visible = Math.min(totalLength, visible + charsToAdd);
+        lastTick = now;
+        setStreamingVisibleChars(visible);
+
+        if (visible >= totalLength) {
+          setStreamingMessageId(null);
+          return;
+        }
+      }
+      rafId = window.requestAnimationFrame(step);
+    };
+
+    rafId = window.requestAnimationFrame(step);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+    };
+  }, [streamingMessage]);
+
+  // Auto-scroll when messages, loading state, or streaming completion change
   React.useEffect(() => {
     if (messages.length > 0 || isBusy) {
       bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
     }
-  }, [messages.length, isBusy]);
+  }, [messages.length, isBusy, streamingMessageId]);
+
+  // Keep bottom in view smoothly while streaming text expands
+  React.useEffect(() => {
+    if (!streamingMessageId) return;
+    bottomRef.current?.scrollIntoView({ behavior: "auto", block: "end" });
+  }, [streamingVisibleChars, streamingMessageId]);
 
   // Auto-resize active textarea
   React.useEffect(() => {
@@ -1071,6 +1263,8 @@ export default function AiCopilotPage() {
 
   const handleNewChat = () => {
     setMessages([]);
+    setStreamingMessageId(null);
+    setStreamingVisibleChars(0);
     setErrorState(null);
     setHighlightUpload(false);
     setDraft("");
@@ -1127,6 +1321,8 @@ export default function AiCopilotPage() {
       if (!text || isBusy) return;
 
       setErrorState(null);
+      setStreamingMessageId(null);
+      setStreamingVisibleChars(0);
       setDraft("");
 
       const nowIso = new Date().toISOString();
@@ -1207,6 +1403,8 @@ export default function AiCopilotPage() {
           modelUsed: data.modelUsed ?? model,
         };
 
+        setStreamingMessageId(assistantMsg.id);
+        setStreamingVisibleChars(0);
         setMessages((prev) => [...prev, assistantMsg]);
       } catch {
         setErrorState({
@@ -1282,6 +1480,8 @@ export default function AiCopilotPage() {
     if (!file || isBusy) return;
 
     setErrorState(null);
+    setStreamingMessageId(null);
+    setStreamingVisibleChars(0);
     setHighlightUpload(false);
 
     const userMsg: CopilotMessage = {
@@ -1431,6 +1631,8 @@ export default function AiCopilotPage() {
         ],
       };
 
+      setStreamingMessageId(assistantMsg.id);
+      setStreamingVisibleChars(0);
       setMessages((prev) => [...prev, assistantMsg]);
     } catch {
       setErrorState({
@@ -1613,8 +1815,8 @@ export default function AiCopilotPage() {
               from a resume, prep for interviews, or chat about any topic.
             </p>
 
-            {/* Signature Centerpiece Luminous Pearl Prompt Card */}
-            <div className="mt-8 w-full max-w-[740px] rounded-[28px] border border-black/[0.10] bg-white/95 p-4 text-left text-[#101420] shadow-[0_28px_72px_-16px_rgba(15,23,42,0.28),0_2px_8px_rgba(15,23,42,0.08)] transition-[border-color,box-shadow] duration-200 focus-within:border-black/20 sm:p-5 dark:border-white/50 dark:bg-[#edf1f8]/[0.95] dark:shadow-[0_32px_90px_-18px_rgba(0,0,0,0.72),inset_0_1px_0_rgba(255,255,255,0.9)] dark:focus-within:border-white">
+            {/* Theme-Harmonized Floating Prompt Card */}
+            <div className="mt-8 w-full max-w-[740px] rounded-[28px] border border-black/[0.09] bg-white p-4 text-left text-[#0f172a] shadow-[0_24px_64px_-18px_rgba(15,23,42,0.16)] transition-[border-color,box-shadow] duration-200 focus-within:border-black/20 sm:p-5 dark:border-[color-mix(in_srgb,var(--glow-1)_30%,rgba(255,255,255,0.14))] dark:bg-[#11131a]/[0.96] dark:text-[#f4f6fb] dark:shadow-[0_28px_80px_-18px_rgba(0,0,0,0.82),0_0_36px_-14px_color-mix(in_srgb,var(--glow-1)_32%,transparent)] dark:focus-within:border-[color-mix(in_srgb,var(--glow-1)_52%,rgba(255,255,255,0.28))]">
               <textarea
                 ref={textareaRef}
                 rows={3}
@@ -1624,7 +1826,7 @@ export default function AiCopilotPage() {
                 disabled={isBusy}
                 placeholder="Type something to ask — find jobs, fill my profile, interview prep, or anything else..."
                 aria-label="Ask Job Pilot AI"
-                className="min-h-[96px] max-h-[180px] w-full resize-none bg-transparent px-1 py-0.5 text-[15px] leading-relaxed text-[#0f131f] outline-none placeholder:text-[#6b7280] disabled:opacity-60"
+                className="min-h-[96px] max-h-[180px] w-full resize-none bg-transparent px-1 py-0.5 text-[15px] leading-relaxed text-[#0f172a] outline-none placeholder:text-slate-400 disabled:opacity-60 dark:text-white dark:placeholder:text-white/40"
               />
 
               <div className="mt-3 flex flex-wrap items-center justify-between gap-2 sm:flex-nowrap">
@@ -1638,9 +1840,9 @@ export default function AiCopilotPage() {
                         type="button"
                         disabled={isBusy}
                         onClick={() => handleQuickPillClick(pill)}
-                        className={PEARL_PILL_CLASS}
+                        className={PROMPT_PILL_CLASS}
                       >
-                        <Icon className="size-3.5 text-[#495168]" />
+                        <Icon className="size-3.5 text-slate-500 dark:text-white/65" />
                         <span>{pill.label}</span>
                       </button>
                     );
@@ -1651,12 +1853,12 @@ export default function AiCopilotPage() {
                     disabled={isBusy}
                     onClick={() => fileInputRef.current?.click()}
                     title="Upload PDF, PNG, JPG, WEBP, TXT, or MD resume to auto-fill your profile"
-                    className={PEARL_PILL_CLASS}
+                    className={PROMPT_PILL_CLASS}
                   >
                     {isUploadingResume ? (
-                      <Loader2 className="size-3.5 animate-spin text-[#495168]" />
+                      <Loader2 className="size-3.5 animate-spin text-slate-500 dark:text-white/65" />
                     ) : (
-                      <Paperclip className="size-3.5 text-[#495168]" />
+                      <Paperclip className="size-3.5 text-slate-500 dark:text-white/65" />
                     )}
                     <span>
                       {isUploadingResume ? "Extracting..." : "Upload Resume"}
@@ -1664,12 +1866,12 @@ export default function AiCopilotPage() {
                   </button>
                 </div>
 
-                {/* Right bold dark Ask AI button */}
+                {/* Right vibrant theme-accented Ask AI button */}
                 <button
                   type="button"
                   onClick={() => void sendMessage(draft)}
                   disabled={isBusy || !draft.trim()}
-                  className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full bg-[#0c0e17] px-5 text-sm font-medium text-white shadow-[0_8px_20px_-6px_rgba(12,14,23,0.65)] transition-all hover:bg-[#181c2e] disabled:cursor-not-allowed disabled:opacity-65"
+                  className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--accent,var(--primary))] px-5 text-sm font-semibold text-[var(--accent-ink,var(--primary-foreground))] shadow-[0_0_24px_-6px_color-mix(in_srgb,var(--accent,var(--primary))_65%,transparent)] transition-all hover:brightness-105 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-75"
                 >
                   {isSending ? (
                     <Loader2 className="size-4 animate-spin" />
@@ -1769,9 +1971,13 @@ export default function AiCopilotPage() {
                 }
 
                 const isLatestAssistant = msg.id === latestAssistantId;
-                const showProfileCard = hasProfileSuggestionFields(
-                  msg.profileSuggestions
-                );
+                const isStreamingThisMsg = msg.id === streamingMessageId;
+                const displayedContent = isStreamingThisMsg
+                  ? msg.content.slice(0, streamingVisibleChars)
+                  : msg.content;
+                const showProfileCard =
+                  !isStreamingThisMsg &&
+                  hasProfileSuggestionFields(msg.profileSuggestions);
                 const intentLabel = msg.intent
                   ? INTENT_LABELS[msg.intent]
                   : undefined;
@@ -1809,10 +2015,13 @@ export default function AiCopilotPage() {
                       </div>
 
                       {/* Formatted Reply Content */}
-                      <FormattedReplyContent content={msg.content} />
+                      <FormattedReplyContent
+                        content={displayedContent}
+                        isStreaming={isStreamingThisMsg}
+                      />
 
                       {/* Resume Extraction Confirmation Summary Card */}
-                      {msg.extractedSummary && (
+                      {!isStreamingThisMsg && msg.extractedSummary && (
                         <div className="mt-4 rounded-xl border border-emerald-500/25 bg-emerald-500/[0.04] p-3.5 dark:border-emerald-400/25 dark:bg-[#171920]">
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <div className="flex items-center gap-2">
@@ -2097,7 +2306,8 @@ export default function AiCopilotPage() {
                       )}
 
                       {/* Optional Clickable Workspace Action Cards (only rendered when non-empty) */}
-                      {msg.suggestedActions &&
+                      {!isStreamingThisMsg &&
+                        msg.suggestedActions &&
                         msg.suggestedActions.length > 0 && (
                           <div
                             className={`mt-4 grid gap-2.5 ${
@@ -2162,6 +2372,7 @@ export default function AiCopilotPage() {
                     {/* Clickable Follow-Up Prompt Chips on Latest Assistant Response */}
                     {isLatestAssistant &&
                       !isBusy &&
+                      !isStreamingThisMsg &&
                       msg.followUpPrompts &&
                       msg.followUpPrompts.length > 0 && (
                         <div className="flex flex-wrap items-center gap-2 pl-1">
@@ -2182,18 +2393,13 @@ export default function AiCopilotPage() {
                 );
               })}
 
-              {/* Active Thinking / Resume Extraction Indicator */}
+              {/* ChatGPT / Gemini-Style Live Thinking / Resume Extraction Card */}
               {isBusy && (
-                <div className="flex shrink-0 items-start">
-                  <div className="inline-flex items-center gap-2.5 rounded-2xl border border-black/[0.08] bg-white/95 px-4 py-3 text-xs font-medium text-muted-foreground shadow-lg dark:border-white/[0.10] dark:bg-[#111216]/95">
-                    <Loader2 className="size-3.5 animate-spin text-foreground" />
-                    <span>
-                      {isUploadingResume
-                        ? "Reading your resume & auto-filling your profile..."
-                        : `Thinking with ${activeModelOption?.label ?? model}...`}
-                    </span>
-                  </div>
-                </div>
+                <AiThinkingCard
+                  key={isUploadingResume ? "uploading" : "thinking"}
+                  mode={isUploadingResume ? "uploading" : "thinking"}
+                  modelLabel={activeModelOption?.label ?? model}
+                />
               )}
 
               <div ref={bottomRef} className="h-1 shrink-0" />
@@ -2258,7 +2464,7 @@ export default function AiCopilotPage() {
               </div>
             )}
 
-            <div className="mx-auto w-full max-w-[760px] rounded-[24px] border border-black/[0.10] bg-white/95 p-3 text-[#101420] shadow-[0_24px_60px_-16px_rgba(15,23,42,0.26),0_2px_8px_rgba(15,23,42,0.08)] transition-[border-color] duration-200 focus-within:border-black/20 sm:p-3.5 dark:border-white/50 dark:bg-[#edf1f8]/[0.95] dark:shadow-[0_20px_60px_-15px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.9)] dark:focus-within:border-white">
+            <div className="mx-auto w-full max-w-[760px] rounded-[24px] border border-black/[0.09] bg-white p-3 text-[#0f172a] shadow-[0_24px_64px_-18px_rgba(15,23,42,0.16)] transition-[border-color,box-shadow] duration-200 focus-within:border-black/20 sm:p-3.5 dark:border-[color-mix(in_srgb,var(--glow-1)_30%,rgba(255,255,255,0.14))] dark:bg-[#11131a]/[0.96] dark:text-[#f4f6fb] dark:shadow-[0_28px_80px_-18px_rgba(0,0,0,0.82),0_0_36px_-14px_color-mix(in_srgb,var(--glow-1)_32%,transparent)] dark:focus-within:border-[color-mix(in_srgb,var(--glow-1)_52%,rgba(255,255,255,0.28))]">
               <textarea
                 ref={textareaRef}
                 rows={1}
@@ -2268,7 +2474,7 @@ export default function AiCopilotPage() {
                 disabled={isBusy}
                 placeholder="Ask a follow-up question, paste details to update your profile, or ask about anything..."
                 aria-label="Reply to Job Pilot AI"
-                className="min-h-[44px] max-h-[140px] w-full resize-none bg-transparent px-1.5 py-1 text-sm leading-relaxed text-[#0f131f] outline-none placeholder:text-[#6b7280] disabled:opacity-60"
+                className="min-h-[44px] max-h-[140px] w-full resize-none bg-transparent px-1.5 py-1 text-sm leading-relaxed text-[#0f172a] outline-none placeholder:text-slate-400 disabled:opacity-60 dark:text-white dark:placeholder:text-white/40"
               />
 
               <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
@@ -2281,9 +2487,9 @@ export default function AiCopilotPage() {
                         type="button"
                         disabled={isBusy}
                         onClick={() => handleQuickPillClick(pill)}
-                        className={PEARL_PILL_COMPACT_CLASS}
+                        className={PROMPT_PILL_COMPACT_CLASS}
                       >
-                        <Icon className="size-3 text-[#495168]" />
+                        <Icon className="size-3 text-slate-500 dark:text-white/65" />
                         <span>{pill.label}</span>
                       </button>
                     );
@@ -2294,16 +2500,16 @@ export default function AiCopilotPage() {
                     disabled={isBusy}
                     onClick={() => fileInputRef.current?.click()}
                     title="Upload PDF, PNG, JPG, WEBP, TXT, or MD resume to auto-fill your profile"
-                    className={`${PEARL_PILL_COMPACT_CLASS} ${
+                    className={`${PROMPT_PILL_COMPACT_CLASS} ${
                       highlightUpload
-                        ? "border-[#0c0e17]/40 bg-white text-[#0b0e14] ring-2 ring-[#0c0e17]/15"
+                        ? "border-[#0c0e17]/40 bg-white text-[#0b0e14] ring-2 ring-[#0c0e17]/15 dark:border-[var(--accent,var(--primary))]/60 dark:bg-[#232836] dark:text-white dark:ring-[var(--accent,var(--primary))]/25"
                         : ""
                     }`}
                   >
                     {isUploadingResume ? (
-                      <Loader2 className="size-3 animate-spin text-[#495168]" />
+                      <Loader2 className="size-3 animate-spin text-slate-500 dark:text-white/65" />
                     ) : (
-                      <Paperclip className="size-3 text-[#495168]" />
+                      <Paperclip className="size-3 text-slate-500 dark:text-white/65" />
                     )}
                     <span>
                       {isUploadingResume ? "Extracting..." : "Upload Resume"}
@@ -2315,7 +2521,7 @@ export default function AiCopilotPage() {
                   type="button"
                   onClick={() => void sendMessage(draft)}
                   disabled={isBusy || !draft.trim()}
-                  className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full bg-[#0c0e17] px-5 text-xs font-medium text-white shadow-[0_8px_20px_-6px_rgba(12,14,23,0.65)] transition-all hover:bg-[#181c2e] disabled:cursor-not-allowed disabled:opacity-65 sm:text-sm"
+                  className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--accent,var(--primary))] px-5 text-xs font-semibold text-[var(--accent-ink,var(--primary-foreground))] shadow-[0_0_24px_-6px_color-mix(in_srgb,var(--accent,var(--primary))_65%,transparent)] transition-all hover:brightness-105 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-75 sm:text-sm"
                 >
                   {isSending ? (
                     <Loader2 className="size-3.5 animate-spin" />
