@@ -12,6 +12,7 @@ import {
   ChevronDown,
   ChevronRight,
   Clock,
+  Compass,
   CornerDownRight,
   FileText,
   FileUp,
@@ -462,6 +463,7 @@ function getProviderModelTooltip(
 }
 
 function GeminiBrandIcon({ className }: { className?: string }) {
+  const gradientId = React.useId();
   return (
     <svg
       viewBox="0 0 24 24"
@@ -469,9 +471,23 @@ function GeminiBrandIcon({ className }: { className?: string }) {
       aria-hidden="true"
       className={className}
     >
+      <defs>
+        <linearGradient
+          id={gradientId}
+          x1="2"
+          y1="2"
+          x2="22"
+          y2="22"
+          gradientUnits="userSpaceOnUse"
+        >
+          <stop offset="0%" stopColor="#4285F4" />
+          <stop offset="50%" stopColor="#9B72CB" />
+          <stop offset="100%" stopColor="#D96570" />
+        </linearGradient>
+      </defs>
       <path
         d="M12 2C12.35 7.25 16.75 11.65 22 12C16.75 12.35 12.35 16.75 12 22C11.65 16.75 7.25 12.35 2 12C7.25 11.65 11.65 7.25 12 2Z"
-        fill="currentColor"
+        fill={`url(#${gradientId})`}
       />
     </svg>
   );
@@ -485,9 +501,19 @@ function GroqBrandIcon({ className }: { className?: string }) {
       aria-hidden="true"
       className={className}
     >
+      <circle
+        cx="12"
+        cy="9.5"
+        r="5"
+        stroke="#F55036"
+        strokeWidth="2.75"
+      />
       <path
-        d="M13.3 2.5L4.8 13.1C4.45 13.54 4.76 14.2 5.33 14.2H11.1L10.1 21.1C10.02 21.66 10.72 21.97 11.08 21.52L19.55 10.9C19.9 10.46 19.59 9.8 19.02 9.8H13.25L14.25 2.9C14.33 2.34 13.65 2.04 13.3 2.5Z"
-        fill="currentColor"
+        d="M17 9.5V15.75C17 18.65 14.76 21 12 21C10.15 21 8.55 19.95 7.7 18.4"
+        stroke="#F55036"
+        strokeWidth="2.75"
+        strokeLinecap="round"
+        strokeLinejoin="round"
       />
     </svg>
   );
@@ -512,8 +538,8 @@ function ProviderBrandAvatar({
         aria-label={tooltip}
         className={`relative flex size-8 items-center justify-center rounded-full border shadow-2xs transition-transform duration-150 group-hover/provider:scale-105 ${
           isGroq
-            ? "border-orange-500/25 bg-orange-500/[0.10] text-orange-600 dark:border-orange-400/25 dark:bg-orange-400/[0.14] dark:text-orange-300"
-            : "border-indigo-500/25 bg-indigo-500/[0.10] text-indigo-600 dark:border-sky-400/25 dark:bg-sky-400/[0.14] dark:text-sky-300"
+            ? "border-[#F55036]/30 bg-[#F55036]/[0.08] text-[#F55036] dark:border-[#F55036]/35 dark:bg-[#F55036]/[0.14]"
+            : "border-[#9B72CB]/30 bg-[#4285F4]/[0.08] text-[#4285F4] dark:border-[#9B72CB]/35 dark:bg-[#4285F4]/[0.14]"
         }`}
       >
         {pulsing && (
@@ -1219,25 +1245,15 @@ function HorizonBackdrop({
   );
 }
 
-function HorizonRingLogo({ size = "md" }: { size?: "md" | "sm" }) {
-  const outer = size === "sm" ? "size-6" : "size-7";
-  const inner = size === "sm" ? "size-3.5" : "size-4";
+function AiOrbEmblem({ size = "md" }: { size?: "md" | "sm" }) {
+  const box = size === "sm" ? "size-6 rounded-md" : "size-7 rounded-lg";
+  const icon = size === "sm" ? "size-3.5" : "size-4";
   return (
     <span
       aria-hidden="true"
-      className={`relative inline-flex shrink-0 items-center justify-center rounded-full border border-black/[0.12] bg-white shadow-xs dark:border-white/[0.18] dark:bg-[#0d1018] ${outer}`}
-      style={{
-        backgroundImage:
-          "radial-gradient(circle at 30% 25%, color-mix(in srgb, var(--glow-1) 42%, transparent), transparent 72%)",
-      }}
+      className={`inline-flex shrink-0 items-center justify-center bg-[var(--accent,var(--primary))] text-[var(--accent-ink,var(--primary-foreground))] shadow-sm ${box}`}
     >
-      <span
-        className={`rounded-full border-[1.75px] border-[#0b0e14]/80 dark:border-white/90 ${inner}`}
-        style={{
-          boxShadow:
-            "0 0 10px -1px color-mix(in srgb, var(--glow-1) 70%, transparent)",
-        }}
-      />
+      <Compass className={icon} />
     </span>
   );
 }
@@ -1278,6 +1294,8 @@ export default function AiCopilotPage() {
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
   const textareaRef = React.useRef<HTMLTextAreaElement | null>(null);
   const scrollContainerRef = React.useRef<HTMLDivElement | null>(null);
+  const latestAssistantRef = React.useRef<HTMLDivElement | null>(null);
+  const scrolledToTopMessageIdRef = React.useRef<string | null>(null);
   const forceScrollRef = React.useRef(false);
   const highlightTimeoutRef = React.useRef<number | null>(null);
 
@@ -1450,9 +1468,12 @@ export default function AiCopilotPage() {
     isUserNearBottomRef.current = distanceFromBottom <= 160;
   }, []);
 
-  // Reliable auto-scroll: always scroll to bottom on new user message send;
-  // during streaming or large content expansions (like 5 job cards), auto-scroll
-  // whenever the user hasn't manually scrolled up.
+  // Smart auto-scroll:
+  // - While sending or uploading a resume: scroll smoothly to bottom so the user sees their prompt + Thinking card.
+  // - When the newest message is an assistant reply:
+  //   - If it has job cards OR is taller than 55% of the viewport, scroll smoothly to the TOP of that assistant message
+  //     and avoid yanking the viewport back down to the bottom during/after streaming.
+  //   - Otherwise (short reply), scroll to the bottom as normal.
   React.useEffect(() => {
     const el = scrollContainerRef.current;
     if (!el) return;
@@ -1463,11 +1484,47 @@ export default function AiCopilotPage() {
       isUserNearBottomRef.current = true;
     }
 
-    if (!shouldForce && !isUserNearBottomRef.current) return;
-
     const rafId = window.requestAnimationFrame(() => {
       const target = scrollContainerRef.current;
       if (!target) return;
+
+      if (isSending || isUploadingResume) {
+        scrolledToTopMessageIdRef.current = null;
+        isUserNearBottomRef.current = true;
+        target.scrollTo({ top: target.scrollHeight, behavior: "smooth" });
+        return;
+      }
+
+      const newestMsg = messages[messages.length - 1];
+      if (newestMsg && newestMsg.role === "assistant") {
+        const assistantEl = latestAssistantRef.current;
+        const hasJobs = Boolean(newestMsg.jobs && newestMsg.jobs.length > 0);
+        const isTallReply =
+          assistantEl !== null &&
+          assistantEl.offsetHeight > target.clientHeight * 0.55;
+
+        if (hasJobs || isTallReply) {
+          if (
+            scrolledToTopMessageIdRef.current !== newestMsg.id &&
+            assistantEl
+          ) {
+            scrolledToTopMessageIdRef.current = newestMsg.id;
+            isUserNearBottomRef.current = false;
+            assistantEl.scrollIntoView({
+              behavior: "smooth",
+              block: "start",
+            });
+          }
+          return;
+        }
+
+        if (scrolledToTopMessageIdRef.current === newestMsg.id) {
+          return;
+        }
+      }
+
+      if (!shouldForce && !isUserNearBottomRef.current) return;
+
       if (shouldForce) {
         target.scrollTo({ top: target.scrollHeight, behavior: "smooth" });
       } else {
@@ -1479,7 +1536,7 @@ export default function AiCopilotPage() {
       window.cancelAnimationFrame(rafId);
     };
   }, [
-    messages.length,
+    messages,
     isSending,
     isUploadingResume,
     streamedLength,
@@ -1526,6 +1583,7 @@ export default function AiCopilotPage() {
   };
 
   const handleNewChat = () => {
+    scrolledToTopMessageIdRef.current = null;
     setMessages([]);
     setStreamingMessageId(null);
     setStreamingVisibleChars(0);
@@ -1980,10 +2038,10 @@ export default function AiCopilotPage() {
         aria-label="AI workspace controls"
         className="relative z-10 flex shrink-0 flex-wrap items-center justify-between gap-2.5 px-4 pt-4 pb-2 sm:px-6 sm:pt-5"
       >
-        {/* Left: Minimal ring-orb logo + Gemini/Groq switcher + model selector + remaining calls */}
+        {/* Left: Job Pilot Compass logo badge + Gemini/Groq switcher + model selector + remaining calls */}
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <div className="inline-flex items-center gap-2 pr-1">
-            <HorizonRingLogo />
+            <AiOrbEmblem />
             <span className="hidden text-xs font-semibold tracking-tight text-[#0b0e14] sm:inline dark:text-white/95">
               Job Pilot AI
             </span>
@@ -2013,9 +2071,9 @@ export default function AiCopilotPage() {
                     className={`flex size-6.5 cursor-pointer items-center justify-center rounded-full transition-all disabled:cursor-not-allowed disabled:opacity-60 ${
                       isActive
                         ? isGroq
-                          ? "bg-orange-500 text-white shadow-2xs dark:bg-orange-400 dark:text-[#0b0e14]"
-                          : "bg-[#0c0e17] text-white shadow-2xs dark:bg-white dark:text-[#090b10]"
-                        : "text-slate-500 hover:bg-black/[0.05] hover:text-[#0b0e14] dark:text-white/60 dark:hover:bg-white/[0.08] dark:hover:text-white"
+                          ? "bg-[#F55036]/12 ring-1 ring-[#F55036]/45 shadow-2xs dark:bg-[#F55036]/20 dark:ring-[#F55036]/55"
+                          : "bg-[#4285F4]/12 ring-1 ring-[#9B72CB]/45 shadow-2xs dark:bg-[#4285F4]/20 dark:ring-[#9B72CB]/55"
+                        : "opacity-60 hover:bg-black/[0.05] hover:opacity-100 dark:hover:bg-white/[0.08]"
                     }`}
                   >
                     {isGroq ? (
@@ -2111,7 +2169,7 @@ export default function AiCopilotPage() {
       {/* HERO MODE (messages.length === 0) */}
       {isHeroMode ? (
         <div className="relative z-10 flex flex-1 flex-col items-center justify-between px-4 pt-4 pb-6 sm:px-6 sm:pb-8">
-          <div className="my-auto flex w-full max-w-[740px] flex-col items-center py-4 text-center sm:py-6">
+          <div className="my-auto flex w-full max-w-[820px] flex-col items-center py-4 text-center sm:py-6">
             <HeroTypewriterHeading
               key={user?.id ?? "guest"}
               userKey={user?.id ?? "guest"}
@@ -2125,7 +2183,7 @@ export default function AiCopilotPage() {
             </p>
 
             {/* Theme-Harmonized Floating Prompt Card */}
-            <div className="mt-8 w-full max-w-[740px] rounded-[28px] border border-black/[0.09] bg-white p-4 text-left text-[#0f172a] shadow-[0_24px_64px_-18px_rgba(15,23,42,0.16)] transition-[border-color,box-shadow] duration-200 focus-within:border-black/20 sm:p-5 dark:border-[color-mix(in_srgb,var(--glow-1)_30%,rgba(255,255,255,0.14))] dark:bg-[#11131a]/[0.96] dark:text-[#f4f6fb] dark:shadow-[0_28px_80px_-18px_rgba(0,0,0,0.82),0_0_36px_-14px_color-mix(in_srgb,var(--glow-1)_32%,transparent)] dark:focus-within:border-[color-mix(in_srgb,var(--glow-1)_52%,rgba(255,255,255,0.28))]">
+            <div className="mt-8 w-full max-w-[820px] rounded-[28px] border border-black/[0.09] bg-white p-4 text-left text-[#0f172a] shadow-[0_24px_64px_-18px_rgba(15,23,42,0.16)] transition-[border-color,box-shadow] duration-200 focus-within:border-black/20 sm:p-5 dark:border-[color-mix(in_srgb,var(--glow-1)_30%,rgba(255,255,255,0.14))] dark:bg-[#11131a]/[0.96] dark:text-[#f4f6fb] dark:shadow-[0_28px_80px_-18px_rgba(0,0,0,0.82),0_0_36px_-14px_color-mix(in_srgb,var(--glow-1)_32%,transparent)] dark:focus-within:border-[color-mix(in_srgb,var(--glow-1)_52%,rgba(255,255,255,0.28))]">
               <textarea
                 ref={textareaRef}
                 rows={3}
@@ -2196,7 +2254,7 @@ export default function AiCopilotPage() {
             {errorState && (
               <div
                 role="alert"
-                className={`mt-4 flex w-full max-w-[740px] items-center justify-between gap-3 rounded-2xl border px-4 py-2.5 text-left text-xs shadow-sm ${
+                className={`mt-4 flex w-full max-w-[820px] items-center justify-between gap-3 rounded-2xl border px-4 py-2.5 text-left text-xs shadow-sm ${
                   errorState.isRateLimit
                     ? "border-amber-500/40 bg-amber-50 text-amber-900 dark:border-amber-400/35 dark:bg-[#1e170a]/95 dark:text-amber-200"
                     : "border-rose-500/40 bg-rose-50 text-rose-900 dark:border-rose-400/35 dark:bg-[#1e0d12]/95 dark:text-rose-200"
@@ -2248,8 +2306,8 @@ export default function AiCopilotPage() {
             onScroll={handleThreadScroll}
             className="relative z-10 min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 [scrollbar-width:none] sm:px-6 [&::-webkit-scrollbar]:hidden"
           >
-            <div className="mx-auto flex w-full max-w-[760px] flex-col gap-5 pb-2">
-              {messages.map((msg) => {
+            <div className="mx-auto flex w-full max-w-[980px] flex-col gap-5 pb-2">
+              {messages.map((msg, idx) => {
                 if (msg.role === "user") {
                   return (
                     <div
@@ -2283,6 +2341,8 @@ export default function AiCopilotPage() {
                   );
                 }
 
+                const isNewestAssistant =
+                  idx === messages.length - 1 && msg.role === "assistant";
                 const isLatestAssistant = msg.id === latestAssistantId;
                 const isStreamingThisMsg = msg.id === streamingMessageId;
                 const displayedContent = isStreamingThisMsg
@@ -2299,7 +2359,8 @@ export default function AiCopilotPage() {
                 return (
                   <div
                     key={msg.id}
-                    className="flex shrink-0 items-start gap-3.5 sm:gap-4"
+                    ref={isNewestAssistant ? latestAssistantRef : undefined}
+                    className="flex shrink-0 scroll-mt-4 items-start gap-3.5 sm:gap-4"
                   >
                     <ProviderBrandAvatar
                       providerId={msg.providerUsed}
@@ -2317,6 +2378,7 @@ export default function AiCopilotPage() {
                         {/* Inline Live Job Cards Inside Chat */}
                         {inlineJobs && (
                           <div className="mt-4 space-y-2.5">
+                            <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
                             {inlineJobs.map((job) => {
                               const safeUrl = sanitizeExternalJobUrl(
                                 job.sourceUrl
@@ -2341,7 +2403,7 @@ export default function AiCopilotPage() {
                               return (
                                 <div
                                   key={job.id}
-                                  className="rounded-xl border border-black/[0.08] bg-white/95 p-3.5 transition-colors hover:border-black/[0.16] dark:border-white/[0.09] dark:bg-[#141720]/95 dark:hover:border-white/[0.18]"
+                                  className="flex flex-col justify-between rounded-xl border border-black/[0.08] bg-white/95 p-3.5 transition-colors hover:border-black/[0.16] dark:border-white/[0.09] dark:bg-[#141720]/95 dark:hover:border-white/[0.18]"
                                 >
                                   <div className="flex flex-wrap items-start justify-between gap-2">
                                     <div className="min-w-0 flex-1">
@@ -2408,6 +2470,7 @@ export default function AiCopilotPage() {
                                 </div>
                               );
                             })}
+                            </div>
 
                             <div className="pt-0.5">
                               <Link
@@ -2847,7 +2910,7 @@ export default function AiCopilotPage() {
             <div className="relative z-10 shrink-0 px-4 pb-1 sm:px-6">
               <div
                 role="alert"
-                className={`mx-auto flex max-w-[760px] items-center justify-between gap-3 rounded-2xl border px-3.5 py-2.5 text-xs shadow-sm ${
+                className={`mx-auto flex max-w-[980px] items-center justify-between gap-3 rounded-2xl border px-3.5 py-2.5 text-xs shadow-sm ${
                   errorState.isRateLimit
                     ? "border-amber-500/40 bg-amber-50 text-amber-900 dark:border-amber-400/35 dark:bg-[#1e170a]/95 dark:text-amber-200"
                     : "border-rose-500/40 bg-rose-50 text-rose-900 dark:border-rose-400/35 dark:bg-[#1e0d12]/95 dark:text-rose-200"
@@ -2881,7 +2944,7 @@ export default function AiCopilotPage() {
           {/* Sleek, Compact Docked Bottom Composer */}
           <div className="relative z-10 shrink-0 px-4 pt-1.5 pb-3 sm:px-6 sm:pb-4">
             {highlightUpload && (
-              <div className="mx-auto mb-1.5 flex max-w-[760px] items-center justify-between gap-2 rounded-xl border border-sky-500/35 bg-sky-50 px-3 py-1.5 text-xs text-sky-900 shadow-xs dark:border-sky-400/35 dark:bg-[#0d1826]/95 dark:text-sky-200">
+              <div className="mx-auto mb-1.5 flex max-w-[980px] items-center justify-between gap-2 rounded-xl border border-sky-500/35 bg-sky-50 px-3 py-1.5 text-xs text-sky-900 shadow-xs dark:border-sky-400/35 dark:bg-[#0d1826]/95 dark:text-sky-200">
                 <div className="flex items-center gap-2">
                   <FileUp className="size-3.5 shrink-0" />
                   <span>
@@ -2900,7 +2963,7 @@ export default function AiCopilotPage() {
               </div>
             )}
 
-            <div className="mx-auto w-full max-w-[760px] rounded-2xl border border-black/[0.09] bg-white px-3 py-2 text-[#0f172a] shadow-[0_18px_48px_-16px_rgba(15,23,42,0.16)] transition-[border-color,box-shadow] duration-200 focus-within:border-black/20 sm:px-3.5 sm:py-2.5 dark:border-[color-mix(in_srgb,var(--glow-1)_28%,rgba(255,255,255,0.14))] dark:bg-[#11131a]/[0.96] dark:text-[#f4f6fb] dark:shadow-[0_22px_64px_-16px_rgba(0,0,0,0.82),0_0_28px_-14px_color-mix(in_srgb,var(--glow-1)_30%,transparent)] dark:focus-within:border-[color-mix(in_srgb,var(--glow-1)_50%,rgba(255,255,255,0.28))]">
+            <div className="mx-auto w-full max-w-[980px] rounded-2xl border border-black/[0.09] bg-white px-3 py-2 text-[#0f172a] shadow-[0_18px_48px_-16px_rgba(15,23,42,0.16)] transition-[border-color,box-shadow] duration-200 focus-within:border-black/20 sm:px-3.5 sm:py-2.5 dark:border-[color-mix(in_srgb,var(--glow-1)_28%,rgba(255,255,255,0.14))] dark:bg-[#11131a]/[0.96] dark:text-[#f4f6fb] dark:shadow-[0_22px_64px_-16px_rgba(0,0,0,0.82),0_0_28px_-14px_color-mix(in_srgb,var(--glow-1)_30%,transparent)] dark:focus-within:border-[color-mix(in_srgb,var(--glow-1)_50%,rgba(255,255,255,0.28))]">
               <textarea
                 ref={textareaRef}
                 rows={1}

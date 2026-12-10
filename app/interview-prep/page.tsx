@@ -332,28 +332,59 @@ function computeChatXp(score: number): number {
   return 15;
 }
 
-function GeminiSparkleIcon({ className = "size-4" }: { className?: string }) {
+function GeminiBrandIcon({ className = "size-4" }: { className?: string }) {
+  const gradientId = React.useId();
   return (
     <svg
       viewBox="0 0 24 24"
-      fill="currentColor"
+      fill="none"
       aria-hidden="true"
       className={className}
     >
-      <path d="M12 2C12.8 7.2 16.8 11.2 22 12C16.8 12.8 12.8 16.8 12 22C11.2 16.8 7.2 12.8 2 12C7.2 11.2 11.2 7.2 12 2Z" />
+      <defs>
+        <linearGradient
+          id={gradientId}
+          x1="2"
+          y1="2"
+          x2="22"
+          y2="22"
+          gradientUnits="userSpaceOnUse"
+        >
+          <stop offset="0%" stopColor="#4285F4" />
+          <stop offset="50%" stopColor="#9B72CB" />
+          <stop offset="100%" stopColor="#D96570" />
+        </linearGradient>
+      </defs>
+      <path
+        d="M12 2C12.35 7.25 16.75 11.65 22 12C16.75 12.35 12.35 16.75 12 22C11.65 16.75 7.25 12.35 2 12C7.25 11.65 11.65 7.25 12 2Z"
+        fill={`url(#${gradientId})`}
+      />
     </svg>
   );
 }
 
-function GroqBoltIcon({ className = "size-4" }: { className?: string }) {
+function GroqBrandIcon({ className = "size-4" }: { className?: string }) {
   return (
     <svg
       viewBox="0 0 24 24"
-      fill="currentColor"
+      fill="none"
       aria-hidden="true"
       className={className}
     >
-      <path d="M13.5 2L4.5 13.5H11.5L10.5 22L19.5 10.5H12.5L13.5 2Z" />
+      <circle
+        cx="12"
+        cy="9.5"
+        r="5"
+        stroke="#F55036"
+        strokeWidth="2.75"
+      />
+      <path
+        d="M17 9.5V15.75C17 18.65 14.76 21 12 21C10.15 21 8.55 19.95 7.7 18.4"
+        stroke="#F55036"
+        strokeWidth="2.75"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </svg>
   );
 }
@@ -373,9 +404,9 @@ function ProviderSymbolBadge({
       className="group relative inline-flex size-6 items-center justify-center rounded-full border border-black/[0.09] bg-white text-foreground transition-colors dark:border-white/[0.08] dark:bg-[#171920]"
     >
       {isGroq ? (
-        <GroqBoltIcon className="size-3.5 text-amber-500" />
+        <GroqBrandIcon className="size-3.5" />
       ) : (
-        <GeminiSparkleIcon className="size-3.5 text-sky-500" />
+        <GeminiBrandIcon className="size-3.5" />
       )}
       <span className="pointer-events-none absolute -top-8 left-1/2 z-20 hidden -translate-x-1/2 whitespace-nowrap rounded-md border border-black/[0.09] bg-white px-2 py-0.5 text-[11px] font-medium text-foreground shadow-sm group-hover:block dark:border-white/[0.08] dark:bg-[#171920]">
         {label}
@@ -1190,16 +1221,18 @@ export default function InterviewPrepPage() {
                     title={tooltipText}
                     aria-label={tooltipText}
                     onClick={() => handleProviderChange(p.id)}
-                    className={`group relative flex size-8 cursor-pointer items-center justify-center rounded-full transition-colors ${
+                    className={`group relative flex size-8 cursor-pointer items-center justify-center rounded-full transition-all ${
                       isActive
-                        ? "bg-[var(--accent,var(--primary))] text-[var(--accent-ink,var(--primary-foreground))] shadow-xs"
-                        : "text-muted-foreground hover:text-foreground dark:hover:bg-[#1e212b]"
+                        ? p.id === "groq"
+                          ? "bg-[#F55036]/12 ring-1 ring-[#F55036]/45 shadow-xs dark:bg-[#F55036]/20 dark:ring-[#F55036]/55"
+                          : "bg-[#4285F4]/12 ring-1 ring-[#9B72CB]/45 shadow-xs dark:bg-[#4285F4]/20 dark:ring-[#9B72CB]/55"
+                        : "opacity-60 hover:bg-black/[0.04] hover:opacity-100 dark:hover:bg-[#1e212b]"
                     }`}
                   >
                     {p.id === "groq" ? (
-                      <GroqBoltIcon className="size-4" />
+                      <GroqBrandIcon className="size-4" />
                     ) : (
-                      <GeminiSparkleIcon className="size-4" />
+                      <GeminiBrandIcon className="size-4" />
                     )}
                     <span className="pointer-events-none absolute -top-9 left-1/2 z-20 hidden -translate-x-1/2 whitespace-nowrap rounded-md border border-black/[0.09] bg-white px-2 py-0.5 text-[11px] font-medium text-foreground shadow-sm group-hover:block dark:border-white/[0.08] dark:bg-[#171920]">
                       {tooltipText}
