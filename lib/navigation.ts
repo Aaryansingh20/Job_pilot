@@ -3,6 +3,8 @@ export type NavItem = {
   href: string;
   description: string;
   iconName:
+    | "bot"
+    | "user-round"
     | "sparkles"
     | "file-text"
     | "briefcase"
@@ -16,6 +18,13 @@ export type NavItem = {
 
 export const NAV_ITEMS: NavItem[] = [
   {
+    title: "AI Copilot",
+    href: "/ai",
+    description: "Ask AI to find jobs, fill your profile, prep interviews & tailor resumes",
+    iconName: "bot",
+    group: "workspace",
+  },
+  {
     title: "Find Jobs",
     href: "/jobs",
     description: "Search live jobs, upload PDF resume, score fit & tailor",
@@ -27,6 +36,13 @@ export const NAV_ITEMS: NavItem[] = [
     href: "/resume-builder",
     description: "Create a job-specific ATS resume & cover letter",
     iconName: "file-text",
+    group: "workspace",
+  },
+  {
+    title: "User Profile",
+    href: "/profile",
+    description: "Import resume details & manage your editable career profile",
+    iconName: "user-round",
     group: "workspace",
   },
   {
@@ -74,15 +90,25 @@ export const NAV_ITEMS: NavItem[] = [
   // },
 ];
 
+function findNavItemByHref(href: string): NavItem {
+  return NAV_ITEMS.find((item) => item.href === href) ?? NAV_ITEMS[0];
+}
+
 export function getNavItemByPath(pathname: string): NavItem {
+  if (pathname === "/ai" || pathname.startsWith("/ai/")) {
+    return findNavItemByHref("/ai");
+  }
+  if (pathname === "/profile" || pathname.startsWith("/profile/")) {
+    return findNavItemByHref("/profile");
+  }
   if (pathname === "/main" || pathname === "/jobs" || pathname.startsWith("/jobs/")) {
-    return NAV_ITEMS[0];
+    return findNavItemByHref("/jobs");
   }
   if (pathname === "/generator") {
-    return NAV_ITEMS[1];
+    return findNavItemByHref("/resume-builder");
   }
   if (pathname === "/job-tracker") {
-    return NAV_ITEMS[2];
+    return findNavItemByHref("/applied");
   }
   return (
     NAV_ITEMS.find(

@@ -164,3 +164,54 @@ export type BackendHealth = {
   status: "online" | "demo" | "checking";
   message: string;
 };
+
+export type ProfileExperienceItem = {
+  id: string;
+  role: string;
+  company: string;
+  location: string;
+  duration: string;
+  highlights: string[];
+};
+
+export type ProfileProjectItem = {
+  id: string;
+  name: string;
+  techStack: string;
+  link?: string;
+  description: string;
+};
+
+export type ProfileEducationItem = {
+  id: string;
+  degree: string;
+  institution: string;
+  year: string;
+  details?: string;
+};
+
+export type ProfileExperienceLevel = "Junior" | "Mid-level" | "Senior" | "Lead / Staff";
+export type ProfileWorkPreference = "Remote" | "Hybrid" | "On-site" | "Any";
+
+export type UserProfile = {
+  fullName: string;
+  headline: string;
+  email: string;
+  phone: string;
+  location: string;
+  targetRole: string;
+  experienceLevel: ProfileExperienceLevel;
+  workPreference: ProfileWorkPreference;
+  portfolioUrl: string;
+  githubUrl: string;
+  linkedinUrl: string;
+  summary: string;
+  skills: string[];
+  experiences: ProfileExperienceItem[];
+  projects: ProfileProjectItem[];
+  education: ProfileEducationItem[];
+  languages: string[];
+  certifications: string[];
+  rawResumeText: string;
+  updatedAt: string;
+};

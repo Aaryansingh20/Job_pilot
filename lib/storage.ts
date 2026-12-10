@@ -10,8 +10,14 @@ import {
 import type {
   AppliedJob,
   JobPilotSettings,
+  ProfileEducationItem,
+  ProfileExperienceItem,
+  ProfileExperienceLevel,
+  ProfileProjectItem,
+  ProfileWorkPreference,
   RunHistoryEntry,
   StoredDocument,
+  UserProfile,
 } from "@/types/job-pilot";
 
 const KEYS = {
@@ -19,7 +25,94 @@ const KEYS = {
   history: "job_pilot_history_v2",
   applied: "job_pilot_applied_v2",
   docs: "job_pilot_local_docs_v2",
+  profile: "job_pilot_user_profile_v1",
 } as const;
+
+export const DEFAULT_USER_PROFILE: UserProfile = {
+  fullName: "",
+  headline: "",
+  email: "",
+  phone: "",
+  location: "",
+  targetRole: "",
+  experienceLevel: "Mid-level",
+  workPreference: "Remote",
+  portfolioUrl: "",
+  githubUrl: "",
+  linkedinUrl: "",
+  summary: "",
+  skills: [],
+  experiences: [],
+  projects: [],
+  education: [],
+  languages: [],
+  certifications: [],
+  rawResumeText: "",
+  updatedAt: "",
+};
+
+const VALID_EXPERIENCE_LEVELS: readonly ProfileExperienceLevel[] = [
+  "Junior",
+  "Mid-level",
+  "Senior",
+  "Lead / Staff",
+];
+
+const VALID_WORK_PREFERENCES: readonly ProfileWorkPreference[] = [
+  "Remote",
+  "Hybrid",
+  "On-site",
+  "Any",
+];
+
+function asString(value: unknown, fallback = ""): string {
+  return typeof value === "string" ? value : fallback;
+}
+
+function asStringArray(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter((item): item is string => typeof item === "string");
+}
+
+function normalizeExperiences(value: unknown): ProfileExperienceItem[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === "object"))
+    .map((item, idx) => ({
+      id: asString(item.id, `exp-${idx + 1}`),
+      role: asString(item.role),
+      company: asString(item.company),
+      location: asString(item.location),
+      duration: asString(item.duration),
+      highlights: asStringArray(item.highlights),
+    }));
+}
+
+function normalizeProjects(value: unknown): ProfileProjectItem[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === "object"))
+    .map((item, idx) => ({
+      id: asString(item.id, `proj-${idx + 1}`),
+      name: asString(item.name),
+      techStack: asString(item.techStack),
+      link: typeof item.link === "string" ? item.link : undefined,
+      description: asString(item.description),
+    }));
+}
+
+function normalizeEducation(value: unknown): ProfileEducationItem[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === "object"))
+    .map((item, idx) => ({
+      id: asString(item.id, `edu-${idx + 1}`),
+      degree: asString(item.degree),
+      institution: asString(item.institution),
+      year: asString(item.year),
+      details: typeof item.details === "string" ? item.details : undefined,
+    }));
+}
 
 export const DEFAULT_SETTINGS: JobPilotSettings = {
   name: "",
@@ -126,4 +219,45 @@ export const storage = {
   saveApplied: (a: AppliedJob[]) => writeJson(KEYS.applied, a),
   getLocalDocs: () => readJson<StoredDocument[]>(KEYS.docs, []),
   saveLocalDocs: (d: StoredDocument[]) => writeJson(KEYS.docs, d),
+  getProfile: (): UserProfile => {
+    const raw = readJson<Partial<UserProfile> | null>(KEYS.profile, null);
+    const loaded = raw && typeof raw === "object" ? raw : {};
+
+    const experienceLevel = VALID_EXPERIENCE_LEVELS.includes(
+      loaded.experienceLevel as ProfileExperienceLevel
+    )
+      ? (loaded.experienceLevel as ProfileExperienceLevel)
+      : DEFAULT_USER_PROFILE.experienceLevel;
+
+    const workPreference = VALID_WORK_PREFERENCES.includes(
+      loaded.workPreference as ProfileWorkPreference
+    )
+      ? (loaded.workPreference as ProfileWorkPreference)
+      : DEFAULT_USER_PROFILE.workPreference;
+
+    return {
+      ...DEFAULT_USER_PROFILE,
+      fullName: asString(loaded.fullName, DEFAULT_USER_PROFILE.fullName),
+      headline: asString(loaded.headline, DEFAULT_USER_PROFILE.headline),
+      email: asString(loaded.email, DEFAULT_USER_PROFILE.email),
+      phone: asString(loaded.phone, DEFAULT_USER_PROFILE.phone),
+      location: asString(loaded.location, DEFAULT_USER_PROFILE.location),
+      targetRole: asString(loaded.targetRole, DEFAULT_USER_PROFILE.targetRole),
+      experienceLevel,
+      workPreference,
+      portfolioUrl: asString(loaded.portfolioUrl, DEFAULT_USER_PROFILE.portfolioUrl),
+      githubUrl: asString(loaded.githubUrl, DEFAULT_USER_PROFILE.githubUrl),
+      linkedinUrl: asString(loaded.linkedinUrl, DEFAULT_USER_PROFILE.linkedinUrl),
+      summary: asString(loaded.summary, DEFAULT_USER_PROFILE.summary),
+      skills: asStringArray(loaded.skills),
+      experiences: normalizeExperiences(loaded.experiences),
+      projects: normalizeProjects(loaded.projects),
+      education: normalizeEducation(loaded.education),
+      languages: asStringArray(loaded.languages),
+      certifications: asStringArray(loaded.certifications),
+      rawResumeText: asString(loaded.rawResumeText, DEFAULT_USER_PROFILE.rawResumeText),
+      updatedAt: asString(loaded.updatedAt, DEFAULT_USER_PROFILE.updatedAt),
+    };
+  },
+  saveProfile: (profile: UserProfile): void => writeJson(KEYS.profile, profile),
 };

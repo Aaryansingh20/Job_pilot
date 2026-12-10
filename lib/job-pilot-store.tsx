@@ -20,7 +20,7 @@ import {
   updateAppliedStatusOnBackend,
 } from "@/lib/backend-client";
 import { DEFAULT_GEMINI_MODEL } from "@/lib/gemini-models";
-import { DEFAULT_SETTINGS, storage } from "@/lib/storage";
+import { DEFAULT_SETTINGS, DEFAULT_USER_PROFILE, storage } from "@/lib/storage";
 import { buildCustomThemeVariables, getFontFamilyOption } from "@/lib/themes";
 import type {
   ApplicationStatus,
@@ -35,6 +35,7 @@ import type {
   RunHistoryEntry,
   StoredDocument,
   UserAccount,
+  UserProfile,
 } from "@/types/job-pilot";
 
 export type MainWorkspaceDraft = {
@@ -96,9 +97,126 @@ function writeAuthStorage<T>(key: string, value: T | null): void {
   }
 }
 
+export function formatProfileToResumeText(profile: UserProfile): string {
+  const sections: string[] = [];
+
+  const headerLines: string[] = [];
+  if (profile.fullName.trim()) {
+    headerLines.push(profile.fullName.trim());
+  }
+  const subtitle = profile.headline.trim() || profile.targetRole.trim();
+  if (subtitle) {
+    headerLines.push(subtitle);
+  }
+  const contactParts = [
+    profile.email.trim(),
+    profile.phone.trim(),
+    profile.location.trim(),
+    profile.linkedinUrl.trim(),
+    profile.githubUrl.trim(),
+    profile.portfolioUrl.trim(),
+  ].filter(Boolean);
+  if (contactParts.length > 0) {
+    headerLines.push(contactParts.join(" | "));
+  }
+  if (headerLines.length > 0) {
+    sections.push(headerLines.join("\n"));
+  }
+
+  if (profile.summary.trim()) {
+    sections.push(`SUMMARY\n${profile.summary.trim()}`);
+  }
+
+  const cleanSkills = profile.skills.map((s) => s.trim()).filter(Boolean);
+  if (cleanSkills.length > 0) {
+    sections.push(`SKILLS\n${cleanSkills.join(", ")}`);
+  }
+
+  if (profile.experiences.length > 0) {
+    const expBlocks = profile.experiences
+      .map((exp) => {
+        const titleLine = [exp.role.trim(), exp.company.trim()]
+          .filter(Boolean)
+          .join(" — ");
+        const metaLine = [exp.location.trim(), exp.duration.trim()]
+          .filter(Boolean)
+          .join(" | ");
+        const header = [titleLine, metaLine].filter(Boolean).join(" | ");
+        const bullets = exp.highlights
+          .map((h) => h.trim())
+          .filter(Boolean)
+          .map((h) => `- ${h}`);
+        return [header, ...bullets].filter(Boolean).join("\n");
+      })
+      .filter(Boolean);
+    if (expBlocks.length > 0) {
+      sections.push(`EXPERIENCE\n${expBlocks.join("\n\n")}`);
+    }
+  }
+
+  if (profile.projects.length > 0) {
+    const projectBlocks = profile.projects
+      .map((proj) => {
+        const namePart = proj.name.trim();
+        const techPart = proj.techStack.trim() ? ` (${proj.techStack.trim()})` : "";
+        const linkPart = proj.link?.trim() ? ` — ${proj.link.trim()}` : "";
+        const title = `${namePart}${techPart}${linkPart}`.trim();
+        const desc = proj.description.trim();
+        return [title, desc].filter(Boolean).join("\n");
+      })
+      .filter(Boolean);
+    if (projectBlocks.length > 0) {
+      sections.push(`PROJECTS\n${projectBlocks.join("\n\n")}`);
+    }
+  }
+
+  if (profile.education.length > 0) {
+    const eduBlocks = profile.education
+      .map((edu) => {
+        const primary = [
+          edu.degree.trim(),
+          edu.institution.trim(),
+          edu.year.trim(),
+        ]
+          .filter(Boolean)
+          .join(" | ");
+        const details = edu.details?.trim() || "";
+        return [primary, details].filter(Boolean).join("\n");
+      })
+      .filter(Boolean);
+    if (eduBlocks.length > 0) {
+      sections.push(`EDUCATION\n${eduBlocks.join("\n\n")}`);
+    }
+  }
+
+  const cleanCerts = profile.certifications.map((c) => c.trim()).filter(Boolean);
+  if (cleanCerts.length > 0) {
+    sections.push(
+      `CERTIFICATIONS\n${cleanCerts.map((c) => `- ${c}`).join("\n")}`
+    );
+  }
+
+  const cleanLanguages = profile.languages.map((l) => l.trim()).filter(Boolean);
+  if (cleanLanguages.length > 0) {
+    sections.push(`LANGUAGES\n${cleanLanguages.join(", ")}`);
+  }
+
+  if (sections.length === 0 && profile.rawResumeText.trim()) {
+    return profile.rawResumeText.trim();
+  }
+
+  return sections.join("\n\n");
+}
+
 type JobPilotContextValue = {
   settings: JobPilotSettings;
   updateSettings: (patch: Partial<JobPilotSettings>) => void;
+  userProfile: UserProfile;
+  updateUserProfile: (
+    patch: Partial<UserProfile> | ((prev: UserProfile) => UserProfile)
+  ) => void;
+  resetUserProfile: () => void;
+  profileToResumeText: (profile?: UserProfile) => string;
   health: BackendHealth;
   refreshHealth: () => Promise<void>;
   providers: ProviderInfo[];
@@ -144,6 +262,9 @@ export function JobPilotProvider({ children }: { children: React.ReactNode }) {
   const [settings, setSettings] =
     React.useState<JobPilotSettings>(DEFAULT_SETTINGS);
   const [settingsHydrated, setSettingsHydrated] = React.useState(false);
+  const [userProfile, setUserProfile] =
+    React.useState<UserProfile>(DEFAULT_USER_PROFILE);
+  const userProfileRef = React.useRef<UserProfile>(DEFAULT_USER_PROFILE);
   const [history, setHistory] = React.useState<RunHistoryEntry[]>([]);
   const [appliedJobs, setAppliedJobs] = React.useState<AppliedJob[]>([]);
   const [documents, setDocuments] = React.useState<StoredDocument[]>([]);
@@ -188,6 +309,7 @@ export function JobPilotProvider({ children }: { children: React.ReactNode }) {
     let cancelled = false;
     async function hydrate() {
       const savedSettings = storage.getSettings();
+      const savedProfile = storage.getProfile();
       const savedHistory = storage.getHistory();
       const savedApplied = storage.getApplied();
       const savedDocs = storage.getLocalDocs();
@@ -201,14 +323,32 @@ export function JobPilotProvider({ children }: { children: React.ReactNode }) {
       );
       if (cancelled) return;
 
+      const activeUser = savedToken && savedUser ? savedUser : null;
+      const hydratedProfile: UserProfile = {
+        ...savedProfile,
+        fullName:
+          savedProfile.fullName || activeUser?.name || savedSettings.name || "",
+        email:
+          savedProfile.email || activeUser?.email || savedSettings.email || "",
+        targetRole:
+          savedProfile.targetRole ||
+          activeUser?.target_role ||
+          savedSettings.targetRole ||
+          "",
+        rawResumeText:
+          savedProfile.rawResumeText || savedSettings.defaultResumeText || "",
+      };
+
       setSettings(savedSettings);
       setSettingsHydrated(true);
+      userProfileRef.current = hydratedProfile;
+      setUserProfile(hydratedProfile);
       setHistory(savedHistory);
       setAppliedJobs(savedApplied);
       setDocuments(savedDocs);
-      if (savedToken && savedUser) {
+      if (activeUser && savedToken) {
         setAuthToken(savedToken);
-        setUser(savedUser);
+        setUser(activeUser);
       }
       setWorkspaceDraft((prev) => ({
         ...prev,
@@ -334,6 +474,56 @@ export function JobPilotProvider({ children }: { children: React.ReactNode }) {
       return next;
     });
   }, []);
+
+  const updateUserProfile = React.useCallback(
+    (patch: Partial<UserProfile> | ((prev: UserProfile) => UserProfile)) => {
+      const prev = userProfileRef.current;
+      const merged =
+        typeof patch === "function" ? patch(prev) : { ...prev, ...patch };
+      const next: UserProfile = {
+        ...merged,
+        updatedAt: new Date().toISOString(),
+      };
+      userProfileRef.current = next;
+      setUserProfile(next);
+      storage.saveProfile(next);
+
+      const settingsPatch: Partial<JobPilotSettings> = {};
+      if (next.fullName.trim() && next.fullName !== prev.fullName) {
+        settingsPatch.name = next.fullName.trim();
+      }
+      if (next.email.trim() && next.email !== prev.email) {
+        settingsPatch.email = next.email.trim();
+      }
+      if (next.targetRole.trim() && next.targetRole !== prev.targetRole) {
+        settingsPatch.targetRole = next.targetRole.trim();
+      }
+      if (Object.keys(settingsPatch).length > 0) {
+        updateSettings(settingsPatch);
+      }
+    },
+    [updateSettings]
+  );
+
+  const resetUserProfile = React.useCallback(() => {
+    const fresh: UserProfile = {
+      ...DEFAULT_USER_PROFILE,
+      skills: [],
+      experiences: [],
+      projects: [],
+      education: [],
+      languages: [],
+      certifications: [],
+    };
+    userProfileRef.current = fresh;
+    setUserProfile(fresh);
+    storage.saveProfile(fresh);
+  }, []);
+
+  const profileToResumeText = React.useCallback(
+    (profile?: UserProfile) => formatProfileToResumeText(profile ?? userProfile),
+    [userProfile]
+  );
 
   const persistSession = React.useCallback(
     (nextToken: string, nextUser: UserAccount) => {
@@ -609,6 +799,10 @@ export function JobPilotProvider({ children }: { children: React.ReactNode }) {
     () => ({
       settings,
       updateSettings,
+      userProfile,
+      updateUserProfile,
+      resetUserProfile,
+      profileToResumeText,
       health,
       refreshHealth,
       providers,
@@ -637,6 +831,10 @@ export function JobPilotProvider({ children }: { children: React.ReactNode }) {
     [
       settings,
       updateSettings,
+      userProfile,
+      updateUserProfile,
+      resetUserProfile,
+      profileToResumeText,
       health,
       refreshHealth,
       providers,

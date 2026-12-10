@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   BadgeDollarSign,
+  Bot,
   BriefcaseBusiness,
   Compass,
   FileText,
@@ -13,6 +14,7 @@ import {
   ScanSearch,
   Settings,
   Sparkles,
+  UserRound,
 } from "lucide-react";
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -36,6 +38,10 @@ import { NAV_ITEMS, type NavItem } from "@/lib/navigation";
 
 function NavIcon({ iconName }: { iconName: NavItem["iconName"] }) {
   switch (iconName) {
+    case "bot":
+      return <Bot />;
+    case "user-round":
+      return <UserRound />;
     case "sparkles":
       return <Sparkles />;
     case "file-text":
@@ -66,7 +72,7 @@ function getInitials(name: string) {
 
 export function AppSidebar() {
   const pathname = usePathname();
-  const { settings, history, appliedJobs, health, workspaceDraft, user } =
+  const { settings, userProfile, history, appliedJobs, health, workspaceDraft, user } =
     useJobPilot();
 
   const workspaceItems = NAV_ITEMS.filter((item) => item.group === "workspace");
@@ -193,20 +199,22 @@ export function AppSidebar() {
             <SidebarMenuItem>
               <SidebarMenuButton
                 size="lg"
-                tooltip={`${user.name} · Settings`}
-                render={<Link href="/settings" />}
-                isActive={isRouteActive("/settings")}
+                tooltip={`${userProfile.fullName || user.name} · Profile`}
+                render={<Link href="/profile" />}
+                isActive={isRouteActive("/profile")}
                 className="rounded-xl border border-black/[0.08] bg-white/65 transition-colors hover:border-primary/30 dark:border-white/[0.08] dark:bg-white/[0.04] group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:border-0 group-data-[collapsible=icon]:bg-transparent"
               >
                 <Avatar className="size-8 shrink-0 rounded-lg">
                   <AvatarFallback className="rounded-lg bg-primary/15 text-primary font-semibold">
-                    {getInitials(user.name) || "JP"}
+                    {getInitials(userProfile.fullName || user.name) || "JP"}
                   </AvatarFallback>
                 </Avatar>
                 <div className="grid min-w-0 flex-1 text-left text-sm leading-tight group-data-[collapsible=icon]:hidden">
-                  <span className="truncate font-medium">{user.name}</span>
+                  <span className="truncate font-medium">
+                    {userProfile.fullName || user.name}
+                  </span>
                   <span className="truncate text-xs text-muted-foreground">
-                    {user.target_role || user.email}
+                    {userProfile.targetRole || user.target_role || user.email}
                   </span>
                 </div>
               </SidebarMenuButton>
@@ -228,7 +236,9 @@ export function AppSidebar() {
                     Sign In / Account
                   </span>
                   <span className="truncate text-xs text-muted-foreground">
-                    {settings.name ? `${settings.name} (Guest)` : "Sync saved jobs & runs"}
+                    {userProfile.fullName || settings.name
+                      ? `${userProfile.fullName || settings.name} (Guest)`
+                      : "Sync saved jobs & runs"}
                   </span>
                 </div>
               </SidebarMenuButton>
