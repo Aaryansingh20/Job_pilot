@@ -548,6 +548,134 @@ function StreamingCursor() {
   );
 }
 
+const HERO_HEADLINE_TEXT = "How can I help you today?";
+let lastAnimatedHeroUserKey: string | null = null;
+
+function HeroTypewriterHeading({
+  userKey,
+  darkPreset,
+  customAccentHex,
+}: {
+  userKey: string;
+  darkPreset?: DarkPresetId;
+  customAccentHex?: string;
+}) {
+  const [visibleChars, setVisibleChars] = React.useState<number>(() =>
+    lastAnimatedHeroUserKey === userKey ? HERO_HEADLINE_TEXT.length : 0
+  );
+  const [isTyping, setIsTyping] = React.useState<boolean>(
+    () => lastAnimatedHeroUserKey !== userKey
+  );
+
+  React.useEffect(() => {
+    if (lastAnimatedHeroUserKey === userKey) {
+      return;
+    }
+
+    lastAnimatedHeroUserKey = userKey;
+
+    const prefersReduced =
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    if (prefersReduced) {
+      const immediateId = window.setTimeout(() => {
+        setVisibleChars(HERO_HEADLINE_TEXT.length);
+        setIsTyping(false);
+      }, 0);
+      return () => window.clearTimeout(immediateId);
+    }
+
+    let count = 0;
+    const intervalId = window.setInterval(() => {
+      count += 1;
+      setVisibleChars(count);
+      if (count >= HERO_HEADLINE_TEXT.length) {
+        window.clearInterval(intervalId);
+        setIsTyping(false);
+      }
+    }, 36);
+
+    return () => {
+      window.clearInterval(intervalId);
+    };
+  }, [userKey]);
+
+  const preset = getDarkPreset(darkPreset);
+  const normalizedCustomAccent = normalizeHex(
+    customAccentHex,
+    preset.accentHex
+  );
+  const hasCustomAccent =
+    normalizedCustomAccent !== normalizeHex(preset.accentHex, "#FFFFFF");
+  const isMonoNeutral = preset.id === "mono" && !hasCustomAccent;
+
+  const hue1 = hasCustomAccent ? normalizedCustomAccent : preset.glow1;
+  const hue2 = preset.glow2;
+  const hue3 = preset.glow3;
+
+  const darkGradient = isMonoNeutral
+    ? "linear-gradient(92deg, #FFFFFF 0%, #E4E4E7 52%, #A1A1AA 100%)"
+    : `linear-gradient(92deg, ${hue1} 0%, ${hue2} 52%, ${hue3} 100%)`;
+
+  const lightGradient = isMonoNeutral
+    ? "linear-gradient(92deg, #0B0E14 0%, #334155 52%, #64748B 100%)"
+    : `linear-gradient(92deg, ${mixHex(hue1, "#0b0e14", 0.62)} 0%, ${mixHex(hue2, "#0f172a", 0.68)} 52%, ${mixHex(hue3, "#1e293b", 0.64)} 100%)`;
+
+  const displayedText = HERO_HEADLINE_TEXT.slice(0, visibleChars);
+
+  return (
+    <h1
+      aria-label={HERO_HEADLINE_TEXT}
+      className="relative inline-block text-3xl font-semibold tracking-tight sm:text-5xl"
+    >
+      {/* Invisible ghost reserves exact final width so centered text never jitters */}
+      <span aria-hidden="true" className="invisible select-none">
+        {HERO_HEADLINE_TEXT}
+      </span>
+
+      {/* Light-mode theme-colored gradient text */}
+      <span
+        aria-hidden="true"
+        className="absolute inset-0 flex items-center justify-center whitespace-nowrap dark:hidden"
+      >
+        <span
+          className="bg-clip-text text-transparent"
+          style={{ backgroundImage: lightGradient }}
+        >
+          {displayedText}
+        </span>
+        {isTyping && (
+          <span
+            className="ml-1 inline-block h-[0.86em] w-[3px] animate-pulse rounded-full align-middle"
+            style={{ backgroundColor: isMonoNeutral ? "#0f172a" : mixHex(hue1, "#0b0e14", 0.62) }}
+          />
+        )}
+      </span>
+
+      {/* Dark-mode theme-colored gradient text */}
+      <span
+        aria-hidden="true"
+        className="absolute inset-0 hidden items-center justify-center whitespace-nowrap dark:flex"
+      >
+        <span
+          className="bg-clip-text text-transparent"
+          style={{ backgroundImage: darkGradient }}
+        >
+          {displayedText}
+        </span>
+        {isTyping && (
+          <span
+            className="ml-1 inline-block h-[0.86em] w-[3px] animate-pulse rounded-full align-middle"
+            style={{ backgroundColor: isMonoNeutral ? "#FFFFFF" : hue1 }}
+          />
+        )}
+      </span>
+    </h1>
+  );
+}
+
 function AiThinkingCard({
   mode,
   providerId,
@@ -1118,6 +1246,7 @@ export default function AiCopilotPage() {
   const {
     settings,
     updateSettings,
+    user,
     userProfile,
     updateUserProfile,
     appliedJobs,
@@ -1311,8 +1440,19 @@ export default function AiCopilotPage() {
 
   const streamedLength = streamingMessageId ? streamingVisibleChars : 0;
 
+  const isUserNearBottomRef = React.useRef(true);
+
+  const handleThreadScroll = React.useCallback(() => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    const distanceFromBottom =
+      el.scrollHeight - el.scrollTop - el.clientHeight;
+    isUserNearBottomRef.current = distanceFromBottom <= 160;
+  }, []);
+
   // Reliable auto-scroll: always scroll to bottom on new user message send;
-  // during streaming or state transitions, auto-scroll if user is within 260px of bottom.
+  // during streaming or large content expansions (like 5 job cards), auto-scroll
+  // whenever the user hasn't manually scrolled up.
   React.useEffect(() => {
     const el = scrollContainerRef.current;
     if (!el) return;
@@ -1320,13 +1460,10 @@ export default function AiCopilotPage() {
     const shouldForce = forceScrollRef.current;
     if (shouldForce) {
       forceScrollRef.current = false;
+      isUserNearBottomRef.current = true;
     }
 
-    const distanceFromBottom =
-      el.scrollHeight - el.scrollTop - el.clientHeight;
-    const isNearBottom = distanceFromBottom <= 260;
-
-    if (!shouldForce && !isNearBottom) return;
+    if (!shouldForce && !isUserNearBottomRef.current) return;
 
     const rafId = window.requestAnimationFrame(() => {
       const target = scrollContainerRef.current;
@@ -1975,9 +2112,12 @@ export default function AiCopilotPage() {
       {isHeroMode ? (
         <div className="relative z-10 flex flex-1 flex-col items-center justify-between px-4 pt-4 pb-6 sm:px-6 sm:pb-8">
           <div className="my-auto flex w-full max-w-[740px] flex-col items-center py-4 text-center sm:py-6">
-            <h1 className="text-3xl font-semibold tracking-tight text-[#0b0e14] sm:text-5xl dark:text-white">
-              How can I help you today?
-            </h1>
+            <HeroTypewriterHeading
+              key={user?.id ?? "guest"}
+              userKey={user?.id ?? "guest"}
+              darkPreset={settings.darkPreset}
+              customAccentHex={settings.customAccentHex}
+            />
 
             <p className="mt-3.5 max-w-xl text-sm leading-relaxed text-slate-600 sm:text-[15px] dark:text-white/65">
               Ask anything — look for live jobs, auto-fill your user profile
@@ -2105,6 +2245,7 @@ export default function AiCopilotPage() {
           {/* Scrollable Chat Thread */}
           <div
             ref={scrollContainerRef}
+            onScroll={handleThreadScroll}
             className="relative z-10 min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 [scrollbar-width:none] sm:px-6 [&::-webkit-scrollbar]:hidden"
           >
             <div className="mx-auto flex w-full max-w-[760px] flex-col gap-5 pb-2">
