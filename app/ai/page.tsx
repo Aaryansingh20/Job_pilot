@@ -222,10 +222,10 @@ const INTENT_LABELS: Record<string, string> = {
 };
 
 const PEARL_PILL_CLASS =
-  "inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-black/[0.07] bg-white/75 px-3.5 py-1.5 text-xs font-medium text-[#2c3242] transition-colors hover:bg-white hover:text-[#0b0e14] disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border border-black/[0.08] bg-[#f4f6fb]/90 px-3 py-1.5 text-xs font-medium text-[#2c3242] transition-colors hover:border-black/[0.14] hover:bg-white hover:text-[#0b0e14] disabled:cursor-not-allowed disabled:opacity-50 dark:border-black/[0.07] dark:bg-white/75 dark:hover:bg-white";
 
 const PEARL_PILL_COMPACT_CLASS =
-  "inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-black/[0.07] bg-white/75 px-3 py-1 text-[11px] font-medium text-[#2c3242] transition-colors hover:bg-white hover:text-[#0b0e14] disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border border-black/[0.08] bg-[#f4f6fb]/90 px-3 py-1 text-[11px] font-medium text-[#2c3242] transition-colors hover:border-black/[0.14] hover:bg-white hover:text-[#0b0e14] disabled:cursor-not-allowed disabled:opacity-50 dark:border-black/[0.07] dark:bg-white/75 dark:hover:bg-white";
 
 function computeProfileCompleteness(profile: UserProfile): number {
   let score = 0;
@@ -572,55 +572,158 @@ function HorizonBackdrop() {
         />
       </div>
 
-      {/* LIGHT MODE: Crisp #f8faff top fading into a soft pastel rising horizon wash */}
+      {/* LIGHT MODE: Crisp bright white top blooming into a dramatic inverted dark-slate horizon */}
       <div className="absolute inset-0 block dark:hidden">
+        {/* Clean crisp bright white upper canvas */}
         <div
           className="absolute inset-0"
           style={{
             background:
-              "linear-gradient(180deg, #f8faff 0%, #f5f8fe 52%, #edf2fc 100%)",
+              "linear-gradient(180deg, #ffffff 0%, #fafbfe 46%, #f0f3f9 100%)",
           }}
         />
 
-        {/* Primary soft pastel bottom-up horizon wash */}
+        {/* Primary dramatic bottom-up dark-slate / charcoal-indigo horizon glow */}
         <div
           className="absolute inset-0"
           style={{
             background:
-              "radial-gradient(ellipse 95% 68% at 50% 105%, color-mix(in srgb, var(--accent, #6366f1) 24%, transparent) 0%, color-mix(in srgb, var(--glow-1, #6366f1) 18%, transparent) 38%, color-mix(in srgb, var(--glow-2, #818cf8) 14%, transparent) 66%, transparent 88%)",
+              "radial-gradient(ellipse 96% 68% at 50% 105%, rgba(15, 20, 34, 0.72) 0%, rgba(24, 30, 48, 0.42) 34%, rgba(38, 46, 68, 0.16) 56%, transparent 72%)",
           }}
         />
 
-        {/* Left & right soft pastel horizon blooms */}
+        {/* Left & right dark horizon blooms for full-width inverted depth */}
         <div
           className="absolute inset-0"
           style={{
             background: [
-              "radial-gradient(ellipse 58% 48% at 14% 102%, color-mix(in srgb, var(--glow-2, #6366f1) 22%, transparent) 0%, transparent 74%)",
-              "radial-gradient(ellipse 58% 48% at 86% 102%, color-mix(in srgb, var(--glow-3, #818cf8) 20%, transparent) 0%, transparent 74%)",
+              "radial-gradient(ellipse 62% 52% at 14% 100%, rgba(15, 20, 34, 0.52) 0%, rgba(30, 38, 58, 0.24) 44%, transparent 76%)",
+              "radial-gradient(ellipse 62% 52% at 86% 102%, rgba(15, 20, 34, 0.50) 0%, rgba(30, 38, 58, 0.22) 46%, transparent 76%)",
             ].join(", "),
           }}
         />
 
-        {/* Subtle vertical architectural columns in light mode */}
+        {/* Deep anchored bottom horizon core with subtle theme accent hint */}
+        <div
+          className="absolute inset-0"
+          style={{
+            background:
+              "radial-gradient(ellipse 72% 28% at 50% 103%, color-mix(in srgb, rgba(15, 20, 34, 0.84) 84%, var(--accent, #18181b) 16%) 0%, rgba(15, 20, 34, 0.34) 52%, transparent 82%)",
+          }}
+        />
+
+        {/* Crisp upper white clarity veil so black display typography stays razor-sharp */}
+        <div
+          className="absolute inset-0"
+          style={{
+            background:
+              "linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(255, 255, 255, 0.62) 26%, transparent 56%)",
+          }}
+        />
+
+        {/* Visible dark vertical architectural light columns */}
         <div
           className="absolute inset-0"
           style={{
             backgroundImage:
-              "repeating-linear-gradient(90deg, rgba(15,23,42,0.045) 0px, rgba(15,23,42,0.045) 1px, transparent 1px, transparent 72px)",
+              "repeating-linear-gradient(90deg, rgba(15,23,42,0.085) 0px, rgba(15,23,42,0.085) 1px, transparent 1px, transparent 72px)",
             maskImage:
-              "linear-gradient(to top, black 0%, rgba(0,0,0,0.45) 45%, transparent 82%)",
+              "linear-gradient(to top, black 0%, rgba(0,0,0,0.48) 45%, transparent 82%)",
             WebkitMaskImage:
-              "linear-gradient(to top, black 0%, rgba(0,0,0,0.45) 45%, transparent 82%)",
+              "linear-gradient(to top, black 0%, rgba(0,0,0,0.48) 45%, transparent 82%)",
           }}
         />
+
+        {/* Crisp dark sweeping SVG wave ribbons in light mode */}
+        <svg
+          viewBox="0 0 1440 190"
+          preserveAspectRatio="none"
+          className="absolute inset-x-0 bottom-0 h-28 w-full sm:h-40"
+        >
+          <defs>
+            <linearGradient
+              id="horizon-light-wave-stroke-1"
+              x1="0%"
+              y1="0%"
+              x2="100%"
+              y2="0%"
+            >
+              <stop offset="0%" stopColor="#0f172a" stopOpacity="0" />
+              <stop offset="22%" stopColor="#0f172a" stopOpacity="0.42" />
+              <stop offset="50%" stopColor="#0f172a" stopOpacity="0.55" />
+              <stop offset="78%" stopColor="#0f172a" stopOpacity="0.42" />
+              <stop offset="100%" stopColor="#0f172a" stopOpacity="0" />
+            </linearGradient>
+            <linearGradient
+              id="horizon-light-wave-stroke-2"
+              x1="0%"
+              y1="0%"
+              x2="100%"
+              y2="0%"
+            >
+              <stop offset="0%" stopColor="#0f172a" stopOpacity="0" />
+              <stop offset="26%" stopColor="#0f172a" stopOpacity="0.24" />
+              <stop offset="54%" stopColor="#0f172a" stopOpacity="0.32" />
+              <stop offset="82%" stopColor="#0f172a" stopOpacity="0.22" />
+              <stop offset="100%" stopColor="#0f172a" stopOpacity="0" />
+            </linearGradient>
+            <linearGradient
+              id="horizon-light-wave-fill-1"
+              x1="0%"
+              y1="0%"
+              x2="0%"
+              y2="100%"
+            >
+              <stop offset="0%" stopColor="#0f172a" stopOpacity="0.16" />
+              <stop offset="100%" stopColor="#0f172a" stopOpacity="0.04" />
+            </linearGradient>
+            <linearGradient
+              id="horizon-light-wave-fill-2"
+              x1="0%"
+              y1="0%"
+              x2="0%"
+              y2="100%"
+            >
+              <stop offset="0%" stopColor="#0f172a" stopOpacity="0.28" />
+              <stop offset="100%" stopColor="#0f172a" stopOpacity="0.10" />
+            </linearGradient>
+          </defs>
+
+          {/* Soft translucent dark wave fill under primary curve */}
+          <path
+            d="M-40,126 C240,52 460,164 760,104 C1040,48 1240,128 1480,84 L1480,190 L-40,190 Z"
+            fill="url(#horizon-light-wave-fill-1)"
+          />
+
+          {/* Deeper translucent dark wave fill under lower curve */}
+          <path
+            d="M-40,154 C280,108 510,182 820,126 C1090,78 1280,152 1480,118 L1480,190 L-40,190 Z"
+            fill="url(#horizon-light-wave-fill-2)"
+          />
+
+          {/* Primary dark sweeping wave ribbon */}
+          <path
+            d="M-40,126 C240,52 460,164 760,104 C1040,48 1240,128 1480,84"
+            fill="none"
+            stroke="url(#horizon-light-wave-stroke-1)"
+            strokeWidth="1.6"
+          />
+
+          {/* Secondary dark sweeping wave ribbon */}
+          <path
+            d="M-40,154 C280,108 510,182 820,126 C1090,78 1280,152 1480,118"
+            fill="none"
+            stroke="url(#horizon-light-wave-stroke-2)"
+            strokeWidth="1.25"
+          />
+        </svg>
       </div>
 
-      {/* Dual flowing translucent wave ribbons at the bottom edge */}
+      {/* Dual flowing translucent luminous wave ribbons at the bottom edge (dark mode) */}
       <svg
         viewBox="0 0 1440 190"
         preserveAspectRatio="none"
-        className="absolute inset-x-0 bottom-0 h-28 w-full sm:h-40"
+        className="absolute inset-x-0 bottom-0 hidden h-28 w-full sm:h-40 dark:block"
       >
         <defs>
           <linearGradient
@@ -1441,7 +1544,7 @@ export default function AiCopilotPage() {
             </p>
 
             {/* Signature Centerpiece Luminous Pearl Prompt Card */}
-            <div className="mt-8 w-full max-w-[700px] rounded-[28px] border border-white/60 bg-[#edf1f8]/[0.95] p-4 text-left text-[#101420] shadow-[0_24px_64px_-20px_rgba(15,23,42,0.22),inset_0_1px_0_rgba(255,255,255,0.95)] transition-[border-color,box-shadow] duration-200 focus-within:border-white sm:p-5 dark:border-white/50 dark:shadow-[0_32px_90px_-18px_rgba(0,0,0,0.72),inset_0_1px_0_rgba(255,255,255,0.9)]">
+            <div className="mt-8 w-full max-w-[740px] rounded-[28px] border border-black/[0.10] bg-white/95 p-4 text-left text-[#101420] shadow-[0_28px_72px_-16px_rgba(15,23,42,0.28),0_2px_8px_rgba(15,23,42,0.08)] transition-[border-color,box-shadow] duration-200 focus-within:border-black/20 sm:p-5 dark:border-white/50 dark:bg-[#edf1f8]/[0.95] dark:shadow-[0_32px_90px_-18px_rgba(0,0,0,0.72),inset_0_1px_0_rgba(255,255,255,0.9)] dark:focus-within:border-white">
               <textarea
                 ref={textareaRef}
                 rows={3}
@@ -1454,9 +1557,9 @@ export default function AiCopilotPage() {
                 className="min-h-[96px] max-h-[180px] w-full resize-none bg-transparent px-1 py-0.5 text-[15px] leading-relaxed text-[#0f131f] outline-none placeholder:text-[#6b7280] disabled:opacity-60"
               />
 
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2.5">
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 sm:flex-nowrap">
                 {/* Left suggestion pills + Upload Resume */}
-                <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                <div className="flex min-w-0 flex-wrap items-center gap-1.5 sm:flex-nowrap sm:overflow-x-auto sm:[scrollbar-width:none] sm:[&::-webkit-scrollbar]:hidden">
                   {QUICK_PILLS.map((pill) => {
                     const Icon = pill.icon;
                     return (
@@ -1496,7 +1599,7 @@ export default function AiCopilotPage() {
                   type="button"
                   onClick={() => void sendMessage(draft)}
                   disabled={isBusy || !draft.trim()}
-                  className="inline-flex h-10 shrink-0 cursor-pointer items-center gap-2 rounded-full bg-[#0c0e17] px-6 text-sm font-medium text-white shadow-[0_8px_20px_-6px_rgba(12,14,23,0.65)] transition-all hover:bg-[#181c2e] disabled:cursor-not-allowed disabled:opacity-50"
+                  className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full bg-[#0c0e17] px-5 text-sm font-medium text-white shadow-[0_8px_20px_-6px_rgba(12,14,23,0.65)] transition-all hover:bg-[#181c2e] disabled:cursor-not-allowed disabled:opacity-65"
                 >
                   {isSending ? (
                     <Loader2 className="size-4 animate-spin" />
@@ -1512,7 +1615,7 @@ export default function AiCopilotPage() {
             {errorState && (
               <div
                 role="alert"
-                className={`mt-4 flex w-full max-w-[700px] items-center justify-between gap-3 rounded-2xl border px-4 py-2.5 text-left text-xs shadow-sm ${
+                className={`mt-4 flex w-full max-w-[740px] items-center justify-between gap-3 rounded-2xl border px-4 py-2.5 text-left text-xs shadow-sm ${
                   errorState.isRateLimit
                     ? "border-amber-500/40 bg-amber-50 text-amber-900 dark:border-amber-400/35 dark:bg-[#1e170a]/95 dark:text-amber-200"
                     : "border-rose-500/40 bg-rose-50 text-rose-900 dark:border-rose-400/35 dark:bg-[#1e0d12]/95 dark:text-rose-200"
@@ -1544,10 +1647,10 @@ export default function AiCopilotPage() {
           </div>
 
           {/* Subtle bottom caption right above the flowing wave ribbons */}
-          <p className="mt-4 flex flex-wrap items-center justify-center gap-2 text-center text-xs font-medium text-slate-600/85 dark:text-white/65">
+          <p className="mt-4 flex flex-wrap items-center justify-center gap-2 text-center text-xs font-medium text-white/90 drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)] dark:text-white/65 dark:drop-shadow-none">
             <span
               aria-hidden="true"
-              className="size-1.5 rounded-full bg-[var(--accent,var(--primary))]"
+              className="size-1.5 rounded-full bg-white/90 dark:bg-[var(--accent,var(--primary))]"
             />
             <span>
               Ask about anything · Auto-fill profile · Live jobs · Interview
@@ -2085,7 +2188,7 @@ export default function AiCopilotPage() {
               </div>
             )}
 
-            <div className="mx-auto w-full max-w-[760px] rounded-[24px] border border-white/60 bg-[#edf1f8]/[0.95] p-3 text-[#101420] shadow-[0_18px_48px_-16px_rgba(15,23,42,0.22),inset_0_1px_0_rgba(255,255,255,0.95)] transition-[border-color] duration-200 focus-within:border-white sm:p-3.5 dark:border-white/50 dark:shadow-[0_20px_60px_-15px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.9)]">
+            <div className="mx-auto w-full max-w-[760px] rounded-[24px] border border-black/[0.10] bg-white/95 p-3 text-[#101420] shadow-[0_24px_60px_-16px_rgba(15,23,42,0.26),0_2px_8px_rgba(15,23,42,0.08)] transition-[border-color] duration-200 focus-within:border-black/20 sm:p-3.5 dark:border-white/50 dark:bg-[#edf1f8]/[0.95] dark:shadow-[0_20px_60px_-15px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.9)] dark:focus-within:border-white">
               <textarea
                 ref={textareaRef}
                 rows={1}
@@ -2142,7 +2245,7 @@ export default function AiCopilotPage() {
                   type="button"
                   onClick={() => void sendMessage(draft)}
                   disabled={isBusy || !draft.trim()}
-                  className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-[#0c0e17] px-5 text-xs font-medium text-white shadow-[0_8px_20px_-6px_rgba(12,14,23,0.65)] transition-all hover:bg-[#181c2e] disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
+                  className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full bg-[#0c0e17] px-5 text-xs font-medium text-white shadow-[0_8px_20px_-6px_rgba(12,14,23,0.65)] transition-all hover:bg-[#181c2e] disabled:cursor-not-allowed disabled:opacity-65 sm:text-sm"
                 >
                   {isSending ? (
                     <Loader2 className="size-3.5 animate-spin" />
