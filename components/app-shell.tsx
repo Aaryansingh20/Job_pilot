@@ -26,6 +26,7 @@ import {
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { JobPilotProvider, useJobPilot } from "@/lib/job-pilot-store";
 import { getNavItemByPath } from "@/lib/navigation";
+import { cn } from "@/lib/utils";
 
 const FULL_BLEED_ROUTES = new Set(["/", "/login", "/signup"]);
 
@@ -103,6 +104,8 @@ function AppHeader() {
 function ShellLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const isFullBleed = FULL_BLEED_ROUTES.has(pathname);
+  const isEdgeToEdgeWorkspace =
+    pathname === "/ai" || pathname.startsWith("/ai/");
 
   if (isFullBleed) {
     return (
@@ -193,11 +196,23 @@ function ShellLayout({ children }: { children: React.ReactNode }) {
         />
       </div>
       <AppSidebar />
-      <SidebarInset className="relative z-10 bg-transparent md:peer-data-[variant=inset]:shadow-none">
+      <SidebarInset
+        className={cn(
+          "relative z-10 bg-transparent md:peer-data-[variant=inset]:shadow-none",
+          isEdgeToEdgeWorkspace &&
+            "md:peer-data-[variant=inset]:m-0 md:peer-data-[variant=inset]:rounded-none md:peer-data-[variant=inset]:peer-data-[state=collapsed]:ml-0"
+        )}
+      >
         <AppHeader />
-        <div className="mx-auto flex w-full max-w-[1440px] min-w-0 flex-1 flex-col gap-5 overflow-x-clip p-4 sm:p-6">
-          {children}
-        </div>
+        {isEdgeToEdgeWorkspace ? (
+          <div className="flex w-full min-w-0 flex-1 flex-col overflow-hidden p-0">
+            {children}
+          </div>
+        ) : (
+          <div className="mx-auto flex w-full max-w-[1440px] min-w-0 flex-1 flex-col gap-5 overflow-x-clip p-4 sm:p-6">
+            {children}
+          </div>
+        )}
       </SidebarInset>
     </SidebarProvider>
   );
