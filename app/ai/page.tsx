@@ -9,6 +9,7 @@ import {
   BriefcaseBusiness,
   Check,
   CheckCircle2,
+  ChevronDown,
   ChevronRight,
   Clock,
   CornerDownRight,
@@ -16,6 +17,7 @@ import {
   FileUp,
   Gauge,
   Loader2,
+  MapPin,
   Mic,
   Paperclip,
   RotateCcw,
@@ -107,6 +109,19 @@ type ExtractedProfileSummary = {
   educationCount: number;
 };
 
+type InlineJobCardItem = {
+  id: string;
+  title: string;
+  company: string;
+  location: string;
+  workMode: string;
+  salaryRange: string;
+  postedAgo: string;
+  source: string;
+  sourceUrl?: string;
+  tags: string[];
+};
+
 type CopilotMessage = {
   id: string;
   role: "user" | "assistant";
@@ -122,6 +137,10 @@ type CopilotMessage = {
   uploadedFileName?: string;
   uploadedFileSize?: string;
   extractedSummary?: ExtractedProfileSummary;
+  jobs?: InlineJobCardItem[];
+  totalJobsFound?: number;
+  jobSearchQuery?: string;
+  showUploadResumeCta?: boolean;
 };
 
 type PersistedCopilotSession = {
@@ -137,6 +156,10 @@ type AssistantApiResponse = {
   profileSuggestions?: ProfileSuggestions | null;
   providerUsed?: ProviderId;
   modelUsed?: string;
+  jobs?: InlineJobCardItem[];
+  totalJobsFound?: number;
+  jobSearchQuery?: string;
+  showUploadResumeCta?: boolean;
   rateLimit?: { remainingDay: number };
   error?: string;
   retryAfterSeconds?: number;
@@ -216,21 +239,11 @@ const QUICK_PILLS: QuickPillConfig[] = [
   },
 ];
 
-const INTENT_LABELS: Record<string, string> = {
-  find_jobs: "Job Search",
-  fill_profile: "Profile Setup",
-  interview_prep: "Interview Prep",
-  resume_builder: "ATS Resume",
-  ats_scan: "ATS Scanner",
-  career_advice: "Career Strategy",
-  general: "AI Assistant",
-};
-
 const PROMPT_PILL_CLASS =
   "inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border border-black/[0.08] bg-[#f4f6fa] px-3 py-1.5 text-xs font-medium text-[#1e293b] transition-colors hover:border-black/[0.14] hover:bg-[#e8edf5] hover:text-[#0f172a] disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/[0.10] dark:bg-[#1a1d27] dark:text-white/85 dark:hover:border-[var(--accent,var(--primary))]/40 dark:hover:bg-[#232836] dark:hover:text-white";
 
 const PROMPT_PILL_COMPACT_CLASS =
-  "inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border border-black/[0.08] bg-[#f4f6fa] px-3 py-1 text-[11px] font-medium text-[#1e293b] transition-colors hover:border-black/[0.14] hover:bg-[#e8edf5] hover:text-[#0f172a] disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/[0.10] dark:bg-[#1a1d27] dark:text-white/85 dark:hover:border-[var(--accent,var(--primary))]/40 dark:hover:bg-[#232836] dark:hover:text-white";
+  "inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full border border-black/[0.08] bg-[#f4f6fa] px-2.5 py-1 text-[11px] font-medium text-[#1e293b] transition-colors hover:border-black/[0.14] hover:bg-[#e8edf5] hover:text-[#0f172a] disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/[0.10] dark:bg-[#1a1d27] dark:text-white/85 dark:hover:border-[var(--accent,var(--primary))]/40 dark:hover:bg-[#232836] dark:hover:text-white";
 
 const THINKING_STATUS_LABELS = [
   "Thinking...",
@@ -422,6 +435,110 @@ function renderInlineFormatted(text: string): React.ReactNode {
   });
 }
 
+function sanitizeExternalJobUrl(url?: string): string | null {
+  if (!url || typeof url !== "string") return null;
+  const trimmed = url.trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === "https:" ? parsed.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+function getProviderModelTooltip(
+  providerId?: ProviderId,
+  modelId?: string
+): string {
+  const resolvedProvider: ProviderId =
+    providerId === "groq" ? "groq" : "gemini";
+  const cfg = getProviderConfig(resolvedProvider);
+  const foundModel = modelId
+    ? cfg.models.find((m) => m.id === modelId)
+    : cfg.models[0];
+  const modelDisplay = foundModel?.label ?? modelId ?? cfg.models[0]?.label;
+  return modelDisplay ? `${cfg.shortLabel} · ${modelDisplay}` : cfg.shortLabel;
+}
+
+function GeminiBrandIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-hidden="true"
+      className={className}
+    >
+      <path
+        d="M12 2C12.35 7.25 16.75 11.65 22 12C16.75 12.35 12.35 16.75 12 22C11.65 16.75 7.25 12.35 2 12C7.25 11.65 11.65 7.25 12 2Z"
+        fill="currentColor"
+      />
+    </svg>
+  );
+}
+
+function GroqBrandIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-hidden="true"
+      className={className}
+    >
+      <path
+        d="M13.3 2.5L4.8 13.1C4.45 13.54 4.76 14.2 5.33 14.2H11.1L10.1 21.1C10.02 21.66 10.72 21.97 11.08 21.52L19.55 10.9C19.9 10.46 19.59 9.8 19.02 9.8H13.25L14.25 2.9C14.33 2.34 13.65 2.04 13.3 2.5Z"
+        fill="currentColor"
+      />
+    </svg>
+  );
+}
+
+function ProviderBrandAvatar({
+  providerId,
+  modelId,
+  pulsing = false,
+}: {
+  providerId?: ProviderId;
+  modelId?: string;
+  pulsing?: boolean;
+}) {
+  const isGroq = providerId === "groq";
+  const tooltip = getProviderModelTooltip(providerId, modelId);
+
+  return (
+    <div className="group/provider relative mt-0.5 shrink-0">
+      <span
+        title={tooltip}
+        aria-label={tooltip}
+        className={`relative flex size-8 items-center justify-center rounded-full border shadow-2xs transition-transform duration-150 group-hover/provider:scale-105 ${
+          isGroq
+            ? "border-orange-500/25 bg-orange-500/[0.10] text-orange-600 dark:border-orange-400/25 dark:bg-orange-400/[0.14] dark:text-orange-300"
+            : "border-indigo-500/25 bg-indigo-500/[0.10] text-indigo-600 dark:border-sky-400/25 dark:bg-sky-400/[0.14] dark:text-sky-300"
+        }`}
+      >
+        {pulsing && (
+          <span
+            aria-hidden="true"
+            className="absolute inset-0 animate-ping rounded-full bg-current opacity-20"
+          />
+        )}
+        {isGroq ? (
+          <GroqBrandIcon className="relative size-4" />
+        ) : (
+          <GeminiBrandIcon className="relative size-4" />
+        )}
+      </span>
+
+      <span
+        role="tooltip"
+        className="pointer-events-none absolute bottom-full left-0 z-30 mb-1.5 whitespace-nowrap rounded-full border border-black/[0.08] bg-[#0f172a] px-2.5 py-1 text-[11px] font-medium text-white opacity-0 shadow-md transition-opacity duration-150 group-hover/provider:opacity-100 dark:border-white/[0.14] dark:bg-[#191d28] dark:text-white/95"
+      >
+        {tooltip}
+      </span>
+    </div>
+  );
+}
+
 function StreamingCursor() {
   return (
     <span
@@ -433,10 +550,12 @@ function StreamingCursor() {
 
 function AiThinkingCard({
   mode,
-  modelLabel,
+  providerId,
+  modelId,
 }: {
   mode: "thinking" | "uploading";
-  modelLabel: string;
+  providerId: ProviderId;
+  modelId: string;
 }) {
   const [stepIndex, setStepIndex] = React.useState(0);
   const labels =
@@ -457,62 +576,42 @@ function AiThinkingCard({
     <div
       role="status"
       aria-live="polite"
-      className="flex shrink-0 flex-col items-start"
+      className="flex shrink-0 items-start gap-3.5 sm:gap-4"
     >
-      <div className="w-full rounded-2xl border border-black/[0.08] bg-white/95 p-4 shadow-lg sm:p-5 dark:border-white/[0.10] dark:bg-[#111216]/95">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-3">
-            {/* Animated pulsing theme-accented AI orb icon */}
-            <span className="relative flex size-8 shrink-0 items-center justify-center">
-              <span
-                aria-hidden="true"
-                className="absolute inset-0 animate-pulse rounded-full opacity-40 ring-2 ring-[var(--accent,var(--primary))]"
-                style={{
-                  boxShadow:
-                    "0 0 18px -2px color-mix(in srgb, var(--accent, var(--primary)) 70%, transparent)",
-                }}
-              />
-              <span className="relative flex size-6 items-center justify-center rounded-full bg-[var(--accent,var(--primary))] text-[var(--accent-ink,var(--primary-foreground))] shadow-xs">
-                <Sparkles className="size-3.5 animate-pulse" />
-              </span>
-            </span>
+      <ProviderBrandAvatar
+        providerId={providerId}
+        modelId={modelId}
+        pulsing
+      />
 
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-semibold text-foreground sm:text-[13px]">
-                {activeLabel}
-              </span>
-
-              {/* Animated 3-dot wave */}
-              <span
-                aria-hidden="true"
-                className="inline-flex items-center gap-1 pt-0.5"
-              >
-                <span
-                  className="size-1.5 animate-bounce rounded-full bg-[var(--accent,var(--primary))]"
-                  style={{ animationDelay: "0ms" }}
-                />
-                <span
-                  className="size-1.5 animate-bounce rounded-full bg-[var(--accent,var(--primary))]"
-                  style={{ animationDelay: "150ms" }}
-                />
-                <span
-                  className="size-1.5 animate-bounce rounded-full bg-[var(--accent,var(--primary))]"
-                  style={{ animationDelay: "300ms" }}
-                />
-              </span>
-            </div>
-          </div>
-
-          <span className="inline-flex items-center rounded-full border border-black/[0.08] bg-black/[0.03] px-2.5 py-0.5 text-[10px] font-medium text-muted-foreground dark:border-white/[0.09] dark:bg-[#171920]">
-            {modelLabel}
+      <div className="min-w-0 flex-1 rounded-2xl bg-white/80 px-4 py-3 sm:px-5 dark:bg-[#0e1118]/70">
+        <div className="flex items-center gap-2">
+          <span className="text-[13px] font-medium text-[#0f172a] dark:text-[#eef1f8]">
+            {activeLabel}
+          </span>
+          <span
+            aria-hidden="true"
+            className="inline-flex items-center gap-1 pt-0.5"
+          >
+            <span
+              className="size-1.5 animate-bounce rounded-full bg-[var(--accent,var(--primary))]"
+              style={{ animationDelay: "0ms" }}
+            />
+            <span
+              className="size-1.5 animate-bounce rounded-full bg-[var(--accent,var(--primary))]"
+              style={{ animationDelay: "150ms" }}
+            />
+            <span
+              className="size-1.5 animate-bounce rounded-full bg-[var(--accent,var(--primary))]"
+              style={{ animationDelay: "300ms" }}
+            />
           </span>
         </div>
 
-        {/* Two subtle pulsing skeleton lines */}
-        <div className="mt-4 space-y-2.5 pl-11" aria-hidden="true">
-          <div className="h-2.5 w-4/5 animate-pulse rounded-full bg-black/[0.06] dark:bg-white/[0.08]" />
+        <div className="mt-3 space-y-2" aria-hidden="true">
+          <div className="h-2.5 w-3/4 animate-pulse rounded-full bg-black/[0.07] dark:bg-white/[0.09]" />
           <div
-            className="h-2.5 w-3/5 animate-pulse rounded-full bg-black/[0.06] dark:bg-white/[0.08]"
+            className="h-2.5 w-1/2 animate-pulse rounded-full bg-black/[0.07] dark:bg-white/[0.09]"
             style={{ animationDelay: "200ms" }}
           />
         </div>
@@ -536,14 +635,14 @@ function FormattedReplyContent({
 
   if (blocks.length === 0 && isStreaming) {
     return (
-      <div className="min-h-[1.5rem] text-sm leading-relaxed text-foreground/95">
+      <div className="min-h-[1.5rem] text-[15px] leading-relaxed text-[#0f172a] dark:text-[#eef1f8]">
         <StreamingCursor />
       </div>
     );
   }
 
   return (
-    <div className="space-y-2.5 text-sm leading-relaxed text-foreground/95">
+    <div className="space-y-3 text-[15px] leading-relaxed text-[#0f172a] dark:text-[#eef1f8]">
       {blocks.map((block, blockIdx) => {
         const isLastBlock = blockIdx === blocks.length - 1;
         const lines = block
@@ -1049,7 +1148,8 @@ export default function AiCopilotPage() {
 
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
   const textareaRef = React.useRef<HTMLTextAreaElement | null>(null);
-  const bottomRef = React.useRef<HTMLDivElement | null>(null);
+  const scrollContainerRef = React.useRef<HTMLDivElement | null>(null);
+  const forceScrollRef = React.useRef(false);
   const highlightTimeoutRef = React.useRef<number | null>(null);
 
   const isBusy = isSending || isUploadingResume;
@@ -1209,25 +1309,52 @@ export default function AiCopilotPage() {
     };
   }, [streamingMessage]);
 
-  // Auto-scroll when messages, loading state, or streaming completion change
-  React.useEffect(() => {
-    if (messages.length > 0 || isBusy) {
-      bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-    }
-  }, [messages.length, isBusy, streamingMessageId]);
+  const streamedLength = streamingMessageId ? streamingVisibleChars : 0;
 
-  // Keep bottom in view smoothly while streaming text expands
+  // Reliable auto-scroll: always scroll to bottom on new user message send;
+  // during streaming or state transitions, auto-scroll if user is within 260px of bottom.
   React.useEffect(() => {
-    if (!streamingMessageId) return;
-    bottomRef.current?.scrollIntoView({ behavior: "auto", block: "end" });
-  }, [streamingVisibleChars, streamingMessageId]);
+    const el = scrollContainerRef.current;
+    if (!el) return;
+
+    const shouldForce = forceScrollRef.current;
+    if (shouldForce) {
+      forceScrollRef.current = false;
+    }
+
+    const distanceFromBottom =
+      el.scrollHeight - el.scrollTop - el.clientHeight;
+    const isNearBottom = distanceFromBottom <= 260;
+
+    if (!shouldForce && !isNearBottom) return;
+
+    const rafId = window.requestAnimationFrame(() => {
+      const target = scrollContainerRef.current;
+      if (!target) return;
+      if (shouldForce) {
+        target.scrollTo({ top: target.scrollHeight, behavior: "smooth" });
+      } else {
+        target.scrollTop = target.scrollHeight;
+      }
+    });
+
+    return () => {
+      window.cancelAnimationFrame(rafId);
+    };
+  }, [
+    messages.length,
+    isSending,
+    isUploadingResume,
+    streamedLength,
+    streamingMessageId,
+  ]);
 
   // Auto-resize active textarea
   React.useEffect(() => {
     const el = textareaRef.current;
     if (!el) return;
     el.style.height = "auto";
-    const maxHeight = isHeroMode ? 180 : 140;
+    const maxHeight = isHeroMode ? 180 : 132;
     el.style.height = `${Math.min(el.scrollHeight, maxHeight)}px`;
   }, [draft, isHeroMode]);
 
@@ -1338,6 +1465,7 @@ export default function AiCopilotPage() {
         content: m.content,
       }));
 
+      forceScrollRef.current = true;
       setMessages((prev) => [...prev, userMsg]);
       setIsSending(true);
 
@@ -1401,6 +1529,16 @@ export default function AiCopilotPage() {
           profileApplied: false,
           providerUsed: data.providerUsed ?? provider,
           modelUsed: data.modelUsed ?? model,
+          jobs: Array.isArray(data.jobs) ? data.jobs : undefined,
+          totalJobsFound:
+            typeof data.totalJobsFound === "number"
+              ? data.totalJobsFound
+              : undefined,
+          jobSearchQuery:
+            typeof data.jobSearchQuery === "string"
+              ? data.jobSearchQuery
+              : undefined,
+          showUploadResumeCta: Boolean(data.showUploadResumeCta),
         };
 
         setStreamingMessageId(assistantMsg.id);
@@ -1493,6 +1631,7 @@ export default function AiCopilotPage() {
       uploadedFileSize: formatFileSize(file.size),
     };
 
+    forceScrollRef.current = true;
     setMessages((prev) => [...prev, userMsg]);
     setIsUploadingResume(true);
 
@@ -1680,7 +1819,7 @@ export default function AiCopilotPage() {
       className={`relative flex w-full flex-col overflow-hidden bg-[#ffffff] dark:bg-[#05060b] ${
         isHeroMode
           ? "min-h-[calc(100dvh-3.5rem)] flex-1"
-          : "h-[calc(100dvh-3.5rem)] min-h-[540px] flex-1"
+          : "h-[calc(100dvh-3.5rem)] overflow-hidden"
       }`}
     >
       {/* Hidden resume upload input shared across hero and active chat states */}
@@ -1716,24 +1855,45 @@ export default function AiCopilotPage() {
           <div
             role="group"
             aria-label="AI provider"
-            className="inline-flex items-center rounded-full border border-black/[0.08] bg-white/80 p-0.5 shadow-2xs dark:border-white/[0.10] dark:bg-white/[0.06]"
+            className="inline-flex items-center gap-0.5 rounded-full border border-black/[0.08] bg-white/80 p-0.5 shadow-2xs dark:border-white/[0.10] dark:bg-white/[0.06]"
           >
             {AI_PROVIDERS.map((item) => {
               const isActive = item.id === provider;
+              const isGroq = item.id === "groq";
+              const providerTooltip = getProviderModelTooltip(
+                item.id,
+                isActive ? model : getDefaultModelForProvider(item.id)
+              );
               return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => handleProviderChange(item.id)}
-                  disabled={isBusy}
-                  className={`cursor-pointer rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
-                    isActive
-                      ? "bg-[#0c0e17] text-white shadow-2xs dark:bg-white dark:text-[#090b10]"
-                      : "text-slate-600 hover:text-[#0b0e14] dark:text-white/65 dark:hover:text-white"
-                  }`}
-                >
-                  {item.shortLabel}
-                </button>
+                <div key={item.id} className="group/btn relative">
+                  <button
+                    type="button"
+                    onClick={() => handleProviderChange(item.id)}
+                    disabled={isBusy}
+                    title={providerTooltip}
+                    aria-label={providerTooltip}
+                    aria-pressed={isActive}
+                    className={`flex size-6.5 cursor-pointer items-center justify-center rounded-full transition-all disabled:cursor-not-allowed disabled:opacity-60 ${
+                      isActive
+                        ? isGroq
+                          ? "bg-orange-500 text-white shadow-2xs dark:bg-orange-400 dark:text-[#0b0e14]"
+                          : "bg-[#0c0e17] text-white shadow-2xs dark:bg-white dark:text-[#090b10]"
+                        : "text-slate-500 hover:bg-black/[0.05] hover:text-[#0b0e14] dark:text-white/60 dark:hover:bg-white/[0.08] dark:hover:text-white"
+                    }`}
+                  >
+                    {isGroq ? (
+                      <GroqBrandIcon className="size-3.5" />
+                    ) : (
+                      <GeminiBrandIcon className="size-3.5" />
+                    )}
+                  </button>
+                  <span
+                    role="tooltip"
+                    className="pointer-events-none absolute top-full left-1/2 z-30 mt-1.5 -translate-x-1/2 whitespace-nowrap rounded-full border border-black/[0.08] bg-[#0f172a] px-2.5 py-1 text-[11px] font-medium text-white opacity-0 shadow-md transition-opacity duration-150 group-hover/btn:opacity-100 dark:border-white/[0.14] dark:bg-[#191d28] dark:text-white/95"
+                  >
+                    {providerTooltip}
+                  </span>
+                </div>
               );
             })}
           </div>
@@ -1741,24 +1901,33 @@ export default function AiCopilotPage() {
           <label className="sr-only" htmlFor="horizon-model-select">
             AI Model
           </label>
-          <select
-            id="horizon-model-select"
-            value={model}
-            onChange={(e) => handleModelChange(e.target.value)}
-            disabled={isBusy}
-            title={activeModelOption?.description}
-            className="h-7 max-w-[180px] cursor-pointer rounded-full border border-black/[0.08] bg-white/80 px-3 text-[11px] font-medium text-[#111420] outline-none transition-colors hover:border-black/[0.16] focus-visible:border-black/30 disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/[0.10] dark:bg-white/[0.06] dark:text-white/90 dark:hover:border-white/[0.20] dark:focus-visible:border-white/35 dark:[color-scheme:dark]"
-          >
-            {activeProviderConfig.models.map((opt) => (
-              <option
-                key={opt.id}
-                value={opt.id}
-                className="bg-white text-[#101420] dark:bg-[#11131a] dark:text-white"
-              >
-                {opt.label}
-              </option>
-            ))}
-          </select>
+          <div className="relative inline-flex items-center">
+            <select
+              id="horizon-model-select"
+              value={model}
+              onChange={(e) => handleModelChange(e.target.value)}
+              disabled={isBusy}
+              title={
+                activeModelOption?.description ||
+                getProviderModelTooltip(provider, model)
+              }
+              className="h-7 max-w-[164px] cursor-pointer appearance-none rounded-full border border-black/[0.08] bg-white/80 py-0 pr-6.5 pl-2.5 text-[11px] font-medium text-[#111420] outline-none transition-colors hover:border-black/[0.16] focus-visible:border-black/30 disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/[0.10] dark:bg-white/[0.06] dark:text-white/90 dark:hover:border-white/[0.20] dark:focus-visible:border-white/35 dark:[color-scheme:dark]"
+            >
+              {activeProviderConfig.models.map((opt) => (
+                <option
+                  key={opt.id}
+                  value={opt.id}
+                  className="bg-white text-[#101420] dark:bg-[#11131a] dark:text-white"
+                >
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+            <ChevronDown
+              aria-hidden="true"
+              className="pointer-events-none absolute right-2 size-3 text-slate-500 dark:text-white/60"
+            />
+          </div>
 
           {remainingDay !== null && (
             <div
@@ -1934,8 +2103,11 @@ export default function AiCopilotPage() {
         /* ACTIVE CHAT MODE (messages.length > 0) */
         <>
           {/* Scrollable Chat Thread */}
-          <div className="relative z-10 min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 [scrollbar-width:none] sm:px-6 [&::-webkit-scrollbar]:hidden">
-            <div className="mx-auto flex w-full max-w-[760px] flex-col gap-4">
+          <div
+            ref={scrollContainerRef}
+            className="relative z-10 min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 [scrollbar-width:none] sm:px-6 [&::-webkit-scrollbar]:hidden"
+          >
+            <div className="mx-auto flex w-full max-w-[760px] flex-col gap-5 pb-2">
               {messages.map((msg) => {
                 if (msg.role === "user") {
                   return (
@@ -1943,7 +2115,7 @@ export default function AiCopilotPage() {
                       key={msg.id}
                       className="flex shrink-0 flex-col items-end gap-1"
                     >
-                      <div className="max-w-[88%] rounded-2xl rounded-br-md border border-black/[0.06] bg-[var(--accent,var(--primary))] px-4 py-3 text-sm leading-relaxed text-[var(--accent-ink,var(--primary-foreground))] shadow-md sm:max-w-[76%] dark:border-white/[0.12]">
+                      <div className="max-w-[88%] rounded-2xl rounded-br-md border border-black/[0.06] bg-[var(--accent,var(--primary))] px-4 py-2.5 text-[15px] leading-relaxed text-[var(--accent-ink,var(--primary-foreground))] shadow-sm sm:max-w-[76%] dark:border-white/[0.12]">
                         {msg.uploadedFileName && (
                           <div className="mb-2 inline-flex items-center gap-2 rounded-lg bg-black/15 px-2.5 py-1 text-xs font-medium dark:bg-black/20">
                             <FileUp className="size-3.5 shrink-0" />
@@ -1962,8 +2134,8 @@ export default function AiCopilotPage() {
                         </p>
                       </div>
                       {msg.timestamp && (
-                        <span className="pr-1 text-[11px] text-slate-500 dark:text-white/55">
-                          You · {formatTimeLabel(msg.timestamp)}
+                        <span className="pr-1 text-[11px] text-slate-500 dark:text-white/50">
+                          {formatTimeLabel(msg.timestamp)}
                         </span>
                       )}
                     </div>
@@ -1978,47 +2150,170 @@ export default function AiCopilotPage() {
                 const showProfileCard =
                   !isStreamingThisMsg &&
                   hasProfileSuggestionFields(msg.profileSuggestions);
-                const intentLabel = msg.intent
-                  ? INTENT_LABELS[msg.intent]
-                  : undefined;
+                const inlineJobs =
+                  !isStreamingThisMsg && msg.jobs && msg.jobs.length > 0
+                    ? msg.jobs
+                    : null;
 
                 return (
                   <div
                     key={msg.id}
-                    className="flex shrink-0 flex-col items-start gap-2.5"
+                    className="flex shrink-0 items-start gap-3.5 sm:gap-4"
                   >
-                    <article className="w-full rounded-2xl border border-black/[0.08] bg-white/95 p-4 shadow-lg sm:p-5 dark:border-white/[0.10] dark:bg-[#111216]/95">
-                      {/* Assistant Meta Header */}
-                      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
-                          <HorizonRingLogo size="sm" />
-                          <span className="font-semibold text-foreground">
-                            Job Pilot AI
-                          </span>
-                          {(msg.providerUsed || msg.modelUsed) && (
-                            <span className="inline-flex items-center rounded-full border border-black/[0.08] bg-black/[0.03] px-2 py-0.5 text-[10px] font-medium text-muted-foreground dark:border-white/[0.09] dark:bg-[#171920]">
-                              {msg.providerUsed === "groq" ? "Groq" : "Gemini"}
-                              {msg.modelUsed ? ` · ${msg.modelUsed}` : ""}
-                            </span>
-                          )}
-                          {intentLabel && (
-                            <span className="inline-flex items-center rounded-full border border-black/[0.08] bg-black/[0.03] px-2 py-0.5 text-[10px] font-medium text-muted-foreground dark:border-white/[0.09] dark:bg-[#171920]">
-                              {intentLabel}
-                            </span>
-                          )}
-                        </div>
-                        {msg.timestamp && (
-                          <span className="text-[11px] text-muted-foreground">
-                            {formatTimeLabel(msg.timestamp)}
-                          </span>
-                        )}
-                      </div>
+                    <ProviderBrandAvatar
+                      providerId={msg.providerUsed}
+                      modelId={msg.modelUsed}
+                    />
 
-                      {/* Formatted Reply Content */}
-                      <FormattedReplyContent
-                        content={displayedContent}
-                        isStreaming={isStreamingThisMsg}
-                      />
+                    <div className="min-w-0 flex-1 space-y-3">
+                      <article className="rounded-2xl bg-white/80 px-4 py-3 sm:px-5 sm:py-3.5 dark:bg-[#0e1118]/70">
+                        {/* Clean Editorial Reply Content */}
+                        <FormattedReplyContent
+                          content={displayedContent}
+                          isStreaming={isStreamingThisMsg}
+                        />
+
+                        {/* Inline Live Job Cards Inside Chat */}
+                        {inlineJobs && (
+                          <div className="mt-4 space-y-2.5">
+                            {inlineJobs.map((job) => {
+                              const safeUrl = sanitizeExternalJobUrl(
+                                job.sourceUrl
+                              );
+                              const showSalary =
+                                Boolean(job.salaryRange?.trim()) &&
+                                job.salaryRange.trim().toLowerCase() !==
+                                  "salary not provided";
+                              const workModeLower = (
+                                job.workMode || ""
+                              ).toLowerCase();
+                              const workModeBadgeClass =
+                                workModeLower === "remote"
+                                  ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:border-emerald-400/25 dark:bg-emerald-400/10 dark:text-emerald-300"
+                                  : workModeLower === "hybrid"
+                                    ? "border-sky-500/25 bg-sky-500/10 text-sky-700 dark:border-sky-400/25 dark:bg-sky-400/10 dark:text-sky-300"
+                                    : "border-black/[0.08] bg-black/[0.04] text-slate-700 dark:border-white/[0.10] dark:bg-white/[0.06] dark:text-white/75";
+                              const topTags = Array.isArray(job.tags)
+                                ? job.tags.filter(Boolean).slice(0, 3)
+                                : [];
+
+                              return (
+                                <div
+                                  key={job.id}
+                                  className="rounded-xl border border-black/[0.08] bg-white/95 p-3.5 transition-colors hover:border-black/[0.16] dark:border-white/[0.09] dark:bg-[#141720]/95 dark:hover:border-white/[0.18]"
+                                >
+                                  <div className="flex flex-wrap items-start justify-between gap-2">
+                                    <div className="min-w-0 flex-1">
+                                      <h3 className="text-sm font-semibold leading-snug text-[#0f172a] dark:text-[#eef1f8]">
+                                        {job.title}
+                                      </h3>
+                                      <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-600 dark:text-white/65">
+                                        <span className="font-medium text-[#1e293b] dark:text-white/85">
+                                          {job.company}
+                                        </span>
+                                        {job.location && (
+                                          <>
+                                            <span aria-hidden="true">·</span>
+                                            <span className="inline-flex items-center gap-1">
+                                              <MapPin className="size-3 opacity-70" />
+                                              {job.location}
+                                            </span>
+                                          </>
+                                        )}
+                                        {job.postedAgo && (
+                                          <>
+                                            <span aria-hidden="true">·</span>
+                                            <span>{job.postedAgo}</span>
+                                          </>
+                                        )}
+                                      </div>
+                                    </div>
+
+                                    {safeUrl && (
+                                      <a
+                                        href={safeUrl}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="inline-flex shrink-0 items-center gap-1 rounded-full border border-black/[0.10] bg-black/[0.03] px-2.5 py-1 text-xs font-medium text-[#0f172a] transition-colors hover:border-black/[0.20] hover:bg-black/[0.06] dark:border-white/[0.12] dark:bg-white/[0.06] dark:text-white/90 dark:hover:border-white/[0.24] dark:hover:bg-white/[0.12]"
+                                      >
+                                        <span>View Posting</span>
+                                        <ArrowUpRight className="size-3.5" />
+                                      </a>
+                                    )}
+                                  </div>
+
+                                  <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                                    {job.workMode && (
+                                      <span
+                                        className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium ${workModeBadgeClass}`}
+                                      >
+                                        {job.workMode}
+                                      </span>
+                                    )}
+                                    {showSalary && (
+                                      <span className="inline-flex items-center rounded-full border border-amber-500/25 bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:border-amber-400/25 dark:bg-amber-400/10 dark:text-amber-200">
+                                        {job.salaryRange}
+                                      </span>
+                                    )}
+                                    {topTags.map((tag) => (
+                                      <span
+                                        key={tag}
+                                        className="inline-flex items-center rounded-full border border-black/[0.07] bg-black/[0.025] px-2 py-0.5 text-[11px] text-slate-600 dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-white/70"
+                                      >
+                                        {tag}
+                                      </span>
+                                    ))}
+                                  </div>
+                                </div>
+                              );
+                            })}
+
+                            <div className="pt-0.5">
+                              <Link
+                                href={`/jobs?q=${encodeURIComponent(msg.jobSearchQuery || "")}`}
+                                className="group inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 transition-colors hover:text-[#0f172a] dark:text-white/70 dark:hover:text-white"
+                              >
+                                <span>
+                                  View all{" "}
+                                  {msg.totalJobsFound || inlineJobs.length}{" "}
+                                  matches in Find Jobs
+                                </span>
+                                <ArrowRight className="size-3.5 transition-transform duration-150 group-hover:translate-x-0.5" />
+                              </Link>
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Inline "Upload Resume PDF Here" Action Row */}
+                        {!isStreamingThisMsg && msg.showUploadResumeCta && (
+                          <div className="mt-4 flex flex-wrap items-center gap-3">
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => fileInputRef.current?.click()}
+                              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[var(--accent,var(--primary))] px-4 py-2 text-xs font-semibold text-[var(--accent-ink,var(--primary-foreground))] shadow-xs transition-all hover:brightness-105 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
+                            >
+                              {isUploadingResume ? (
+                                <Loader2 className="size-3.5 animate-spin" />
+                              ) : (
+                                <Paperclip className="size-3.5" />
+                              )}
+                              <span>
+                                {isUploadingResume
+                                  ? "Extracting Resume..."
+                                  : "Upload Resume PDF Here"}
+                              </span>
+                            </button>
+
+                            <Link
+                              href="/profile"
+                              className="group inline-flex items-center gap-1 text-xs font-medium text-slate-600 transition-colors hover:text-[#0f172a] dark:text-white/70 dark:hover:text-white"
+                            >
+                              <span>Fill Form Manually</span>
+                              <ArrowRight className="size-3.5 transition-transform duration-150 group-hover:translate-x-0.5" />
+                            </Link>
+                          </div>
+                        )}
 
                       {/* Resume Extraction Confirmation Summary Card */}
                       {!isStreamingThisMsg && msg.extractedSummary && (
@@ -2367,42 +2662,42 @@ export default function AiCopilotPage() {
                             })}
                           </div>
                         )}
-                    </article>
+                      </article>
 
-                    {/* Clickable Follow-Up Prompt Chips on Latest Assistant Response */}
-                    {isLatestAssistant &&
-                      !isBusy &&
-                      !isStreamingThisMsg &&
-                      msg.followUpPrompts &&
-                      msg.followUpPrompts.length > 0 && (
-                        <div className="flex flex-wrap items-center gap-2 pl-1">
-                          {msg.followUpPrompts.map((promptText) => (
-                            <button
-                              key={promptText}
-                              type="button"
-                              onClick={() => void sendMessage(promptText)}
-                              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-black/[0.09] bg-white/90 px-3 py-1.5 text-left text-xs font-medium text-[#2c3242] shadow-xs transition-colors hover:border-black/[0.18] hover:bg-white hover:text-[#0b0e14] dark:border-white/[0.12] dark:bg-[#111216]/90 dark:text-white/80 dark:hover:border-white/[0.24] dark:hover:bg-[#171920] dark:hover:text-white"
-                            >
-                              <CornerDownRight className="size-3 shrink-0 opacity-70" />
-                              <span>{promptText}</span>
-                            </button>
-                          ))}
-                        </div>
-                      )}
+                      {/* Clickable Follow-Up Prompt Chips on Latest Assistant Response */}
+                      {isLatestAssistant &&
+                        !isBusy &&
+                        !isStreamingThisMsg &&
+                        msg.followUpPrompts &&
+                        msg.followUpPrompts.length > 0 && (
+                          <div className="flex flex-wrap items-center gap-2">
+                            {msg.followUpPrompts.map((promptText) => (
+                              <button
+                                key={promptText}
+                                type="button"
+                                onClick={() => void sendMessage(promptText)}
+                                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-black/[0.09] bg-white/90 px-3 py-1.5 text-left text-xs font-medium text-[#2c3242] shadow-2xs transition-colors hover:border-black/[0.18] hover:bg-white hover:text-[#0b0e14] dark:border-white/[0.12] dark:bg-[#111216]/90 dark:text-white/80 dark:hover:border-white/[0.24] dark:hover:bg-[#171920] dark:hover:text-white"
+                              >
+                                <CornerDownRight className="size-3 shrink-0 opacity-70" />
+                                <span>{promptText}</span>
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                    </div>
                   </div>
                 );
               })}
 
-              {/* ChatGPT / Gemini-Style Live Thinking / Resume Extraction Card */}
+              {/* ChatGPT / Gemini-Style Live Thinking / Resume Extraction Indicator */}
               {isBusy && (
                 <AiThinkingCard
                   key={isUploadingResume ? "uploading" : "thinking"}
                   mode={isUploadingResume ? "uploading" : "thinking"}
-                  modelLabel={activeModelOption?.label ?? model}
+                  providerId={provider}
+                  modelId={model}
                 />
               )}
-
-              <div ref={bottomRef} className="h-1 shrink-0" />
             </div>
           </div>
 
@@ -2442,15 +2737,15 @@ export default function AiCopilotPage() {
             </div>
           )}
 
-          {/* Docked Signature Pearl Composer at Bottom */}
-          <div className="relative z-10 shrink-0 px-4 pt-2 pb-4 sm:px-6 sm:pb-5">
+          {/* Sleek, Compact Docked Bottom Composer */}
+          <div className="relative z-10 shrink-0 px-4 pt-1.5 pb-3 sm:px-6 sm:pb-4">
             {highlightUpload && (
-              <div className="mx-auto mb-2 flex max-w-[760px] items-center justify-between gap-2 rounded-2xl border border-sky-500/35 bg-sky-50 px-3.5 py-2 text-xs text-sky-900 shadow-xs dark:border-sky-400/35 dark:bg-[#0d1826]/95 dark:text-sky-200">
+              <div className="mx-auto mb-1.5 flex max-w-[760px] items-center justify-between gap-2 rounded-xl border border-sky-500/35 bg-sky-50 px-3 py-1.5 text-xs text-sky-900 shadow-xs dark:border-sky-400/35 dark:bg-[#0d1826]/95 dark:text-sky-200">
                 <div className="flex items-center gap-2">
                   <FileUp className="size-3.5 shrink-0" />
                   <span>
-                    Have a resume handy? Click <strong>Upload Resume</strong>{" "}
-                    below to auto-fill your entire User Profile in one step.
+                    Have a resume handy? Click the <strong>paperclip</strong>{" "}
+                    icon below to auto-fill your entire User Profile in one step.
                   </span>
                 </div>
                 <button
@@ -2464,7 +2759,7 @@ export default function AiCopilotPage() {
               </div>
             )}
 
-            <div className="mx-auto w-full max-w-[760px] rounded-[24px] border border-black/[0.09] bg-white p-3 text-[#0f172a] shadow-[0_24px_64px_-18px_rgba(15,23,42,0.16)] transition-[border-color,box-shadow] duration-200 focus-within:border-black/20 sm:p-3.5 dark:border-[color-mix(in_srgb,var(--glow-1)_30%,rgba(255,255,255,0.14))] dark:bg-[#11131a]/[0.96] dark:text-[#f4f6fb] dark:shadow-[0_28px_80px_-18px_rgba(0,0,0,0.82),0_0_36px_-14px_color-mix(in_srgb,var(--glow-1)_32%,transparent)] dark:focus-within:border-[color-mix(in_srgb,var(--glow-1)_52%,rgba(255,255,255,0.28))]">
+            <div className="mx-auto w-full max-w-[760px] rounded-2xl border border-black/[0.09] bg-white px-3 py-2 text-[#0f172a] shadow-[0_18px_48px_-16px_rgba(15,23,42,0.16)] transition-[border-color,box-shadow] duration-200 focus-within:border-black/20 sm:px-3.5 sm:py-2.5 dark:border-[color-mix(in_srgb,var(--glow-1)_28%,rgba(255,255,255,0.14))] dark:bg-[#11131a]/[0.96] dark:text-[#f4f6fb] dark:shadow-[0_22px_64px_-16px_rgba(0,0,0,0.82),0_0_28px_-14px_color-mix(in_srgb,var(--glow-1)_30%,transparent)] dark:focus-within:border-[color-mix(in_srgb,var(--glow-1)_50%,rgba(255,255,255,0.28))]">
               <textarea
                 ref={textareaRef}
                 rows={1}
@@ -2472,13 +2767,32 @@ export default function AiCopilotPage() {
                 onChange={(e) => setDraft(e.target.value)}
                 onKeyDown={handleComposerKeyDown}
                 disabled={isBusy}
-                placeholder="Ask a follow-up question, paste details to update your profile, or ask about anything..."
+                placeholder="Ask a follow-up, search live jobs, or paste details to update your profile..."
                 aria-label="Reply to Job Pilot AI"
-                className="min-h-[44px] max-h-[140px] w-full resize-none bg-transparent px-1.5 py-1 text-sm leading-relaxed text-[#0f172a] outline-none placeholder:text-slate-400 disabled:opacity-60 dark:text-white dark:placeholder:text-white/40"
+                className="min-h-[42px] max-h-[132px] w-full resize-none bg-transparent px-1 py-1 text-sm leading-relaxed text-[#0f172a] outline-none placeholder:text-slate-400 disabled:opacity-60 dark:text-white dark:placeholder:text-white/40"
               />
 
-              <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-1.5">
+              <div className="mt-1.5 flex items-center justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                  <button
+                    type="button"
+                    disabled={isBusy}
+                    onClick={() => fileInputRef.current?.click()}
+                    title="Upload PDF, PNG, JPG, WEBP, TXT, or MD resume to auto-fill your profile"
+                    aria-label="Upload resume"
+                    className={`inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full border transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+                      highlightUpload
+                        ? "border-[#0c0e17]/40 bg-white text-[#0b0e14] ring-2 ring-[#0c0e17]/15 dark:border-[var(--accent,var(--primary))]/60 dark:bg-[#232836] dark:text-white dark:ring-[var(--accent,var(--primary))]/25"
+                        : "border-black/[0.08] bg-[#f4f6fa] text-slate-600 hover:border-black/[0.16] hover:bg-[#e8edf5] hover:text-[#0f172a] dark:border-white/[0.10] dark:bg-[#1a1d27] dark:text-white/75 dark:hover:border-white/[0.22] dark:hover:bg-[#232836] dark:hover:text-white"
+                    }`}
+                  >
+                    {isUploadingResume ? (
+                      <Loader2 className="size-3.5 animate-spin" />
+                    ) : (
+                      <Paperclip className="size-3.5" />
+                    )}
+                  </button>
+
                   {dockedPills.map((pill) => {
                     const Icon = pill.icon;
                     return (
@@ -2494,34 +2808,13 @@ export default function AiCopilotPage() {
                       </button>
                     );
                   })}
-
-                  <button
-                    type="button"
-                    disabled={isBusy}
-                    onClick={() => fileInputRef.current?.click()}
-                    title="Upload PDF, PNG, JPG, WEBP, TXT, or MD resume to auto-fill your profile"
-                    className={`${PROMPT_PILL_COMPACT_CLASS} ${
-                      highlightUpload
-                        ? "border-[#0c0e17]/40 bg-white text-[#0b0e14] ring-2 ring-[#0c0e17]/15 dark:border-[var(--accent,var(--primary))]/60 dark:bg-[#232836] dark:text-white dark:ring-[var(--accent,var(--primary))]/25"
-                        : ""
-                    }`}
-                  >
-                    {isUploadingResume ? (
-                      <Loader2 className="size-3 animate-spin text-slate-500 dark:text-white/65" />
-                    ) : (
-                      <Paperclip className="size-3 text-slate-500 dark:text-white/65" />
-                    )}
-                    <span>
-                      {isUploadingResume ? "Extracting..." : "Upload Resume"}
-                    </span>
-                  </button>
                 </div>
 
                 <button
                   type="button"
                   onClick={() => void sendMessage(draft)}
                   disabled={isBusy || !draft.trim()}
-                  className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--accent,var(--primary))] px-5 text-xs font-semibold text-[var(--accent-ink,var(--primary-foreground))] shadow-[0_0_24px_-6px_color-mix(in_srgb,var(--accent,var(--primary))_65%,transparent)] transition-all hover:brightness-105 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-75 sm:text-sm"
+                  className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--accent,var(--primary))] px-4 text-xs font-semibold text-[var(--accent-ink,var(--primary-foreground))] shadow-[0_0_20px_-6px_color-mix(in_srgb,var(--accent,var(--primary))_65%,transparent)] transition-all hover:brightness-105 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70"
                 >
                   {isSending ? (
                     <Loader2 className="size-3.5 animate-spin" />
