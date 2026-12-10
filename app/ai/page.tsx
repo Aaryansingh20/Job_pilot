@@ -36,6 +36,11 @@ import {
   isAllowedProviderAndModel,
 } from "@/lib/ai-providers";
 import { useJobPilot } from "@/lib/job-pilot-store";
+import {
+  getDarkPreset,
+  normalizeHex,
+  type DarkPresetId,
+} from "@/lib/themes";
 import type {
   ProfileEducationItem,
   ProfileExperienceItem,
@@ -490,12 +495,65 @@ function FormattedReplyContent({ content }: { content: string }) {
   );
 }
 
+function mixHex(hexA: string, hexB: string, weightA: number): string {
+  const a = normalizeHex(hexA, "#0F172A").slice(1);
+  const b = normalizeHex(hexB, "#0F172A").slice(1);
+  const w = Math.max(0, Math.min(1, weightA));
+  const inv = 1 - w;
+  const r = Math.round(
+    parseInt(a.slice(0, 2), 16) * w + parseInt(b.slice(0, 2), 16) * inv
+  );
+  const g = Math.round(
+    parseInt(a.slice(2, 4), 16) * w + parseInt(b.slice(2, 4), 16) * inv
+  );
+  const bl = Math.round(
+    parseInt(a.slice(4, 6), 16) * w + parseInt(b.slice(4, 6), 16) * inv
+  );
+  return `#${r.toString(16).padStart(2, "0")}${g.toString(16).padStart(2, "0")}${bl.toString(16).padStart(2, "0")}`;
+}
+
 /**
  * Pure CSS + SVG luminous horizon backdrop that adapts dynamically to every
  * active Job Pilot theme preset (Mono, Aurora, Sunset, Ocean, Orchid, Ember),
  * custom theme colors, and light/dark mode with zero backdrop-filter cost.
  */
-function HorizonBackdrop() {
+function HorizonBackdrop({
+  darkPreset,
+  customAccentHex,
+}: {
+  darkPreset?: DarkPresetId;
+  customAccentHex?: string;
+}) {
+  const preset = getDarkPreset(darkPreset);
+  const normalizedCustomAccent = normalizeHex(customAccentHex, preset.accentHex);
+  const hasCustomAccent =
+    normalizedCustomAccent !== normalizeHex(preset.accentHex, "#FFFFFF");
+  const isMonoNeutral = preset.id === "mono" && !hasCustomAccent;
+
+  const hue1 = hasCustomAccent ? normalizedCustomAccent : preset.glow1;
+  const hue2 = preset.glow2;
+  const hue3 = preset.glow3;
+
+  // Light-mode SVG wave colors: neutral charcoal-slate on Mono, theme-tinted deep hues on colored presets
+  const lightWaveStrokePrimaryMid = isMonoNeutral
+    ? "#0f172a"
+    : mixHex(hue1, "#0f172a", 0.52);
+  const lightWaveStrokePrimaryEdge = isMonoNeutral
+    ? "#1e293b"
+    : mixHex(hue2, "#0f172a", 0.45);
+  const lightWaveStrokeSecondaryMid = isMonoNeutral
+    ? "#1e293b"
+    : mixHex(hue2, "#0f172a", 0.45);
+  const lightWaveStrokeSecondaryEdge = isMonoNeutral
+    ? "#0f172a"
+    : mixHex(hue3, "#0f172a", 0.45);
+  const lightWaveFill1 = isMonoNeutral
+    ? "#0f172a"
+    : mixHex(hue1, "#0f172a", 0.45);
+  const lightWaveFill2 = isMonoNeutral
+    ? "#0f172a"
+    : mixHex(hue2, "#0f172a", 0.42);
+
   return (
     <div
       aria-hidden="true"
@@ -572,43 +630,52 @@ function HorizonBackdrop() {
         />
       </div>
 
-      {/* LIGHT MODE: Crisp bright white top blooming into a dramatic inverted dark-slate horizon */}
+      {/* LIGHT MODE: Crisp bright white top blooming into a theme-reactive dark horizon */}
       <div className="absolute inset-0 block dark:hidden">
         {/* Clean crisp bright white upper canvas */}
         <div
           className="absolute inset-0"
           style={{
-            background:
-              "linear-gradient(180deg, #ffffff 0%, #fafbfe 46%, #f0f3f9 100%)",
+            background: isMonoNeutral
+              ? "linear-gradient(180deg, #ffffff 0%, #fafbfe 46%, #f0f3f9 100%)"
+              : `linear-gradient(180deg, #ffffff 0%, #ffffff 42%, color-mix(in srgb, ${hue2} 10%, #f1f5f9) 100%)`,
           }}
         />
 
-        {/* Primary dramatic bottom-up dark-slate / charcoal-indigo horizon glow */}
+        {/* Primary dramatic bottom-up dark horizon glow tinted with active theme hues */}
         <div
           className="absolute inset-0"
           style={{
-            background:
-              "radial-gradient(ellipse 96% 68% at 50% 105%, rgba(15, 20, 34, 0.72) 0%, rgba(24, 30, 48, 0.42) 34%, rgba(38, 46, 68, 0.16) 56%, transparent 72%)",
+            background: isMonoNeutral
+              ? "radial-gradient(ellipse 96% 68% at 50% 105%, rgba(15, 20, 34, 0.72) 0%, rgba(24, 30, 48, 0.42) 34%, rgba(38, 46, 68, 0.16) 56%, transparent 72%)"
+              : `radial-gradient(ellipse 96% 66% at 50% 106%, color-mix(in srgb, ${hue1} 42%, #0c1018) 0%, color-mix(in srgb, ${hue1} 58%, #161d2b) 28%, color-mix(in srgb, ${hue2} 44%, #1e293b) 52%, color-mix(in srgb, ${hue2} 18%, transparent) 72%, transparent 86%)`,
           }}
         />
 
-        {/* Left & right dark horizon blooms for full-width inverted depth */}
+        {/* Left & right dark horizon blooms tinted with hue2 & hue3 */}
         <div
           className="absolute inset-0"
           style={{
-            background: [
-              "radial-gradient(ellipse 62% 52% at 14% 100%, rgba(15, 20, 34, 0.52) 0%, rgba(30, 38, 58, 0.24) 44%, transparent 76%)",
-              "radial-gradient(ellipse 62% 52% at 86% 102%, rgba(15, 20, 34, 0.50) 0%, rgba(30, 38, 58, 0.22) 46%, transparent 76%)",
-            ].join(", "),
+            opacity: isMonoNeutral ? 1 : 0.78,
+            background: isMonoNeutral
+              ? [
+                  "radial-gradient(ellipse 62% 52% at 14% 100%, rgba(15, 20, 34, 0.52) 0%, rgba(30, 38, 58, 0.24) 44%, transparent 76%)",
+                  "radial-gradient(ellipse 62% 52% at 86% 102%, rgba(15, 20, 34, 0.50) 0%, rgba(30, 38, 58, 0.22) 46%, transparent 76%)",
+                ].join(", ")
+              : [
+                  `radial-gradient(ellipse 62% 52% at 14% 100%, color-mix(in srgb, ${hue2} 46%, #111827) 0%, color-mix(in srgb, ${hue2} 28%, #1e293b) 38%, color-mix(in srgb, ${hue2} 12%, transparent) 62%, transparent 78%)`,
+                  `radial-gradient(ellipse 62% 52% at 86% 102%, color-mix(in srgb, ${hue3} 46%, #111827) 0%, color-mix(in srgb, ${hue3} 28%, #1e293b) 40%, color-mix(in srgb, ${hue3} 12%, transparent) 64%, transparent 78%)`,
+                ].join(", "),
           }}
         />
 
-        {/* Deep anchored bottom horizon core with subtle theme accent hint */}
+        {/* Deep anchored bottom horizon core */}
         <div
           className="absolute inset-0"
           style={{
-            background:
-              "radial-gradient(ellipse 72% 28% at 50% 103%, color-mix(in srgb, rgba(15, 20, 34, 0.84) 84%, var(--accent, #18181b) 16%) 0%, rgba(15, 20, 34, 0.34) 52%, transparent 82%)",
+            background: isMonoNeutral
+              ? "radial-gradient(ellipse 72% 28% at 50% 103%, rgba(15, 23, 42, 0.84) 0%, rgba(15, 20, 34, 0.34) 52%, transparent 82%)"
+              : `radial-gradient(ellipse 72% 28% at 50% 103%, color-mix(in srgb, ${hue1} 36%, #0b0f19) 0%, color-mix(in srgb, ${hue1} 22%, rgba(15, 20, 34, 0.42)) 50%, transparent 82%)`,
           }}
         />
 
@@ -617,7 +684,7 @@ function HorizonBackdrop() {
           className="absolute inset-0"
           style={{
             background:
-              "linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(255, 255, 255, 0.62) 26%, transparent 56%)",
+              "linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(255, 255, 255, 0.72) 26%, transparent 56%)",
           }}
         />
 
@@ -634,7 +701,7 @@ function HorizonBackdrop() {
           }}
         />
 
-        {/* Crisp dark sweeping SVG wave ribbons in light mode */}
+        {/* Crisp theme-reactive dark sweeping SVG wave ribbons in light mode */}
         <svg
           viewBox="0 0 1440 190"
           preserveAspectRatio="none"
@@ -648,11 +715,11 @@ function HorizonBackdrop() {
               x2="100%"
               y2="0%"
             >
-              <stop offset="0%" stopColor="#0f172a" stopOpacity="0" />
-              <stop offset="22%" stopColor="#0f172a" stopOpacity="0.42" />
-              <stop offset="50%" stopColor="#0f172a" stopOpacity="0.55" />
-              <stop offset="78%" stopColor="#0f172a" stopOpacity="0.42" />
-              <stop offset="100%" stopColor="#0f172a" stopOpacity="0" />
+              <stop offset="0%" stopColor={lightWaveStrokePrimaryEdge} stopOpacity="0" />
+              <stop offset="22%" stopColor={lightWaveStrokePrimaryEdge} stopOpacity="0.52" />
+              <stop offset="50%" stopColor={lightWaveStrokePrimaryMid} stopOpacity="0.68" />
+              <stop offset="78%" stopColor={lightWaveStrokePrimaryEdge} stopOpacity="0.52" />
+              <stop offset="100%" stopColor={lightWaveStrokePrimaryEdge} stopOpacity="0" />
             </linearGradient>
             <linearGradient
               id="horizon-light-wave-stroke-2"
@@ -661,11 +728,11 @@ function HorizonBackdrop() {
               x2="100%"
               y2="0%"
             >
-              <stop offset="0%" stopColor="#0f172a" stopOpacity="0" />
-              <stop offset="26%" stopColor="#0f172a" stopOpacity="0.24" />
-              <stop offset="54%" stopColor="#0f172a" stopOpacity="0.32" />
-              <stop offset="82%" stopColor="#0f172a" stopOpacity="0.22" />
-              <stop offset="100%" stopColor="#0f172a" stopOpacity="0" />
+              <stop offset="0%" stopColor={lightWaveStrokeSecondaryEdge} stopOpacity="0" />
+              <stop offset="26%" stopColor={lightWaveStrokeSecondaryMid} stopOpacity="0.34" />
+              <stop offset="54%" stopColor={lightWaveStrokePrimaryMid} stopOpacity="0.46" />
+              <stop offset="82%" stopColor={lightWaveStrokeSecondaryEdge} stopOpacity="0.34" />
+              <stop offset="100%" stopColor={lightWaveStrokeSecondaryEdge} stopOpacity="0" />
             </linearGradient>
             <linearGradient
               id="horizon-light-wave-fill-1"
@@ -674,8 +741,8 @@ function HorizonBackdrop() {
               x2="0%"
               y2="100%"
             >
-              <stop offset="0%" stopColor="#0f172a" stopOpacity="0.16" />
-              <stop offset="100%" stopColor="#0f172a" stopOpacity="0.04" />
+              <stop offset="0%" stopColor={lightWaveFill1} stopOpacity="0.24" />
+              <stop offset="100%" stopColor={lightWaveFill1} stopOpacity="0.08" />
             </linearGradient>
             <linearGradient
               id="horizon-light-wave-fill-2"
@@ -684,8 +751,8 @@ function HorizonBackdrop() {
               x2="0%"
               y2="100%"
             >
-              <stop offset="0%" stopColor="#0f172a" stopOpacity="0.28" />
-              <stop offset="100%" stopColor="#0f172a" stopOpacity="0.10" />
+              <stop offset="0%" stopColor={lightWaveFill2} stopOpacity="0.38" />
+              <stop offset="100%" stopColor={lightWaveFill2} stopOpacity="0.16" />
             </linearGradient>
           </defs>
 
@@ -706,7 +773,7 @@ function HorizonBackdrop() {
             d="M-40,126 C240,52 460,164 760,104 C1040,48 1240,128 1480,84"
             fill="none"
             stroke="url(#horizon-light-wave-stroke-1)"
-            strokeWidth="1.6"
+            strokeWidth="1.75"
           />
 
           {/* Secondary dark sweeping wave ribbon */}
@@ -714,7 +781,7 @@ function HorizonBackdrop() {
             d="M-40,154 C280,108 510,182 820,126 C1090,78 1280,152 1480,118"
             fill="none"
             stroke="url(#horizon-light-wave-stroke-2)"
-            strokeWidth="1.25"
+            strokeWidth="1.35"
           />
         </svg>
       </div>
@@ -1408,10 +1475,10 @@ export default function AiCopilotPage() {
 
   return (
     <div
-      className={`relative flex w-full flex-col overflow-hidden rounded-[28px] border border-black/[0.08] bg-[#f7f9fc] dark:border-white/[0.08] dark:bg-[#05060b] ${
+      className={`relative flex w-full flex-col overflow-hidden bg-[#ffffff] dark:bg-[#05060b] ${
         isHeroMode
-          ? "min-h-[calc(100vh-5.5rem)] sm:min-h-[calc(100vh-6.5rem)]"
-          : "h-[calc(100dvh-5.5rem)] min-h-[580px] sm:h-[calc(100dvh-6.5rem)]"
+          ? "min-h-[calc(100dvh-3.5rem)] flex-1"
+          : "h-[calc(100dvh-3.5rem)] min-h-[540px] flex-1"
       }`}
     >
       {/* Hidden resume upload input shared across hero and active chat states */}
@@ -1425,7 +1492,10 @@ export default function AiCopilotPage() {
       />
 
       {/* Theme-Adaptive Luminous Horizon Background */}
-      <HorizonBackdrop />
+      <HorizonBackdrop
+        darkPreset={settings.darkPreset}
+        customAccentHex={settings.customAccentHex}
+      />
 
       {/* Minimal Uncluttered Top Bar */}
       <header
