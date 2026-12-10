@@ -4,6 +4,7 @@ import {
   clampInputText,
   generateStructuredJsonWithProvider,
 } from "@/lib/ai-server";
+import { runMultiSourceJobPipeline } from "@/lib/job-pipeline";
 import {
   checkAndConsumeRateLimit,
   getClientIdentifier,
@@ -53,12 +54,33 @@ type ProfileSuggestions = {
   linkedinUrl?: string;
 };
 
+type JobSearchParams = {
+  query: string;
+  location?: string;
+  remoteOnly?: boolean;
+};
+
+type InlineJobCard = {
+  id: string;
+  title: string;
+  company: string;
+  location: string;
+  workMode: string;
+  salaryRange: string;
+  postedAgo: string;
+  source: string;
+  sourceUrl?: string;
+  tags: string[];
+};
+
 type RawAssistantPayload = {
   reply?: unknown;
   intent?: unknown;
   suggestedActions?: unknown;
   followUpPrompts?: unknown;
   profileSuggestions?: unknown;
+  jobSearch?: unknown;
+  showUploadResumeCta?: unknown;
 };
 
 type AssistantHistoryEntry = {
@@ -493,6 +515,114 @@ function formatHistory(rawHistory: unknown): string {
   return lines.length > 0 ? lines.join("\n") : "No prior conversation turns.";
 }
 
+const JOB_PIPELINE_TIMEOUT_MS = 10_000;
+
+function deriveJobQueryFromContext(
+  message: string,
+  profile: Record<string, unknown> | null
+): string {
+  const cleaned = message
+    .replace(
+      /\b(please|can you|could you|help me|find me|find|search for|search|show me|show|looking for|look for|get me|i want|i need|any|some|open|live|available|jobs?|roles?|positions?|openings?|opportunities|near me|in|for|me|a|an|the)\b/gi,
+      " "
+    )
+    .replace(/[^a-zA-Z0-9+#.\s-]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 80)
+    .trim();
+
+  if (cleaned.length >= 2) return cleaned;
+
+  const targetRole = sanitizeLine(profile?.targetRole, 80);
+  if (targetRole) return targetRole;
+
+  const skills = sanitizeStringArray(profile?.skills, 3, 40);
+  if (skills.length > 0) return skills.join(" ");
+
+  return "software engineer";
+}
+
+function sanitizeJobSearch(
+  raw: unknown,
+  message: string,
+  profile: Record<string, unknown> | null
+): JobSearchParams {
+  const rec =
+    raw && typeof raw === "object" && !Array.isArray(raw)
+      ? (raw as Record<string, unknown>)
+      : null;
+
+  const rawQuery = rec ? sanitizeLine(rec.query, 120) : "";
+  const location = rec ? sanitizeLine(rec.location, 80) : "";
+  const remoteOnly =
+    rec?.remoteOnly === true || (!rec && /\bremote\b/i.test(message));
+
+  const query = rawQuery || deriveJobQueryFromContext(message, profile);
+
+  return {
+    query,
+    ...(location ? { location } : {}),
+    remoteOnly,
+  };
+}
+
+async function fetchInlineJobs(params: JobSearchParams): Promise<{
+  jobs: InlineJobCard[];
+  totalJobsFound: number;
+}> {
+  let timeoutId: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const location = params.location ?? "";
+    const remoteOnly = Boolean(params.remoteOnly);
+
+    const pipelinePromise = runMultiSourceJobPipeline({
+      q: params.query,
+      location,
+      includeRemote: remoteOnly || !location,
+      workMode: remoteOnly ? "Remote" : "All",
+      sort: "relevance",
+      limit: 6,
+    }).catch(() => null);
+
+    const timeoutPromise = new Promise<null>((resolve) => {
+      timeoutId = setTimeout(() => resolve(null), JOB_PIPELINE_TIMEOUT_MS);
+    });
+
+    const result = await Promise.race([pipelinePromise, timeoutPromise]);
+    if (!result) {
+      return { jobs: [], totalJobsFound: 0 };
+    }
+
+    const mapped: InlineJobCard[] = result.jobs.slice(0, 5).map((job) => ({
+      id: job.id,
+      title: job.title,
+      company: job.company,
+      location: job.location,
+      workMode: job.workMode,
+      salaryRange: job.salaryRange,
+      postedAgo: job.postedAgo,
+      source: job.source,
+      ...(job.sourceUrl ? { sourceUrl: job.sourceUrl } : {}),
+      tags: Array.isArray(job.tags) ? job.tags.slice(0, 5) : [],
+    }));
+
+    return {
+      jobs: mapped,
+      totalJobsFound:
+        typeof result.total === "number" && Number.isFinite(result.total)
+          ? result.total
+          : mapped.length,
+    };
+  } catch {
+    return { jobs: [], totalJobsFound: 0 };
+  } finally {
+    if (timeoutId !== undefined) {
+      clearTimeout(timeoutId);
+    }
+  }
+}
+
 function isValidAssistantPayload(data: RawAssistantPayload): boolean {
   if (!data || typeof data !== "object" || Array.isArray(data)) return false;
   if (typeof data.reply !== "string" || data.reply.trim().length === 0) {
@@ -599,20 +729,33 @@ INSTRUCTIONS:
 1. Pick the single best "intent" from: "general_chat" | "find_jobs" | "fill_profile" | "interview_prep" | "resume_builder" | "ats_scan" | "career_advice".
 2. GENERAL CONVERSATION ("intent": "general_chat"):
    - Use "general_chat" whenever the user asks about a general topic unrelated to jobs, their profile, interviews, resumes, ATS scanning, or career strategy (including coding, debugging, writing, math, explanations, learning, brainstorming, productivity, ideas, tech, or casual chat).
-   - Give a genuinely helpful, clear, natural answer in "reply" matched to the user's question (use clear formatting, examples, or concise code snippets when helpful; do not add forced career advice).
-   - Return "suggestedActions": [] (an empty array — do NOT force irrelevant Job Pilot page buttons).
-   - Return "profileSuggestions": null.
+   - Give a crisp, concise, genuinely helpful, natural answer in "reply" matched to the user's question (use clear formatting, examples, or concise code snippets when helpful; do not add forced career advice).
+   - Return "suggestedActions": [], "profileSuggestions": null, "jobSearch": null, "showUploadResumeCta": false.
    - Return 2-3 short, clickable "followUpPrompts" matching the user's topic.
-3. CAREER & JOB PILOT WORKFLOWS ("find_jobs" | "fill_profile" | "interview_prep" | "resume_builder" | "ats_scan" | "career_advice"):
+3. FINDING JOBS ("intent": "find_jobs"):
+   - Use "find_jobs" whenever the user asks for job openings, roles, or opportunities (e.g. "help me find software developer jobs", "remote react roles", "AI jobs in Germany").
+   - Populate "jobSearch": { "query": "<clean role/stack keywords>", "location": "<city/country or empty string>", "remoteOnly": <boolean> }.
+   - Write a short, direct "reply" introducing the live matching openings shown right here in chat. NEVER deflect the user or say "Click the button below to search jobs" or "Go to the Find Jobs page".
+   - Set "showUploadResumeCta": false and "profileSuggestions": null (unless they also shared new profile info).
+   - Return 2-3 short, clickable "followUpPrompts" (e.g. refining by remote, salary, or stack).
+4. FILLING OR UPDATING PROFILE ("intent": "fill_profile"):
+   - Use "fill_profile" whenever the user asks to fill, build, or update their profile.
+   - NEVER just say "go to the profile page". Instead tell them clearly and concisely: "You can upload your PDF, image, or text resume right here and I'll extract and auto-fill your profile details for you — or you can tell me your details in chat, or open the User Profile page to fill the form yourself."
+   - Set "showUploadResumeCta": true and "jobSearch": null.
+   - Return 1 relevant action pointing to "/profile" and 2-3 short "followUpPrompts".
+5. OTHER CAREER WORKFLOWS ("interview_prep" | "resume_builder" | "ats_scan" | "career_advice"):
    - Give a warm, clear, actionable "reply" tailored directly to the user's message and profile.
-   - Return 1-3 relevant "suggestedActions" pointing ONLY to valid internal Job Pilot routes starting with "/" (never external http(s) URLs). For job searches, you may include "?q=<short query>" on "/jobs". Mark the single best action with "primary": true.
+   - Return 1-3 relevant "suggestedActions" pointing ONLY to valid internal Job Pilot routes starting with "/" (never external http(s) URLs). Mark the single best action with "primary": true.
+   - Set "jobSearch": null and "showUploadResumeCta": false.
    - Return 2-3 short, clickable "followUpPrompts" the user might want to ask next.
-   - "profileSuggestions": ONLY return a non-null object when the user explicitly shared new personal/career details in this conversation OR explicitly asked to update/fill their profile. NEVER invent fake personal information (no made-up names, locations, URLs, or skills). If the user did not share profile info or ask to update their profile, set "profileSuggestions" to null. When non-null, ONLY include relevant keys from: { "fullName"?, "headline"?, "location"?, "targetRole"?, "experienceLevel"?: "Junior" | "Mid-level" | "Senior" | "Lead / Staff", "workPreference"?: "Remote" | "Hybrid" | "On-site" | "Any", "summary"?, "skillsToAdd"?: string[], "portfolioUrl"?, "githubUrl"?, "linkedinUrl"? }.
+6. "profileSuggestions": ONLY return a non-null object when the user explicitly shared new personal/career details in this conversation OR explicitly asked to update/fill their profile with specific details. NEVER invent fake personal information (no made-up names, locations, URLs, or skills). If the user did not share profile info, set "profileSuggestions" to null. When non-null, ONLY include relevant keys from: { "fullName"?, "headline"?, "location"?, "targetRole"?, "experienceLevel"?: "Junior" | "Mid-level" | "Senior" | "Lead / Staff", "workPreference"?: "Remote" | "Hybrid" | "On-site" | "Any", "summary"?, "skillsToAdd"?: string[], "portfolioUrl"?, "githubUrl"?, "linkedinUrl"? }.
 
 Return ONLY valid JSON matching this exact schema:
 {
-  "reply": "Clear, helpful, natural response tailored to the user's message",
+  "reply": "Clear, concise, helpful response tailored to the user's message",
   "intent": "general_chat" | "find_jobs" | "fill_profile" | "interview_prep" | "resume_builder" | "ats_scan" | "career_advice",
+  "jobSearch": null,
+  "showUploadResumeCta": false,
   "suggestedActions": [
     {
       "label": "Short action label (return [] for general_chat)",
@@ -637,10 +780,56 @@ Return ONLY valid JSON matching this exact schema:
 
     const intent = normalizeIntent(data.intent);
     const reply = sanitizeMultiline(data.reply, 6000);
-    const suggestedActions = sanitizeSuggestedActions(
-      data.suggestedActions,
-      intent
-    );
+
+    let jobs: InlineJobCard[] = [];
+    let totalJobsFound = 0;
+    let jobSearchQuery = "";
+
+    if (intent === "find_jobs") {
+      const searchParams = sanitizeJobSearch(
+        data.jobSearch,
+        message,
+        profileObj
+      );
+      jobSearchQuery = searchParams.query;
+      const liveResult = await fetchInlineJobs(searchParams);
+      jobs = liveResult.jobs;
+      totalJobsFound = liveResult.totalJobsFound;
+    }
+
+    let suggestedActions: SuggestedAction[];
+    if (intent === "general_chat") {
+      suggestedActions = [];
+    } else if (intent === "find_jobs" && jobs.length > 0) {
+      const queryParams = new URLSearchParams();
+      if (jobSearchQuery) {
+        queryParams.set("q", jobSearchQuery.slice(0, 120));
+      }
+      const browseHref = queryParams.toString()
+        ? `/jobs?${queryParams.toString()}`
+        : "/jobs";
+      suggestedActions = [
+        {
+          label: "Browse all in Find Jobs",
+          description: `View all ${totalJobsFound} matching listings with filters`,
+          href: browseHref,
+          icon: "search",
+        },
+      ];
+    } else {
+      suggestedActions = sanitizeSuggestedActions(
+        data.suggestedActions,
+        intent
+      );
+    }
+
+    const showUploadResumeCta =
+      intent === "fill_profile"
+        ? true
+        : intent === "general_chat"
+          ? false
+          : data.showUploadResumeCta === true;
+
     const rawFollowUps = sanitizeStringArray(data.followUpPrompts, 3, 120);
     const fallbackFollowUps =
       intent === "general_chat"
@@ -670,6 +859,10 @@ Return ONLY valid JSON matching this exact schema:
         suggestedActions,
         followUpPrompts,
         profileSuggestions,
+        jobs,
+        totalJobsFound,
+        jobSearchQuery,
+        showUploadResumeCta,
         providerUsed: resolveProviderUsed(modelUsed, provider),
         modelUsed,
         rateLimit: { remainingDay: rate.remainingDay },
