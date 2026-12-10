@@ -16,7 +16,8 @@ type AssistantIntent =
   | "interview_prep"
   | "resume_builder"
   | "ats_scan"
-  | "career_advice";
+  | "career_advice"
+  | "general_chat";
 
 type AssistantActionIcon =
   | "search"
@@ -71,13 +72,14 @@ type AssistantStats = {
   profileCompleteness?: unknown;
 };
 
-const VALID_INTENTS: readonly AssistantIntent[] = [
+const ALLOWED_INTENTS: readonly AssistantIntent[] = [
   "find_jobs",
   "fill_profile",
   "interview_prep",
   "resume_builder",
   "ats_scan",
   "career_advice",
+  "general_chat",
 ];
 
 const VALID_ICONS: readonly AssistantActionIcon[] = [
@@ -222,11 +224,11 @@ function inferIconForHref(href: string): AssistantActionIcon {
 function normalizeIntent(value: unknown): AssistantIntent {
   if (
     typeof value === "string" &&
-    VALID_INTENTS.includes(value as AssistantIntent)
+    ALLOWED_INTENTS.includes(value as AssistantIntent)
   ) {
     return value as AssistantIntent;
   }
-  return "career_advice";
+  return "general_chat";
 }
 
 function normalizeIcon(
@@ -293,6 +295,10 @@ function sanitizeSuggestedActions(
   raw: unknown,
   intent: AssistantIntent
 ): SuggestedAction[] {
+  if (intent === "general_chat") {
+    return [];
+  }
+
   const out: SuggestedAction[] = [];
   const seenHrefs = new Set<string>();
 
@@ -324,7 +330,10 @@ function sanitizeSuggestedActions(
   }
 
   if (out.length === 0) {
-    const fallbackByIntent: Record<AssistantIntent, SuggestedAction> = {
+    const fallbackByIntent: Record<
+      Exclude<AssistantIntent, "general_chat">,
+      SuggestedAction
+    > = {
       find_jobs: {
         label: "Browse Matching Jobs",
         description: "Search live listings matched to your target role",
@@ -475,7 +484,7 @@ function formatHistory(rawHistory: unknown): string {
   for (const item of rawHistory.slice(-10)) {
     if (!item || typeof item !== "object" || Array.isArray(item)) continue;
     const entry = item as AssistantHistoryEntry;
-    const content = sanitizeMultiline(entry.content, 800);
+    const content = sanitizeMultiline(entry.content, 1200);
     if (!content) continue;
     const speaker = entry.role === "assistant" ? "Copilot" : "User";
     lines.push(`${speaker}: ${content}`);
@@ -486,7 +495,17 @@ function formatHistory(rawHistory: unknown): string {
 
 function isValidAssistantPayload(data: RawAssistantPayload): boolean {
   if (!data || typeof data !== "object" || Array.isArray(data)) return false;
-  return typeof data.reply === "string" && data.reply.trim().length > 0;
+  if (typeof data.reply !== "string" || data.reply.trim().length === 0) {
+    return false;
+  }
+  if (
+    data.suggestedActions !== undefined &&
+    data.suggestedActions !== null &&
+    !Array.isArray(data.suggestedActions)
+  ) {
+    return false;
+  }
+  return true;
 }
 
 export async function POST(request: Request) {
@@ -556,13 +575,13 @@ export async function POST(request: Request) {
     "X-RateLimit-Remaining-Day": String(rate.remainingDay),
   };
 
-  const prompt = `You are **Job Pilot AI Copilot**, a friendly, concise, action-oriented career copilot inside Job Pilot.
-Help the user find jobs, strengthen their profile, prep for interviews, build ATS resumes, scan keyword fit, and track applications.
+  const prompt = `You are **Job Pilot AI Copilot**, a versatile, friendly, and capable AI assistant built into Job Pilot.
+The user can ask you about ANYTHING (general questions, coding, writing, math, ideas, tech, casual chat) OR about Job Pilot career tasks (finding jobs, filling/editing their user profile, interview prep, resume tailoring, ATS scanning).
 
-USER'S CURRENT PROFILE & WORKSPACE SUMMARY:
+USER'S CURRENT PROFILE & WORKSPACE SUMMARY (use ONLY when relevant to a career or profile request; do NOT steer general conversations back to jobs or career tools):
 ${profileSummary}
 
-AVAILABLE JOB PILOT WORKSPACE TOOLS (ONLY link to these internal routes):
+AVAILABLE JOB PILOT WORKSPACE TOOLS (ONLY link to these internal routes when the user's request is about jobs, profile, interviews, resumes, ATS, or career advice):
 - /jobs — Find Jobs (supports ?q=<query> search query parameter, e.g. /jobs?q=frontend+react)
 - /profile — User Profile (import resume or edit career details)
 - /interview-prep — Interview Prep (AI mock interview tutor & 5-question MCQ quiz)
@@ -577,19 +596,26 @@ USER'S LATEST MESSAGE:
 ${message}
 
 INSTRUCTIONS:
-1. Give a warm, concise, actionable "reply" tailored directly to the user's message and profile (2-5 sentences max; no fluff).
-2. Pick the single best "intent" from: "find_jobs" | "fill_profile" | "interview_prep" | "resume_builder" | "ats_scan" | "career_advice".
-3. Return 1-3 relevant "suggestedActions" pointing ONLY to valid internal Job Pilot routes starting with "/" (never external http(s) URLs). For job searches, you may include "?q=<short query>" on "/jobs". Mark the single best action with "primary": true.
-4. Return 2-3 short, clickable "followUpPrompts" the user might want to ask next.
-5. "profileSuggestions": ONLY return a non-null object when the user explicitly shared new personal/career details in this conversation OR explicitly asked to update/fill their profile. NEVER invent fake personal information (no made-up names, locations, URLs, or skills). If the user did not share profile info or ask to update their profile, set "profileSuggestions" to null. When non-null, ONLY include relevant keys from: { "fullName"?, "headline"?, "location"?, "targetRole"?, "experienceLevel"?: "Junior" | "Mid-level" | "Senior" | "Lead / Staff", "workPreference"?: "Remote" | "Hybrid" | "On-site" | "Any", "summary"?, "skillsToAdd"?: string[], "portfolioUrl"?, "githubUrl"?, "linkedinUrl"? }.
+1. Pick the single best "intent" from: "general_chat" | "find_jobs" | "fill_profile" | "interview_prep" | "resume_builder" | "ats_scan" | "career_advice".
+2. GENERAL CONVERSATION ("intent": "general_chat"):
+   - Use "general_chat" whenever the user asks about a general topic unrelated to jobs, their profile, interviews, resumes, ATS scanning, or career strategy (including coding, debugging, writing, math, explanations, learning, brainstorming, productivity, ideas, tech, or casual chat).
+   - Give a genuinely helpful, clear, natural answer in "reply" matched to the user's question (use clear formatting, examples, or concise code snippets when helpful; do not add forced career advice).
+   - Return "suggestedActions": [] (an empty array — do NOT force irrelevant Job Pilot page buttons).
+   - Return "profileSuggestions": null.
+   - Return 2-3 short, clickable "followUpPrompts" matching the user's topic.
+3. CAREER & JOB PILOT WORKFLOWS ("find_jobs" | "fill_profile" | "interview_prep" | "resume_builder" | "ats_scan" | "career_advice"):
+   - Give a warm, clear, actionable "reply" tailored directly to the user's message and profile.
+   - Return 1-3 relevant "suggestedActions" pointing ONLY to valid internal Job Pilot routes starting with "/" (never external http(s) URLs). For job searches, you may include "?q=<short query>" on "/jobs". Mark the single best action with "primary": true.
+   - Return 2-3 short, clickable "followUpPrompts" the user might want to ask next.
+   - "profileSuggestions": ONLY return a non-null object when the user explicitly shared new personal/career details in this conversation OR explicitly asked to update/fill their profile. NEVER invent fake personal information (no made-up names, locations, URLs, or skills). If the user did not share profile info or ask to update their profile, set "profileSuggestions" to null. When non-null, ONLY include relevant keys from: { "fullName"?, "headline"?, "location"?, "targetRole"?, "experienceLevel"?: "Junior" | "Mid-level" | "Senior" | "Lead / Staff", "workPreference"?: "Remote" | "Hybrid" | "On-site" | "Any", "summary"?, "skillsToAdd"?: string[], "portfolioUrl"?, "githubUrl"?, "linkedinUrl"? }.
 
 Return ONLY valid JSON matching this exact schema:
 {
-  "reply": "Warm, concise, actionable guidance tailored to the user's message and profile",
-  "intent": "find_jobs" | "fill_profile" | "interview_prep" | "resume_builder" | "ats_scan" | "career_advice",
+  "reply": "Clear, helpful, natural response tailored to the user's message",
+  "intent": "general_chat" | "find_jobs" | "fill_profile" | "interview_prep" | "resume_builder" | "ats_scan" | "career_advice",
   "suggestedActions": [
     {
-      "label": "Short action label",
+      "label": "Short action label (return [] for general_chat)",
       "description": "One-line explanation of what this opens",
       "href": "/jobs",
       "icon": "search" | "user" | "mic" | "file" | "scan" | "briefcase" | "sparkles",
@@ -610,24 +636,32 @@ Return ONLY valid JSON matching this exact schema:
       });
 
     const intent = normalizeIntent(data.intent);
-    const reply = sanitizeMultiline(data.reply, 2500);
+    const reply = sanitizeMultiline(data.reply, 6000);
     const suggestedActions = sanitizeSuggestedActions(
       data.suggestedActions,
       intent
     );
     const rawFollowUps = sanitizeStringArray(data.followUpPrompts, 3, 120);
-    const followUpPrompts =
-      rawFollowUps.length >= 2
-        ? rawFollowUps
+    const fallbackFollowUps =
+      intent === "general_chat"
+        ? [
+            "Explain this in more detail",
+            "Give me a practical example",
+            "What should I try next?",
+          ]
         : [
-            ...rawFollowUps,
             "Find roles matching my skills",
             "Help me prep for an interview",
             "Review my profile completeness",
-          ].slice(0, 3);
-    const profileSuggestions = sanitizeProfileSuggestions(
-      data.profileSuggestions
-    );
+          ];
+    const followUpPrompts =
+      rawFollowUps.length >= 2
+        ? rawFollowUps
+        : sanitizeStringArray([...rawFollowUps, ...fallbackFollowUps], 3, 120);
+    const profileSuggestions =
+      intent === "general_chat"
+        ? null
+        : sanitizeProfileSuggestions(data.profileSuggestions);
 
     return NextResponse.json(
       {
