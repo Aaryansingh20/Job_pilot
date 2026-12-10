@@ -10,7 +10,42 @@ import {
 } from "@/lib/rate-limit";
 import type { ProviderId } from "@/types/job-pilot";
 
-type InterviewPrepMode = "start-chat" | "chat-turn" | "generate-quiz";
+type InterviewPrepMode =
+  | "start-chat"
+  | "chat-turn"
+  | "generate-quiz"
+  | "generate-lesson"
+  | "grade-open";
+
+type LessonStyle = "mixed" | "quiz";
+type LessonRoundType = "mcq" | "open" | "boolean";
+
+type LessonRoundPayload = {
+  id?: string;
+  type: LessonRoundType;
+  topic?: string;
+  coachPrompt: string;
+  hint: string;
+  xpReward?: number;
+  options?: string[];
+  correctIndex?: number;
+  explanation?: string;
+  keyPoints?: string[];
+};
+
+type GenerateLessonPayload = {
+  lessonTitle: string;
+  coachGreeting: string;
+  rounds: LessonRoundPayload[];
+};
+
+type GradeOpenPayload = {
+  score: number;
+  coachReaction: string;
+  strengths: string[];
+  tip: string;
+  idealTakeaway: string;
+};
 
 type StartChatPayload = {
   question: string;
@@ -178,6 +213,120 @@ function isValidGenerateQuizPayload(data: GenerateQuizPayload): boolean {
   });
 }
 
+function isValidGenerateLessonPayload(
+  data: GenerateLessonPayload,
+  style: LessonStyle
+): boolean {
+  if (!data || typeof data !== "object") return false;
+  if (
+    !isNonEmptyString(data.lessonTitle) ||
+    !isNonEmptyString(data.coachGreeting)
+  ) {
+    return false;
+  }
+  if (!Array.isArray(data.rounds) || data.rounds.length !== 5) {
+    return false;
+  }
+
+  let mcqCount = 0;
+  let booleanCount = 0;
+  let openCount = 0;
+
+  for (const round of data.rounds) {
+    if (!round || typeof round !== "object") return false;
+    if (
+      !isNonEmptyString(round.coachPrompt) ||
+      !isNonEmptyString(round.hint)
+    ) {
+      return false;
+    }
+
+    if (round.type === "mcq") {
+      mcqCount += 1;
+      if (
+        !Array.isArray(round.options) ||
+        round.options.length !== 4 ||
+        !round.options.every((opt) => isNonEmptyString(opt))
+      ) {
+        return false;
+      }
+      if (
+        typeof round.correctIndex !== "number" ||
+        !Number.isInteger(round.correctIndex) ||
+        round.correctIndex < 0 ||
+        round.correctIndex > 3
+      ) {
+        return false;
+      }
+      if (!isNonEmptyString(round.explanation)) {
+        return false;
+      }
+    } else if (round.type === "boolean") {
+      booleanCount += 1;
+      if (
+        !Array.isArray(round.options) ||
+        round.options.length !== 2 ||
+        !round.options.every((opt) => isNonEmptyString(opt)) ||
+        round.options[0].trim().toLowerCase() !== "true" ||
+        round.options[1].trim().toLowerCase() !== "false"
+      ) {
+        return false;
+      }
+      if (
+        typeof round.correctIndex !== "number" ||
+        !Number.isInteger(round.correctIndex) ||
+        (round.correctIndex !== 0 && round.correctIndex !== 1)
+      ) {
+        return false;
+      }
+      if (!isNonEmptyString(round.explanation)) {
+        return false;
+      }
+    } else if (round.type === "open") {
+      openCount += 1;
+      if (
+        !Array.isArray(round.keyPoints) ||
+        round.keyPoints.filter((point) => isNonEmptyString(point)).length < 2
+      ) {
+        return false;
+      }
+    } else {
+      return false;
+    }
+  }
+
+  if (style === "quiz") {
+    return mcqCount === 3 && booleanCount === 2 && openCount === 0;
+  }
+  return mcqCount === 2 && openCount === 2 && booleanCount === 1;
+}
+
+function isValidGradeOpenPayload(data: GradeOpenPayload): boolean {
+  if (!data || typeof data !== "object") return false;
+  if (
+    typeof data.score !== "number" ||
+    !Number.isFinite(data.score) ||
+    data.score < 0 ||
+    data.score > 100
+  ) {
+    return false;
+  }
+  if (
+    !isNonEmptyString(data.coachReaction) ||
+    !isNonEmptyString(data.tip) ||
+    !isNonEmptyString(data.idealTakeaway)
+  ) {
+    return false;
+  }
+  if (
+    !Array.isArray(data.strengths) ||
+    data.strengths.filter((item) => isNonEmptyString(item)).length === 0
+  ) {
+    return false;
+  }
+  return true;
+}
+
 export async function POST(request: Request) {
   const clientId = getClientIdentifier(request);
   const rate = checkAndConsumeRateLimit(clientId);
@@ -212,12 +361,14 @@ export async function POST(request: Request) {
   if (
     mode !== "start-chat" &&
     mode !== "chat-turn" &&
-    mode !== "generate-quiz"
+    mode !== "generate-quiz" &&
+    mode !== "generate-lesson" &&
+    mode !== "grade-open"
   ) {
     return NextResponse.json(
       {
         error:
-          'Invalid mode. Expected "start-chat", "chat-turn", or "generate-quiz".',
+          'Invalid mode. Expected "start-chat", "chat-turn", "generate-quiz", "generate-lesson", or "grade-open".',
       },
       { status: 400 }
     );
@@ -355,6 +506,214 @@ Return ONLY valid JSON matching this exact schema:
           idealTakeaway: data.idealTakeaway.trim(),
           nextQuestion: data.nextQuestion.trim(),
           nextHint: data.nextHint.trim(),
+          modelUsed,
+          providerUsed: resolveProviderUsed(modelUsed, provider),
+          rateLimit: { remainingDay: rate.remainingDay },
+        },
+        { headers: rateLimitHeaders }
+      );
+    }
+
+    if (mode === "generate-lesson") {
+      const style: LessonStyle = body.style === "quiz" ? "quiz" : "mixed";
+      const roundStructure =
+        style === "quiz"
+          ? `Create EXACTLY 5 rounds in this exact type sequence:
+1. "mcq" (4 distinct options, correctIndex 0-3, crisp 1-2 sentence explanation, xpReward: 25)
+2. "boolean" (True/False myth-buster statement, options MUST be ["True", "False"], correctIndex 0 for True or 1 for False, crisp 1-2 sentence explanation, xpReward: 25)
+3. "mcq" (4 distinct options, correctIndex 0-3, crisp 1-2 sentence explanation, xpReward: 25)
+4. "boolean" (True/False myth-buster statement, options MUST be ["True", "False"], correctIndex 0 for True or 1 for False, crisp 1-2 sentence explanation, xpReward: 25)
+5. "mcq" (4 distinct options, correctIndex 0-3, crisp 1-2 sentence explanation, xpReward: 25)
+Total: 3 "mcq" + 2 "boolean" rounds.`
+          : `Create EXACTLY 5 rounds in this exact type sequence:
+1. "mcq" (4 distinct options, correctIndex 0-3, crisp 1-2 sentence explanation, xpReward: 25)
+2. "open" (conversational short-answer prompt where the candidate talks back to you, keyPoints array with 2-3 expected points, xpReward: 40)
+3. "boolean" (True/False myth-buster statement, options MUST be ["True", "False"], correctIndex 0 for True or 1 for False, crisp 1-2 sentence explanation, xpReward: 25)
+4. "mcq" (4 distinct options, correctIndex 0-3, crisp 1-2 sentence explanation, xpReward: 25)
+5. "open" (conversational short-answer prompt where the candidate talks back to you, keyPoints array with 2-3 expected points, xpReward: 40)
+Total: 2 "mcq" + 2 "open" + 1 "boolean" rounds.`;
+
+      const prompt = `You are a warm, upbeat, Duolingo-style AI Interview Coach designing an interactive 5-round practice lesson.
+
+LESSON CONTEXT:
+- Target Role: ${role}
+- Company: ${company || "Not specified"}
+- Experience Level: ${level}
+- Focus Topic: ${topic}
+- Lesson Style: ${style}
+
+${roundStructure}
+
+Make every round realistic, punchy, and tailored to the exact role, level, company style (if provided), and topic.
+Every round MUST include a non-empty "coachPrompt" and a helpful 1-sentence "hint".
+
+Return ONLY valid JSON matching this exact schema:
+{
+  "lessonTitle": "Catchy short lesson title (3-7 words)",
+  "coachGreeting": "Warm 1-2 sentence Duolingo-style coach greeting kicking off the lesson",
+  "rounds": [
+    {
+      "id": "round-1",
+      "type": "mcq",
+      "topic": "${topic}",
+      "coachPrompt": "Clear multiple-choice interview question",
+      "hint": "Helpful 1-sentence hint",
+      "xpReward": 25,
+      "options": ["Option A", "Option B", "Option C", "Option D"],
+      "correctIndex": 0,
+      "explanation": "Crisp 1-2 sentence explanation of why the correct option wins"
+    },
+    {
+      "id": "round-2",
+      "type": "open",
+      "topic": "${topic}",
+      "coachPrompt": "Conversational interview question asking the candidate to explain in their own words",
+      "hint": "Helpful 1-sentence nudge",
+      "xpReward": 40,
+      "keyPoints": ["Expected point 1", "Expected point 2", "Expected point 3"]
+    },
+    {
+      "id": "round-3",
+      "type": "boolean",
+      "topic": "${topic}",
+      "coachPrompt": "True or False: A punchy myth-buster statement about ${topic}",
+      "hint": "Helpful 1-sentence hint",
+      "xpReward": 25,
+      "options": ["True", "False"],
+      "correctIndex": 1,
+      "explanation": "Crisp 1-2 sentence explanation of why this is True or False"
+    }
+  ]
+}`;
+
+      const { data, modelUsed } =
+        await generateStructuredJsonWithProvider<GenerateLessonPayload>({
+          provider,
+          model: requestedModel,
+          prompt,
+          validate: (payload) => isValidGenerateLessonPayload(payload, style),
+        });
+
+      const rounds = data.rounds.slice(0, 5).map((round, index) => {
+        const base = {
+          id: isNonEmptyString(round.id)
+            ? round.id.trim()
+            : `round-${index + 1}`,
+          type: round.type,
+          topic: isNonEmptyString(round.topic) ? round.topic.trim() : topic,
+          coachPrompt: round.coachPrompt.trim(),
+          hint: round.hint.trim(),
+          xpReward: round.type === "open" ? 40 : 25,
+        };
+
+        if (round.type === "mcq") {
+          return {
+            ...base,
+            options: (round.options ?? []).slice(0, 4).map((opt) => opt.trim()),
+            correctIndex: round.correctIndex ?? 0,
+            explanation: (round.explanation ?? "").trim(),
+          };
+        }
+
+        if (round.type === "boolean") {
+          return {
+            ...base,
+            options: ["True", "False"],
+            correctIndex: round.correctIndex ?? 0,
+            explanation: (round.explanation ?? "").trim(),
+          };
+        }
+
+        return {
+          ...base,
+          keyPoints: sanitizeStringArray(round.keyPoints, 4),
+        };
+      });
+
+      return NextResponse.json(
+        {
+          lessonTitle: data.lessonTitle.trim(),
+          coachGreeting: data.coachGreeting.trim(),
+          rounds,
+          modelUsed,
+          providerUsed: resolveProviderUsed(modelUsed, provider),
+          rateLimit: { remainingDay: rate.remainingDay },
+        },
+        { headers: rateLimitHeaders }
+      );
+    }
+
+    if (mode === "grade-open") {
+      const question = clampInputText(
+        typeof body.question === "string" ? body.question : ""
+      ).slice(0, 2000);
+      const answer = clampInputText(
+        typeof body.answer === "string" ? body.answer : ""
+      ).slice(0, 6000);
+
+      if (!question || !answer) {
+        return NextResponse.json(
+          { error: "question and answer are required for grade-open mode." },
+          { status: 400 }
+        );
+      }
+
+      const keyPoints = sanitizeStringArray(body.keyPoints, 6);
+      const keyPointsBlock =
+        keyPoints.length > 0
+          ? `\nEXPECTED KEY POINTS:\n${keyPoints.map((point) => `- ${point}`).join("\n")}\n`
+          : "";
+
+      const prompt = `You are a warm, encouraging Duolingo-style AI Interview Coach evaluating a candidate's short conversational answer.
+
+INTERVIEW CONTEXT:
+- Target Role: ${role}
+- Company: ${company || "Not specified"}
+- Experience Level: ${level}
+- Focus Topic: ${topic}
+${keyPointsBlock}
+COACH QUESTION:
+${question}
+
+CANDIDATE'S ANSWER:
+${answer}
+
+Score the answer fairly from 0 to 100 for the target role and level (60+ means a solid pass).
+Respond warmly and conversationally like an encouraging coach, reacting directly to what the candidate said.
+
+Return ONLY valid JSON matching this exact schema:
+{
+  "score": 0-100 integer,
+  "coachReaction": "Warm, conversational 1-2 sentence reply reacting directly to the candidate's answer",
+  "strengths": ["1-2 concise strengths from the candidate's answer"],
+  "tip": "1 crisp actionable tip to make the answer even stronger",
+  "idealTakeaway": "1-2 sentence gold-standard answer summary"
+}`;
+
+      const { data, modelUsed } =
+        await generateStructuredJsonWithProvider<GradeOpenPayload>({
+          provider,
+          model: requestedModel,
+          prompt,
+          validate: isValidGradeOpenPayload,
+        });
+
+      const score = Math.max(
+        0,
+        Math.min(100, Math.round(Number(data.score) || 0))
+      );
+      const passed = score >= 60;
+      const xpEarned = score >= 85 ? 45 : score >= 60 ? 30 : 15;
+
+      return NextResponse.json(
+        {
+          passed,
+          score,
+          xpEarned,
+          coachReaction: data.coachReaction.trim(),
+          strengths: sanitizeStringArray(data.strengths, 2),
+          tip: data.tip.trim(),
+          idealTakeaway: data.idealTakeaway.trim(),
           modelUsed,
           providerUsed: resolveProviderUsed(modelUsed, provider),
           rateLimit: { remainingDay: rate.remainingDay },
