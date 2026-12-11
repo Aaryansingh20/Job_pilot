@@ -4,8 +4,8 @@ import * as React from "react";
 import { cn } from "@/lib/utils";
 
 /**
- * Colorful 3D image icons (Microsoft Fluent Emoji, MIT license) served from
- * /public/icons/3d. Use these instead of line-art library icons.
+ * Windows 11 Fluent Color icons served from /public/icons/fluent.
+ * Consistent across navigation, search, cards, forms, and toolbars.
  */
 export const APP_ICON_NAMES = [
   "robot", "sparkles", "briefcase", "resume", "user", "users", "applied",
@@ -36,7 +36,7 @@ export type AppIconProps = {
 export function AppIcon({ name, size = 18, className, label }: AppIconProps) {
   return (
     <img
-      src={`/icons/3d/${name}.png`}
+      src={`/icons/fluent/${name}.png`}
       width={size}
       height={size}
       alt={label ?? ""}

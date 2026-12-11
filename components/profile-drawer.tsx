@@ -1249,7 +1249,12 @@ export function ProfileOnboardingModal({
             aria-label="Close onboarding modal"
             className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-xl text-zinc-400 transition-colors hover:bg-black/[0.05] hover:text-zinc-800 disabled:opacity-40 dark:hover:bg-white/[0.07] dark:hover:text-zinc-100"
           >
-            <X className="size-4" />
+            <span
+              aria-hidden="true"
+              className="text-base leading-none font-medium"
+            >
+              ×
+            </span>
           </button>
         </div>
 
