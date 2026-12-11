@@ -3,43 +3,8 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import {
-  AlertCircle,
-  ArrowDown,
-  ArrowUp,
-  Award,
-  Bot,
-  BriefcaseBusiness,
-  Camera,
-  Check,
-  CheckCircle2,
-  ChevronDown,
-  ChevronUp,
-  ClipboardPaste,
-  ExternalLink,
-  FileCheck2,
-  FileText,
-  FolderGit2,
-  GraduationCap,
-  ImageIcon,
-  Languages,
-  Link2,
-  Loader2,
-  Mail,
-  MapPin,
-  Palette,
-  Phone,
-  Plus,
-  RotateCcw,
-  Save,
-  Sparkles,
-  Target,
-  Trash2,
-  Upload,
-  Wand2,
-  X,
-} from "lucide-react";
 
+import { AppIcon, type AppIconName } from "@/components/app-icon";
 import {
   COVER_PRESETS,
   DEFAULT_AVATAR_PRESET,
@@ -75,28 +40,52 @@ import type {
 // Solid Matte Studio Design Tokens
 // ---------------------------------------------------------------------------
 const SURFACE_CARD_CLASS =
-  "rounded-2xl border border-black/[0.08] bg-white shadow-[0_14px_34px_-22px_rgba(15,23,42,0.12)] dark:border-white/[0.08] dark:bg-[#12141c] dark:shadow-[0_18px_42px_-24px_rgba(0,0,0,0.65)]";
+  "rounded-2xl border border-black/[0.08] bg-white shadow-[0_14px_34px_-22px_rgba(15,23,42,0.12)] dark:border-white/[0.07] dark:bg-[#12141c] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.04),0_18px_42px_-24px_rgba(0,0,0,0.65)]";
 
 const SUB_CARD_CLASS =
-  "rounded-xl border border-black/[0.08] bg-neutral-50/75 transition-colors duration-200 hover:border-black/[0.14] dark:border-white/[0.08] dark:bg-[#171a24] dark:hover:border-white/[0.16]";
+  "rounded-xl border border-black/[0.08] bg-neutral-50/75 transition-colors duration-200 hover:border-black/[0.14] dark:border-white/[0.08] dark:bg-[#161922] dark:hover:border-white/[0.16]";
 
 const STUDIO_INPUT_CLASS =
-  "h-10 rounded-xl border border-black/[0.09] bg-white px-3.5 text-sm text-foreground shadow-none transition-colors duration-200 placeholder:text-muted-foreground/70 hover:border-black/[0.18] focus-visible:border-[var(--accent,var(--primary))] focus-visible:ring-2 focus-visible:ring-[var(--accent,var(--primary))]/20 dark:border-white/[0.09] dark:bg-[#171a24] dark:hover:border-white/[0.18] dark:focus-visible:bg-[#1a1e2a]";
+  "h-10 rounded-xl border border-black/[0.09] bg-white px-3.5 text-sm text-foreground shadow-none transition-[color,background-color,border-color,box-shadow] duration-200 placeholder:text-muted-foreground/70 hover:border-black/[0.18] focus-visible:border-[var(--accent,var(--primary))] focus-visible:ring-2 focus-visible:ring-[var(--accent,var(--primary))]/20 dark:border-white/[0.10] dark:bg-[#0b0d14] dark:shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)] dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:hover:border-white/[0.18] dark:focus-visible:border-[var(--accent,var(--primary))] dark:focus-visible:bg-[#0e121d] dark:focus-visible:ring-2 dark:focus-visible:ring-[var(--accent,var(--primary))]/25";
 
 const STUDIO_TEXTAREA_CLASS =
-  "rounded-xl border border-black/[0.09] bg-white px-3.5 py-2.5 text-sm text-foreground shadow-none transition-colors duration-200 placeholder:text-muted-foreground/70 hover:border-black/[0.18] focus-visible:border-[var(--accent,var(--primary))] focus-visible:ring-2 focus-visible:ring-[var(--accent,var(--primary))]/20 dark:border-white/[0.09] dark:bg-[#171a24] dark:hover:border-white/[0.18] dark:focus-visible:bg-[#1a1e2a]";
+  "rounded-xl border border-black/[0.09] bg-white px-3.5 py-2.5 text-sm text-foreground shadow-none transition-[color,background-color,border-color,box-shadow] duration-200 placeholder:text-muted-foreground/70 hover:border-black/[0.18] focus-visible:border-[var(--accent,var(--primary))] focus-visible:ring-2 focus-visible:ring-[var(--accent,var(--primary))]/20 dark:border-white/[0.10] dark:bg-[#0b0d14] dark:shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)] dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:hover:border-white/[0.18] dark:focus-visible:border-[var(--accent,var(--primary))] dark:focus-visible:bg-[#0e121d] dark:focus-visible:ring-2 dark:focus-visible:ring-[var(--accent,var(--primary))]/25";
 
 const STUDIO_SELECT_CLASS =
-  "h-10 w-full cursor-pointer rounded-xl border border-black/[0.09] bg-white px-3 text-sm text-foreground outline-none transition-colors duration-200 hover:border-black/[0.18] focus-visible:border-[var(--accent,var(--primary))] focus-visible:ring-2 focus-visible:ring-[var(--accent,var(--primary))]/20 dark:border-white/[0.09] dark:bg-[#171a24] dark:hover:border-white/[0.18] dark:[color-scheme:dark]";
+  "h-10 w-full cursor-pointer rounded-xl border border-black/[0.09] bg-white px-3 text-sm text-foreground outline-none transition-[color,background-color,border-color,box-shadow] duration-200 hover:border-black/[0.18] focus-visible:border-[var(--accent,var(--primary))] focus-visible:ring-2 focus-visible:ring-[var(--accent,var(--primary))]/20 dark:border-white/[0.10] dark:bg-[#0b0d14] dark:shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)] dark:text-zinc-100 dark:hover:border-white/[0.18] dark:focus-visible:border-[var(--accent,var(--primary))] dark:focus-visible:bg-[#0e121d] dark:focus-visible:ring-2 dark:focus-visible:ring-[var(--accent,var(--primary))]/25 dark:[color-scheme:dark]";
 
 const SECONDARY_BTN_CLASS =
-  "rounded-xl border border-black/[0.09] bg-white text-foreground transition-colors duration-200 hover:border-black/[0.18] hover:bg-neutral-50 dark:border-white/[0.10] dark:bg-[#171a24] dark:hover:border-white/[0.20] dark:hover:bg-[#1f2330]";
+  "rounded-xl border border-black/[0.09] bg-white text-foreground transition-colors duration-200 hover:border-black/[0.18] hover:bg-neutral-50 dark:border-white/10 dark:bg-[#1a1d28] dark:text-zinc-100 dark:hover:border-white/[0.18] dark:hover:bg-[#20242f]";
 
 const PRIMARY_BTN_CLASS =
   "rounded-xl bg-[var(--accent,var(--primary))] text-[var(--accent-ink,var(--primary-foreground))] shadow-sm transition-opacity duration-200 hover:opacity-90";
 
-const CHIP_CLASS =
-  "inline-flex items-center gap-1.5 rounded-full border border-black/[0.08] bg-white px-3 py-1 text-xs font-medium text-foreground transition-colors duration-200 hover:border-black/[0.16] dark:border-white/[0.09] dark:bg-[#171a24] dark:hover:border-white/[0.18]";
+const CHIP_TONES = [
+  {
+    chip: "bg-sky-50 border-sky-200/90 text-sky-700 hover:border-sky-300 dark:bg-sky-500/12 dark:border-sky-400/25 dark:text-sky-200 dark:hover:border-sky-400/45 dark:hover:bg-sky-500/18",
+    dot: "bg-sky-500 dark:bg-sky-400",
+  },
+  {
+    chip: "bg-violet-50 border-violet-200/90 text-violet-700 hover:border-violet-300 dark:bg-violet-500/12 dark:border-violet-400/25 dark:text-violet-200 dark:hover:border-violet-400/45 dark:hover:bg-violet-500/18",
+    dot: "bg-violet-500 dark:bg-violet-400",
+  },
+  {
+    chip: "bg-emerald-50 border-emerald-200/90 text-emerald-700 hover:border-emerald-300 dark:bg-emerald-500/12 dark:border-emerald-400/25 dark:text-emerald-200 dark:hover:border-emerald-400/45 dark:hover:bg-emerald-500/18",
+    dot: "bg-emerald-500 dark:bg-emerald-400",
+  },
+  {
+    chip: "bg-amber-50 border-amber-200/90 text-amber-700 hover:border-amber-300 dark:bg-amber-500/12 dark:border-amber-400/25 dark:text-amber-200 dark:hover:border-amber-400/45 dark:hover:bg-amber-500/18",
+    dot: "bg-amber-500 dark:bg-amber-400",
+  },
+  {
+    chip: "bg-rose-50 border-rose-200/90 text-rose-700 hover:border-rose-300 dark:bg-rose-500/12 dark:border-rose-400/25 dark:text-rose-200 dark:hover:border-rose-400/45 dark:hover:bg-rose-500/18",
+    dot: "bg-rose-500 dark:bg-rose-400",
+  },
+  {
+    chip: "bg-cyan-50 border-cyan-200/90 text-cyan-700 hover:border-cyan-300 dark:bg-cyan-500/12 dark:border-cyan-400/25 dark:text-cyan-200 dark:hover:border-cyan-400/45 dark:hover:bg-cyan-500/18",
+    dot: "bg-cyan-500 dark:bg-cyan-400",
+  },
+] as const;
 
 const HIDDEN_SCROLL_CLASS =
   "overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden";
@@ -334,12 +323,12 @@ function buildImportSummaryMessage(
 // Reusable Section Header
 // ---------------------------------------------------------------------------
 function SectionHeader({
-  icon,
+  iconName,
   title,
   description,
   action,
 }: {
-  icon: React.ReactNode;
+  iconName: AppIconName;
   title: string;
   description?: string;
   action?: React.ReactNode;
@@ -347,9 +336,7 @@ function SectionHeader({
   return (
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <div className="flex items-start gap-3">
-        <div className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-black/[0.08] bg-neutral-50 text-foreground dark:border-white/[0.09] dark:bg-[#171a24]">
-          {icon}
-        </div>
+        <AppIcon name={iconName} size={26} className="mt-0.5" />
         <div>
           <h2 className="text-base font-semibold tracking-tight text-foreground">
             {title}
@@ -377,7 +364,7 @@ function ChipEditor({
   onChange,
   suggestions,
   emptyLabel,
-  icon,
+  iconName,
 }: {
   id: string;
   label: string;
@@ -386,7 +373,7 @@ function ChipEditor({
   onChange: (next: string[]) => void;
   suggestions?: string[];
   emptyLabel?: string;
-  icon?: React.ReactNode;
+  iconName?: AppIconName;
 }) {
   const [inputValue, setInputValue] = React.useState("");
 
@@ -449,9 +436,9 @@ function ChipEditor({
           htmlFor={id}
           className="flex items-center gap-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase"
         >
-          {icon}
+          {iconName && <AppIcon name={iconName} size={18} />}
           <span>{label}</span>
-          <span className="rounded-full border border-black/[0.08] bg-neutral-50 px-2 py-0.5 text-[11px] font-medium text-foreground dark:border-white/[0.08] dark:bg-[#171a24]">
+          <span className="rounded-full border border-black/[0.08] bg-neutral-50 px-2 py-0.5 text-[11px] font-medium text-foreground dark:border-white/10 dark:bg-[#161922] dark:text-zinc-300">
             {items.length}
           </span>
         </Label>
@@ -490,30 +477,43 @@ function ChipEditor({
           variant="ghost"
           className={`h-10 shrink-0 px-4 text-xs font-semibold ${SECONDARY_BTN_CLASS}`}
         >
-          <Plus className="size-3.5" />
+          <AppIcon name="plus" size={14} />
           Add
         </Button>
       </div>
 
       {items.length > 0 ? (
         <div className="flex flex-wrap gap-2">
-          {items.map((item, index) => (
-            <span key={`${item}-${index}`} className={CHIP_CLASS}>
-              <span>{item}</span>
-              <button
-                type="button"
-                onClick={() => handleRemove(index)}
-                aria-label={`Remove ${item}`}
-                className="rounded-full p-0.5 text-muted-foreground transition-colors hover:bg-black/10 hover:text-foreground dark:hover:bg-white/15"
+          {items.map((item, index) => {
+            const tone = CHIP_TONES[index % CHIP_TONES.length];
+            return (
+              <span
+                key={`${item}-${index}`}
+                className={`group inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[13px] font-medium transition-colors duration-200 ${tone.chip}`}
               >
-                <X className="size-3" />
-              </button>
-            </span>
-          ))}
+                <span
+                  aria-hidden="true"
+                  className={`size-1.5 shrink-0 rounded-full ${tone.dot}`}
+                />
+                <span>{item}</span>
+                <button
+                  type="button"
+                  onClick={() => handleRemove(index)}
+                  aria-label={`Remove ${item}`}
+                  className="ml-0.5 inline-flex size-4 items-center justify-center rounded-full text-sm leading-none opacity-50 transition-all group-hover:opacity-100 hover:bg-black/10 dark:hover:bg-white/15"
+                >
+                  <span aria-hidden="true">×</span>
+                </button>
+              </span>
+            );
+          })}
         </div>
       ) : (
         emptyLabel && (
-          <p className="text-xs text-muted-foreground">{emptyLabel}</p>
+          <div className="flex items-center gap-2.5 rounded-xl border border-dashed border-black/[0.12] bg-white/70 px-3.5 py-3 text-xs text-muted-foreground dark:border-white/[0.10] dark:bg-[#12141c]/70 dark:text-zinc-400">
+            {iconName && <AppIcon name={iconName} size={20} />}
+            <span>{emptyLabel}</span>
+          </div>
         )
       )}
 
@@ -528,9 +528,9 @@ function ChipEditor({
                 key={suggestion}
                 type="button"
                 onClick={() => addTokens(suggestion)}
-                className="inline-flex items-center gap-1 rounded-full border border-dashed border-black/[0.15] bg-white px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors duration-200 hover:border-[var(--accent,var(--primary))] hover:text-foreground dark:border-white/[0.14] dark:bg-[#171a24] dark:hover:border-white/[0.28]"
+                className="inline-flex items-center gap-1 rounded-full border border-dashed border-black/[0.15] bg-white px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors duration-200 hover:border-[var(--accent,var(--primary))] hover:text-foreground dark:border-white/[0.12] dark:bg-[#161922] dark:text-zinc-300 dark:hover:border-white/[0.24] dark:hover:text-zinc-100"
               >
-                <Plus className="size-3" />
+                <span aria-hidden="true">+</span>
                 {suggestion}
               </button>
             ))}
@@ -1215,7 +1215,7 @@ export default function UserProfilePage() {
             onClick={() => openMediaPicker("cover")}
             className="absolute right-3 bottom-3 inline-flex items-center gap-1.5 rounded-xl border border-black/[0.12] bg-white px-3 py-1.5 text-xs font-semibold text-neutral-900 shadow-md transition-colors hover:bg-neutral-100 dark:border-white/[0.14] dark:bg-[#12141c] dark:text-white dark:hover:bg-[#1c202c]"
           >
-            <ImageIcon className="size-3.5" />
+            <AppIcon name="map" size={16} />
             <span>Change Cover</span>
           </button>
         </div>
@@ -1238,9 +1238,9 @@ export default function UserProfilePage() {
                   onClick={() => openMediaPicker("avatar")}
                   aria-label="Change Avatar"
                   title="Change Avatar"
-                  className="absolute right-0 bottom-0 flex size-8 items-center justify-center rounded-full border-2 border-white bg-neutral-900 text-white shadow-md transition-transform hover:scale-105 dark:border-[#12141c] dark:bg-white dark:text-neutral-950"
+                  className="absolute right-0 bottom-0 flex size-8 items-center justify-center rounded-full border-2 border-white bg-neutral-900 text-white shadow-md transition-transform hover:scale-105 dark:border-[#12141c] dark:bg-[#1a1d28] dark:text-white"
                 >
-                  <Camera className="size-3.5" />
+                  <AppIcon name="theme" size={16} />
                 </button>
               </div>
 
@@ -1255,19 +1255,19 @@ export default function UserProfilePage() {
                 </p>
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-0.5 text-xs text-muted-foreground">
                   {draft.location.trim() && (
-                    <span className="inline-flex items-center gap-1">
-                      <MapPin className="size-3.5" />
+                    <span className="inline-flex items-center gap-1.5">
+                      <AppIcon name="location" size={15} />
                       {draft.location.trim()}
                     </span>
                   )}
                   {draft.targetRole.trim() && (
-                    <span className="inline-flex items-center gap-1">
-                      <Target className="size-3.5" />
+                    <span className="inline-flex items-center gap-1.5">
+                      <AppIcon name="target" size={15} />
                       {draft.targetRole.trim()}
                     </span>
                   )}
-                  <span className="inline-flex items-center gap-1">
-                    <BriefcaseBusiness className="size-3.5" />
+                  <span className="inline-flex items-center gap-1.5">
+                    <AppIcon name="briefcase" size={15} />
                     {draft.experienceLevel} · {draft.workPreference}
                   </span>
                 </div>
@@ -1282,7 +1282,7 @@ export default function UserProfilePage() {
                 onClick={() => syncProfileToResume(false)}
                 className={`h-9 px-3.5 text-xs font-semibold ${SECONDARY_BTN_CLASS}`}
               >
-                <FileCheck2 className="size-3.5 text-muted-foreground" />
+                <AppIcon name="refresh" size={16} />
                 Sync to Resume Builder
               </Button>
 
@@ -1293,12 +1293,12 @@ export default function UserProfilePage() {
               >
                 {saveFlash ? (
                   <>
-                    <Check className="size-3.5" />
+                    <AppIcon name="check" size={16} />
                     Saved ✓
                   </>
                 ) : (
                   <>
-                    <Save className="size-3.5" />
+                    <AppIcon name="save" size={16} />
                     Save Changes
                   </>
                 )}
@@ -1317,9 +1317,9 @@ export default function UserProfilePage() {
             >
               <div className="flex items-center gap-2">
                 {syncNotice.type === "success" ? (
-                  <CheckCircle2 className="size-4 shrink-0" />
+                  <AppIcon name="check" size={16} />
                 ) : (
-                  <AlertCircle className="size-4 shrink-0" />
+                  <AppIcon name="warning" size={16} />
                 )}
                 <span>{syncNotice.message}</span>
               </div>
@@ -1337,9 +1337,9 @@ export default function UserProfilePage() {
                   type="button"
                   onClick={() => setSyncNotice(null)}
                   aria-label="Dismiss notice"
-                  className="rounded-md p-0.5 opacity-75 hover:opacity-100"
+                  className="inline-flex size-5 items-center justify-center rounded-md text-sm leading-none opacity-75 hover:opacity-100"
                 >
-                  <X className="size-3.5" />
+                  <span aria-hidden="true">×</span>
                 </button>
               </div>
             </div>
@@ -1347,7 +1347,7 @@ export default function UserProfilePage() {
 
           {/* Expandable Inline Avatar & Cover Studio Picker Panel */}
           {mediaPickerOpen && (
-            <div className="mt-5 rounded-2xl border border-black/[0.08] bg-neutral-50/75 p-4 sm:p-5 dark:border-white/[0.08] dark:bg-[#171a24]">
+            <div className="mt-5 rounded-2xl border border-black/[0.08] bg-neutral-50/75 p-4 sm:p-5 dark:border-white/[0.08] dark:bg-[#161922]">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-black/[0.07] pb-3.5 dark:border-white/[0.08]">
                 {/* Segmented Switcher: Avatar | Cover Banner */}
                 <div className="inline-flex rounded-xl border border-black/[0.08] bg-white p-1 dark:border-white/[0.08] dark:bg-[#12141c]">
@@ -1363,7 +1363,7 @@ export default function UserProfilePage() {
                         : "text-muted-foreground hover:text-foreground"
                     }`}
                   >
-                    <Palette className="size-3.5" />
+                    <AppIcon name="theme" size={16} />
                     Avatar
                   </button>
                   <button
@@ -1378,7 +1378,7 @@ export default function UserProfilePage() {
                         : "text-muted-foreground hover:text-foreground"
                     }`}
                   >
-                    <ImageIcon className="size-3.5" />
+                    <AppIcon name="map" size={16} />
                     Cover Banner
                   </button>
                 </div>
@@ -1394,9 +1394,9 @@ export default function UserProfilePage() {
                         className={`h-8 px-3 text-xs font-semibold ${SECONDARY_BTN_CLASS}`}
                       >
                         {isUploadingAvatar ? (
-                          <Loader2 className="size-3.5 animate-spin" />
+                          <span className="inline-block size-3.5 animate-spin rounded-full border-2 border-current border-r-transparent" />
                         ) : (
-                          <Upload className="size-3.5" />
+                          <AppIcon name="upload" size={15} />
                         )}
                         Upload Photo
                       </Button>
@@ -1421,9 +1421,9 @@ export default function UserProfilePage() {
                         className={`h-8 px-3 text-xs font-semibold ${SECONDARY_BTN_CLASS}`}
                       >
                         {isUploadingCover ? (
-                          <Loader2 className="size-3.5 animate-spin" />
+                          <span className="inline-block size-3.5 animate-spin rounded-full border-2 border-current border-r-transparent" />
                         ) : (
-                          <Upload className="size-3.5" />
+                          <AppIcon name="upload" size={15} />
                         )}
                         Upload Cover Image
                       </Button>
@@ -1444,16 +1444,16 @@ export default function UserProfilePage() {
                     type="button"
                     onClick={() => setMediaPickerOpen(false)}
                     aria-label="Close appearance studio"
-                    className="flex size-8 items-center justify-center rounded-xl border border-black/[0.08] bg-white text-muted-foreground transition-colors hover:text-foreground dark:border-white/[0.08] dark:bg-[#12141c]"
+                    className="flex size-8 items-center justify-center rounded-xl border border-black/[0.08] bg-white text-base leading-none text-muted-foreground transition-colors hover:text-foreground dark:border-white/[0.08] dark:bg-[#12141c]"
                   >
-                    <X className="size-4" />
+                    <span aria-hidden="true">×</span>
                   </button>
                 </div>
               </div>
 
               {mediaError && (
                 <div className="mt-3 flex items-center gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
-                  <AlertCircle className="size-3.5 shrink-0" />
+                  <AppIcon name="warning" size={15} />
                   <span>{mediaError}</span>
                 </div>
               )}
@@ -1538,9 +1538,7 @@ export default function UserProfilePage() {
       <section className={`${SURFACE_CARD_CLASS} p-4 sm:p-5`}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-black/[0.08] bg-neutral-50 text-foreground dark:border-white/[0.09] dark:bg-[#171a24]">
-              <Wand2 className="size-4" />
-            </div>
+            <AppIcon name="wand" size={26} />
             <div>
               <h2 className="text-sm font-semibold text-foreground">
                 AI Resume Auto-Fill
@@ -1561,13 +1559,13 @@ export default function UserProfilePage() {
             {isImporterOpen ? (
               <>
                 Hide
-                <ChevronUp className="size-3.5" />
+                <span aria-hidden="true" className="text-xs leading-none">↑</span>
               </>
             ) : (
               <>
-                <Sparkles className="size-3.5" />
+                <AppIcon name="sparkles" size={15} />
                 Auto-Fill from Resume
-                <ChevronDown className="size-3.5" />
+                <span aria-hidden="true" className="text-xs leading-none">↓</span>
               </>
             )}
           </Button>
@@ -1577,7 +1575,7 @@ export default function UserProfilePage() {
           <div className="mt-4 space-y-4 border-t border-black/[0.07] pt-4 dark:border-white/[0.08]">
             {/* Mode + Provider/Model Row */}
             <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-              <div className="inline-flex self-start rounded-xl border border-black/[0.08] bg-neutral-50 p-1 dark:border-white/[0.08] dark:bg-[#171a24]">
+              <div className="inline-flex self-start rounded-xl border border-black/[0.08] bg-neutral-50 p-1 dark:border-white/[0.08] dark:bg-[#161922]">
                 <button
                   type="button"
                   onClick={() => setImportMode("file")}
@@ -1587,7 +1585,7 @@ export default function UserProfilePage() {
                       : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
-                  <Upload className="size-3.5" />
+                  <AppIcon name="upload" size={15} />
                   Upload File
                 </button>
                 <button
@@ -1599,13 +1597,13 @@ export default function UserProfilePage() {
                       : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
-                  <ClipboardPaste className="size-3.5" />
+                  <AppIcon name="clipboard" size={15} />
                   Paste Text
                 </button>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                <div className="inline-flex rounded-xl border border-black/[0.08] bg-neutral-50 p-1 dark:border-white/[0.08] dark:bg-[#171a24]">
+                <div className="inline-flex rounded-xl border border-black/[0.08] bg-neutral-50 p-1 dark:border-white/[0.08] dark:bg-[#161922]">
                   {AI_PROVIDERS.map((provider) => (
                     <button
                       key={provider.id}
@@ -1616,13 +1614,13 @@ export default function UserProfilePage() {
                           getDefaultModelForProvider(provider.id)
                         );
                       }}
-                      className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors ${
+                      className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors ${
                         activeProvider === provider.id
                           ? "bg-white text-foreground shadow-xs dark:bg-[#12141c]"
                           : "text-muted-foreground hover:text-foreground"
                       }`}
                     >
-                      <Bot className="size-3" />
+                      <AppIcon name="robot" size={14} />
                       {provider.shortLabel}
                     </button>
                   ))}
@@ -1642,7 +1640,7 @@ export default function UserProfilePage() {
                 </select>
 
                 {remainingDay !== null && (
-                  <span className="rounded-full border border-black/[0.08] bg-neutral-50 px-2.5 py-1 text-[11px] font-medium text-muted-foreground dark:border-white/[0.08] dark:bg-[#171a24]">
+                  <span className="rounded-full border border-black/[0.08] bg-neutral-50 px-2.5 py-1 text-[11px] font-medium text-muted-foreground dark:border-white/[0.08] dark:bg-[#161922]">
                     {remainingDay} left today
                   </span>
                 )}
@@ -1669,8 +1667,8 @@ export default function UserProfilePage() {
                 }}
                 className={`flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed px-4 py-6 text-center transition-colors ${
                   isDragging
-                    ? "border-[var(--accent,var(--primary))] bg-neutral-50 dark:bg-[#171a24]"
-                    : "border-black/[0.15] bg-neutral-50/50 hover:border-black/[0.28] dark:border-white/[0.14] dark:bg-[#171a24]/60 dark:hover:border-white/[0.26]"
+                    ? "border-[var(--accent,var(--primary))] bg-neutral-50 dark:bg-[#161922]"
+                    : "border-black/[0.15] bg-neutral-50/50 hover:border-black/[0.28] dark:border-white/[0.12] dark:bg-[#161922]/60 dark:hover:border-white/[0.24]"
                 }`}
               >
                 <input
@@ -1680,7 +1678,7 @@ export default function UserProfilePage() {
                   onChange={(e) => acceptResumeFile(e.target.files?.[0])}
                   className="hidden"
                 />
-                <FileText className="size-6 text-muted-foreground" />
+                <AppIcon name="resume" size={28} />
                 {selectedFile ? (
                   <div className="space-y-0.5">
                     <p className="text-xs font-semibold text-foreground">
@@ -1724,7 +1722,7 @@ export default function UserProfilePage() {
               <div className="min-w-0 flex-1">
                 {importError && (
                   <div className="flex items-center gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
-                    <AlertCircle className="size-3.5 shrink-0" />
+                    <AppIcon name="warning" size={15} />
                     <span>
                       {importError.message}
                       {importError.isRateLimit &&
@@ -1736,7 +1734,7 @@ export default function UserProfilePage() {
                 )}
                 {importSuccess && (
                   <div className="flex items-center gap-2 rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-700 dark:text-emerald-300">
-                    <CheckCircle2 className="size-3.5 shrink-0" />
+                    <AppIcon name="check" size={15} />
                     <span>
                       {importSuccess.summary} · {importSuccess.providerUsed}
                     </span>
@@ -1752,12 +1750,12 @@ export default function UserProfilePage() {
               >
                 {isExtracting ? (
                   <>
-                    <Loader2 className="size-3.5 animate-spin" />
+                    <span className="inline-block size-3.5 animate-spin rounded-full border-2 border-current border-r-transparent" />
                     Extracting...
                   </>
                 ) : (
                   <>
-                    <Sparkles className="size-3.5" />
+                    <AppIcon name="sparkles" size={16} />
                     Extract &amp; Fill Profile
                   </>
                 )}
@@ -1782,7 +1780,7 @@ export default function UserProfilePage() {
                 className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
                   active
                     ? "border-transparent bg-[var(--accent,var(--primary))] text-[var(--accent-ink,var(--primary-foreground))]"
-                    : "border-black/[0.08] bg-white text-muted-foreground hover:border-black/[0.16] hover:text-foreground dark:border-white/[0.08] dark:bg-[#12141c] dark:hover:border-white/[0.18]"
+                    : "border-black/[0.08] bg-white text-muted-foreground hover:border-black/[0.16] hover:text-foreground dark:border-white/10 dark:bg-[#161922] dark:text-zinc-300 dark:hover:border-white/[0.18] dark:hover:text-zinc-100"
                 }`}
               >
                 <span>{tab.label}</span>
@@ -1791,7 +1789,7 @@ export default function UserProfilePage() {
                     className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${
                       active
                         ? "bg-black/15 text-current dark:bg-black/25"
-                        : "bg-neutral-100 text-muted-foreground dark:bg-white/10"
+                        : "bg-neutral-100 text-muted-foreground dark:bg-white/[0.08] dark:text-zinc-300"
                     }`}
                   >
                     {tab.count}
@@ -1818,7 +1816,7 @@ export default function UserProfilePage() {
           {/* Basics & Bio */}
           <section className={`${SURFACE_CARD_CLASS} space-y-6 p-5 sm:p-6`}>
             <SectionHeader
-              icon={<BriefcaseBusiness className="size-4" />}
+              iconName="user"
               title="Basics & Bio"
               description="Core identity, contact details, career level, and executive summary."
             />
@@ -1868,14 +1866,18 @@ export default function UserProfilePage() {
                   Email
                 </Label>
                 <div className="relative">
-                  <Mail className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+                  <AppIcon
+                    name="email"
+                    size={16}
+                    className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2"
+                  />
                   <Input
                     id="profile-email"
                     type="email"
                     value={draft.email}
                     onChange={(e) => updateField("email", e.target.value)}
                     placeholder="alex@domain.com"
-                    className={`${STUDIO_INPUT_CLASS} pl-9`}
+                    className={`${STUDIO_INPUT_CLASS} pl-9.5`}
                   />
                 </div>
               </div>
@@ -1885,13 +1887,17 @@ export default function UserProfilePage() {
                   Phone
                 </Label>
                 <div className="relative">
-                  <Phone className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+                  <AppIcon
+                    name="phone"
+                    size={16}
+                    className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2"
+                  />
                   <Input
                     id="profile-phone"
                     value={draft.phone}
                     onChange={(e) => updateField("phone", e.target.value)}
                     placeholder="+1 (555) 234-5678"
-                    className={`${STUDIO_INPUT_CLASS} pl-9`}
+                    className={`${STUDIO_INPUT_CLASS} pl-9.5`}
                   />
                 </div>
               </div>
@@ -1901,13 +1907,17 @@ export default function UserProfilePage() {
                   Location
                 </Label>
                 <div className="relative">
-                  <MapPin className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+                  <AppIcon
+                    name="location"
+                    size={16}
+                    className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2"
+                  />
                   <Input
                     id="profile-location"
                     value={draft.location}
                     onChange={(e) => updateField("location", e.target.value)}
                     placeholder="San Francisco, CA"
-                    className={`${STUDIO_INPUT_CLASS} pl-9`}
+                    className={`${STUDIO_INPUT_CLASS} pl-9.5`}
                   />
                 </div>
               </div>
@@ -1928,7 +1938,7 @@ export default function UserProfilePage() {
                         className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
                           active
                             ? "border-transparent bg-[var(--accent,var(--primary))] text-[var(--accent-ink,var(--primary-foreground))]"
-                            : "border-black/[0.09] bg-white text-muted-foreground hover:border-black/[0.18] hover:text-foreground dark:border-white/[0.09] dark:bg-[#171a24] dark:hover:border-white/[0.20]"
+                            : "border-black/[0.09] bg-white text-muted-foreground hover:border-black/[0.18] hover:text-foreground dark:border-white/10 dark:bg-[#161922] dark:text-zinc-300 dark:hover:border-white/[0.18] dark:hover:text-zinc-100"
                         }`}
                       >
                         {level}
@@ -1951,7 +1961,7 @@ export default function UserProfilePage() {
                         className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
                           active
                             ? "border-transparent bg-[var(--accent,var(--primary))] text-[var(--accent-ink,var(--primary-foreground))]"
-                            : "border-black/[0.09] bg-white text-muted-foreground hover:border-black/[0.18] hover:text-foreground dark:border-white/[0.09] dark:bg-[#171a24] dark:hover:border-white/[0.20]"
+                            : "border-black/[0.09] bg-white text-muted-foreground hover:border-black/[0.18] hover:text-foreground dark:border-white/10 dark:bg-[#161922] dark:text-zinc-300 dark:hover:border-white/[0.18] dark:hover:text-zinc-100"
                         }`}
                       >
                         {pref}
@@ -1986,7 +1996,7 @@ export default function UserProfilePage() {
           {/* Social & Portfolio Links */}
           <section className={`${SURFACE_CARD_CLASS} space-y-5 p-5 sm:p-6`}>
             <SectionHeader
-              icon={<Link2 className="size-4" />}
+              iconName="link"
               title="Social & Portfolio Links"
               description="Displayed as clean icon links in your Profile Drawer and included when syncing to Resume Builder."
             />
@@ -2016,9 +2026,9 @@ export default function UserProfilePage() {
                       target="_blank"
                       rel="noreferrer"
                       aria-label="Open LinkedIn URL"
-                      className="absolute right-2.5 rounded-md p-1 text-muted-foreground transition-colors hover:text-foreground"
+                      className="absolute right-2.5 rounded-md p-1 text-xs leading-none font-semibold text-muted-foreground transition-colors hover:text-foreground"
                     >
-                      <ExternalLink className="size-3.5" />
+                      <span aria-hidden="true">↗</span>
                     </a>
                   )}
                 </div>
@@ -2054,9 +2064,9 @@ export default function UserProfilePage() {
                       target="_blank"
                       rel="noreferrer"
                       aria-label="Open GitHub URL"
-                      className="absolute right-2.5 rounded-md p-1 text-muted-foreground transition-colors hover:text-foreground"
+                      className="absolute right-2.5 rounded-md p-1 text-xs leading-none font-semibold text-muted-foreground transition-colors hover:text-foreground"
                     >
-                      <ExternalLink className="size-3.5" />
+                      <span aria-hidden="true">↗</span>
                     </a>
                   )}
                 </div>
@@ -2088,9 +2098,9 @@ export default function UserProfilePage() {
                       target="_blank"
                       rel="noreferrer"
                       aria-label="Open Portfolio URL"
-                      className="absolute right-2.5 rounded-md p-1 text-muted-foreground transition-colors hover:text-foreground"
+                      className="absolute right-2.5 rounded-md p-1 text-xs leading-none font-semibold text-muted-foreground transition-colors hover:text-foreground"
                     >
-                      <ExternalLink className="size-3.5" />
+                      <span aria-hidden="true">↗</span>
                     </a>
                   )}
                 </div>
@@ -2101,48 +2111,54 @@ export default function UserProfilePage() {
       )}
 
       {/* ================================================================= */}
-      {/* 5. SKILLS, LANGUAGES & CERTIFICATIONS                             */}
+      {/* 5. SKILLS, LANGUAGES & CERTIFICATIONS (BENTO STUDIO)              */}
       {/* ================================================================= */}
       {showSection("skills") && (
-        <section className={`${SURFACE_CARD_CLASS} space-y-6 p-5 sm:p-6`}>
+        <section className={`${SURFACE_CARD_CLASS} space-y-5 p-5 sm:p-6`}>
           <SectionHeader
-            icon={<Sparkles className="size-4" />}
+            iconName="skills"
             title="Skills, Languages & Certifications"
             description="Press Enter or comma to add tags quickly. Click any tag's × to remove."
           />
 
-          <ChipEditor
-            id="profile-skills-input"
-            label="Core Skills"
-            placeholder="e.g. TypeScript, React, Distributed Systems..."
-            items={draft.skills}
-            onChange={(next) => updateField("skills", next)}
-            suggestions={SUGGESTED_SKILLS}
-            emptyLabel="No skills added yet."
-            icon={<Sparkles className="size-3.5" />}
-          />
-
-          <div className="grid grid-cols-1 gap-6 border-t border-black/[0.07] pt-6 md:grid-cols-2 dark:border-white/[0.08]">
+          <div className="rounded-2xl border border-black/[0.06] bg-black/[0.015] p-4 sm:p-5 dark:border-white/[0.08] dark:bg-[#0b0d14]">
             <ChipEditor
-              id="profile-languages-input"
-              label="Languages"
-              placeholder="e.g. English, Spanish, German..."
-              items={draft.languages}
-              onChange={(next) => updateField("languages", next)}
-              suggestions={SUGGESTED_LANGUAGES}
-              emptyLabel="No languages listed yet."
-              icon={<Languages className="size-3.5" />}
+              id="profile-skills-input"
+              label="Core Skills"
+              placeholder="e.g. TypeScript, React, Distributed Systems..."
+              items={draft.skills}
+              onChange={(next) => updateField("skills", next)}
+              suggestions={SUGGESTED_SKILLS}
+              emptyLabel="No skills added yet."
+              iconName="skills"
             />
+          </div>
 
-            <ChipEditor
-              id="profile-certifications-input"
-              label="Certifications"
-              placeholder="e.g. AWS Solutions Architect, CKA..."
-              items={draft.certifications}
-              onChange={(next) => updateField("certifications", next)}
-              emptyLabel="No certifications listed yet."
-              icon={<Award className="size-3.5" />}
-            />
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div className="rounded-2xl border border-black/[0.06] bg-black/[0.015] p-4 sm:p-5 dark:border-white/[0.08] dark:bg-[#0d1018]">
+              <ChipEditor
+                id="profile-languages-input"
+                label="Languages"
+                placeholder="e.g. English, Spanish, German..."
+                items={draft.languages}
+                onChange={(next) => updateField("languages", next)}
+                suggestions={SUGGESTED_LANGUAGES}
+                emptyLabel="No languages listed yet."
+                iconName="languages"
+              />
+            </div>
+
+            <div className="rounded-2xl border border-black/[0.06] bg-black/[0.015] p-4 sm:p-5 dark:border-white/[0.08] dark:bg-[#0d1018]">
+              <ChipEditor
+                id="profile-certifications-input"
+                label="Certifications"
+                placeholder="e.g. AWS Solutions Architect, CKA..."
+                items={draft.certifications}
+                onChange={(next) => updateField("certifications", next)}
+                emptyLabel="No certifications listed yet."
+                iconName="certificate"
+              />
+            </div>
           </div>
         </section>
       )}
@@ -2153,7 +2169,7 @@ export default function UserProfilePage() {
       {showSection("experience") && (
         <section className={`${SURFACE_CARD_CLASS} space-y-5 p-5 sm:p-6`}>
           <SectionHeader
-            icon={<BriefcaseBusiness className="size-4" />}
+            iconName="briefcase"
             title="Work Experience"
             description="Add roles and measurable impact bullets."
             action={
@@ -2163,14 +2179,15 @@ export default function UserProfilePage() {
                 onClick={addExperience}
                 className={`h-9 px-3.5 text-xs font-semibold ${SECONDARY_BTN_CLASS}`}
               >
-                <Plus className="size-3.5" />
+                <AppIcon name="plus" size={14} />
                 Add Role
               </Button>
             }
           />
 
           {draft.experiences.length === 0 ? (
-            <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-black/[0.12] px-4 py-10 text-center dark:border-white/[0.12]">
+            <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-black/[0.12] px-4 py-10 text-center dark:border-white/[0.10] dark:bg-[#0d1018]/60">
+              <AppIcon name="briefcase" size={28} />
               <p className="text-sm font-medium text-foreground">
                 No work experience added yet
               </p>
@@ -2184,7 +2201,7 @@ export default function UserProfilePage() {
                 onClick={addExperience}
                 className={`h-9 px-4 text-xs font-semibold ${SECONDARY_BTN_CLASS}`}
               >
-                <Plus className="size-3.5" />
+                <AppIcon name="plus" size={14} />
                 Add First Role
               </Button>
             </div>
@@ -2205,26 +2222,26 @@ export default function UserProfilePage() {
                         disabled={index === 0}
                         onClick={() => moveExperience(index, -1)}
                         aria-label="Move role up"
-                        className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-black/5 hover:text-foreground disabled:opacity-30 dark:hover:bg-white/10"
+                        className="inline-flex size-7 items-center justify-center rounded-lg text-xs font-semibold text-muted-foreground transition-colors hover:bg-black/5 hover:text-foreground disabled:opacity-30 dark:hover:bg-white/10"
                       >
-                        <ArrowUp className="size-3.5" />
+                        <span aria-hidden="true">↑</span>
                       </button>
                       <button
                         type="button"
                         disabled={index === draft.experiences.length - 1}
                         onClick={() => moveExperience(index, 1)}
                         aria-label="Move role down"
-                        className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-black/5 hover:text-foreground disabled:opacity-30 dark:hover:bg-white/10"
+                        className="inline-flex size-7 items-center justify-center rounded-lg text-xs font-semibold text-muted-foreground transition-colors hover:bg-black/5 hover:text-foreground disabled:opacity-30 dark:hover:bg-white/10"
                       >
-                        <ArrowDown className="size-3.5" />
+                        <span aria-hidden="true">↓</span>
                       </button>
                       <button
                         type="button"
                         onClick={() => removeExperience(exp.id)}
                         aria-label="Remove role"
-                        className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+                        className="inline-flex size-7 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
                       >
-                        <Trash2 className="size-3.5" />
+                        <AppIcon name="trash" size={15} />
                       </button>
                     </div>
                   </div>
@@ -2315,9 +2332,9 @@ export default function UserProfilePage() {
                             type="button"
                             onClick={() => removeExperienceBullet(exp.id, bIdx)}
                             aria-label="Remove highlight"
-                            className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-black/5 hover:text-destructive dark:hover:bg-white/10"
+                            className="inline-flex size-7 items-center justify-center rounded-lg text-sm leading-none text-muted-foreground transition-colors hover:bg-black/5 hover:text-destructive dark:hover:bg-white/10"
                           >
-                            <X className="size-3.5" />
+                            <span aria-hidden="true">×</span>
                           </button>
                         </div>
                       ))}
@@ -2348,7 +2365,7 @@ export default function UserProfilePage() {
                           onClick={() => appendExperienceBullet(exp.id)}
                           className={`h-10 shrink-0 px-3.5 text-xs font-semibold ${SECONDARY_BTN_CLASS}`}
                         >
-                          <Plus className="size-3.5" />
+                          <AppIcon name="plus" size={14} />
                           Bullet
                         </Button>
                       </div>
@@ -2369,7 +2386,7 @@ export default function UserProfilePage() {
           {/* Projects */}
           <section className={`${SURFACE_CARD_CLASS} space-y-5 p-5 sm:p-6`}>
             <SectionHeader
-              icon={<FolderGit2 className="size-4" />}
+              iconName="projects"
               title="Projects"
               description="Highlight notable shipped products, open-source work, or case studies."
               action={
@@ -2379,14 +2396,15 @@ export default function UserProfilePage() {
                   onClick={addProject}
                   className={`h-9 px-3.5 text-xs font-semibold ${SECONDARY_BTN_CLASS}`}
                 >
-                  <Plus className="size-3.5" />
+                  <AppIcon name="plus" size={14} />
                   Add Project
                 </Button>
               }
             />
 
             {draft.projects.length === 0 ? (
-              <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-black/[0.12] px-4 py-8 text-center dark:border-white/[0.12]">
+              <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-black/[0.12] px-4 py-8 text-center dark:border-white/[0.10] dark:bg-[#0d1018]/60">
+                <AppIcon name="projects" size={28} />
                 <p className="text-sm font-medium text-foreground">
                   No projects added yet
                 </p>
@@ -2396,7 +2414,7 @@ export default function UserProfilePage() {
                   onClick={addProject}
                   className={`h-9 px-4 text-xs font-semibold ${SECONDARY_BTN_CLASS}`}
                 >
-                  <Plus className="size-3.5" />
+                  <AppIcon name="plus" size={14} />
                   Add First Project
                 </Button>
               </div>
@@ -2417,26 +2435,26 @@ export default function UserProfilePage() {
                           disabled={index === 0}
                           onClick={() => moveProject(index, -1)}
                           aria-label="Move project up"
-                          className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-black/5 hover:text-foreground disabled:opacity-30 dark:hover:bg-white/10"
+                          className="inline-flex size-7 items-center justify-center rounded-lg text-xs font-semibold text-muted-foreground transition-colors hover:bg-black/5 hover:text-foreground disabled:opacity-30 dark:hover:bg-white/10"
                         >
-                          <ArrowUp className="size-3.5" />
+                          <span aria-hidden="true">↑</span>
                         </button>
                         <button
                           type="button"
                           disabled={index === draft.projects.length - 1}
                           onClick={() => moveProject(index, 1)}
                           aria-label="Move project down"
-                          className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-black/5 hover:text-foreground disabled:opacity-30 dark:hover:bg-white/10"
+                          className="inline-flex size-7 items-center justify-center rounded-lg text-xs font-semibold text-muted-foreground transition-colors hover:bg-black/5 hover:text-foreground disabled:opacity-30 dark:hover:bg-white/10"
                         >
-                          <ArrowDown className="size-3.5" />
+                          <span aria-hidden="true">↓</span>
                         </button>
                         <button
                           type="button"
                           onClick={() => removeProject(proj.id)}
                           aria-label="Remove project"
-                          className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+                          className="inline-flex size-7 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
                         >
-                          <Trash2 className="size-3.5" />
+                          <AppIcon name="trash" size={15} />
                         </button>
                       </div>
                     </div>
@@ -2512,7 +2530,7 @@ export default function UserProfilePage() {
           {/* Education */}
           <section className={`${SURFACE_CARD_CLASS} space-y-5 p-5 sm:p-6`}>
             <SectionHeader
-              icon={<GraduationCap className="size-4" />}
+              iconName="education"
               title="Education"
               description="Degrees, bootcamps, or academic credentials."
               action={
@@ -2522,14 +2540,15 @@ export default function UserProfilePage() {
                   onClick={addEducation}
                   className={`h-9 px-3.5 text-xs font-semibold ${SECONDARY_BTN_CLASS}`}
                 >
-                  <Plus className="size-3.5" />
+                  <AppIcon name="plus" size={14} />
                   Add Education
                 </Button>
               }
             />
 
             {draft.education.length === 0 ? (
-              <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-black/[0.12] px-4 py-8 text-center dark:border-white/[0.12]">
+              <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-black/[0.12] px-4 py-8 text-center dark:border-white/[0.10] dark:bg-[#0d1018]/60">
+                <AppIcon name="education" size={28} />
                 <p className="text-sm font-medium text-foreground">
                   No education added yet
                 </p>
@@ -2539,7 +2558,7 @@ export default function UserProfilePage() {
                   onClick={addEducation}
                   className={`h-9 px-4 text-xs font-semibold ${SECONDARY_BTN_CLASS}`}
                 >
-                  <Plus className="size-3.5" />
+                  <AppIcon name="plus" size={14} />
                   Add Education
                 </Button>
               </div>
@@ -2558,9 +2577,9 @@ export default function UserProfilePage() {
                         type="button"
                         onClick={() => removeEducation(edu.id)}
                         aria-label="Remove education"
-                        className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+                        className="inline-flex size-7 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
                       >
-                        <Trash2 className="size-3.5" />
+                        <AppIcon name="trash" size={15} />
                       </button>
                     </div>
 
@@ -2658,9 +2677,9 @@ export default function UserProfilePage() {
             <button
               type="button"
               onClick={() => setConfirmingReset(true)}
-              className="inline-flex items-center gap-1 font-medium text-muted-foreground transition-colors hover:text-destructive"
+              className="inline-flex items-center gap-1.5 font-medium text-muted-foreground transition-colors hover:text-destructive"
             >
-              <RotateCcw className="size-3" />
+              <AppIcon name="refresh" size={14} />
               Reset Profile
             </button>
           ) : (
@@ -2691,7 +2710,7 @@ export default function UserProfilePage() {
             onClick={() => syncProfileToResume(false)}
             className={`h-9 px-3.5 text-xs font-semibold ${SECONDARY_BTN_CLASS}`}
           >
-            <FileCheck2 className="size-3.5 text-muted-foreground" />
+            <AppIcon name="refresh" size={16} />
             Sync to Resume Builder
           </Button>
 
@@ -2702,12 +2721,12 @@ export default function UserProfilePage() {
           >
             {saveFlash ? (
               <>
-                <Check className="size-3.5" />
+                <AppIcon name="check" size={16} />
                 Saved ✓
               </>
             ) : (
               <>
-                <Save className="size-3.5" />
+                <AppIcon name="save" size={16} />
                 Save Changes
               </>
             )}
