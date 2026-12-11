@@ -38,13 +38,14 @@ export const NAV_ITEMS: NavItem[] = [
     iconName: "file-text",
     group: "workspace",
   },
-  {
-    title: "User Profile",
-    href: "/profile",
-    description: "Import resume details & manage your editable career profile",
-    iconName: "user-round",
-    group: "workspace",
-  },
+  // Profile is now accessed via the top-right profile icon & right-side slide-over drawer; keep app/profile/page.tsx intact.
+  // {
+  //   title: "User Profile",
+  //   href: "/profile",
+  //   description: "Import resume details & manage your editable career profile",
+  //   iconName: "user-round",
+  //   group: "workspace",
+  // },
   {
     title: "Applied To",
     href: "/applied",
@@ -100,7 +101,13 @@ export function getNavItemByPath(pathname: string): NavItem {
     return findNavItemByHref("/ai");
   }
   if (pathname === "/profile" || pathname.startsWith("/profile/")) {
-    return findNavItemByHref("/profile");
+    return {
+      title: "User Profile",
+      href: "/profile",
+      description: "Import resume details & manage your editable career profile",
+      iconName: "user-round",
+      group: "workspace",
+    };
   }
   if (pathname === "/main" || pathname === "/jobs" || pathname.startsWith("/jobs/")) {
     return findNavItemByHref("/jobs");

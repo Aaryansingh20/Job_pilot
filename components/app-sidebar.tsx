@@ -180,11 +180,16 @@ export function AppSidebar() {
           {user ? (
             <SidebarMenuItem>
               <SidebarMenuButton
+                type="button"
                 size="lg"
                 tooltip={`${userProfile.fullName || user.name} · Profile`}
-                render={<Link href="/profile" />}
+                onClick={() =>
+                  window.dispatchEvent(
+                    new CustomEvent("job-pilot:open-profile-drawer")
+                  )
+                }
                 isActive={isRouteActive("/profile")}
-                className="rounded-xl border border-black/[0.08] bg-white/65 transition-colors hover:border-primary/30 dark:border-white/[0.08] dark:bg-white/[0.04] group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:border-0 group-data-[collapsible=icon]:bg-transparent"
+                className="cursor-pointer rounded-xl border border-black/[0.08] bg-white/65 transition-colors hover:border-primary/30 dark:border-white/[0.08] dark:bg-white/[0.04] group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:border-0 group-data-[collapsible=icon]:bg-transparent"
               >
                 <Avatar className="size-8 shrink-0 rounded-lg">
                   <AvatarFallback className="rounded-lg bg-primary/15 text-primary font-semibold">

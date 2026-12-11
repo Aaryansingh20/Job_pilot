@@ -18,6 +18,10 @@ import {
 } from "lucide-react";
 
 import { AppSidebar } from "@/components/app-sidebar";
+import {
+  ProfileDrawer,
+  ProfileOnboardingModal,
+} from "@/components/profile-drawer";
 import { ThemePicker } from "@/components/theme-picker";
 import {
   Breadcrumb,
@@ -47,6 +51,7 @@ type SearchSuggestion = {
   subtitle: string;
   href: string;
   icon: "bot" | "sparkles" | "file-text" | "user-round" | "briefcase" | "history" | "settings" | "scan-search" | "search";
+  action?: "open-profile";
 };
 
 const PAGE_KEYWORDS: Record<string, string[]> = {
@@ -102,11 +107,33 @@ function navIconToSuggestionIcon(
   return "search";
 }
 
-function AppHeader() {
+function getInitials(name: string): string {
+  return name
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? "")
+    .join("");
+}
+
+function AppHeader({ onOpenProfile }: { onOpenProfile: () => void }) {
   const pathname = usePathname();
   const router = useRouter();
   const currentNav = getNavItemByPath(pathname);
-  const { appliedJobs, history } = useJobPilot();
+  const { appliedJobs, history, userProfile, user, settings } = useJobPilot();
+
+  const profileDisplayName =
+    userProfile.fullName || user?.name || settings.name || "";
+  const profileInitials = getInitials(profileDisplayName);
+  const isProfileFilled = Boolean(
+    userProfile.fullName.trim() ||
+      userProfile.headline.trim() ||
+      userProfile.summary.trim() ||
+      userProfile.skills.length > 0 ||
+      userProfile.experiences.length > 0 ||
+      userProfile.rawResumeText.trim()
+  );
 
   const [headerQuery, setHeaderQuery] = React.useState("");
   const [isOpen, setIsOpen] = React.useState(false);
@@ -134,6 +161,24 @@ function AppHeader() {
       }
     }
 
+    // Include Your Profile drawer shortcut
+    const profileKeywords = PAGE_KEYWORDS["/profile"] ?? [];
+    const profileTitle = "Your Profile";
+    const profileSubtitle =
+      "Open slide-over career profile, skills & resume drawer";
+    const profileHaystack =
+      `${profileTitle} ${profileSubtitle} ${profileKeywords.join(" ")}`.toLowerCase();
+    if (!q || profileHaystack.includes(q)) {
+      results.push({
+        id: "drawer-profile",
+        group: "Pages",
+        title: profileTitle,
+        subtitle: profileSubtitle,
+        href: "/profile",
+        icon: "user-round",
+        action: "open-profile",
+      });
+    }
     // 2. Matching saved Applied jobs & History runs when user types
     if (q) {
       const matchedApplied = appliedJobs
@@ -222,9 +267,13 @@ function AppHeader() {
       setIsOpen(false);
       setHeaderQuery("");
       searchInputRef.current?.blur();
+      if (item.action === "open-profile") {
+        onOpenProfile();
+        return;
+      }
       router.push(item.href);
     },
-    [router]
+    [onOpenProfile, router]
   );
 
   const handleHeaderSearch = (e: React.FormEvent) => {
@@ -418,9 +467,28 @@ function AppHeader() {
         )}
       </div>
 
-      {/* Right: Theme Picker Only */}
-      <div className="flex shrink-0 items-center justify-self-end">
+      {/* Right: Theme Picker & Profile Avatar */}
+      <div className="flex shrink-0 items-center gap-2 justify-self-end">
         <ThemePicker />
+        <button
+          type="button"
+          onClick={onOpenProfile}
+          title="Your Profile"
+          aria-label="Open User Profile"
+          className="relative flex size-9 cursor-pointer items-center justify-center rounded-full border border-black/[0.09] bg-black/[0.03] text-xs font-semibold tracking-tight text-foreground transition-[border-color,background-color,color,box-shadow] duration-150 hover:border-[var(--accent,var(--primary))]/55 hover:bg-black/[0.055] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent,var(--primary))]/30 dark:border-white/[0.10] dark:bg-[#171922] dark:hover:border-[var(--accent,var(--primary))]/55 dark:hover:bg-[#1c1f2b]"
+        >
+          {profileInitials ? (
+            <span>{profileInitials}</span>
+          ) : (
+            <UserRound className="size-4" />
+          )}
+          {!isProfileFilled && (
+            <span
+              aria-hidden="true"
+              className="absolute top-0.5 right-0.5 size-2 rounded-full bg-[var(--accent,var(--primary))] ring-2 ring-white dark:ring-[#111216]"
+            />
+          )}
+        </button>
       </div>
     </header>
   );
@@ -431,6 +499,21 @@ function ShellLayout({ children }: { children: React.ReactNode }) {
   const isFullBleed = FULL_BLEED_ROUTES.has(pathname);
   const isEdgeToEdgeWorkspace =
     pathname === "/ai" || pathname.startsWith("/ai/");
+  const [profileDrawerOpen, setProfileDrawerOpen] = React.useState(false);
+
+  React.useEffect(() => {
+    const handleOpenProfileDrawer = () => setProfileDrawerOpen(true);
+    window.addEventListener(
+      "job-pilot:open-profile-drawer",
+      handleOpenProfileDrawer
+    );
+    return () => {
+      window.removeEventListener(
+        "job-pilot:open-profile-drawer",
+        handleOpenProfileDrawer
+      );
+    };
+  }, []);
 
   if (isFullBleed) {
     return (
@@ -530,7 +613,7 @@ function ShellLayout({ children }: { children: React.ReactNode }) {
             "md:peer-data-[variant=inset]:m-0 md:peer-data-[variant=inset]:rounded-none md:peer-data-[variant=inset]:peer-data-[state=collapsed]:ml-0"
         )}
       >
-        <AppHeader />
+        <AppHeader onOpenProfile={() => setProfileDrawerOpen(true)} />
         {isEdgeToEdgeWorkspace ? (
           <div className="flex w-full min-w-0 flex-1 flex-col overflow-hidden p-0">
             {children}
@@ -541,6 +624,13 @@ function ShellLayout({ children }: { children: React.ReactNode }) {
           </div>
         )}
       </SidebarInset>
+      <ProfileDrawer
+        open={profileDrawerOpen}
+        onOpenChange={setProfileDrawerOpen}
+      />
+      <ProfileOnboardingModal
+        onOpenDrawer={() => setProfileDrawerOpen(true)}
+      />
     </SidebarProvider>
   );
 }
