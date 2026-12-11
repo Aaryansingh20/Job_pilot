@@ -326,7 +326,7 @@ function AppHeader({ onOpenProfile }: { onOpenProfile: () => void }) {
             aria-autocomplete="list"
             className="h-full w-full min-w-0 bg-transparent text-xs text-foreground outline-none placeholder:text-muted-foreground/80 sm:text-[13px]"
           />
-          {headerQuery ? (
+          {headerQuery && (
             <button
               type="button"
               onClick={() => {
@@ -341,10 +341,6 @@ function AppHeader({ onOpenProfile }: { onOpenProfile: () => void }) {
                 ×
               </span>
             </button>
-          ) : (
-            <kbd className="pointer-events-none ml-2 hidden shrink-0 items-center rounded-md border border-[var(--surface-border)] bg-[var(--surface-card)] px-1.5 py-0.5 font-mono text-[10px] font-medium text-muted-foreground sm:inline-flex">
-              Ctrl K
-            </kbd>
           )}
         </form>
 
@@ -567,7 +563,7 @@ function ShellLayout({ children }: { children: React.ReactNode }) {
             {children}
           </div>
         ) : (
-          <div className="mx-auto flex w-full max-w-[1440px] min-w-0 flex-1 flex-col gap-5 overflow-x-clip p-4 sm:p-6">
+          <div className="mx-auto flex w-full max-w-[1600px] min-w-0 flex-1 flex-col gap-5 overflow-x-clip p-4 sm:p-5">
             {children}
           </div>
         )}

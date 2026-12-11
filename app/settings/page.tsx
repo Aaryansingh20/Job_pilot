@@ -17,7 +17,6 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
-import { Textarea } from "@/components/ui/textarea";
 import {
   AI_PROVIDERS,
   getDefaultModelForProvider,
@@ -57,9 +56,6 @@ const GLASS_INNER_PANEL_CLASS =
 
 const SELECT_BASE_CLASS =
   "h-9 w-full appearance-none rounded-full border border-[var(--surface-border)] bg-[var(--surface-field)] pl-4 pr-9 text-sm font-medium text-foreground outline-none transition-all hover:bg-[var(--surface-field-hover)] focus:border-[var(--accent,var(--primary))]/60 focus:ring-2 focus:ring-[var(--accent,var(--primary))]/25 dark:[color-scheme:dark]";
-
-const SETTINGS_INPUT_CLASS =
-  "h-10 rounded-full border border-[var(--surface-border)] bg-[var(--surface-field)] px-4 text-foreground placeholder:text-muted-foreground hover:bg-[var(--surface-field-hover)] focus-visible:border-[var(--accent,var(--primary))]/60 focus-visible:ring-2 focus-visible:ring-[var(--accent,var(--primary))]/20";
 
 type ColorHexRowProps = {
   id: string;
@@ -187,8 +183,6 @@ export default function SettingsPage() {
   const {
     settings,
     updateSettings,
-    health,
-    refreshHealth,
     setWorkspaceDraft,
     history,
     deleteHistoryEntry,
@@ -198,30 +192,6 @@ export default function SettingsPage() {
     logout,
   } = useJobPilot();
 
-  const [formDraft, setFormDraft] = React.useState<{
-    name?: string;
-    email?: string;
-    targetRole?: string;
-    apiBaseUrl?: string;
-    defaultResumeText?: string;
-  }>({});
-  const name = formDraft.name ?? settings.name;
-  const email = formDraft.email ?? settings.email;
-  const targetRole = formDraft.targetRole ?? settings.targetRole;
-  const apiBaseUrl = formDraft.apiBaseUrl ?? settings.apiBaseUrl;
-  const defaultResumeText =
-    formDraft.defaultResumeText ?? settings.defaultResumeText;
-  const setName = (v: string) => setFormDraft((p) => ({ ...p, name: v }));
-  const setEmail = (v: string) => setFormDraft((p) => ({ ...p, email: v }));
-  const setTargetRole = (v: string) =>
-    setFormDraft((p) => ({ ...p, targetRole: v }));
-  const setApiBaseUrl = (v: string) =>
-    setFormDraft((p) => ({ ...p, apiBaseUrl: v }));
-  const setDefaultResumeText = (v: string) =>
-    setFormDraft((p) => ({ ...p, defaultResumeText: v }));
-
-  const [saved, setSaved] = React.useState(false);
-  const [checkingHealth, setCheckingHealth] = React.useState(false);
   const [confirmResetAll, setConfirmResetAll] = React.useState(false);
   const [resetFeedback, setResetFeedback] = React.useState(false);
   const [confirmClearData, setConfirmClearData] = React.useState(false);
@@ -278,23 +248,6 @@ export default function SettingsPage() {
     });
   };
 
-  const handleSave = (e: React.FormEvent) => {
-    e.preventDefault();
-    updateSettings({
-      name,
-      email,
-      targetRole,
-      apiBaseUrl,
-      defaultResumeText,
-    });
-    setWorkspaceDraft((prev) => ({
-      ...prev,
-      resumeText: defaultResumeText || prev.resumeText,
-    }));
-    setSaved(true);
-    setTimeout(() => setSaved(false), 1800);
-  };
-
   const handleSelectDefaultProvider = (providerId: ProviderId) => {
     const defaultModel = getDefaultModelForProvider(providerId);
     updateSettings({
@@ -309,22 +262,12 @@ export default function SettingsPage() {
     }));
   };
 
-  const handleRefreshHealth = async () => {
-    setCheckingHealth(true);
-    try {
-      await refreshHealth();
-    } finally {
-      setCheckingHealth(false);
-    }
-  };
-
   const handleResetAllSettings = () => {
     if (!confirmResetAll) {
       setConfirmResetAll(true);
       return;
     }
     updateSettings(DEFAULT_SETTINGS);
-    setFormDraft({});
     setConfirmResetAll(false);
     setResetFeedback(true);
     setTimeout(() => setResetFeedback(false), 2000);
@@ -739,169 +682,89 @@ export default function SettingsPage() {
         </CardFooter>
       </Card>
 
-      {/* AI Models, Profile & Status */}
+      {/* AI Models & Status */}
       <div className="grid gap-6 lg:grid-cols-3">
         <Card className={`[--card-spacing:--spacing(6)] lg:col-span-2 ${GLASS_SURFACE_CLASS}`}>
-          <form onSubmit={handleSave}>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <AppIcon name="robot" size={20} />
-                AI Models &amp; Profile
-              </CardTitle>
-              <CardDescription>
-                Select your default free-tier AI provider and model. Protected by built-in rate &amp; token caps.
-              </CardDescription>
-            </CardHeader>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <AppIcon name="robot" size={20} />
+              AI Models
+            </CardTitle>
+            <CardDescription>
+              Select your default AI provider and model.
+            </CardDescription>
+          </CardHeader>
 
-            <CardContent className="flex flex-col gap-5 pt-4">
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div className="space-y-1.5">
-                  <Label htmlFor="set-name">Full Name</Label>
-                  <Input
-                    id="set-name"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder="Your full name"
-                    className={SETTINGS_INPUT_CLASS}
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="set-email">Email</Label>
-                  <Input
-                    id="set-email"
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="you@example.com"
-                    className={SETTINGS_INPUT_CLASS}
-                  />
-                </div>
+          <CardContent className="flex flex-col gap-5 pt-4">
+            <div className="space-y-2">
+              <Label>Default AI Provider</Label>
+              <div className="flex flex-wrap gap-2">
+                {AI_PROVIDERS.map((prov) => {
+                  const active = settings.defaultProvider === prov.id;
+                  return (
+                    <Button
+                      key={prov.id}
+                      type="button"
+                      size="sm"
+                      variant={active ? "default" : "outline"}
+                      className={`h-9 px-4 ${
+                        active ? PRIMARY_PILL_CLASS : GLASS_PILL_BUTTON_CLASS
+                      }`}
+                      onClick={() => handleSelectDefaultProvider(prov.id)}
+                    >
+                      {prov.name}
+                    </Button>
+                  );
+                })}
               </div>
+            </div>
 
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div className="space-y-1.5">
-                  <Label htmlFor="set-role">Target Role</Label>
-                  <Input
-                    id="set-role"
-                    value={targetRole}
-                    onChange={(e) => setTargetRole(e.target.value)}
-                    placeholder="e.g. Frontend Engineer"
-                    className={SETTINGS_INPUT_CLASS}
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="set-api">Scraper Backend URL</Label>
-                  <Input
-                    id="set-api"
-                    value={apiBaseUrl}
-                    onChange={(e) => setApiBaseUrl(e.target.value)}
-                    placeholder="http://127.0.0.1:8080"
-                    className={SETTINGS_INPUT_CLASS}
-                  />
-                </div>
+            <div className="space-y-2">
+              <Label>Default Free Model ({activeProviderConfig.name})</Label>
+              <div className="flex flex-wrap gap-2">
+                {activeProviderConfig.models.map((model) => {
+                  const active =
+                    (settings.defaultModel || settings.defaultGeminiModel) ===
+                    model.id;
+                  return (
+                    <Button
+                      key={model.id}
+                      type="button"
+                      size="sm"
+                      variant={active ? "default" : "outline"}
+                      className={`h-9 px-4 ${
+                        active ? PRIMARY_PILL_CLASS : GLASS_PILL_BUTTON_CLASS
+                      }`}
+                      onClick={() => {
+                        updateSettings({
+                          defaultModel: model.id,
+                          defaultGeminiModel: model.id,
+                        });
+                        setWorkspaceDraft((prev) => ({
+                          ...prev,
+                          geminiModel: model.id,
+                        }));
+                      }}
+                    >
+                      {model.label} ({model.tier})
+                    </Button>
+                  );
+                })}
               </div>
+            </div>
 
-              <Separator className="bg-black/[0.08] dark:bg-white/[0.08]" />
-
-              <div className="space-y-2">
-                <Label>Default AI Provider</Label>
-                <div className="flex flex-wrap gap-2">
-                  {AI_PROVIDERS.map((prov) => {
-                    const active = settings.defaultProvider === prov.id;
-                    return (
-                      <Button
-                        key={prov.id}
-                        type="button"
-                        size="sm"
-                        variant={active ? "default" : "outline"}
-                        className={`h-9 px-4 ${
-                          active ? PRIMARY_PILL_CLASS : GLASS_PILL_BUTTON_CLASS
-                        }`}
-                        onClick={() => handleSelectDefaultProvider(prov.id)}
-                      >
-                        {prov.name}
-                      </Button>
-                    );
-                  })}
-                </div>
+            <div
+              className={`flex items-start gap-2.5 p-3.5 text-xs text-muted-foreground ${GLASS_INNER_PANEL_CLASS}`}
+            >
+              <AppIcon name="shield" size={20} className="mt-0.5" />
+              <div>
+                <span className="font-semibold text-foreground">
+                  Free-Tier Usage Limits Active:
+                </span>{" "}
+                Capped at 10 requests/minute, 80 requests/day, 2,500 output tokens max, and 8 MB max PDF uploads to prevent unexpected charges.
               </div>
-
-              <div className="space-y-2">
-                <Label>Default Free Model ({activeProviderConfig.name})</Label>
-                <div className="flex flex-wrap gap-2">
-                  {activeProviderConfig.models.map((model) => {
-                    const active =
-                      (settings.defaultModel || settings.defaultGeminiModel) ===
-                      model.id;
-                    return (
-                      <Button
-                        key={model.id}
-                        type="button"
-                        size="sm"
-                        variant={active ? "default" : "outline"}
-                        className={`h-9 px-4 ${
-                          active ? PRIMARY_PILL_CLASS : GLASS_PILL_BUTTON_CLASS
-                        }`}
-                        onClick={() => {
-                          updateSettings({
-                            defaultModel: model.id,
-                            defaultGeminiModel: model.id,
-                          });
-                          setWorkspaceDraft((prev) => ({
-                            ...prev,
-                            geminiModel: model.id,
-                          }));
-                        }}
-                      >
-                        {model.label} ({model.tier})
-                      </Button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div
-                className={`flex items-start gap-2.5 p-3.5 text-xs text-muted-foreground ${GLASS_INNER_PANEL_CLASS}`}
-              >
-                <AppIcon name="shield" size={20} className="mt-0.5" />
-                <div>
-                  <span className="font-semibold text-foreground">
-                    Free-Tier Usage Limits Active:
-                  </span>{" "}
-                  Capped at 10 requests/minute, 80 requests/day, 2,500 output tokens max, and 8 MB max PDF uploads to prevent unexpected charges.
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="set-resume">Default Resume Text</Label>
-                <Textarea
-                  id="set-resume"
-                  rows={6}
-                  className="rounded-xl border border-[var(--surface-border)] bg-[var(--surface-field)] p-4 font-mono text-xs leading-relaxed text-foreground placeholder:text-muted-foreground hover:bg-[var(--surface-field-hover)] focus-visible:border-[var(--accent,var(--primary))]/60 focus-visible:ring-2 focus-visible:ring-[var(--accent,var(--primary))]/20"
-                  value={defaultResumeText}
-                  onChange={(e) => setDefaultResumeText(e.target.value)}
-                  placeholder="Paste your default resume text here to pre-fill Find Jobs..."
-                />
-              </div>
-            </CardContent>
-
-            <CardFooter className="mt-4 justify-between gap-3">
-              <span className="text-xs text-muted-foreground">
-                Saved locally to browser storage.
-              </span>
-              <Button
-                type="submit"
-                className={`h-10 px-5 ${PRIMARY_PILL_CLASS}`}
-              >
-                {saved ? (
-                  <AppIcon name="check" size={18} />
-                ) : (
-                  <AppIcon name="save" size={18} />
-                )}
-                {saved ? "Saved!" : "Save Settings"}
-              </Button>
-            </CardFooter>
-          </form>
+            </div>
+          </CardContent>
         </Card>
 
         <Card className={`[--card-spacing:--spacing(6)] ${GLASS_SURFACE_CLASS}`}>
@@ -911,7 +774,7 @@ export default function SettingsPage() {
               System Status
             </CardTitle>
             <CardDescription>
-              Active AI configuration, connectivity &amp; workspace resets
+              Active AI configuration, appearance summary &amp; workspace resets
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
@@ -925,42 +788,13 @@ export default function SettingsPage() {
                   {settings.defaultModel || settings.defaultGeminiModel}
                 </p>
               </div>
-              <Badge className="rounded-full">Free Tier</Badge>
-            </div>
-
-            <div
-              className={`flex items-center justify-between gap-2 p-3.5 ${GLASS_INNER_PANEL_CLASS}`}
-            >
-              <div>
-                <div className="text-sm font-medium">Scraper Backend</div>
-                <p className="text-xs text-muted-foreground">{health.message}</p>
-              </div>
               <Badge
-                variant={health.status === "online" ? "default" : "secondary"}
-                className="rounded-full"
+                variant="secondary"
+                className="rounded-full border border-[var(--surface-border)] bg-[var(--surface-pill)] text-foreground"
               >
-                {health.status}
+                Free Tier
               </Badge>
             </div>
-
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={checkingHealth}
-              className={`h-9 px-4 ${GLASS_PILL_BUTTON_CLASS}`}
-              onClick={() => void handleRefreshHealth()}
-            >
-              {checkingHealth ? (
-                <span
-                  className="inline-block size-4 animate-spin rounded-full border-2 border-current border-r-transparent"
-                  aria-hidden="true"
-                />
-              ) : (
-                <AppIcon name="refresh" size={16} />
-              )}
-              {checkingHealth ? "Checking..." : "Check Backend /health"}
-            </Button>
 
             <Separator className="bg-black/[0.08] dark:bg-white/[0.08]" />
 
