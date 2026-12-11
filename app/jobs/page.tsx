@@ -14,20 +14,11 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  AI_PROVIDERS,
-  getDefaultModelForProvider,
-  getProviderConfig,
-} from "@/lib/ai-providers";
+import { getProviderConfig } from "@/lib/ai-providers";
 import { fetchLiveJobs } from "@/lib/backend-client";
 import { useJobPilot } from "@/lib/job-pilot-store";
 import { matchesLocationFilter as matchesUniversalLocationFilter } from "@/lib/location-matcher";
-import type {
-  ChatResponse,
-  FitVerdict,
-  JobListing,
-  ProviderId,
-} from "@/types/job-pilot";
+import type { ChatResponse, FitVerdict, JobListing } from "@/types/job-pilot";
 
 type LiveJobListing = Omit<JobListing, "source"> & {
   source: string;
@@ -87,15 +78,6 @@ type AnalysisResult = ChatResponse & {
   resume_feedback: string[];
   extracted_resume_text: string;
 };
-
-const ROLE_CHIPS = [
-  "Frontend Engineer",
-  "Full-Stack",
-  "AI Engineer",
-  "Product Designer",
-  "Rust Backend",
-  "Data & Analytics",
-];
 
 const WORK_MODE_OPTIONS: Array<"All" | JobListing["workMode"]> = [
   "All",
@@ -624,14 +606,14 @@ function mergeHydratedJobDetail(
 }
 
 function scoreColor(score: number) {
-  if (score >= 80) return "text-emerald-600 dark:text-emerald-400";
+  if (score >= 80) return "text-[var(--accent,var(--primary))]";
   if (score >= 60) return "text-sky-600 dark:text-sky-400";
   if (score >= 40) return "text-amber-600 dark:text-amber-400";
   return "text-rose-600 dark:text-rose-400";
 }
 
 function barColor(score: number) {
-  if (score >= 80) return "bg-emerald-500";
+  if (score >= 80) return "bg-[var(--accent,var(--primary))]";
   if (score >= 60) return "bg-sky-500";
   if (score >= 40) return "bg-amber-500";
   return "bg-rose-500";
@@ -640,7 +622,7 @@ function barColor(score: number) {
 function verdictClasses(verdict: FitVerdict) {
   switch (verdict) {
     case "Strong Fit":
-      return "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300";
+      return "border-[var(--accent,var(--primary))]/30 bg-[var(--accent,var(--primary))]/12 text-[var(--accent,var(--primary))]";
     case "Good Fit":
       return "border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300";
     case "Partial Fit":
@@ -1269,7 +1251,7 @@ function JobsPageSkeleton() {
     <div className="flex min-w-0 flex-col gap-5 sm:gap-6">
       <Skeleton className="h-52 w-full rounded-2xl" />
       <Skeleton className="h-14 w-full rounded-xl" />
-      <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(310px,380px)_minmax(0,1fr)] xl:grid-cols-[390px_minmax(0,1fr)]">
+      <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(270px,330px)_minmax(0,1fr)] xl:grid-cols-[340px_minmax(0,1fr)]">
         <div className="flex min-w-0 flex-col gap-3">
           <Skeleton className="h-36 w-full rounded-xl" />
           <Skeleton className="h-36 w-full rounded-xl" />
@@ -1381,6 +1363,9 @@ function JobsWorkspace() {
   const locationDropdownRef = React.useRef<HTMLDivElement>(null);
   const sortDropdownRef = React.useRef<HTMLDivElement>(null);
   const sourcesDropdownRef = React.useRef<HTMLDivElement>(null);
+  const searchDebounceRef = React.useRef<ReturnType<typeof setTimeout> | null>(
+    null
+  );
   const locationDebounceRef = React.useRef<ReturnType<typeof setTimeout> | null>(
     null
   );
@@ -1439,6 +1424,9 @@ function JobsWorkspace() {
 
   React.useEffect(() => {
     return () => {
+      if (searchDebounceRef.current) {
+        clearTimeout(searchDebounceRef.current);
+      }
       if (locationDebounceRef.current) {
         clearTimeout(locationDebounceRef.current);
       }
@@ -1459,16 +1447,10 @@ function JobsWorkspace() {
     };
   }, [isAnalyzing]);
 
-  const activeProviderConfig = getProviderConfig(workspaceDraft.provider);
-
-  const handleProviderChange = (providerId: ProviderId) => {
-    setWorkspaceDraft((prev) => ({
-      ...prev,
-      provider: providerId,
-      geminiModel: getDefaultModelForProvider(providerId),
-    }));
-    setErrorMsg(null);
-  };
+  const resolvedProvider = settings.defaultProvider;
+  const resolvedModel =
+    settings.defaultModel || settings.defaultGeminiModel;
+  const activeProviderConfig = getProviderConfig(resolvedProvider);
 
   const handleSearchJobs = React.useCallback(
     async (
@@ -1679,7 +1661,21 @@ function JobsWorkspace() {
     isFiltersOpen,
   ]);
 
+  const handleSearchInputChange = (value: string) => {
+    setSearchInput(value);
+    setVisibleCount(PAGE_SIZE);
+    if (searchDebounceRef.current) {
+      clearTimeout(searchDebounceRef.current);
+    }
+    searchDebounceRef.current = setTimeout(() => {
+      void handleSearchJobs(value);
+    }, 350);
+  };
+
   const handleClearSearch = () => {
+    if (searchDebounceRef.current) {
+      clearTimeout(searchDebounceRef.current);
+    }
     setSearchInput("");
     void handleSearchJobs("");
   };
@@ -1862,8 +1858,8 @@ function JobsWorkspace() {
 
     try {
       const formData = new FormData();
-      formData.append("provider", workspaceDraft.provider);
-      formData.append("model", workspaceDraft.geminiModel);
+      formData.append("provider", resolvedProvider);
+      formData.append("model", resolvedModel);
       formData.append("jobTitle", selectedJob.title);
       formData.append("company", selectedJob.company);
       formData.append("jobDescription", selectedJob.fullDescription);
@@ -1905,6 +1901,8 @@ function JobsWorkspace() {
 
       setWorkspaceDraft((prev) => ({
         ...prev,
+        provider: resolvedProvider,
+        geminiModel: resolvedModel,
         resumeText: resolvedResume,
         result: formatted,
       }));
@@ -1912,8 +1910,8 @@ function JobsWorkspace() {
       addRunToHistory({
         role: selectedJob.title,
         company: selectedJob.company,
-        provider: workspaceDraft.provider,
-        gemini_model: formatted.provider_used || workspaceDraft.geminiModel,
+        provider: resolvedProvider,
+        gemini_model: formatted.provider_used || resolvedModel,
         resume_text: resolvedResume,
         job_description: selectedJob.fullDescription,
         messages: [
@@ -2631,86 +2629,27 @@ function JobsWorkspace() {
         </div>
       )}
 
-      {/* Search Hero & Multi-Provider AI Selector */}
+      {/* Search Hero */}
       <div
         className={`${GLASS_SURFACE_CLASS} relative z-20 min-w-0 rounded-2xl p-4 sm:p-6 animate-in fade-in duration-500`}
       >
         <div className="flex min-w-0 flex-col gap-4">
-          <div className="flex min-w-0 flex-col justify-between gap-3.5 xl:flex-row xl:items-end">
-            <div className="min-w-0 flex-1 space-y-1">
-              <h1 className="font-heading text-xl font-semibold tracking-tight break-words sm:text-2xl lg:text-3xl">
-                Find your next role &amp; check your fit
-              </h1>
-              <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
-                Search live postings, verify original listings, and upload a PDF
-                resume for an instant AI match score.
-              </p>
-            </div>
-
-            {/* Compact Inline AI Provider + Model Controls */}
-            <div className="flex flex-wrap items-center gap-2 xl:shrink-0">
-              <div className="flex items-center gap-1.5">
-                <Label
-                  htmlFor="ai-provider-select"
-                  className="text-xs font-medium whitespace-nowrap text-muted-foreground"
-                >
-                  AI
-                </Label>
-                <select
-                  id="ai-provider-select"
-                  value={workspaceDraft.provider}
-                  onChange={(e) =>
-                    handleProviderChange(e.target.value as ProviderId)
-                  }
-                  className="h-8 cursor-pointer rounded-full border border-transparent bg-[var(--surface-field)] px-3 text-xs font-medium text-foreground outline-none transition-[background-color,border-color,box-shadow] duration-200 hover:bg-[var(--surface-field-hover)] focus-visible:border-[var(--accent,var(--primary))]/60 focus-visible:ring-2 focus-visible:ring-[var(--accent,var(--primary))]/20 dark:[color-scheme:dark]"
-                >
-                  {AI_PROVIDERS.map((prov) => (
-                    <option
-                      key={prov.id}
-                      value={prov.id}
-                      className="bg-background text-foreground"
-                    >
-                      {prov.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="flex min-w-0 items-center gap-1.5">
-                <Label
-                  htmlFor="ai-model-select"
-                  className="sr-only"
-                >
-                  Model
-                </Label>
-                <select
-                  id="ai-model-select"
-                  value={workspaceDraft.geminiModel}
-                  onChange={(e) =>
-                    setWorkspaceDraft((prev) => ({
-                      ...prev,
-                      geminiModel: e.target.value,
-                    }))
-                  }
-                  className="h-8 max-w-[230px] cursor-pointer truncate rounded-full border border-transparent bg-[var(--surface-field)] px-3 text-xs font-medium text-foreground outline-none transition-[background-color,border-color,box-shadow] duration-200 hover:bg-[var(--surface-field-hover)] focus-visible:border-[var(--accent,var(--primary))]/60 focus-visible:ring-2 focus-visible:ring-[var(--accent,var(--primary))]/20 dark:[color-scheme:dark]"
-                >
-                  {activeProviderConfig.models.map((m) => (
-                    <option
-                      key={m.id}
-                      value={m.id}
-                      className="bg-background text-foreground"
-                    >
-                      {m.label} · {m.tier}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
+          <div className="min-w-0 space-y-1">
+            <h1 className="font-heading text-xl font-semibold tracking-tight break-words sm:text-2xl lg:text-3xl">
+              Find your next role &amp; check your fit
+            </h1>
+            <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
+              Search live postings, verify original listings, and upload a PDF
+              resume for an instant AI match score.
+            </p>
           </div>
 
           <form
             onSubmit={(e) => {
               e.preventDefault();
+              if (searchDebounceRef.current) {
+                clearTimeout(searchDebounceRef.current);
+              }
               if (locationDebounceRef.current) {
                 clearTimeout(locationDebounceRef.current);
               }
@@ -2724,7 +2663,7 @@ function JobsWorkspace() {
               <input
                 type="text"
                 value={searchInput}
-                onChange={(e) => setSearchInput(e.target.value)}
+                onChange={(e) => handleSearchInputChange(e.target.value)}
                 aria-label="Search role, company, or stack"
                 placeholder="Search role, company, or stack (e.g. Frontend, React, Rust)..."
                 className="min-w-0 flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
@@ -2866,10 +2805,10 @@ function JobsWorkspace() {
               )}
             </div>
 
-            <div className="flex items-center gap-2 lg:shrink-0">
+            <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
               <Button
                 type="submit"
-                className={`${PRIMARY_PILL_SHIMMER_CLASS} h-10 flex-1 px-5 text-sm font-semibold lg:flex-initial`}
+                className={`${PRIMARY_PILL_SHIMMER_CLASS} h-10 flex-1 px-5 text-sm font-semibold sm:flex-initial`}
                 disabled={isLoadingJobs}
               >
                 <ShimmerSweep />
@@ -2880,54 +2819,12 @@ function JobsWorkspace() {
                 )}
                 <span>Search Jobs</span>
               </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                className="h-10 flex-1 rounded-full border border-transparent bg-transparent px-4 text-sm font-medium text-muted-foreground transition-colors hover:bg-[var(--surface-pill)] hover:text-foreground lg:flex-initial"
-                disabled={isLoadingJobs}
-                onClick={() => void handleSearchJobs("")}
-              >
-                <AppIcon
-                  name="refresh"
-                  size={17}
-                  className={isLoadingJobs ? "animate-spin" : undefined}
-                />
-                <span>Browse All</span>
-              </Button>
-            </div>
-          </form>
 
-          <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-              <span className="mr-0.5 text-xs font-medium text-muted-foreground">
-                Popular:
-              </span>
-              {ROLE_CHIPS.map((chip) => {
-                const isActive =
-                  activeQuery?.toLowerCase() === chip.toLowerCase();
-                return (
-                  <button
-                    key={chip}
-                    type="button"
-                    onClick={() => void handleSearchJobs(chip)}
-                    className={`inline-flex h-8 items-center px-3.5 text-xs font-medium ${
-                      isActive ? PRIMARY_PILL_SHIMMER_CLASS : GLASS_PILL_CLASS
-                    }`}
-                  >
-                    {isActive && <ShimmerSweep />}
-                    <span className="relative z-10">{chip}</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Filters & Sort Controls */}
-            <div className="flex shrink-0 items-center gap-2">
               <button
                 type="button"
                 aria-expanded={isFiltersOpen}
                 onClick={() => setIsFiltersOpen((prev) => !prev)}
-                className={`inline-flex h-8 items-center gap-1.5 px-3.5 text-xs font-medium ${
+                className={`inline-flex h-10 items-center gap-1.5 px-4 text-xs font-medium sm:text-sm ${
                   isFiltersOpen || activeFilterCount > 0
                     ? PRIMARY_PILL_SHIMMER_CLASS
                     : GLASS_PILL_CLASS
@@ -2945,7 +2842,7 @@ function JobsWorkspace() {
                   type="button"
                   aria-expanded={isSortDropdownOpen}
                   onClick={() => setIsSortDropdownOpen((prev) => !prev)}
-                  className={`inline-flex h-8 items-center gap-1.5 px-3.5 text-xs font-medium ${GLASS_PILL_CLASS}`}
+                  className={`inline-flex h-10 items-center gap-1.5 px-4 text-xs font-medium sm:text-sm ${GLASS_PILL_CLASS}`}
                 >
                   <span aria-hidden="true" className="text-xs leading-none">
                     ↑↓
@@ -2998,7 +2895,7 @@ function JobsWorkspace() {
                 )}
               </div>
             </div>
-          </div>
+          </form>
 
           {/* Clean Segmented Filter Panel */}
           {isFiltersOpen && (
@@ -3234,7 +3131,7 @@ function JobsWorkspace() {
 
       {/* Loading State on Initial Fetch */}
       {isLoadingJobs && jobs.length === 0 ? (
-        <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(310px,380px)_minmax(0,1fr)] xl:grid-cols-[390px_minmax(0,1fr)]">
+        <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(270px,330px)_minmax(0,1fr)] xl:grid-cols-[340px_minmax(0,1fr)]">
           <div className="flex min-w-0 flex-col gap-3">
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
               <span className="inline-block size-4 animate-spin rounded-full border-2 border-primary border-r-transparent" />
@@ -3261,8 +3158,8 @@ function JobsWorkspace() {
               Search Live Openings
             </h2>
             <p className="text-sm leading-relaxed text-muted-foreground">
-              Type any role above or click &ldquo;Browse All&rdquo; to query the
-              Rust live scraper or preview catalog.
+              Type any role above to query the live job boards or preview
+              catalog.
             </p>
           </Card>
           <Card
@@ -3339,7 +3236,9 @@ function JobsWorkspace() {
                         <span
                           aria-hidden="true"
                           className={`size-1.5 shrink-0 rounded-full ${
-                            cachedFallback ? "bg-amber-500" : "bg-emerald-500"
+                            cachedFallback
+                              ? "bg-amber-500"
+                              : "bg-[var(--accent,var(--primary))]"
                           }`}
                         />
                         <span>
@@ -3371,7 +3270,7 @@ function JobsWorkspace() {
                                 className={`size-1.5 shrink-0 rounded-full ${
                                   cachedFallback
                                     ? "bg-amber-500"
-                                    : "bg-emerald-500"
+                                    : "bg-[var(--accent,var(--primary))]"
                                 }`}
                               />
                               <p className="truncate text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
@@ -3413,7 +3312,9 @@ function JobsWorkspace() {
                       <span
                         aria-hidden="true"
                         className={`size-1.5 shrink-0 rounded-full ${
-                          cachedFallback ? "bg-amber-500" : "bg-emerald-500"
+                          cachedFallback
+                            ? "bg-amber-500"
+                            : "bg-[var(--accent,var(--primary))]"
                         }`}
                       />
                       {cachedFallback
@@ -3505,7 +3406,7 @@ function JobsWorkspace() {
           </div>
 
           {/* Responsive Master-Detail Workspace */}
-          <div className="grid min-w-0 gap-6 lg:h-[calc(100vh-11.5rem)] lg:min-h-[540px] lg:grid-cols-[minmax(310px,380px)_minmax(0,1fr)] lg:overflow-hidden xl:grid-cols-[390px_minmax(0,1fr)]">
+          <div className="grid min-w-0 gap-5 lg:h-[calc(100vh-11.5rem)] lg:min-h-[540px] lg:grid-cols-[minmax(270px,330px)_minmax(0,1fr)] lg:overflow-hidden xl:grid-cols-[340px_minmax(0,1fr)]">
             {/* Left Pane: Scannable Job Cards */}
             <div
               className={`min-w-0 flex-col gap-3 lg:flex lg:h-full lg:overflow-hidden ${
@@ -3649,16 +3550,16 @@ function JobsWorkspace() {
                 >
                   {/* 1. Calm Reference-Inspired Job Detail Card */}
                   <Card
-                    className={`@container relative ${GLASS_SURFACE_CLASS} min-w-0 gap-0 p-6 [--card-spacing:--spacing(6)] sm:p-8 sm:[--card-spacing:--spacing(8)] lg:p-10`}
+                    className={`@container relative ${GLASS_SURFACE_CLASS} min-w-0 gap-0 p-5 [--card-spacing:--spacing(5)] sm:p-7 sm:[--card-spacing:--spacing(7)]`}
                   >
                     {/* Top-right corner: Bookmark/Save toggle + Applied To badge */}
-                    <div className="absolute top-4 right-4 z-10 flex items-center gap-2 sm:top-6 sm:right-6">
+                    <div className="absolute top-4 right-4 z-10 flex items-center gap-2 sm:top-5 sm:right-5">
                       {isBookmarked && (
                         <Link
                           href="/applied"
-                          className="inline-flex h-8 items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-500/12 px-3 text-xs font-medium text-emerald-700 transition-colors hover:bg-emerald-500/20 dark:text-emerald-300"
+                          className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[var(--accent,var(--primary))]/30 bg-[var(--accent,var(--primary))]/12 px-3 text-xs font-medium text-[var(--accent,var(--primary))] transition-colors hover:bg-[var(--accent,var(--primary))]/20"
                         >
-                          <span className="size-1.5 rounded-full bg-emerald-500" />
+                          <span className="size-1.5 rounded-full bg-[var(--accent,var(--primary))]" />
                           Applied To
                         </Link>
                       )}
@@ -3677,7 +3578,7 @@ function JobsWorkspace() {
                         }
                         className={`inline-flex size-9 items-center justify-center ${GLASS_CONTROL_CLASS} ${
                           isBookmarked
-                            ? "border-emerald-500/40 bg-emerald-500/12 text-emerald-700 dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-300"
+                            ? "border-[var(--accent,var(--primary))]/35 bg-[var(--accent,var(--primary))]/12 text-[var(--accent,var(--primary))]"
                             : "text-foreground/85"
                         }`}
                       >
@@ -3690,7 +3591,7 @@ function JobsWorkspace() {
                     </div>
 
                     {/* Centered Reference Header: Dual Overlapping Circular Icons + Title + Salary + Pills */}
-                    <div className="mx-auto flex w-full max-w-2xl flex-col items-center pt-10 text-center sm:pt-2">
+                    <div className="mx-auto flex w-full max-w-3xl flex-col items-center pt-10 text-center sm:pt-2">
                       <DualCircularJobIcons
                         company={selectedJob.company}
                         companyInitials={selectedJob.companyInitials}
@@ -3770,7 +3671,7 @@ function JobsWorkspace() {
                           aria-pressed={isBookmarked}
                           className={`${GLASS_CONTROL_CLASS} h-9 gap-1.5 px-3.5 text-xs font-medium sm:text-sm ${
                             isBookmarked
-                              ? "border-emerald-500/40 bg-emerald-500/12 text-emerald-700 dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-300"
+                              ? "border-[var(--accent,var(--primary))]/35 bg-[var(--accent,var(--primary))]/12 text-[var(--accent,var(--primary))]"
                               : ""
                           }`}
                         >
@@ -3790,7 +3691,7 @@ function JobsWorkspace() {
                         {isBookmarked && (
                           <Link
                             href="/applied"
-                            className="inline-flex h-9 items-center gap-1 rounded-full px-2.5 text-xs font-medium text-emerald-700 underline-offset-4 hover:underline dark:text-emerald-300"
+                            className="inline-flex h-9 items-center gap-1 rounded-full px-2.5 text-xs font-medium text-[var(--accent,var(--primary))] underline-offset-4 hover:underline"
                           >
                             View in Applied To →
                           </Link>
@@ -3799,7 +3700,7 @@ function JobsWorkspace() {
                     </div>
 
                     {/* Restrained Overview + Numbered Responsibilities */}
-                    <div className="mx-auto mt-8 w-full max-w-2xl space-y-6">
+                    <div className="mt-6 w-full space-y-6">
                       {selectedJob.translatedFrom && (
                         <div className="flex items-start gap-2.5 rounded-xl border border-[var(--surface-border)] bg-[var(--surface-field)] px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground">
                           <AppIcon name="globe" size={16} className="mt-0.5 shrink-0" />
@@ -4042,7 +3943,7 @@ function JobsWorkspace() {
                               aria-pressed={isBookmarked}
                               className={`${GLASS_CONTROL_CLASS} h-9 gap-1.5 px-3.5 text-xs font-medium sm:text-sm ${
                                 isBookmarked
-                                  ? "border-emerald-500/40 bg-emerald-500/12 text-emerald-700 dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-300"
+                                  ? "border-[var(--accent,var(--primary))]/35 bg-[var(--accent,var(--primary))]/12 text-[var(--accent,var(--primary))]"
                                   : ""
                               }`}
                             >
@@ -4062,7 +3963,7 @@ function JobsWorkspace() {
                             {isBookmarked && (
                               <Link
                                 href="/applied"
-                                className="inline-flex h-9 items-center gap-1 rounded-full px-2.5 text-xs font-medium text-emerald-700 underline-offset-4 hover:underline dark:text-emerald-300"
+                                className="inline-flex h-9 items-center gap-1 rounded-full px-2.5 text-xs font-medium text-[var(--accent,var(--primary))] underline-offset-4 hover:underline"
                               >
                                 View in Applied To →
                               </Link>
@@ -4508,7 +4409,7 @@ function JobsWorkspace() {
                           <span className="font-medium text-foreground">
                             {activeProviderConfig.shortLabel}
                           </span>{" "}
-                          ({workspaceDraft.geminiModel})
+                          ({resolvedModel})
                         </span>
                         <Button
                           size="default"
@@ -4645,7 +4546,7 @@ function JobsWorkspace() {
                       {/* Skills Comparison */}
                       <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
                         <div className="min-w-0 space-y-3 rounded-xl border border-[var(--surface-border)] bg-[var(--surface-field)]/60 p-4">
-                          <div className="text-sm font-semibold text-emerald-700 dark:text-emerald-400">
+                          <div className="text-sm font-semibold text-[var(--accent,var(--primary))]">
                             Matched Skills (
                             {analysisResult.matched_skills.length})
                           </div>
@@ -4788,7 +4689,7 @@ function JobsWorkspace() {
                           {isBookmarked && (
                             <Link
                               href="/applied"
-                              className="text-sm font-medium text-emerald-600 hover:underline dark:text-emerald-400"
+                              className="text-sm font-medium text-[var(--accent,var(--primary))] hover:underline"
                             >
                               View in Applied To →
                             </Link>
