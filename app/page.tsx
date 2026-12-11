@@ -198,25 +198,79 @@ function useGhostTypewriterLoop(
   };
 }
 
-export default function LandingPage() {
-  const router = useRouter();
-  const { user, logout } = useJobPilot();
+const BELOW_FOLD_SECTION_STYLE: React.CSSProperties = {
+  contentVisibility: "auto",
+  containIntrinsicSize: "auto 480px",
+};
 
-  const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
-  const [searchQuery, setSearchQuery] = React.useState("");
-
+function HeroTypewriterWord() {
   const {
     typedText: activeHeroWord,
     ghostWord: heroGhostWord,
     reducedMotion,
   } = useGhostTypewriterLoop(HERO_WORDS, 80, 40, 1800);
 
+  return (
+    <span className="relative inline-block leading-[1.15]">
+      <span
+        className="invisible select-none whitespace-nowrap"
+        aria-hidden="true"
+      >
+        {heroGhostWord}
+      </span>
+      <span className="absolute left-0 top-0 whitespace-nowrap">
+        <span
+          className="bg-clip-text text-transparent"
+          style={{
+            backgroundImage:
+              "linear-gradient(110deg, var(--accent, var(--primary)) 0%, var(--glow-2, #2DD4BF) 52%, var(--glow-3, #8B5CF6) 100%)",
+          }}
+        >
+          {activeHeroWord}
+        </span>
+        {!reducedMotion && (
+          <span
+            aria-hidden="true"
+            className="animate-caret-blink ml-[2px] inline-block h-[0.84em] w-[2.5px] translate-y-[0.06em] rounded-full bg-[var(--accent,var(--primary))] align-baseline"
+          />
+        )}
+      </span>
+    </span>
+  );
+}
+
+function HeroSearchInput({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (nextValue: string) => void;
+}) {
   const { typedText: activePlaceholder } = useGhostTypewriterLoop(
     SEARCH_PLACEHOLDERS,
     70,
     35,
     1800
   );
+
+  return (
+    <input
+      type="text"
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      aria-label="Search live jobs"
+      placeholder={activePlaceholder}
+      className="min-w-0 flex-1 bg-transparent text-sm text-foreground placeholder:text-[var(--muted-foreground)]/80 focus:outline-none"
+    />
+  );
+}
+
+export default function LandingPage() {
+  const router = useRouter();
+  const { user, logout } = useJobPilot();
+
+  const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
+  const [searchQuery, setSearchQuery] = React.useState("");
 
   const handleFindJobSubmit = (e?: React.FormEvent) => {
     e?.preventDefault();
@@ -230,7 +284,7 @@ export default function LandingPage() {
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 -z-10"
       >
-        <AmbientOrbBackground variant="theme" enableParallax={true} />
+        <AmbientOrbBackground variant="theme" enableParallax={false} />
       </div>
 
       {/* S1. Navbar */}
@@ -411,31 +465,7 @@ export default function LandingPage() {
               className="block h-[1.15em] text-center leading-[1.15]"
               style={{ fontSize: "clamp(2.2rem, 6vw, 4rem)" }}
             >
-              <span className="relative inline-block leading-[1.15]">
-                <span
-                  className="invisible select-none whitespace-nowrap"
-                  aria-hidden="true"
-                >
-                  {heroGhostWord}
-                </span>
-                <span className="absolute left-0 top-0 whitespace-nowrap">
-                  <span
-                    className="bg-clip-text text-transparent"
-                    style={{
-                      backgroundImage:
-                        "linear-gradient(110deg, var(--accent, var(--primary)) 0%, var(--glow-2, #2DD4BF) 52%, var(--glow-3, #8B5CF6) 100%)",
-                    }}
-                  >
-                    {activeHeroWord}
-                  </span>
-                  {!reducedMotion && (
-                    <span
-                      aria-hidden="true"
-                      className="animate-caret-blink ml-[2px] inline-block h-[0.84em] w-[2.5px] translate-y-[0.06em] rounded-full bg-[var(--accent,var(--primary))] align-baseline"
-                    />
-                  )}
-                </span>
-              </span>
+              <HeroTypewriterWord />
             </span>
           </h1>
 
@@ -486,7 +516,7 @@ export default function LandingPage() {
               type="button"
               size="lg"
               onClick={() => handleFindJobSubmit()}
-              className="group relative h-11 overflow-hidden rounded-xl bg-[var(--accent,var(--primary))] px-6 text-sm font-semibold text-[var(--accent-ink,var(--primary-foreground))] shadow-[0_0_28px_-4px_color-mix(in_srgb,var(--accent,var(--primary))_70%,transparent)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_0_36px_-2px_color-mix(in_srgb,var(--accent,var(--primary))_85%,transparent)]"
+              className="group relative h-11 overflow-hidden rounded-xl bg-[var(--accent,var(--primary))] px-6 text-sm font-semibold text-[var(--accent-ink,var(--primary-foreground))] shadow-[0_0_28px_-4px_color-mix(in_srgb,var(--accent,var(--primary))_70%,transparent)] transition-[transform,border-color,background-color,box-shadow] duration-300 hover:-translate-y-0.5 hover:shadow-[0_0_36px_-2px_color-mix(in_srgb,var(--accent,var(--primary))_85%,transparent)]"
             >
               <span
                 aria-hidden="true"
@@ -515,14 +545,7 @@ export default function LandingPage() {
             style={{ animationDelay: "320ms" }}
           >
             <Search className="size-4 shrink-0 text-[var(--muted-foreground)]" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              aria-label="Search live jobs"
-              placeholder={activePlaceholder}
-              className="min-w-0 flex-1 bg-transparent text-sm text-foreground placeholder:text-[var(--muted-foreground)]/80 focus:outline-none"
-            />
+            <HeroSearchInput value={searchQuery} onChange={setSearchQuery} />
             <button
               type="submit"
               className="shrink-0 rounded-full bg-[var(--accent,var(--primary))]/15 px-3 py-1 text-xs font-semibold text-[var(--accent,var(--primary))] transition-colors hover:bg-[var(--accent,var(--primary))] hover:text-[var(--accent-ink,var(--primary-foreground))]"
@@ -539,26 +562,40 @@ export default function LandingPage() {
         <HowItWorksSection />
 
         {/* S5. Featured Remote Jobs */}
-        <FeaturedRemoteJobsSection />
+        <div style={BELOW_FOLD_SECTION_STYLE}>
+          <FeaturedRemoteJobsSection />
+        </div>
 
         {/* S6. Companies Hiring (Infinite Marquee) */}
-        <CompaniesHiringRowSection />
+        <div style={BELOW_FOLD_SECTION_STYLE}>
+          <CompaniesHiringRowSection />
+        </div>
 
         {/* S7. ATS Match / Resume Feature Section */}
-        <AtsMatchShowcaseSection />
+        <div style={BELOW_FOLD_SECTION_STYLE}>
+          <AtsMatchShowcaseSection />
+        </div>
 
         {/* S8. Testimonials */}
-        <TestimonialsSection />
+        <div style={BELOW_FOLD_SECTION_STYLE}>
+          <TestimonialsSection />
+        </div>
 
         {/* S9. FAQ Accordion */}
-        <FaqAccordionSection />
+        <div style={BELOW_FOLD_SECTION_STYLE}>
+          <FaqAccordionSection />
+        </div>
 
         {/* S10. Final CTA */}
-        <FinalCtaSection />
+        <div style={BELOW_FOLD_SECTION_STYLE}>
+          <FinalCtaSection />
+        </div>
       </main>
 
       {/* S11. Footer */}
-      <LandingFooter />
+      <div style={BELOW_FOLD_SECTION_STYLE}>
+        <LandingFooter />
+      </div>
     </div>
   );
 }
