@@ -34,19 +34,19 @@ const FIT_FILTERS: Array<"All" | FitVerdict> = [
 ];
 
 const GLASS_SURFACE_CLASS =
-  "rounded-2xl border border-black/[0.09] bg-white/65 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_18px_42px_-20px_rgba(11,14,13,0.10)] dark:border-white/[0.08] dark:bg-[#12141c] dark:shadow-[0_18px_42px_-20px_rgba(0,0,0,0.65)]";
+  "rounded-2xl border border-[var(--surface-border)] bg-[var(--surface-card)] shadow-[0_18px_42px_-20px_rgba(11,14,13,0.10)] dark:shadow-[0_18px_42px_-20px_rgba(0,0,0,0.65)]";
 
 const GLASS_CARD_STATIC_CLASS =
-  "rounded-2xl border border-black/[0.09] bg-white/65 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_12px_30px_-18px_rgba(11,14,13,0.10)] transition-all duration-200 dark:border-white/[0.08] dark:bg-[#12141c] dark:shadow-[0_18px_42px_-20px_rgba(0,0,0,0.65)]";
+  "rounded-2xl border border-[var(--surface-border)] bg-[var(--surface-card)] shadow-[0_12px_30px_-18px_rgba(11,14,13,0.10)] transition-all duration-200 dark:shadow-[0_18px_42px_-20px_rgba(0,0,0,0.65)]";
 
 const GLASS_PILL_BUTTON_CLASS =
-  "rounded-full border border-black/[0.09] bg-white/60 text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] transition-all duration-200 hover:-translate-y-0.5 hover:border-black/[0.18] hover:bg-white/80 dark:border-white/[0.10] dark:bg-[#161922] dark:shadow-none dark:hover:border-white/[0.18] dark:hover:bg-[#1d212e]";
+  "rounded-full border border-[var(--surface-border)] bg-[var(--surface-pill)] text-foreground transition-all duration-200 hover:-translate-y-0.5 hover:bg-[var(--surface-pill-hover)]";
 
 const PRIMARY_PILL_CLASS =
   "group relative overflow-hidden rounded-full bg-[var(--accent,var(--primary))] text-[var(--accent-ink,var(--primary-foreground))] shadow-[0_0_24px_-6px_color-mix(in_srgb,var(--accent,var(--primary))_60%,transparent)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[var(--accent,var(--primary))] hover:shadow-[0_0_32px_-4px_color-mix(in_srgb,var(--accent,var(--primary))_80%,transparent)]";
 
 const GLASS_INNER_PANEL_CLASS =
-  "rounded-2xl border border-black/[0.08] bg-black/[0.025] dark:border-white/[0.08] dark:bg-[#161922] dark:shadow-none";
+  "rounded-2xl border border-[var(--surface-border)] bg-[var(--surface-field)]";
 
 export default function HistoryPage() {
   const router = useRouter();
@@ -185,7 +185,7 @@ export default function HistoryPage() {
           value={tab}
           onValueChange={(v) => setTab(v as "runs" | "documents")}
         >
-          <TabsList className="h-auto rounded-full border border-black/[0.09] bg-white/60 p-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] dark:border-white/[0.10] dark:bg-[#161922] dark:shadow-none">
+          <TabsList className="h-auto rounded-full border border-[var(--surface-border)] bg-[var(--surface-pill)] p-1">
             <TabsTrigger
               value="runs"
               className="rounded-full px-4 py-1.5 text-xs sm:text-sm"
@@ -213,7 +213,7 @@ export default function HistoryPage() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search runs or filenames..."
-            className="h-10 rounded-full border-black/[0.09] bg-white/60 pl-10 pr-9 text-sm shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] dark:border-white/[0.10] dark:bg-[#0b0d14] dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)] dark:hover:border-white/[0.18] dark:focus-visible:border-[var(--accent,var(--primary))] dark:focus-visible:bg-[#0e121d] dark:focus-visible:ring-2 dark:focus-visible:ring-[var(--accent,var(--primary))]/25"
+            className="h-10 rounded-full border border-[var(--surface-border)] bg-[var(--surface-field)] pl-10 pr-9 text-sm text-foreground placeholder:text-muted-foreground hover:bg-[var(--surface-field-hover)] focus-visible:border-[var(--accent,var(--primary))]/60 focus-visible:ring-2 focus-visible:ring-[var(--accent,var(--primary))]/20"
           />
           {query && (
             <button
@@ -302,8 +302,8 @@ export default function HistoryPage() {
                       key={run.id}
                       className={`shrink-0 cursor-pointer [--card-spacing:--spacing(5)] ${GLASS_CARD_STATIC_CLASS} ${
                         isSelected
-                          ? "ring-2 ring-[var(--accent,var(--primary))] bg-white/80 dark:bg-[#171920]"
-                          : "hover:border-black/[0.18] hover:bg-white/75 dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b]"
+                          ? "ring-2 ring-[var(--accent,var(--primary))] bg-[var(--surface-pill)]"
+                          : "hover:border-[var(--surface-border)] hover:bg-[var(--surface-pill-hover)]"
                       }`}
                       onClick={() => handleSelectRun(run.id)}
                     >
@@ -494,8 +494,8 @@ export default function HistoryPage() {
                       key={doc.id}
                       className={`shrink-0 cursor-pointer [--card-spacing:--spacing(5)] ${GLASS_CARD_STATIC_CLASS} ${
                         isSelected
-                          ? "ring-2 ring-[var(--accent,var(--primary))] bg-white/80 dark:bg-[#171920]"
-                          : "hover:border-black/[0.18] hover:bg-white/75 dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b]"
+                          ? "ring-2 ring-[var(--accent,var(--primary))] bg-[var(--surface-pill)]"
+                          : "hover:border-[var(--surface-border)] hover:bg-[var(--surface-pill-hover)]"
                       }`}
                       onClick={() => setSelectedDocId(doc.id)}
                     >

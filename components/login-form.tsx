@@ -28,10 +28,10 @@ import type { UserAccount } from "@/types/job-pilot";
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export const AUTH_GLASS_CARD_CLASS =
-  "rounded-[16px] border border-black/[0.08] bg-white/95 shadow-[0_20px_50px_-20px_rgba(11,14,13,0.16)] ring-0 dark:border-white/[0.10] dark:bg-[#12141c] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_20px_50px_-20px_rgba(0,0,0,0.65)] [--card-spacing:--spacing(5)] sm:[--card-spacing:--spacing(6)]";
+  "rounded-[16px] border border-[var(--surface-border)] bg-[var(--surface-card)] shadow-[0_20px_50px_-20px_rgba(11,14,13,0.12)] ring-0 dark:shadow-[0_20px_50px_-20px_rgba(0,0,0,0.65)] [--card-spacing:--spacing(5)] sm:[--card-spacing:--spacing(6)]";
 
 export const AUTH_INPUT_CLASS =
-  "h-10 rounded-xl dark:bg-[#0b0d14] dark:border-white/[0.10] dark:shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)] dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:hover:border-white/[0.18] dark:focus-visible:border-[var(--accent,var(--primary))] dark:focus-visible:bg-[#0e121d] dark:focus-visible:ring-2 dark:focus-visible:ring-[var(--accent,var(--primary))]/25";
+  "h-10 rounded-xl border border-[var(--surface-border)] bg-[var(--surface-field)] text-foreground placeholder:text-muted-foreground hover:bg-[var(--surface-field-hover)] focus-visible:border-[var(--accent,var(--primary))]/60 focus-visible:ring-2 focus-visible:ring-[var(--accent,var(--primary))]/20";
 
 export function AuthOrDivider({
   label = "Or continue with",
@@ -82,7 +82,7 @@ export function GoogleContinueButton({ from }: { from: "/login" | "/signup" }) {
   return (
     <a
       href={`/api/auth/google?from=${from}&next=/jobs`}
-      className="inline-flex h-10 w-full items-center justify-center gap-2.5 rounded-xl border border-black/10 bg-white/80 px-3 text-sm font-medium text-foreground shadow-xs transition-all hover:bg-white focus-visible:border-ring focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 dark:border-white/[0.10] dark:bg-[#161922] dark:text-zinc-100 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] dark:hover:border-white/[0.16] dark:hover:bg-[#1c202c]"
+      className="inline-flex h-10 w-full items-center justify-center gap-2.5 rounded-xl border border-[var(--surface-border)] bg-[var(--surface-pill)] px-3 text-sm font-medium text-foreground shadow-xs transition-all hover:bg-[var(--surface-pill-hover)] focus-visible:border-ring focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
     >
       <GoogleLogoIcon />
       <span>Continue with Google</span>

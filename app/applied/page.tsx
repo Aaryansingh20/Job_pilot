@@ -34,23 +34,23 @@ const NOTES_STORAGE_KEY = "job_pilot_applied_notes_v1";
 
 // Shared translucent glass tokens matching landing page & /jobs
 const GLASS_SURFACE_CLASS =
-  "rounded-2xl border border-black/[0.09] bg-white/65 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_18px_42px_-20px_rgba(11,14,13,0.10)] dark:border-white/[0.08] dark:bg-[#12141c] dark:shadow-[0_18px_42px_-20px_rgba(0,0,0,0.65)]";
+  "rounded-2xl border border-[var(--surface-border)] bg-[var(--surface-card)] shadow-[0_18px_42px_-20px_rgba(11,14,13,0.10)] dark:shadow-[0_18px_42px_-20px_rgba(0,0,0,0.65)]";
 
 // Static card for repeating grid/list items (zero scroll lag)
 const GLASS_CARD_STATIC_CLASS =
-  "rounded-2xl border border-black/[0.09] bg-white/65 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_12px_30px_-18px_rgba(11,14,13,0.10)] transition-all duration-200 dark:border-white/[0.08] dark:bg-[#12141c] dark:shadow-[0_18px_42px_-20px_rgba(0,0,0,0.65)]";
+  "rounded-2xl border border-[var(--surface-border)] bg-[var(--surface-card)] shadow-[0_12px_30px_-18px_rgba(11,14,13,0.10)] transition-all duration-200 dark:shadow-[0_18px_42px_-20px_rgba(0,0,0,0.65)]";
 
 const GLASS_PILL_BUTTON_CLASS =
-  "rounded-full border border-black/[0.09] bg-white/60 text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] transition-all duration-200 hover:-translate-y-0.5 hover:border-black/[0.18] hover:bg-white/80 dark:border-white/[0.10] dark:bg-[#161922] dark:shadow-none dark:hover:border-white/[0.18] dark:hover:bg-[#1d212e]";
+  "rounded-full border border-[var(--surface-border)] bg-[var(--surface-pill)] text-foreground transition-all duration-200 hover:-translate-y-0.5 hover:bg-[var(--surface-pill-hover)]";
 
 const PRIMARY_PILL_CLASS =
   "group relative overflow-hidden rounded-full bg-[var(--accent,var(--primary))] text-[var(--accent-ink,var(--primary-foreground))] shadow-[0_0_24px_-6px_color-mix(in_srgb,var(--accent,var(--primary))_60%,transparent)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[var(--accent,var(--primary))] hover:shadow-[0_0_32px_-4px_color-mix(in_srgb,var(--accent,var(--primary))_80%,transparent)]";
 
 const GLASS_INNER_PANEL_CLASS =
-  "rounded-2xl border border-black/[0.08] bg-black/[0.025] dark:border-white/[0.08] dark:bg-[#161922] dark:shadow-none";
+  "rounded-2xl border border-[var(--surface-border)] bg-[var(--surface-field)]";
 
 const DARK_INPUT_CLASS =
-  "dark:border-white/[0.10] dark:bg-[#0b0d14] dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)] dark:hover:border-white/[0.18] dark:focus-visible:border-[var(--accent,var(--primary))] dark:focus-visible:bg-[#0e121d] dark:focus-visible:ring-2 dark:focus-visible:ring-[var(--accent,var(--primary))]/25";
+  "border border-[var(--surface-border)] bg-[var(--surface-field)] text-foreground placeholder:text-muted-foreground hover:bg-[var(--surface-field-hover)] focus-visible:border-[var(--accent,var(--primary))]/60 focus-visible:ring-2 focus-visible:ring-[var(--accent,var(--primary))]/20";
 
 function statusIconName(status: ApplicationStatus): AppIconName {
   switch (status) {
@@ -327,8 +327,8 @@ export default function AppliedPage() {
               }}
               className={`cursor-pointer [--card-spacing:--spacing(5)] ${GLASS_CARD_STATIC_CLASS} ${
                 isActive
-                  ? "ring-2 ring-[var(--accent,var(--primary))] bg-white/80 dark:bg-[#171920]"
-                  : "hover:-translate-y-0.5 hover:border-black/[0.18] dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b]"
+                  ? "ring-2 ring-[var(--accent,var(--primary))] bg-[var(--surface-pill)]"
+                  : "hover:-translate-y-0.5 hover:bg-[var(--surface-pill-hover)]"
               }`}
             >
               <CardHeader className="gap-1.5">
@@ -352,7 +352,7 @@ export default function AppliedPage() {
             setFilter(value as "All" | ApplicationStatus)
           }
         >
-          <TabsList className="h-auto flex-wrap rounded-full border border-black/[0.09] bg-white/60 p-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] dark:border-white/[0.10] dark:bg-[#161922] dark:shadow-none">
+          <TabsList className="h-auto flex-wrap rounded-full border border-[var(--surface-border)] bg-[var(--surface-pill)] p-1">
             <TabsTrigger value="All" className="rounded-full px-3.5 py-1.5 text-xs sm:text-sm">
               All ({appliedJobs.length})
             </TabsTrigger>
@@ -378,7 +378,7 @@ export default function AppliedPage() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Filter by role, company, or location..."
-            className={`h-10 rounded-full border-black/[0.09] bg-white/60 pl-10 pr-9 text-sm shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] ${DARK_INPUT_CLASS}`}
+            className={`h-10 rounded-full pl-10 pr-9 text-sm ${DARK_INPUT_CLASS}`}
           />
           {query && (
             <button
@@ -447,8 +447,8 @@ export default function AppliedPage() {
                   key={job.id}
                   className={`cursor-pointer [--card-spacing:--spacing(5)] ${GLASS_CARD_STATIC_CLASS} ${
                     isSelected
-                      ? "ring-2 ring-[var(--accent,var(--primary))] bg-white/80 dark:bg-[#171920]"
-                      : "hover:border-black/[0.18] hover:bg-white/75 dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b]"
+                      ? "ring-2 ring-[var(--accent,var(--primary))] bg-[var(--surface-pill)]"
+                      : "hover:bg-[var(--surface-pill-hover)]"
                   }`}
                   onClick={() => handleSelectJob(job.id)}
                 >
@@ -624,7 +624,7 @@ export default function AppliedPage() {
                   }
                 >
                   <div className="flex flex-wrap items-center justify-between gap-3">
-                    <TabsList className="h-auto rounded-full border border-black/[0.09] bg-white/60 p-1 dark:border-white/[0.10] dark:bg-[#161922]">
+                    <TabsList className="h-auto rounded-full border border-[var(--surface-border)] bg-[var(--surface-pill)] p-1">
                       <TabsTrigger value="resume" className="rounded-full px-3.5 py-1.5 text-xs sm:text-sm">
                         Saved Resume
                       </TabsTrigger>
@@ -683,7 +683,7 @@ export default function AppliedPage() {
                         setNoteSaved(false);
                       }}
                       placeholder="Add recruiter contacts, interview dates, follow-up reminders, or compensation notes..."
-                      className={`rounded-2xl border-black/[0.09] bg-white/60 p-4 text-sm leading-relaxed ${DARK_INPUT_CLASS}`}
+                      className={`rounded-2xl p-4 text-sm leading-relaxed ${DARK_INPUT_CLASS}`}
                     />
                     <div className="flex items-center justify-between gap-3">
                       <span className="text-xs text-muted-foreground">
@@ -835,7 +835,7 @@ export default function AppliedPage() {
                       onChange={(e) =>
                         setNewStatus(e.target.value as ApplicationStatus)
                       }
-                      className={`flex h-10 w-full rounded-xl border border-black/[0.09] bg-white/60 px-3.5 text-sm text-foreground outline-none dark:[color-scheme:dark] ${DARK_INPUT_CLASS}`}
+                      className={`flex h-10 w-full rounded-xl px-3.5 text-sm outline-none dark:[color-scheme:dark] ${DARK_INPUT_CLASS}`}
                     >
                       {STATUSES.map((s) => (
                         <option key={s} value={s}>
@@ -850,7 +850,7 @@ export default function AppliedPage() {
                       id="add-fit"
                       value={newFit}
                       onChange={(e) => setNewFit(e.target.value as FitVerdict)}
-                      className={`flex h-10 w-full rounded-xl border border-black/[0.09] bg-white/60 px-3.5 text-sm text-foreground outline-none dark:[color-scheme:dark] ${DARK_INPUT_CLASS}`}
+                      className={`flex h-10 w-full rounded-xl px-3.5 text-sm outline-none dark:[color-scheme:dark] ${DARK_INPUT_CLASS}`}
                     >
                       {(
                         [
