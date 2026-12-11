@@ -533,7 +533,7 @@ Total: 3 "mcq" + 2 "boolean" rounds.`
 5. "open" (conversational short-answer prompt where the candidate talks back to you, keyPoints array with 2-3 expected points, xpReward: 40)
 Total: 2 "mcq" + 2 "open" + 1 "boolean" rounds.`;
 
-      const prompt = `You are a warm, upbeat, Duolingo-style AI Interview Coach designing an interactive 5-round practice lesson.
+      const prompt = `You are a warm, upbeat, gamified AI Interview Coach designing an interactive 5-round practice lesson.
 
 LESSON CONTEXT:
 - Target Role: ${role}
@@ -550,7 +550,7 @@ Every round MUST include a non-empty "coachPrompt" and a helpful 1-sentence "hin
 Return ONLY valid JSON matching this exact schema:
 {
   "lessonTitle": "Catchy short lesson title (3-7 words)",
-  "coachGreeting": "Warm 1-2 sentence Duolingo-style coach greeting kicking off the lesson",
+  "coachGreeting": "Warm 1-2 sentence upbeat coach greeting kicking off the lesson",
   "rounds": [
     {
       "id": "round-1",
@@ -664,7 +664,7 @@ Return ONLY valid JSON matching this exact schema:
           ? `\nEXPECTED KEY POINTS:\n${keyPoints.map((point) => `- ${point}`).join("\n")}\n`
           : "";
 
-      const prompt = `You are a warm, encouraging Duolingo-style AI Interview Coach evaluating a candidate's short conversational answer.
+      const prompt = `You are a warm, encouraging gamified AI Interview Coach evaluating a candidate's short conversational answer.
 
 INTERVIEW CONTEXT:
 - Target Role: ${role}

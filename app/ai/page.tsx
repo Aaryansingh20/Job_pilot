@@ -474,19 +474,20 @@ function GeminiBrandIcon({ className }: { className?: string }) {
       <defs>
         <linearGradient
           id={gradientId}
-          x1="2"
-          y1="2"
-          x2="22"
-          y2="22"
+          x1="1.5"
+          y1="1.5"
+          x2="22.5"
+          y2="22.5"
           gradientUnits="userSpaceOnUse"
         >
-          <stop offset="0%" stopColor="#4285F4" />
-          <stop offset="50%" stopColor="#9B72CB" />
+          <stop offset="0%" stopColor="#1BA1E3" />
+          <stop offset="35%" stopColor="#5489D6" />
+          <stop offset="70%" stopColor="#9B72CB" />
           <stop offset="100%" stopColor="#D96570" />
         </linearGradient>
       </defs>
       <path
-        d="M12 2C12.35 7.25 16.75 11.65 22 12C16.75 12.35 12.35 16.75 12 22C11.65 16.75 7.25 12.35 2 12C7.25 11.65 11.65 7.25 12 2Z"
+        d="M12 1.5C12 7.3 7.3 12 1.5 12C7.3 12 12 16.7 12 22.5C12 16.7 16.7 12 22.5 12C16.7 12 12 7.3 12 1.5Z"
         fill={`url(#${gradientId})`}
       />
     </svg>
@@ -501,19 +502,18 @@ function GroqBrandIcon({ className }: { className?: string }) {
       aria-hidden="true"
       className={className}
     >
-      <circle
-        cx="12"
-        cy="9.5"
-        r="5"
-        stroke="#F55036"
-        strokeWidth="2.75"
+      {/* Sleek black-hole ring + diagonal forward slash */}
+      <path
+        d="M17.2 7.2A6.9 6.9 0 0 0 6.8 16.8M8.3 18.1A6.9 6.9 0 0 0 18.6 10.2"
+        stroke="currentColor"
+        strokeWidth="2.15"
+        strokeLinecap="round"
       />
       <path
-        d="M17 9.5V15.75C17 18.65 14.76 21 12 21C10.15 21 8.55 19.95 7.7 18.4"
-        stroke="#F55036"
-        strokeWidth="2.75"
+        d="M5 19L19.5 4.5"
+        stroke="currentColor"
+        strokeWidth="2.15"
         strokeLinecap="round"
-        strokeLinejoin="round"
       />
     </svg>
   );
@@ -598,8 +598,6 @@ function HeroTypewriterHeading({
       return;
     }
 
-    lastAnimatedHeroUserKey = userKey;
-
     const prefersReduced =
       typeof window !== "undefined" &&
       typeof window.matchMedia === "function" &&
@@ -607,6 +605,7 @@ function HeroTypewriterHeading({
 
     if (prefersReduced) {
       const immediateId = window.setTimeout(() => {
+        lastAnimatedHeroUserKey = userKey;
         setVisibleChars(HERO_HEADLINE_TEXT.length);
         setIsTyping(false);
       }, 0);
@@ -618,6 +617,7 @@ function HeroTypewriterHeading({
       count += 1;
       setVisibleChars(count);
       if (count >= HERO_HEADLINE_TEXT.length) {
+        lastAnimatedHeroUserKey = userKey;
         window.clearInterval(intervalId);
         setIsTyping(false);
       }

@@ -1,6 +1,6 @@
 # Job Pilot
 
-**An AI-powered career workspace for live multi-source job discovery, conversational AI career coaching, unified ATS resume building, resume-to-profile auto-fill, and Duolingo-style interview preparation.**
+**An AI-powered career workspace for live multi-source job discovery, conversational AI career coaching, unified ATS resume building, resume-to-profile auto-fill, and gamified interactive interview preparation.**
 
 [![Next.js](https://img.shields.io/badge/Next.js-16.4.6-000000?logo=nextdotjs&logoColor=white)](https://nextjs.org/)
 [![React](https://img.shields.io/badge/React-19.3.0-149ECA?logo=react&logoColor=white)](https://react.dev/)
@@ -20,7 +20,7 @@
 - **Chat with AI Copilot** to search live jobs inline, extract details from uploaded PDF resumes, update your career profile in one click, and tailor applications.
 - **Build ATS-ready resumes & cover letters** from scratch or from an uploaded PDF with drag-and-drop section ordering, live diff previews, and PDF export.
 - **Manage your Career Profile** with a 6-pillar completeness meter, AI auto-fill, and live recruiter preview.
-- **Practice interviews** in a gamified Duolingo-style AI Interview Coach with XP, streaks, hearts, rapid quizzes, and live mock interviews.
+- **Practice interviews** in a gamified interactive AI Interview Coach with XP, streaks, hearts, rapid quizzes, and live mock interviews.
 - **Audit ATS keywords, track applications, and inspect past AI runs** all in one place.
 
 ---
@@ -53,7 +53,7 @@
 - Full CRUD editors for **Basics**, **Links**, **Summary**, **Skills / Languages / Certifications chips**, **Experience**, **Projects**, and **Education**.
 - Sticky **Live Recruiter Preview** card and **1-click sync** directly into the Resume Builder.
 
-### Duolingo-Style AI Interview Coach (`/interview-prep`)
+### Gamified AI Interview Coach (`/interview-prep`)
 - **5-round mixed interactive lessons** combining multiple-choice questions (MCQ), **Talk to Coach** open-ended answers, and **True/False myth-busters**.
 - Gamified progression with **XP**, **Streaks**, **3 Hearts**, **Coach Pilot** hints, and live AI answer grading (`/api/ai/interview-prep`).
 - Dedicated **Rapid Quiz Sprint** mode and **Live AI Mock Chat** for STAR behavioral, technical, and system design prep.
@@ -84,7 +84,7 @@ job_pilot/
 │   ├── jobs/                     # Find Jobs (/jobs) (+ /main alias)
 │   ├── resume-builder/           # Unified ATS Resume Builder (/resume-builder) (+ /generator alias)
 │   ├── profile/                  # User Profile Studio (/profile)
-│   ├── interview-prep/           # Duolingo-Style AI Interview Coach (/interview-prep)
+│   ├── interview-prep/           # Gamified AI Interview Coach (/interview-prep)
 │   ├── ats-scanner/              # ATS Keyword Scanner (/ats-scanner)
 │   ├── applied/                  # Application Tracker (/applied) (+ /job-tracker alias)
 │   ├── history/                  # Past AI runs & ingested documents (/history)
@@ -123,7 +123,7 @@ job_pilot/
 | `/jobs` | Find Jobs | Live multi-source job search, filters, translation hydration & PDF fit scoring |
 | `/resume-builder` | Resume Builder | Upload-or-build ATS resume & cover letter studio with live diff & PDF export |
 | `/profile` | User Profile | 6-pillar completeness meter, AI resume auto-fill, CRUD editors & recruiter preview |
-| `/interview-prep` | Interview Coach | Duolingo-style 5-round lessons, XP/streaks/hearts, rapid quiz & live mock chat |
+| `/interview-prep` | Interview Coach | Gamified 5-round lessons, XP/streaks/hearts, rapid quiz & live mock chat |
 | `/ats-scanner` | ATS Scanner | Resume-vs-job keyword coverage and gap analysis |
 | `/applied` | Applied To | Application status pipeline and saved tailored documents |
 | `/history` | History | Past AI runs and ingested documents log |
