@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { AlertCircle, Eye, EyeOff, Info, Loader2 } from "lucide-react";
+import { AppIcon } from "@/components/app-icon";
 import { cn } from "cn";
 
 import { Button } from "@/components/ui/button";
@@ -28,7 +28,10 @@ import type { UserAccount } from "@/types/job-pilot";
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export const AUTH_GLASS_CARD_CLASS =
-  "rounded-[16px] border border-black/[0.08] bg-white/75 shadow-[0_20px_50px_-20px_rgba(11,14,13,0.16)] ring-0 backdrop-blur-[12px] dark:border-white/[0.12] dark:bg-white/[0.05] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_20px_50px_-20px_rgba(0,0,0,0.65)] [--card-spacing:--spacing(5)] sm:[--card-spacing:--spacing(6)]";
+  "rounded-[16px] border border-black/[0.08] bg-white/95 shadow-[0_20px_50px_-20px_rgba(11,14,13,0.16)] ring-0 dark:border-white/[0.10] dark:bg-[#12141c] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_20px_50px_-20px_rgba(0,0,0,0.65)] [--card-spacing:--spacing(5)] sm:[--card-spacing:--spacing(6)]";
+
+export const AUTH_INPUT_CLASS =
+  "h-10 rounded-xl dark:bg-[#0b0d14] dark:border-white/[0.10] dark:shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)] dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:hover:border-white/[0.18] dark:focus-visible:border-[var(--accent,var(--primary))] dark:focus-visible:bg-[#0e121d] dark:focus-visible:ring-2 dark:focus-visible:ring-[var(--accent,var(--primary))]/25";
 
 export function AuthOrDivider({
   label = "Or continue with",
@@ -79,7 +82,7 @@ export function GoogleContinueButton({ from }: { from: "/login" | "/signup" }) {
   return (
     <a
       href={`/api/auth/google?from=${from}&next=/jobs`}
-      className="inline-flex h-9 w-full items-center justify-center gap-2.5 rounded-lg border border-black/10 bg-white/80 px-3 text-sm font-medium text-foreground shadow-xs backdrop-blur-md transition-all hover:bg-white focus-visible:border-ring focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 dark:border-white/[0.14] dark:bg-white/[0.06] dark:text-white dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] dark:hover:border-white/[0.24] dark:hover:bg-white/[0.12]"
+      className="inline-flex h-10 w-full items-center justify-center gap-2.5 rounded-xl border border-black/10 bg-white/80 px-3 text-sm font-medium text-foreground shadow-xs transition-all hover:bg-white focus-visible:border-ring focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 dark:border-white/[0.10] dark:bg-[#161922] dark:text-zinc-100 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] dark:hover:border-white/[0.16] dark:hover:bg-[#1c202c]"
     >
       <GoogleLogoIcon />
       <span>Continue with Google</span>
@@ -93,7 +96,7 @@ export function GoogleMissingEnvCallout() {
       role="status"
       className="flex items-start gap-2.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2.5 text-xs leading-relaxed text-emerald-900 dark:border-emerald-400/25 dark:bg-emerald-400/10 dark:text-emerald-200"
     >
-      <Info className="mt-0.5 size-4 shrink-0 text-emerald-600 dark:text-emerald-300" />
+      <AppIcon name="info" size={16} className="mt-0.5" />
       <span className="min-w-0 break-words">
         Add <code className="font-mono font-semibold">GOOGLE_CLIENT_ID</code>{" "}
         and{" "}
@@ -295,7 +298,7 @@ export function LoginForm({
                   role="alert"
                   className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
                 >
-                  <AlertCircle className="mt-0.5 size-4 shrink-0" />
+                  <AppIcon name="warning" size={16} className="mt-0.5" />
                   <span className="min-w-0 break-words">{errorMsg}</span>
                 </div>
               )}
@@ -307,7 +310,10 @@ export function LoginForm({
               <AuthOrDivider />
 
               <Field data-invalid={emailInvalid || undefined}>
-                <FieldLabel htmlFor="login-email">Email</FieldLabel>
+                <FieldLabel htmlFor="login-email" className="inline-flex items-center gap-1.5">
+                  <AppIcon name="email" size={16} />
+                  <span>Email</span>
+                </FieldLabel>
                 <Input
                   id="login-email"
                   type="email"
@@ -319,6 +325,7 @@ export function LoginForm({
                     setTouched((prev) => ({ ...prev, email: true }))
                   }
                   aria-invalid={emailInvalid}
+                  className={AUTH_INPUT_CLASS}
                   required
                 />
                 {emailInvalid && (
@@ -329,7 +336,10 @@ export function LoginForm({
               </Field>
 
               <Field data-invalid={passwordInvalid || undefined}>
-                <FieldLabel htmlFor="login-password">Password</FieldLabel>
+                <FieldLabel htmlFor="login-password" className="inline-flex items-center gap-1.5">
+                  <AppIcon name="lock" size={16} />
+                  <span>Password</span>
+                </FieldLabel>
                 <div className="relative">
                   <Input
                     id="login-password"
@@ -342,7 +352,7 @@ export function LoginForm({
                       setTouched((prev) => ({ ...prev, password: true }))
                     }
                     aria-invalid={passwordInvalid}
-                    className="pr-9"
+                    className={cn(AUTH_INPUT_CLASS, "pr-14")}
                     required
                   />
                   <button
@@ -351,13 +361,9 @@ export function LoginForm({
                     aria-label={
                       showPassword ? "Hide password" : "Show password"
                     }
-                    className="absolute inset-y-0 right-0 flex items-center px-2.5 text-muted-foreground transition-colors hover:text-foreground"
+                    className="absolute inset-y-0 right-0 flex items-center gap-1 px-3 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
                   >
-                    {showPassword ? (
-                      <EyeOff className="size-4" />
-                    ) : (
-                      <Eye className="size-4" />
-                    )}
+                    {showPassword ? "Hide" : "Show"}
                   </button>
                 </div>
                 {passwordInvalid && (
@@ -369,11 +375,14 @@ export function LoginForm({
                 <Button
                   type="submit"
                   disabled={isSubmitting}
-                  className="w-full"
+                  className="h-10 w-full rounded-xl"
                 >
                   {isSubmitting ? (
                     <>
-                      <Loader2 className="animate-spin" />
+                      <span
+                        className="inline-block size-4 animate-spin rounded-full border-2 border-current border-r-transparent"
+                        aria-hidden="true"
+                      />
                       Signing in...
                     </>
                   ) : (

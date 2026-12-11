@@ -2,9 +2,9 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { ArrowLeft, Compass } from "lucide-react";
 
 import { AmbientOrbBackground } from "@/components/ambient-orb-background";
+import { AppIcon } from "@/components/app-icon";
 import { SignupForm } from "@/components/signup-form";
 import { ThemePicker } from "@/components/theme-picker";
 import { Button } from "@/components/ui/button";
@@ -22,7 +22,7 @@ export default function SignupPage() {
           render={<Link href="/" />}
           className="text-muted-foreground hover:text-foreground"
         >
-          <ArrowLeft />
+          <span aria-hidden="true">‹</span>
           Back to Home
         </Button>
 
@@ -46,9 +46,7 @@ export default function SignupPage() {
             href="/"
             className="flex items-center gap-2 self-center font-medium"
           >
-            <div className="flex size-6 items-center justify-center rounded-md bg-primary text-primary-foreground">
-              <Compass className="size-4" />
-            </div>
+            <AppIcon name="compass" size={24} />
             <span>Job Pilot</span>
           </Link>
           <React.Suspense fallback={null}>

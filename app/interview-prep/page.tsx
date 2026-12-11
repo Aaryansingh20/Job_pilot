@@ -1,27 +1,8 @@
 "use client";
 
 import * as React from "react";
-import {
-  AlertCircle,
-  ArrowRight,
-  Check,
-  CheckCircle2,
-  ChevronDown,
-  ChevronUp,
-  Flame,
-  Heart,
-  Lightbulb,
-  Loader2,
-  MessageSquare,
-  RotateCcw,
-  Send,
-  Sparkles,
-  Trophy,
-  X,
-  XCircle,
-  Zap,
-} from "lucide-react";
 
+import { AppIcon } from "@/components/app-icon";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -202,7 +183,10 @@ const INNER_CARD_CLASS =
   "rounded-xl border border-black/[0.09] bg-white dark:border-white/[0.08] dark:bg-[#171920]";
 
 const SELECT_CLASS =
-  "h-9 rounded-xl border border-black/[0.09] bg-white px-2.5 text-xs font-medium text-foreground outline-none transition-colors focus:border-[var(--accent,var(--primary))] dark:border-white/[0.08] dark:bg-[#171920] dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b] dark:[color-scheme:dark]";
+  "h-9 rounded-xl border border-black/[0.09] bg-white px-2.5 text-xs font-medium text-foreground outline-none transition-colors focus:border-[var(--accent,var(--primary))] dark:border-white/[0.10] dark:bg-[#0b0d14] dark:text-zinc-100 dark:shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)] dark:hover:border-white/[0.18] dark:focus:border-[var(--accent,var(--primary))] dark:focus:bg-[#0e121d] dark:[color-scheme:dark]";
+
+const DARK_INPUT_POLISH_CLASS =
+  "dark:border-white/[0.10] dark:bg-[#0b0d14] dark:shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)] dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:hover:border-white/[0.18] dark:focus-visible:border-[var(--accent,var(--primary))] dark:focus-visible:bg-[#0e121d] dark:focus-visible:ring-2 dark:focus-visible:ring-[var(--accent,var(--primary))]/25";
 
 const PRIMARY_BTN_CLASS =
   "rounded-full bg-[var(--accent,var(--primary))] text-[var(--accent-ink,var(--primary-foreground))] shadow-sm transition-all hover:opacity-95 active:scale-[0.99]";
@@ -332,63 +316,6 @@ function computeChatXp(score: number): number {
   return 15;
 }
 
-function GeminiBrandIcon({ className = "size-4" }: { className?: string }) {
-  const gradientId = React.useId();
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      aria-hidden="true"
-      className={className}
-    >
-      <defs>
-        <linearGradient
-          id={gradientId}
-          x1="1.5"
-          y1="1.5"
-          x2="22.5"
-          y2="22.5"
-          gradientUnits="userSpaceOnUse"
-        >
-          <stop offset="0%" stopColor="#1BA1E3" />
-          <stop offset="35%" stopColor="#5489D6" />
-          <stop offset="70%" stopColor="#9B72CB" />
-          <stop offset="100%" stopColor="#D96570" />
-        </linearGradient>
-      </defs>
-      <path
-        d="M12 1.5C12 7.3 7.3 12 1.5 12C7.3 12 12 16.7 12 22.5C12 16.7 16.7 12 22.5 12C16.7 12 12 7.3 12 1.5Z"
-        fill={`url(#${gradientId})`}
-      />
-    </svg>
-  );
-}
-
-function GroqBrandIcon({ className = "size-4" }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      aria-hidden="true"
-      className={className}
-    >
-      {/* Sleek black-hole ring + diagonal forward slash */}
-      <path
-        d="M17.2 7.2A6.9 6.9 0 0 0 6.8 16.8M8.3 18.1A6.9 6.9 0 0 0 18.6 10.2"
-        stroke="currentColor"
-        strokeWidth="2.15"
-        strokeLinecap="round"
-      />
-      <path
-        d="M5 19L19.5 4.5"
-        stroke="currentColor"
-        strokeWidth="2.15"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
-}
-
 function ProviderSymbolBadge({
   providerId,
   modelName,
@@ -403,11 +330,7 @@ function ProviderSymbolBadge({
       title={label}
       className="group relative inline-flex size-6 items-center justify-center rounded-full border border-black/[0.09] bg-white text-foreground transition-colors dark:border-white/[0.08] dark:bg-[#171920]"
     >
-      {isGroq ? (
-        <GroqBrandIcon className="size-3.5" />
-      ) : (
-        <GeminiBrandIcon className="size-3.5" />
-      )}
+      <AppIcon name={isGroq ? "lightning" : "sparkles"} size={14} />
       <span className="pointer-events-none absolute -top-8 left-1/2 z-20 hidden -translate-x-1/2 whitespace-nowrap rounded-md border border-black/[0.09] bg-white px-2 py-0.5 text-[11px] font-medium text-foreground shadow-sm group-hover:block dark:border-white/[0.08] dark:bg-[#171920]">
         {label}
       </span>
@@ -416,16 +339,7 @@ function ProviderSymbolBadge({
 }
 
 function CoachAvatar({ size = "md" }: { size?: "sm" | "md" }) {
-  const dims = size === "sm" ? "size-8" : "size-11";
-  const iconDims = size === "sm" ? "size-4" : "size-5";
-  return (
-    <div
-      className={`${dims} flex shrink-0 items-center justify-center rounded-full bg-[var(--accent,var(--primary))]/15 text-[var(--accent,var(--primary))] ring-2 ring-[var(--accent,var(--primary))]`}
-      aria-hidden="true"
-    >
-      <Sparkles className={iconDims} />
-    </div>
-  );
+  return <AppIcon name="interview" size={size === "sm" ? 28 : 40} />;
 }
 
 function ErrorBanner({
@@ -445,7 +359,7 @@ function ErrorBanner({
       }`}
     >
       <div className="flex items-start gap-2.5">
-        <AlertCircle className="mt-0.5 size-4 shrink-0" />
+        <AppIcon name="warning" size={16} className="mt-0.5" />
         <div className="space-y-0.5">
           <p className="font-medium">
             {error.isRateLimit ? "Rate Limit Reached (429)" : "Request Error"}
@@ -465,7 +379,9 @@ function ErrorBanner({
           aria-label="Dismiss error"
           className="cursor-pointer rounded-md p-1 opacity-70 transition-opacity hover:opacity-100"
         >
-          <X className="size-4" />
+          <span aria-hidden="true" className="text-base leading-none">
+            ×
+          </span>
         </button>
       )}
     </div>
@@ -1181,15 +1097,15 @@ export default function InterviewPrepPage() {
         >
           <div className="flex flex-wrap items-center gap-2 sm:gap-3">
             <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-xs font-semibold text-amber-700 dark:text-amber-300">
-              <Zap className="size-3.5 fill-current" />
+              <AppIcon name="lightning" size={15} />
               <span>{stats.totalXp} XP</span>
             </div>
             <div className="inline-flex items-center gap-1.5 rounded-full border border-orange-500/30 bg-orange-500/10 px-3 py-1 text-xs font-semibold text-orange-700 dark:text-orange-300">
-              <Flame className="size-3.5 fill-current" />
+              <AppIcon name="fire" size={15} />
               <span>{stats.streak} Streak</span>
             </div>
             <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
-              <Trophy className="size-3.5" />
+              <AppIcon name="trophy" size={15} />
               <span>
                 {stats.lessonsCompleted}{" "}
                 {stats.lessonsCompleted === 1 ? "Lesson" : "Lessons"}
@@ -1229,11 +1145,10 @@ export default function InterviewPrepPage() {
                         : "opacity-60 hover:bg-black/[0.04] hover:opacity-100 dark:hover:bg-[#1e212b]"
                     }`}
                   >
-                    {p.id === "groq" ? (
-                      <GroqBrandIcon className="size-4" />
-                    ) : (
-                      <GeminiBrandIcon className="size-4" />
-                    )}
+                    <AppIcon
+                      name={p.id === "groq" ? "lightning" : "sparkles"}
+                      size={16}
+                    />
                     <span className="pointer-events-none absolute -top-9 left-1/2 z-20 hidden -translate-x-1/2 whitespace-nowrap rounded-md border border-black/[0.09] bg-white px-2 py-0.5 text-[11px] font-medium text-foreground shadow-sm group-hover:block dark:border-white/[0.08] dark:bg-[#171920]">
                       {tooltipText}
                     </span>
@@ -1292,7 +1207,7 @@ export default function InterviewPrepPage() {
                 value={role}
                 onChange={(e) => setRoleOverride(e.target.value)}
                 placeholder="e.g. Full-Stack Engineer"
-                className="h-10 rounded-xl border-black/[0.09] bg-white text-sm dark:border-white/[0.08] dark:bg-[#171920] dark:hover:bg-[#1e212b]"
+                className={`h-10 rounded-xl border-black/[0.09] bg-white text-sm ${DARK_INPUT_POLISH_CLASS}`}
               />
             </div>
 
@@ -1305,7 +1220,7 @@ export default function InterviewPrepPage() {
                 value={company}
                 onChange={(e) => setCompanyOverride(e.target.value)}
                 placeholder="e.g. Stripe, Vercel, Google"
-                className="h-10 rounded-xl border-black/[0.09] bg-white text-sm dark:border-white/[0.08] dark:bg-[#171920] dark:hover:bg-[#1e212b]"
+                className={`h-10 rounded-xl border-black/[0.09] bg-white text-sm ${DARK_INPUT_POLISH_CLASS}`}
               />
             </div>
           </div>
@@ -1378,9 +1293,7 @@ export default function InterviewPrepPage() {
             >
               <div className="space-y-3">
                 <div className="flex items-center justify-between gap-2">
-                  <div className="flex size-10 items-center justify-center rounded-xl bg-[var(--accent,var(--primary))]/15 text-[var(--accent,var(--primary))]">
-                    <Sparkles className="size-5" />
-                  </div>
+                  <AppIcon name="interview" size={30} />
                   <Badge
                     variant="secondary"
                     className="rounded-full text-[11px] font-medium"
@@ -1401,11 +1314,11 @@ export default function InterviewPrepPage() {
               </div>
               <div className="mt-4 flex items-center gap-2 text-[11px] font-medium text-muted-foreground">
                 <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400">
-                  <Zap className="size-3" /> Up to 170 XP
+                  <AppIcon name="lightning" size={14} /> Up to 170 XP
                 </span>
                 <span>·</span>
                 <span className="inline-flex items-center gap-1 text-rose-500">
-                  <Heart className="size-3 fill-current" /> 3 Hearts
+                  <AppIcon name="heart" size={14} /> 3 Hearts
                 </span>
               </div>
             </button>
@@ -1422,9 +1335,7 @@ export default function InterviewPrepPage() {
             >
               <div className="space-y-3">
                 <div className="flex items-center justify-between gap-2">
-                  <div className="flex size-10 items-center justify-center rounded-xl bg-sky-500/15 text-sky-600 dark:text-sky-400">
-                    <MessageSquare className="size-5" />
-                  </div>
+                  <AppIcon name="chat" size={30} />
                   <Badge
                     variant="outline"
                     className="rounded-full border-black/[0.09] text-[11px] font-medium dark:border-white/[0.08]"
@@ -1444,7 +1355,7 @@ export default function InterviewPrepPage() {
               </div>
               <div className="mt-4 flex items-center gap-2 text-[11px] font-medium text-muted-foreground">
                 <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400">
-                  <Zap className="size-3" /> +15–40 XP / turn
+                  <AppIcon name="lightning" size={14} /> +15–40 XP / turn
                 </span>
                 <span>·</span>
                 <span>100-pt rubric</span>
@@ -1463,9 +1374,7 @@ export default function InterviewPrepPage() {
             >
               <div className="space-y-3">
                 <div className="flex items-center justify-between gap-2">
-                  <div className="flex size-10 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
-                    <Zap className="size-5" />
-                  </div>
+                  <AppIcon name="question" size={30} />
                   <Badge
                     variant="outline"
                     className="rounded-full border-black/[0.09] text-[11px] font-medium dark:border-white/[0.08]"
@@ -1485,7 +1394,7 @@ export default function InterviewPrepPage() {
               </div>
               <div className="mt-4 flex items-center gap-2 text-[11px] font-medium text-muted-foreground">
                 <span className="inline-flex items-center gap-1 text-orange-600 dark:text-orange-400">
-                  <Flame className="size-3" /> Streak bonuses
+                  <AppIcon name="fire" size={14} /> Streak bonuses
                 </span>
                 <span>·</span>
                 <span>Keys 1–4</span>
@@ -1503,13 +1412,16 @@ export default function InterviewPrepPage() {
             >
               {isLaunching ? (
                 <>
-                  <Loader2 className="size-4 animate-spin" />
+                  <span
+                    className="inline-block size-4 animate-spin rounded-full border-2 border-current border-r-transparent"
+                    aria-hidden="true"
+                  />
                   Preparing your session...
                 </>
               ) : (
                 <>
                   {startButtonLabel}
-                  <ArrowRight className="size-4" />
+                  <span aria-hidden="true">›</span>
                 </>
               )}
             </Button>
@@ -1537,7 +1449,9 @@ export default function InterviewPrepPage() {
             aria-label="Exit lesson"
             className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-black/[0.09] bg-white text-muted-foreground transition-colors hover:text-foreground dark:border-white/[0.08] dark:bg-[#171920] dark:hover:bg-[#1e212b]"
           >
-            <X className="size-4" />
+            <span aria-hidden="true" className="text-base leading-none">
+              ×
+            </span>
           </button>
 
           {/* Segmented Progress Bar */}
@@ -1584,7 +1498,7 @@ export default function InterviewPrepPage() {
               className="hidden items-center gap-1 rounded-full border border-orange-500/30 bg-orange-500/10 px-2.5 py-1 text-xs font-semibold text-orange-600 sm:inline-flex dark:text-orange-300"
               title="Current streak"
             >
-              <Flame className="size-3.5 fill-current" />
+              <AppIcon name="fire" size={15} />
               <span className="tabular-nums">{sessionStreak}</span>
             </div>
 
@@ -1592,7 +1506,7 @@ export default function InterviewPrepPage() {
               className="inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-xs font-semibold text-amber-700 dark:text-amber-300"
               title="Session XP"
             >
-              <Zap className="size-3.5 fill-current" />
+              <AppIcon name="lightning" size={15} />
               <span className="tabular-nums">+{sessionXp} XP</span>
             </div>
 
@@ -1605,13 +1519,15 @@ export default function InterviewPrepPage() {
               {Array.from({ length: MAX_HEARTS }).map((_, idx) => {
                 const filled = idx < hearts;
                 return (
-                  <Heart
+                  <AppIcon
                     key={idx}
-                    className={`size-4 transition-all duration-200 ${
+                    name="heart"
+                    size={18}
+                    className={
                       filled
-                        ? "fill-rose-500 text-rose-500"
-                        : "text-muted-foreground/35"
-                    }`}
+                        ? "transition-all duration-200"
+                        : "opacity-25 grayscale transition-all duration-200"
+                    }
                   />
                 );
               })}
@@ -1624,13 +1540,7 @@ export default function InterviewPrepPage() {
           <div
             className={`${OUTER_SURFACE_CLASS} flex flex-col items-center gap-6 px-6 py-8 text-center sm:px-8 sm:py-10`}
           >
-            <div className="flex size-16 items-center justify-center rounded-full bg-[var(--accent,var(--primary))]/15 text-[var(--accent,var(--primary))] ring-4 ring-[var(--accent,var(--primary))]/20">
-              {hearts > 0 ? (
-                <Trophy className="size-8" />
-              ) : (
-                <Sparkles className="size-8" />
-              )}
-            </div>
+            <AppIcon name={hearts > 0 ? "trophy" : "sparkles"} size={52} />
 
             <div className="space-y-1.5">
               <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
@@ -1650,7 +1560,7 @@ export default function InterviewPrepPage() {
                   XP Earned
                 </span>
                 <span className="mt-1 inline-flex items-center gap-1 text-xl font-bold text-amber-600 dark:text-amber-300">
-                  <Zap className="size-4 fill-current" />+{sessionXp}
+                  <AppIcon name="lightning" size={18} />+{sessionXp}
                 </span>
               </div>
               <div className={`${INNER_CARD_CLASS} flex flex-col items-center p-4`}>
@@ -1666,7 +1576,7 @@ export default function InterviewPrepPage() {
                   Best Streak
                 </span>
                 <span className="mt-1 inline-flex items-center gap-1 text-xl font-bold text-orange-600 dark:text-orange-300">
-                  <Flame className="size-4 fill-current" />
+                  <AppIcon name="fire" size={18} />
                   {bestSessionStreak}
                 </span>
               </div>
@@ -1691,9 +1601,9 @@ export default function InterviewPrepPage() {
                     }`}
                   >
                     {outcome === "passed" ? (
-                      <Check className="size-4" />
+                      <span aria-hidden="true">✓</span>
                     ) : outcome === "failed" ? (
-                      <X className="size-4" />
+                      <span aria-hidden="true">×</span>
                     ) : (
                       idx + 1
                     )}
@@ -1728,13 +1638,16 @@ export default function InterviewPrepPage() {
               >
                 {isLaunching ? (
                   <>
-                    <Loader2 className="size-4 animate-spin" />
+                    <span
+                      className="inline-block size-4 animate-spin rounded-full border-2 border-current border-r-transparent"
+                      aria-hidden="true"
+                    />
                     Generating...
                   </>
                 ) : (
                   <>
                     Start Next Lesson
-                    <ArrowRight className="size-4" />
+                    <span aria-hidden="true">›</span>
                   </>
                 )}
               </Button>
@@ -1781,7 +1694,7 @@ export default function InterviewPrepPage() {
                         onClick={() => setShowRoundHint((prev) => !prev)}
                         className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-black/[0.09] bg-white px-2.5 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground dark:border-white/[0.08] dark:bg-[#111216] dark:hover:bg-[#1e212b]"
                       >
-                        <Lightbulb className="size-3 text-amber-500" />
+                        <AppIcon name="idea" size={14} />
                         {showRoundHint ? "Hide hint" : "Need a hint?"}
                       </button>
                     )}
@@ -1867,10 +1780,10 @@ export default function InterviewPrepPage() {
                         </div>
 
                         {isChecked && isCorrectOption && (
-                          <CheckCircle2 className="size-5 shrink-0 text-emerald-500" />
+                          <AppIcon name="check" size={20} />
                         )}
                         {isChecked && isSelected && !isCorrectOption && (
-                          <XCircle className="size-5 shrink-0 text-rose-500" />
+                          <AppIcon name="close" size={18} />
                         )}
                       </button>
                     );
@@ -1920,12 +1833,15 @@ export default function InterviewPrepPage() {
                   }}
                   placeholder="Reply to Coach Pilot in your own words..."
                   rows={4}
-                  className="min-h-[116px] resize-none rounded-xl border-black/[0.09] bg-white p-3.5 text-sm leading-relaxed dark:border-white/[0.08] dark:bg-[#171920]"
+                  className={`min-h-[116px] resize-none rounded-xl border-black/[0.09] bg-white p-3.5 text-sm leading-relaxed ${DARK_INPUT_POLISH_CLASS}`}
                 />
 
                 {isGradingOpen ? (
                   <div className="flex items-center gap-3 rounded-xl border border-[var(--accent,var(--primary))]/30 bg-[var(--accent,var(--primary))]/10 px-4 py-3 text-sm font-medium text-foreground">
-                    <Loader2 className="size-4 animate-spin text-[var(--accent,var(--primary))]" />
+                    <span
+                      className="inline-block size-4 animate-spin rounded-full border-2 border-[var(--accent,var(--primary))] border-r-transparent"
+                      aria-hidden="true"
+                    />
                     <span className="animate-pulse">
                       Coach is listening &amp; grading...
                     </span>
@@ -1942,7 +1858,7 @@ export default function InterviewPrepPage() {
                         disabled={!openAnswerDraft.trim()}
                         className={`h-10 px-6 font-semibold ${PRIMARY_BTN_CLASS}`}
                       >
-                        <Send className="size-4" />
+                        <AppIcon name="send" size={16} />
                         Send Answer
                       </Button>
                     </div>
@@ -1963,9 +1879,9 @@ export default function InterviewPrepPage() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     {roundFeedback.passed ? (
-                      <CheckCircle2 className="size-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                      <AppIcon name="check" size={20} />
                     ) : (
-                      <XCircle className="size-5 shrink-0 text-rose-600 dark:text-rose-400" />
+                      <AppIcon name="close" size={18} />
                     )}
                     <h3
                       className={`text-base font-bold ${
@@ -2033,7 +1949,7 @@ export default function InterviewPrepPage() {
                     }`}
                   >
                     {roundFeedback.passed ? "Continue" : "Got it, Continue"}
-                    <ArrowRight className="size-4" />
+                    <span aria-hidden="true">›</span>
                   </Button>
                 </div>
               </div>
@@ -2061,7 +1977,9 @@ export default function InterviewPrepPage() {
               aria-label="Back to lobby"
               className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-black/[0.09] bg-white text-muted-foreground transition-colors hover:text-foreground dark:border-white/[0.08] dark:bg-[#171920] dark:hover:bg-[#1e212b]"
             >
-              <X className="size-4" />
+              <span aria-hidden="true" className="text-base leading-none">
+                ×
+              </span>
             </button>
             <CoachAvatar size="sm" />
             <div className="min-w-0">
@@ -2081,7 +1999,7 @@ export default function InterviewPrepPage() {
 
           <div className="flex items-center gap-2">
             <div className="inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-xs font-semibold text-amber-700 dark:text-amber-300">
-              <Zap className="size-3.5 fill-current" />
+              <AppIcon name="lightning" size={15} />
               <span className="tabular-nums">+{chatSessionXp} XP</span>
             </div>
 
@@ -2102,7 +2020,7 @@ export default function InterviewPrepPage() {
               onClick={() => void launchMockChat()}
               className="h-8 gap-1.5 rounded-full border-black/[0.09] bg-white px-3 text-xs dark:border-white/[0.08] dark:bg-[#171920] dark:hover:bg-[#1e212b]"
             >
-              <RotateCcw className="size-3.5" />
+              <AppIcon name="refresh" size={14} />
               Restart
             </Button>
           </div>
@@ -2152,13 +2070,14 @@ export default function InterviewPrepPage() {
                           onClick={() => toggleChatHint(item.id)}
                           className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-black/[0.09] bg-white px-2.5 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground dark:border-white/[0.08] dark:bg-[#111216] dark:hover:bg-[#1e212b]"
                         >
-                          <Lightbulb className="size-3 text-amber-500" />
+                          <AppIcon name="idea" size={14} />
                           {isHintOpen ? "Hide hint" : "Need a hint?"}
-                          {isHintOpen ? (
-                            <ChevronUp className="size-3" />
-                          ) : (
-                            <ChevronDown className="size-3" />
-                          )}
+                          <span
+                            aria-hidden="true"
+                            className="text-[10px] leading-none"
+                          >
+                            {isHintOpen ? "▴" : "▾"}
+                          </span>
                         </button>
                       )}
                     </div>
@@ -2215,7 +2134,7 @@ export default function InterviewPrepPage() {
                         {item.score}/100 · {item.verdict}
                       </Badge>
                       <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
-                        <Zap className="size-3 fill-current" />+{item.xpEarned}{" "}
+                        <AppIcon name="lightning" size={14} />+{item.xpEarned}{" "}
                         XP
                       </span>
                     </div>
@@ -2270,7 +2189,10 @@ export default function InterviewPrepPage() {
               <div
                 className={`${INNER_CARD_CLASS} inline-flex items-center gap-2.5 px-4 py-3 text-xs font-medium text-muted-foreground`}
               >
-                <Loader2 className="size-3.5 animate-spin text-[var(--accent,var(--primary))]" />
+                <span
+                  className="inline-block size-3.5 animate-spin rounded-full border-2 border-[var(--accent,var(--primary))] border-r-transparent"
+                  aria-hidden="true"
+                />
                 <span className="animate-pulse">Coach is thinking...</span>
               </div>
             </div>
@@ -2294,7 +2216,7 @@ export default function InterviewPrepPage() {
             }}
             placeholder="Type your answer to Coach Pilot... (Ctrl/Cmd + Enter to send)"
             rows={2}
-            className="min-h-[48px] max-h-36 flex-1 resize-none rounded-xl border-black/[0.09] bg-white px-3.5 py-2.5 text-sm dark:border-white/[0.08] dark:bg-[#171920]"
+            className={`min-h-[48px] max-h-36 flex-1 resize-none rounded-xl border-black/[0.09] bg-white px-3.5 py-2.5 text-sm ${DARK_INPUT_POLISH_CLASS}`}
           />
           <Button
             type="submit"
@@ -2307,9 +2229,12 @@ export default function InterviewPrepPage() {
             className={`h-11 shrink-0 px-5 font-semibold ${PRIMARY_BTN_CLASS}`}
           >
             {isSubmittingTurn ? (
-              <Loader2 className="size-4 animate-spin" />
+              <span
+                className="inline-block size-4 animate-spin rounded-full border-2 border-current border-r-transparent"
+                aria-hidden="true"
+              />
             ) : (
-              <Send className="size-4" />
+              <AppIcon name="send" size={16} />
             )}
             <span className="hidden sm:inline">Send</span>
           </Button>

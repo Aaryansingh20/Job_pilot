@@ -2,17 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import {
-  ArrowRight,
-  Calculator,
-  Check,
-  CheckCircle2,
-  Circle,
-  Plus,
-  RotateCcw,
-  Trash2,
-} from "lucide-react";
-
+import { AppIcon } from "@/components/app-icon";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -44,6 +34,9 @@ const PRIMARY_PILL_CLASS =
 
 const GLASS_INNER_PANEL_CLASS =
   "rounded-2xl border border-black/[0.08] bg-black/[0.025] dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none";
+
+const SALARY_INPUT_CLASS =
+  "h-10 rounded-xl border-black/[0.09] bg-white/60 px-4 text-sm dark:border-white/[0.10] dark:bg-[#0b0d14] dark:shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)] dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:hover:border-white/[0.18] dark:focus-visible:border-[var(--accent,var(--primary))] dark:focus-visible:bg-[#0e121d] dark:focus-visible:ring-2 dark:focus-visible:ring-[var(--accent,var(--primary))]/25";
 
 type SavedOffer = {
   id: string;
@@ -179,8 +172,9 @@ export default function SalaryInsightsPage() {
         className={`${GLASS_SURFACE_CLASS} flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center sm:p-6`}
       >
         <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">
-            Salary Insights
+          <h1 className="flex items-center gap-2.5 text-2xl font-semibold tracking-tight md:text-3xl">
+            <AppIcon name="salary" size={28} />
+            <span>Salary Insights</span>
           </h1>
           <p className="text-sm leading-relaxed text-muted-foreground md:text-base">
             Calculate total compensation, compare offers side-by-side, and prep negotiation
@@ -193,7 +187,7 @@ export default function SalaryInsightsPage() {
           nativeButton={false}
           render={<Link href="/applied" />}
         >
-          Back to Applied To <ArrowRight className="size-4" />
+          Back to Applied To <span aria-hidden="true">›</span>
         </Button>
       </div>
 
@@ -202,8 +196,9 @@ export default function SalaryInsightsPage() {
           <CardHeader className="gap-3">
             <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
               <div className="space-y-1">
-                <CardTitle className="text-lg">
-                  Total Compensation Calculator
+                <CardTitle className="flex items-center gap-2 text-lg">
+                  <AppIcon name="money" size={20} />
+                  <span>Total Compensation Calculator</span>
                 </CardTitle>
                 <CardDescription className="text-sm leading-relaxed">
                   Enter your offer components or load a benchmark preset.
@@ -233,7 +228,7 @@ export default function SalaryInsightsPage() {
               </Label>
               <Input
                 id="sal-label"
-                className="h-10 rounded-full border-black/[0.09] bg-white/60 px-4 text-sm dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b]"
+                className={SALARY_INPUT_CLASS}
                 value={offerLabel}
                 onChange={(e) => setOfferLabel(e.target.value)}
                 placeholder="e.g. Stripe — Senior Frontend"
@@ -247,7 +242,7 @@ export default function SalaryInsightsPage() {
                 </Label>
                 <Input
                   id="sal-base"
-                  className="h-10 rounded-full border-black/[0.09] bg-white/60 px-4 text-sm dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b]"
+                  className={SALARY_INPUT_CLASS}
                   type="number"
                   min={0}
                   value={base}
@@ -261,7 +256,7 @@ export default function SalaryInsightsPage() {
                 </Label>
                 <Input
                   id="sal-bonus"
-                  className="h-10 rounded-full border-black/[0.09] bg-white/60 px-4 text-sm dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b]"
+                  className={SALARY_INPUT_CLASS}
                   type="number"
                   min={0}
                   value={bonusPct}
@@ -275,7 +270,7 @@ export default function SalaryInsightsPage() {
                 </Label>
                 <Input
                   id="sal-equity"
-                  className="h-10 rounded-full border-black/[0.09] bg-white/60 px-4 text-sm dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b]"
+                  className={SALARY_INPUT_CLASS}
                   type="number"
                   min={0}
                   value={equityAnnual}
@@ -289,7 +284,7 @@ export default function SalaryInsightsPage() {
                 </Label>
                 <Input
                   id="sal-signon"
-                  className="h-10 rounded-full border-black/[0.09] bg-white/60 px-4 text-sm dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b]"
+                  className={SALARY_INPUT_CLASS}
                   type="number"
                   min={0}
                   value={signOn}
@@ -327,7 +322,7 @@ export default function SalaryInsightsPage() {
 
           <CardFooter className="flex-wrap justify-between gap-4">
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Calculator className="size-4" />
+              <AppIcon name="chart" size={18} />
               Estimated Bonus: ${bonusAmount.toLocaleString()} / yr
             </div>
             <div className="flex flex-wrap items-center gap-2.5">
@@ -339,7 +334,7 @@ export default function SalaryInsightsPage() {
                   className={`h-9 px-3.5 ${GLASS_PILL_BUTTON_CLASS}`}
                   onClick={handleReset}
                 >
-                  <RotateCcw className="size-3.5" />
+                  <AppIcon name="refresh" size={15} />
                   Reset
                 </Button>
               )}
@@ -351,9 +346,9 @@ export default function SalaryInsightsPage() {
                 onClick={handleSaveOffer}
               >
                 {savedNotice ? (
-                  <Check className="size-4" />
+                  <AppIcon name="check" size={16} />
                 ) : (
-                  <Plus className="size-4" />
+                  <AppIcon name="plus" size={16} />
                 )}
                 {savedNotice ? "Offer Saved!" : "Save Offer to Compare"}
               </Button>
@@ -363,7 +358,10 @@ export default function SalaryInsightsPage() {
 
         <Card className={`[--card-spacing:--spacing(6)] ${GLASS_SURFACE_CLASS}`}>
           <CardHeader className="gap-1.5">
-            <CardTitle className="text-lg">Negotiation Checklist</CardTitle>
+            <CardTitle className="flex items-center gap-2 text-lg">
+              <AppIcon name="clipboard" size={20} />
+              <span>Negotiation Checklist</span>
+            </CardTitle>
             <CardDescription className="text-sm">
               {checkedItems.length}/{CHECKLIST_ITEMS.length} verified before signing
             </CardDescription>
@@ -383,9 +381,12 @@ export default function SalaryInsightsPage() {
                   }`}
                 >
                   {checked ? (
-                    <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-500" />
+                    <AppIcon name="check" size={18} className="mt-0.5" />
                   ) : (
-                    <Circle className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+                    <span
+                      aria-hidden="true"
+                      className="mt-0.5 inline-flex size-4 shrink-0 rounded-full border border-black/20 dark:border-white/25"
+                    />
                   )}
                   <span className={checked ? "line-through opacity-75" : ""}>
                     {item}
@@ -421,7 +422,7 @@ export default function SalaryInsightsPage() {
                       aria-label="Delete saved offer"
                       onClick={() => handleDeleteOffer(offer.id)}
                     >
-                      <Trash2 className="size-4 text-destructive" />
+                      <AppIcon name="trash" size={16} />
                     </Button>
                   </div>
                   <CardDescription className="text-xs">

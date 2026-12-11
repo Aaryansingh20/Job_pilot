@@ -3,27 +3,7 @@
 import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
-import {
-  ArrowRight,
-  ArrowUpRight,
-  Award,
-  Briefcase,
-  Check,
-  CheckCircle2,
-  ChevronDown,
-  Code2,
-  FileCheck2,
-  FileSearch,
-  Layers,
-  MapPin,
-  PenTool,
-  Quote,
-  Radar,
-  ShieldCheck,
-  Sparkles,
-  Users,
-} from "lucide-react";
-
+import { AppIcon, type AppIconName } from "@/components/app-icon";
 import {
   AnimatedCounter,
   GlassSpotlightCard,
@@ -233,16 +213,16 @@ function CompanyGlassCard({
                 </h3>
                 <div className="mt-1.5 flex flex-wrap items-center gap-x-3.5 gap-y-1 text-xs text-[var(--muted-foreground)]">
                   <span className="inline-flex items-center gap-1.5">
-                    <Briefcase className="size-4 shrink-0 text-[var(--muted-foreground)]" />
+                    <AppIcon name="briefcase" size={16} />
                     {company.roles}
                   </span>
                   <span className="inline-flex items-center gap-1.5">
-                    <Award className="size-4 shrink-0 text-[var(--muted-foreground)]" />
+                    <AppIcon name="star" size={16} />
                     {company.benefits}
                   </span>
                   {company.employees && (
                     <span className="inline-flex items-center gap-1.5">
-                      <Users className="size-4 shrink-0 text-[var(--muted-foreground)]" />
+                      <AppIcon name="users" size={16} />
                       {company.employees}
                     </span>
                   )}
@@ -296,15 +276,10 @@ function CategoryGlassCard({
           className="flex h-full flex-col justify-between focus:outline-none"
         >
           <div className="flex items-center justify-between gap-3">
-            <div
-              className={`${NEUTRAL_ICON_TILE_CLASS} size-10 shrink-0 rounded-xl`}
-            >
-              {icon === "design" ? (
-                <PenTool className="size-4 text-[var(--muted-foreground)]" />
-              ) : (
-                <Code2 className="size-4 text-[var(--muted-foreground)]" />
-              )}
-            </div>
+            <AppIcon
+              name={icon === "design" ? "wand" : "laptop"}
+              size={28}
+            />
 
             {/* 32px crisp matte overlapping brand logo circles */}
             <div className="flex items-center -space-x-2" aria-hidden="true">
@@ -417,13 +392,20 @@ export function StaggeredCompaniesGridSection() {
 }
 
 /* S4. "How it works" — 3 Steps (#how-it-works) */
-const HOW_IT_WORKS_STEPS = [
+const HOW_IT_WORKS_STEPS: readonly {
+  step: string;
+  title: string;
+  description: string;
+  iconName: AppIconName;
+  href: string;
+  cta: string;
+}[] = [
   {
     step: "01",
     title: "Discover Verified Feeds",
     description:
       "Search live remote engineering, design, and product openings aggregated straight from Remotive, Arbeitnow, Jobicy, Himalayas, and RemoteOK with direct apply links.",
-    icon: Radar,
+    iconName: "satellite",
     href: "/jobs",
     cta: "Explore live feeds",
   },
@@ -432,7 +414,7 @@ const HOW_IT_WORKS_STEPS = [
     title: "Audit PDF vs. JD Fit",
     description:
       "Upload your actual PDF resume or paste text to inspect dual scores: overall resume craft quality alongside honest keyword match against the job description.",
-    icon: FileSearch,
+    iconName: "scanner",
     href: "/ats-scanner",
     cta: "Open ATS scanner",
   },
@@ -441,11 +423,11 @@ const HOW_IT_WORKS_STEPS = [
     title: "Tailor & Track Honestly",
     description:
       "Generate grounded Gemini or Groq bullet rewrites that preserve your real metrics and dates, export a clean ATS resume, and track every application status.",
-    icon: ShieldCheck,
+    iconName: "shield",
     href: "/resume-builder",
     cta: "Build tailored resume",
   },
-] as const;
+];
 
 export function HowItWorksSection() {
   return (
@@ -473,9 +455,7 @@ export function HowItWorksSection() {
       </ScrollReveal>
 
       <div className="mt-10 grid grid-cols-1 gap-5 md:grid-cols-3">
-        {HOW_IT_WORKS_STEPS.map((item, idx) => {
-          const Icon = item.icon;
-          return (
+        {HOW_IT_WORKS_STEPS.map((item, idx) => (
             <ScrollReveal key={item.step} delay={idx * 90}>
               <GlassSpotlightCard className="h-full p-6 text-left">
                 <Link
@@ -484,11 +464,7 @@ export function HowItWorksSection() {
                 >
                   <div>
                     <div className="flex items-center justify-between">
-                      <div
-                        className={`${NEUTRAL_ICON_TILE_CLASS} size-10 rounded-xl`}
-                      >
-                        <Icon className="size-4 text-[var(--muted-foreground)]" />
-                      </div>
+                      <AppIcon name={item.iconName} size={28} />
                       <span className="font-mono text-xs font-semibold tracking-widest text-[var(--accent,var(--primary))]">
                         {item.step}
                       </span>
@@ -504,13 +480,17 @@ export function HowItWorksSection() {
 
                   <div className="mt-6 inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--accent,var(--primary))]">
                     <span>{item.cta}</span>
-                    <ArrowRight className="size-4 transition-transform duration-200 group-hover:translate-x-1" />
+                    <span
+                      aria-hidden="true"
+                      className="text-sm leading-none transition-transform duration-200 group-hover:translate-x-1"
+                    >
+                      ›
+                    </span>
                   </div>
                 </Link>
               </GlassSpotlightCard>
             </ScrollReveal>
-          );
-        })}
+          ))}
       </div>
     </section>
   );
@@ -614,7 +594,12 @@ export function FeaturedRemoteJobsSection() {
             className={`${GLASS_PILL_CLASS} group h-9 px-4 text-xs font-semibold text-foreground`}
           >
             <span>Browse all live jobs</span>
-            <ArrowRight className="size-4 text-[var(--muted-foreground)] transition-transform duration-200 group-hover:translate-x-1" />
+            <span
+              aria-hidden="true"
+              className="text-sm leading-none text-[var(--muted-foreground)] transition-transform duration-200 group-hover:translate-x-1"
+            >
+              ›
+            </span>
           </Button>
         </div>
       </ScrollReveal>
@@ -648,7 +633,12 @@ export function FeaturedRemoteJobsSection() {
                         </h3>
                       </div>
                     </div>
-                    <ArrowUpRight className="size-4 shrink-0 text-[var(--muted-foreground)] transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-foreground" />
+                    <span
+                      aria-hidden="true"
+                      className="shrink-0 text-sm leading-none text-[var(--muted-foreground)] transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-foreground"
+                    >
+                      ↗
+                    </span>
                   </div>
 
                   <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
@@ -659,7 +649,7 @@ export function FeaturedRemoteJobsSection() {
                       {job.workMode}
                     </span>
                     <span className="inline-flex items-center gap-1.5 rounded-full border border-black/[0.08] bg-[#F4F5F7] px-2.5 py-0.5 text-[11px] font-medium text-[var(--muted-foreground)] dark:border-white/[0.1] dark:bg-white/[0.05]">
-                      <CheckCircle2 className="size-4 text-[var(--muted-foreground)]" />
+                      <AppIcon name="check" size={14} />
                       {job.source}
                     </span>
                   </div>
@@ -677,7 +667,7 @@ export function FeaturedRemoteJobsSection() {
                     ))}
                   </div>
                   <span className="inline-flex items-center gap-1.5 text-[11px] text-[var(--muted-foreground)]">
-                    <MapPin className="size-4 text-[var(--muted-foreground)]" />
+                    <AppIcon name="location" size={15} />
                     {job.location}
                   </span>
                 </div>
@@ -792,7 +782,7 @@ export function AtsMatchShowcaseSection() {
             <span
               className={`${GLASS_PILL_CLASS} inline-flex items-center gap-2 px-3.5 py-1 text-xs font-medium text-[var(--muted-foreground)]`}
             >
-              <Sparkles className="size-4 text-[var(--muted-foreground)]" />
+              <AppIcon name="sparkles" size={16} />
               Multimodal PDF & Grounded AI
             </span>
             <h2 className="mt-4 font-heading text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
@@ -810,21 +800,21 @@ export function AtsMatchShowcaseSection() {
 
             <ul className="mt-6 space-y-3 text-sm text-[var(--muted-foreground)]">
               <li className="flex items-start gap-2.5">
-                <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-[var(--muted-foreground)]" />
+                <AppIcon name="check" size={16} className="mt-0.5" />
                 <span>
                   Multimodal PDF extraction preserves section structure, dates,
                   and quantitative achievements.
                 </span>
               </li>
               <li className="flex items-start gap-2.5">
-                <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-[var(--muted-foreground)]" />
+                <AppIcon name="check" size={16} className="mt-0.5" />
                 <span>
                   Dual score gauges separate missing role keywords from writing
                   clarity and formatting quality.
                 </span>
               </li>
               <li className="flex items-start gap-2.5">
-                <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-[var(--muted-foreground)]" />
+                <AppIcon name="check" size={16} className="mt-0.5" />
                 <span>
                   Fact-locked diff view shows exactly what changed before you
                   export a clean ATS resume.
@@ -843,7 +833,7 @@ export function AtsMatchShowcaseSection() {
                   aria-hidden="true"
                   className="pointer-events-none absolute inset-y-0 -left-full w-1/2 -skew-x-12 bg-gradient-to-r from-transparent via-white/30 to-transparent transition-transform duration-700 ease-out group-hover:translate-x-[340%] motion-reduce:hidden"
                 />
-                <FileCheck2 className="size-4" />
+                <AppIcon name="scanner" size={18} />
                 <span>Scan Resume Fit</span>
               </Button>
               <Button
@@ -853,7 +843,7 @@ export function AtsMatchShowcaseSection() {
                 render={<Link href="/resume-builder" />}
                 className={`${GLASS_PILL_CLASS} h-11 rounded-xl px-5 text-sm font-medium text-foreground hover:-translate-y-0.5`}
               >
-                <Layers className="size-4 text-[var(--muted-foreground)]" />
+                <AppIcon name="resume" size={18} />
                 <span>Open Resume Builder</span>
               </Button>
             </div>
@@ -1100,7 +1090,7 @@ export function PricingSection() {
                   <ul className="mt-6 space-y-2.5 border-t border-black/[0.07] pt-5 text-sm text-foreground/90 dark:border-white/[0.09]">
                     {plan.features.map((feat) => (
                       <li key={feat} className="flex items-start gap-2.5">
-                        <Check className="mt-0.5 size-4 shrink-0 text-[var(--muted-foreground)]" />
+                        <AppIcon name="check" size={16} className="mt-0.5" />
                         <span className="text-xs leading-relaxed text-[var(--muted-foreground)] sm:text-sm">
                           {feat}
                         </span>
@@ -1122,7 +1112,12 @@ export function PricingSection() {
                         className="pointer-events-none absolute inset-y-0 -left-full w-1/2 -skew-x-12 bg-gradient-to-r from-transparent via-white/30 to-transparent transition-transform duration-700 ease-out group-hover:translate-x-[340%] motion-reduce:hidden"
                       />
                       <span>{plan.ctaLabel}</span>
-                      <ArrowRight className="size-4 transition-transform duration-200 group-hover:translate-x-1" />
+                      <span
+                        aria-hidden="true"
+                        className="text-sm leading-none transition-transform duration-200 group-hover:translate-x-1"
+                      >
+                        ›
+                      </span>
                     </Button>
                   ) : (
                     <Button
@@ -1133,7 +1128,12 @@ export function PricingSection() {
                       className={`${GLASS_PILL_CLASS} group h-11 w-full rounded-xl text-sm font-medium text-foreground`}
                     >
                       <span>{plan.ctaLabel}</span>
-                      <ArrowRight className="size-4 text-[var(--muted-foreground)] transition-transform duration-200 group-hover:translate-x-1" />
+                      <span
+                        aria-hidden="true"
+                        className="text-sm leading-none text-[var(--muted-foreground)] transition-transform duration-200 group-hover:translate-x-1"
+                      >
+                        ›
+                      </span>
                     </Button>
                   )}
                 </div>
@@ -1186,7 +1186,7 @@ export function TestimonialsSection() {
           <span
             className={`${GLASS_PILL_CLASS} inline-flex items-center gap-2 px-3.5 py-1 text-xs font-medium text-[var(--muted-foreground)]`}
           >
-            <Quote className="size-4 text-[var(--muted-foreground)]" />
+            <AppIcon name="chat" size={16} />
             Candidate Stories
           </span>
           <h2 className="mt-4 font-heading text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
@@ -1290,11 +1290,14 @@ export function FaqAccordionSection() {
                   <span className="font-heading text-sm font-semibold text-foreground sm:text-base">
                     {item.q}
                   </span>
-                  <ChevronDown
-                    className={`size-4 shrink-0 text-[var(--muted-foreground)] transition-transform duration-200 ${
+                  <span
+                    aria-hidden="true"
+                    className={`shrink-0 text-sm leading-none text-[var(--muted-foreground)] transition-transform duration-200 ${
                       isOpen ? "rotate-180" : ""
                     }`}
-                  />
+                  >
+                    ▾
+                  </span>
                 </button>
                 <div
                   className={`grid transition-[grid-template-rows,opacity] duration-250 ease-out ${
@@ -1357,8 +1360,14 @@ export function FinalCtaSection() {
                   aria-hidden="true"
                   className="pointer-events-none absolute inset-y-0 -left-full w-1/2 -skew-x-12 bg-gradient-to-r from-transparent via-white/30 to-transparent transition-transform duration-700 ease-out group-hover:translate-x-[340%] motion-reduce:hidden"
                 />
+                <AppIcon name="rocket" size={18} />
                 <span>Find a job</span>
-                <ArrowRight className="size-4 transition-transform duration-200 group-hover:translate-x-1" />
+                <span
+                  aria-hidden="true"
+                  className="text-sm leading-none transition-transform duration-200 group-hover:translate-x-1"
+                >
+                  ›
+                </span>
               </Button>
               <Button
                 size="lg"
@@ -1367,7 +1376,7 @@ export function FinalCtaSection() {
                 render={<Link href="/resume-builder" />}
                 className={`${GLASS_PILL_CLASS} h-11 rounded-xl px-6 text-sm font-medium text-foreground hover:-translate-y-0.5`}
               >
-                <FileCheck2 className="size-4 text-[var(--muted-foreground)]" />
+                <AppIcon name="resume" size={18} />
                 <span>Build ATS Resume</span>
               </Button>
             </div>
