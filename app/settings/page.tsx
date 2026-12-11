@@ -136,6 +136,61 @@ function ColorHexRow({
           className="h-9 w-28 rounded-full border-black/[0.09] bg-white/60 text-center font-mono text-sm uppercase tracking-wide dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b]"
         />
       </div>
+
+      {/* Live RGB inputs (0-255) synced with Hex & color picker */}
+      {(() => {
+        const cleanHex = normalizeHex(value, placeholder).replace("#", "");
+        const r = Number.parseInt(cleanHex.slice(0, 2), 16) || 0;
+        const g = Number.parseInt(cleanHex.slice(2, 4), 16) || 0;
+        const b = Number.parseInt(cleanHex.slice(4, 6), 16) || 0;
+
+        const updateChannel = (channel: "r" | "g" | "b", rawVal: string) => {
+          const parsed = Number.parseInt(rawVal, 10);
+          const clamped = Number.isFinite(parsed)
+            ? Math.max(0, Math.min(255, parsed))
+            : 0;
+          const nextR = channel === "r" ? clamped : r;
+          const nextG = channel === "g" ? clamped : g;
+          const nextB = channel === "b" ? clamped : b;
+          const toHex = (n: number) =>
+            n.toString(16).padStart(2, "0").toUpperCase();
+          setEditingText(null);
+          onChange(`#${toHex(nextR)}${toHex(nextG)}${toHex(nextB)}`);
+        };
+
+        return (
+          <div className="mt-2.5 flex items-center gap-2">
+            <span className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+              RGB
+            </span>
+            {(
+              [
+                { key: "r", label: "R", val: r },
+                { key: "g", label: "G", val: g },
+                { key: "b", label: "B", val: b },
+              ] as const
+            ).map((ch) => (
+              <label
+                key={ch.key}
+                className="flex items-center gap-1 rounded-full border border-black/[0.08] bg-white/60 px-2.5 py-1 dark:border-white/[0.08] dark:bg-[#171920]"
+              >
+                <span className="text-[11px] font-semibold text-muted-foreground">
+                  {ch.label}
+                </span>
+                <input
+                  type="number"
+                  min={0}
+                  max={255}
+                  value={ch.val}
+                  aria-label={`${label} ${ch.label}`}
+                  onChange={(e) => updateChannel(ch.key, e.target.value)}
+                  className="w-10 bg-transparent text-center font-mono text-xs text-foreground outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                />
+              </label>
+            ))}
+          </div>
+        );
+      })()}
     </div>
   );
 }

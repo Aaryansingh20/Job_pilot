@@ -274,16 +274,10 @@ const QUICK_PILLS: QuickPillConfig[] = [
     showInDocked: true,
   },
   {
-    id: "interview-prep",
-    label: "Interview Prep",
-    icon: Mic,
-    showInDocked: true,
-  },
-  {
     id: "tailor-resume",
     label: "ATS Resume",
     icon: FileText,
-    showInDocked: false,
+    showInDocked: true,
   },
 ];
 
@@ -1064,7 +1058,7 @@ function ProviderBrandAvatar({
         aria-label={tooltip}
         className={`relative flex size-8 items-center justify-center rounded-full border shadow-2xs transition-transform duration-150 group-hover/provider:scale-105 ${
           isGroq
-            ? "border-[#F55036]/30 bg-[#F55036]/[0.08] text-[#F55036] dark:border-[#F55036]/35 dark:bg-[#F55036]/[0.14]"
+            ? "border-black/15 bg-[#0b0d12] text-white dark:border-white/[0.18] dark:bg-[#0b0d12] dark:text-white"
             : "border-[#9B72CB]/30 bg-[#4285F4]/[0.08] text-[#4285F4] dark:border-[#9B72CB]/35 dark:bg-[#4285F4]/[0.14]"
         }`}
       >
@@ -1100,15 +1094,19 @@ function StreamingCursor() {
   );
 }
 
-const HERO_HEADLINE_TEXT = "How can I help you today?";
+const HERO_HEADLINE_LEAD = "How can I help you ";
+const HERO_HEADLINE_ACCENT = "today?";
+const HERO_HEADLINE_TEXT = `${HERO_HEADLINE_LEAD}${HERO_HEADLINE_ACCENT}`;
 let lastAnimatedHeroUserKey: string | null = null;
 
 function HeroTypewriterHeading({
   userKey,
+  firstName,
   darkPreset,
   customAccentHex,
 }: {
   userKey: string;
+  firstName?: string;
   darkPreset?: DarkPresetId;
   customAccentHex?: string;
 }) {
@@ -1147,7 +1145,7 @@ function HeroTypewriterHeading({
         window.clearInterval(intervalId);
         setIsTyping(false);
       }
-    }, 36);
+    }, 34);
 
     return () => {
       window.clearInterval(intervalId);
@@ -1164,67 +1162,123 @@ function HeroTypewriterHeading({
   const isMonoNeutral = preset.id === "mono" && !hasCustomAccent;
 
   const hue1 = hasCustomAccent ? normalizedCustomAccent : preset.glow1;
-  const hue2 = preset.glow2;
+  const hueMid = hasCustomAccent ? normalizedCustomAccent : preset.accentHex;
+  const hue2 = hasCustomAccent
+    ? mixHex(normalizedCustomAccent, "#0f172a", 0.28)
+    : preset.glow2;
   const hue3 = preset.glow3;
 
-  const darkGradient = isMonoNeutral
-    ? "linear-gradient(92deg, #FFFFFF 0%, #E4E4E7 52%, #A1A1AA 100%)"
-    : `linear-gradient(92deg, ${hue1} 0%, ${hue2} 52%, ${hue3} 100%)`;
+  const darkAccentGradient = isMonoNeutral
+    ? "linear-gradient(105deg, #FFFFFF 0%, #D4D4D8 55%, #94A3B8 100%)"
+    : `linear-gradient(105deg, ${mixHex(hue1, "#ffffff", 0.32)} 0%, ${hue1} 36%, ${hueMid} 76%, ${hue2} 100%)`;
 
-  const lightGradient = isMonoNeutral
-    ? "linear-gradient(92deg, #0B0E14 0%, #334155 52%, #64748B 100%)"
-    : `linear-gradient(92deg, ${mixHex(hue1, "#0b0e14", 0.62)} 0%, ${mixHex(hue2, "#0f172a", 0.68)} 52%, ${mixHex(hue3, "#1e293b", 0.64)} 100%)`;
+  const lightAccentGradient = isMonoNeutral
+    ? "linear-gradient(105deg, #0F172A 0%, #475569 100%)"
+    : `linear-gradient(105deg, ${hueMid} 0%, ${hue2} 62%, ${hue3} 100%)`;
 
-  const displayedText = HERO_HEADLINE_TEXT.slice(0, visibleChars);
+  const leadVisible = HERO_HEADLINE_LEAD.slice(
+    0,
+    Math.min(visibleChars, HERO_HEADLINE_LEAD.length)
+  );
+  const accentVisible =
+    visibleChars > HERO_HEADLINE_LEAD.length
+      ? HERO_HEADLINE_ACCENT.slice(0, visibleChars - HERO_HEADLINE_LEAD.length)
+      : "";
 
   return (
-    <h1
-      aria-label={HERO_HEADLINE_TEXT}
-      className="relative inline-block text-3xl font-semibold tracking-tight sm:text-5xl"
-    >
-      {/* Invisible ghost reserves exact final width so centered text never jitters */}
-      <span aria-hidden="true" className="invisible select-none">
-        {HERO_HEADLINE_TEXT}
-      </span>
-
-      {/* Light-mode theme-colored gradient text */}
-      <span
-        aria-hidden="true"
-        className="absolute inset-0 flex items-center justify-center whitespace-nowrap dark:hidden"
-      >
+    <div className="flex flex-col items-center">
+      {/* Subtle minimal greeting eyebrow pill */}
+      <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-black/[0.08] bg-black/[0.025] px-3.5 py-1 text-xs font-medium tracking-wide text-slate-600 dark:border-white/[0.10] dark:bg-white/[0.04] dark:text-white/75">
         <span
-          className="bg-clip-text text-transparent"
-          style={{ backgroundImage: lightGradient }}
-        >
-          {displayedText}
-        </span>
-        {isTyping && (
-          <span
-            className="ml-1 inline-block h-[0.86em] w-[3px] animate-pulse rounded-full align-middle"
-            style={{ backgroundColor: isMonoNeutral ? "#0f172a" : mixHex(hue1, "#0b0e14", 0.62) }}
-          />
-        )}
-      </span>
+          aria-hidden="true"
+          className="size-1.5 rounded-full"
+          style={{
+            backgroundColor: isMonoNeutral ? "currentColor" : hueMid,
+            boxShadow: isMonoNeutral
+              ? undefined
+              : `0 0 10px ${hue1}`,
+          }}
+        />
+        <span>{firstName ? `Welcome back, ${firstName}` : "Job Pilot Copilot"}</span>
+      </div>
 
-      {/* Dark-mode theme-colored gradient text */}
-      <span
-        aria-hidden="true"
-        className="absolute inset-0 hidden items-center justify-center whitespace-nowrap dark:flex"
+      <h1
+        aria-label={HERO_HEADLINE_TEXT}
+        className="font-heading relative inline-block text-3xl font-semibold tracking-[-0.035em] leading-[1.12] sm:text-[52px]"
       >
-        <span
-          className="bg-clip-text text-transparent"
-          style={{ backgroundImage: darkGradient }}
-        >
-          {displayedText}
+        {/* Invisible ghost reserves exact final width so centered text never jitters */}
+        <span aria-hidden="true" className="invisible select-none">
+          {HERO_HEADLINE_TEXT}
         </span>
-        {isTyping && (
+
+        {/* Light-mode editorial two-tone headline */}
+        <span
+          aria-hidden="true"
+          className="absolute inset-0 flex items-center justify-center whitespace-nowrap dark:hidden"
+        >
           <span
-            className="ml-1 inline-block h-[0.86em] w-[3px] animate-pulse rounded-full align-middle"
-            style={{ backgroundColor: isMonoNeutral ? "#FFFFFF" : hue1 }}
-          />
-        )}
-      </span>
-    </h1>
+            className="whitespace-pre bg-clip-text text-transparent"
+            style={{
+              backgroundImage:
+                "linear-gradient(180deg, #0B0E14 15%, #334155 100%)",
+            }}
+          >
+            {leadVisible}
+          </span>
+          {accentVisible && (
+            <span
+              className="bg-clip-text text-transparent"
+              style={{ backgroundImage: lightAccentGradient }}
+            >
+              {accentVisible}
+            </span>
+          )}
+          {isTyping && (
+            <span
+              className="ml-1 inline-block h-[0.82em] w-[2.5px] animate-pulse rounded-full align-middle"
+              style={{
+                backgroundColor: isMonoNeutral ? "#0f172a" : hueMid,
+              }}
+            />
+          )}
+        </span>
+
+        {/* Dark-mode luminous platinum + softly glowing theme accent headline */}
+        <span
+          aria-hidden="true"
+          className="absolute inset-0 hidden items-center justify-center whitespace-nowrap dark:flex"
+        >
+          <span
+            className="whitespace-pre bg-clip-text text-transparent"
+            style={{
+              backgroundImage:
+                "linear-gradient(180deg, #FFFFFF 22%, rgba(226, 232, 240, 0.82) 100%)",
+            }}
+          >
+            {leadVisible}
+          </span>
+          {accentVisible && (
+            <span
+              className="bg-clip-text text-transparent"
+              style={{
+                backgroundImage: darkAccentGradient,
+                filter: isMonoNeutral
+                  ? undefined
+                  : `drop-shadow(0 0 22px color-mix(in srgb, ${hue1} 38%, transparent))`,
+              }}
+            >
+              {accentVisible}
+            </span>
+          )}
+          {isTyping && (
+            <span
+              className="ml-1 inline-block h-[0.82em] w-[2.5px] animate-pulse rounded-full align-middle"
+              style={{ backgroundColor: isMonoNeutral ? "#FFFFFF" : hue1 }}
+            />
+          )}
+        </span>
+      </h1>
+    </div>
   );
 }
 
@@ -2769,7 +2823,7 @@ export default function AiCopilotPage() {
                     className={`flex size-6.5 cursor-pointer items-center justify-center rounded-full transition-all disabled:cursor-not-allowed disabled:opacity-60 ${
                       isActive
                         ? isGroq
-                          ? "bg-[#F55036]/12 ring-1 ring-[#F55036]/45 shadow-2xs dark:bg-[#F55036]/20 dark:ring-[#F55036]/55"
+                          ? "bg-[#0b0d12] text-white ring-1 ring-black/20 shadow-2xs dark:bg-white/[0.14] dark:text-white dark:ring-white/30"
                           : "bg-[#4285F4]/12 ring-1 ring-[#9B72CB]/45 shadow-2xs dark:bg-[#4285F4]/20 dark:ring-[#9B72CB]/55"
                         : "opacity-60 hover:bg-black/[0.05] hover:opacity-100 dark:hover:bg-white/[0.08]"
                     }`}
@@ -2871,13 +2925,18 @@ export default function AiCopilotPage() {
             <HeroTypewriterHeading
               key={user?.id ?? "guest"}
               userKey={user?.id ?? "guest"}
+              firstName={
+                (userProfile.fullName || user?.name || settings.name || "")
+                  .trim()
+                  .split(/\s+/)[0] || undefined
+              }
               darkPreset={settings.darkPreset}
               customAccentHex={settings.customAccentHex}
             />
 
             <p className="mt-3.5 max-w-xl text-sm leading-relaxed text-slate-600 sm:text-[15px] dark:text-white/65">
               Ask anything — look for live jobs, auto-fill your user profile
-              from a resume, prep for interviews, or chat about any topic.
+              from a resume, tailor an ATS resume, or chat about any topic.
             </p>
 
             {/* Theme-Harmonized Floating Prompt Card */}
@@ -2889,7 +2948,7 @@ export default function AiCopilotPage() {
                 onChange={(e) => setDraft(e.target.value)}
                 onKeyDown={handleComposerKeyDown}
                 disabled={isBusy}
-                placeholder="Type something to ask — find jobs, fill my profile, interview prep, or anything else..."
+                placeholder="Type something to ask — find jobs, fill my profile, tailor a resume, or anything else..."
                 aria-label="Ask Job Pilot AI"
                 className="min-h-[96px] max-h-[180px] w-full resize-none bg-transparent px-1 py-0.5 text-[15px] leading-relaxed text-[#0f172a] outline-none placeholder:text-slate-400 disabled:opacity-60 dark:text-white dark:placeholder:text-white/40"
               />
@@ -2990,8 +3049,7 @@ export default function AiCopilotPage() {
               className="size-1.5 rounded-full bg-white/90 dark:bg-[var(--accent,var(--primary))]"
             />
             <span>
-              Ask about anything · Auto-fill profile · Live jobs · Interview
-              prep
+              Ask about anything · Auto-fill profile · Live jobs · ATS resumes
             </span>
           </p>
         </div>
@@ -3075,120 +3133,165 @@ export default function AiCopilotPage() {
 
                         {/* Inline Live Job Cards Inside Chat */}
                         {inlineJobs && (
-                          <div className="mt-4 space-y-2.5">
-                            <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
-                            {inlineJobs.map((job, jobIndex) => {
-                              const safeUrl = sanitizeExternalJobUrl(
-                                job.sourceUrl
-                              );
-                              const showSalary =
-                                Boolean(job.salaryRange?.trim()) &&
-                                job.salaryRange.trim().toLowerCase() !==
-                                  "salary not provided";
-                              const workModeLower = (
-                                job.workMode || ""
-                              ).toLowerCase();
-                              const workModeBadgeClass =
-                                workModeLower === "remote"
-                                  ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:border-emerald-400/25 dark:bg-emerald-400/10 dark:text-emerald-300"
-                                  : workModeLower === "hybrid"
-                                    ? "border-sky-500/25 bg-sky-500/10 text-sky-700 dark:border-sky-400/25 dark:bg-sky-400/10 dark:text-sky-300"
-                                    : "border-black/[0.08] bg-black/[0.04] text-slate-700 dark:border-white/[0.10] dark:bg-white/[0.06] dark:text-white/75";
-                              const topTags = Array.isArray(job.tags)
-                                ? job.tags.filter(Boolean).slice(0, 3)
-                                : [];
+                          <div className="mt-4 space-y-3">
+                            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                              {inlineJobs.map((job, jobIndex) => {
+                                const safeUrl = sanitizeExternalJobUrl(
+                                  job.sourceUrl
+                                );
+                                const rawSalary = (job.salaryRange || "").trim();
+                                const showSalary =
+                                  rawSalary.length > 0 &&
+                                  !/not provided|n\/a|unspecified|competitive/i.test(
+                                    rawSalary
+                                  );
+                                const workModeLower = (
+                                  job.workMode || ""
+                                ).toLowerCase();
+                                const workModeDotClass =
+                                  workModeLower === "remote"
+                                    ? "bg-emerald-500 dark:bg-emerald-400"
+                                    : workModeLower === "hybrid"
+                                      ? "bg-sky-500 dark:bg-sky-400"
+                                      : "bg-slate-400 dark:bg-white/40";
+                                const topTags = Array.isArray(job.tags)
+                                  ? job.tags.filter(Boolean).slice(0, 3)
+                                  : [];
+                                const companyInitials = (job.company || "JP")
+                                  .trim()
+                                  .split(/\s+/)
+                                  .slice(0, 2)
+                                  .map((w) => w[0]?.toUpperCase() ?? "")
+                                  .join("")
+                                  .slice(0, 2);
 
-                              return (
-                                <div
-                                  key={job.id}
-                                  className="flex flex-col justify-between rounded-xl border border-black/[0.08] bg-white/95 p-3.5 transition-colors hover:border-black/[0.16] dark:border-white/[0.09] dark:bg-[#141720]/95 dark:hover:border-white/[0.18]"
-                                >
-                                  <div>
-                                    <div className="flex items-start gap-2">
-                                      <span className="mt-0.5 inline-flex shrink-0 items-center rounded-md border border-black/[0.09] bg-black/[0.04] px-1.5 py-0.5 font-mono text-[11px] font-semibold text-slate-700 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-white/85">
-                                        #{jobIndex + 1}
-                                      </span>
-                                      <div className="min-w-0 flex-1">
-                                        <h3 className="text-sm font-semibold leading-snug text-[#0f172a] dark:text-[#eef1f8]">
-                                          {job.title}
-                                        </h3>
-                                        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-600 dark:text-white/65">
-                                          <span className="font-medium text-[#1e293b] dark:text-white/85">
-                                            {job.company}
-                                          </span>
-                                          {job.location && (
-                                            <>
-                                              <span aria-hidden="true">·</span>
-                                              <span className="inline-flex items-center gap-1">
-                                                <MapPin className="size-3 opacity-70" />
-                                                {job.location}
+                                return (
+                                  <article
+                                    key={job.id}
+                                    className="group/job relative flex flex-col justify-between overflow-hidden rounded-2xl border border-black/[0.08] bg-white p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-[color-mix(in_srgb,var(--accent,var(--primary))_42%,rgba(0,0,0,0.12))] hover:shadow-[0_14px_34px_-16px_rgba(15,23,42,0.16)] dark:border-white/[0.08] dark:bg-[#111319] dark:hover:border-[color-mix(in_srgb,var(--accent,var(--primary))_48%,rgba(255,255,255,0.12))] dark:hover:bg-[#141722] dark:hover:shadow-[0_18px_40px_-16px_color-mix(in_srgb,var(--accent,var(--primary))_24%,rgba(0,0,0,0.88))]"
+                                  >
+                                    {/* Subtle top hairline accent highlight on hover */}
+                                    <span
+                                      aria-hidden="true"
+                                      className="pointer-events-none absolute inset-x-0 top-0 h-[1.5px] opacity-0 transition-opacity duration-200 group-hover/job:opacity-100"
+                                      style={{
+                                        background:
+                                          "linear-gradient(90deg, transparent, var(--accent, var(--primary)), transparent)",
+                                      }}
+                                    />
+
+                                    <div>
+                                      {/* Top row: Company monogram + Name/Time + Salary */}
+                                      <div className="flex items-start justify-between gap-3">
+                                        <div className="flex min-w-0 items-center gap-2.5">
+                                          <div className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-black/[0.08] bg-[#f4f6fa] font-heading text-xs font-bold tracking-tight text-[#0f172a] dark:border-white/[0.10] dark:bg-[#191d28] dark:text-white/90">
+                                            {companyInitials}
+                                          </div>
+                                          <div className="min-w-0">
+                                            <div className="flex items-center gap-1.5">
+                                              <span className="truncate text-xs font-semibold text-[#1e293b] dark:text-white/90">
+                                                {job.company}
                                               </span>
-                                            </>
-                                          )}
-                                          {job.postedAgo && (
-                                            <>
-                                              <span aria-hidden="true">·</span>
-                                              <span>{job.postedAgo}</span>
-                                            </>
-                                          )}
+                                              <span className="shrink-0 font-mono text-[10px] text-slate-400 dark:text-white/35">
+                                                #{jobIndex + 1}
+                                              </span>
+                                            </div>
+                                            {job.postedAgo && (
+                                              <div className="text-[11px] text-slate-500 dark:text-white/45">
+                                                {job.postedAgo}
+                                              </div>
+                                            )}
+                                          </div>
                                         </div>
+
+                                        {showSalary && (
+                                          <span className="shrink-0 text-right font-mono text-xs font-semibold tabular-nums text-[#0f172a] dark:text-white/95">
+                                            {rawSalary}
+                                          </span>
+                                        )}
                                       </div>
-                                    </div>
 
-                                    <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-                                      {job.workMode && (
-                                        <span
-                                          className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium ${workModeBadgeClass}`}
-                                        >
-                                          {job.workMode}
-                                        </span>
-                                      )}
-                                      {showSalary && (
-                                        <span className="inline-flex items-center rounded-full border border-amber-500/25 bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:border-amber-400/25 dark:bg-amber-400/10 dark:text-amber-200">
-                                          {job.salaryRange}
-                                        </span>
-                                      )}
-                                      {topTags.map((tag) => (
-                                        <span
-                                          key={tag}
-                                          className="inline-flex items-center rounded-full border border-black/[0.07] bg-black/[0.025] px-2 py-0.5 text-[11px] text-slate-600 dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-white/70"
-                                        >
-                                          {tag}
-                                        </span>
-                                      ))}
-                                    </div>
-                                  </div>
-
-                                  <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-black/[0.06] pt-2.5 dark:border-white/[0.07]">
-                                    <button
-                                      type="button"
-                                      disabled={isBusy}
-                                      onClick={() =>
-                                        void sendMessage(
-                                          `Tell me all the details about #${jobIndex + 1} (${job.title} at ${job.company})`
-                                        )
-                                      }
-                                      className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full bg-[var(--accent,var(--primary))] px-2.5 py-1 text-xs font-semibold text-[var(--accent-ink,var(--primary-foreground))] shadow-2xs transition-all hover:brightness-105 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
-                                    >
-                                      <span>More Details</span>
-                                      <ChevronRight className="size-3.5" />
-                                    </button>
-
-                                    {safeUrl && (
-                                      <a
-                                        href={safeUrl}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="inline-flex shrink-0 items-center gap-1 rounded-full border border-black/[0.10] bg-black/[0.03] px-2.5 py-1 text-xs font-medium text-[#0f172a] transition-colors hover:border-black/[0.20] hover:bg-black/[0.06] dark:border-white/[0.12] dark:bg-white/[0.06] dark:text-white/90 dark:hover:border-white/[0.24] dark:hover:bg-white/[0.12]"
+                                      {/* Editorial Role Title */}
+                                      <button
+                                        type="button"
+                                        disabled={isBusy}
+                                        onClick={() =>
+                                          void sendMessage(
+                                            `Tell me all the details about #${jobIndex + 1} (${job.title} at ${job.company})`
+                                          )
+                                        }
+                                        className="mt-3 block w-full cursor-pointer text-left font-heading text-[15px] font-semibold leading-snug tracking-[-0.015em] text-[#0b0e14] transition-colors group-hover/job:text-[var(--accent,var(--primary))] disabled:cursor-not-allowed dark:text-white"
                                       >
-                                        <span>View Posting</span>
-                                        <ArrowUpRight className="size-3.5" />
-                                      </a>
-                                    )}
-                                  </div>
-                                </div>
-                              );
-                            })}
+                                        {job.title}
+                                      </button>
+
+                                      {/* Quiet single-line location & work mode metadata */}
+                                      <div className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-slate-500 dark:text-white/55">
+                                        {job.workMode && (
+                                          <span className="inline-flex items-center gap-1.5 font-medium text-slate-700 dark:text-white/75">
+                                            <span
+                                              aria-hidden="true"
+                                              className={`size-1.5 rounded-full ${workModeDotClass}`}
+                                            />
+                                            {job.workMode}
+                                          </span>
+                                        )}
+                                        {job.location && (
+                                          <span className="inline-flex min-w-0 items-center gap-1 truncate">
+                                            <MapPin className="size-3 shrink-0 opacity-60" />
+                                            <span className="truncate">
+                                              {job.location}
+                                            </span>
+                                          </span>
+                                        )}
+                                      </div>
+
+                                      {/* Clean flat micro-tags (zero pill soup) */}
+                                      {topTags.length > 0 && (
+                                        <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                                          {topTags.map((tag) => (
+                                            <span
+                                              key={tag}
+                                              className="rounded-md bg-black/[0.04] px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-white/[0.05] dark:text-white/60"
+                                            >
+                                              {tag}
+                                            </span>
+                                          ))}
+                                        </div>
+                                      )}
+                                    </div>
+
+                                    {/* Clean editorial footer bar */}
+                                    <div className="mt-4 flex items-center justify-between gap-3 border-t border-black/[0.06] pt-3 dark:border-white/[0.07]">
+                                      <button
+                                        type="button"
+                                        disabled={isBusy}
+                                        onClick={() =>
+                                          void sendMessage(
+                                            `Tell me all the details about #${jobIndex + 1} (${job.title} at ${job.company})`
+                                          )
+                                        }
+                                        className="inline-flex cursor-pointer items-center gap-1 text-xs font-semibold text-slate-700 transition-colors hover:text-[var(--accent,var(--primary))] group-hover/job:text-[var(--accent,var(--primary))] disabled:cursor-not-allowed disabled:opacity-50 dark:text-white/80"
+                                      >
+                                        <span>More Details</span>
+                                        <ArrowRight className="size-3.5 transition-transform duration-150 group-hover/job:translate-x-0.5" />
+                                      </button>
+
+                                      {safeUrl && (
+                                        <a
+                                          href={safeUrl}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 transition-colors hover:text-[#0f172a] dark:text-white/50 dark:hover:text-white"
+                                        >
+                                          <span>View Posting</span>
+                                          <ArrowUpRight className="size-3.5" />
+                                        </a>
+                                      )}
+                                    </div>
+                                  </article>
+                                );
+                              })}
                             </div>
 
                             <div className="pt-0.5">

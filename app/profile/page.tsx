@@ -26,7 +26,6 @@ import {
   Loader2,
   Mail,
   MapPin,
-  MessageSquareQuote,
   Phone,
   Plus,
   RotateCcw,
@@ -1340,7 +1339,7 @@ export default function UserProfilePage() {
 
                 <p className="line-clamp-2 text-sm text-muted-foreground">
                   {draft.headline.trim() ||
-                    "Import your resume with AI or fill in your details below to power Resume Builder, Job Fit, and Interview Prep."}
+                    "Import your resume with AI or fill in your details below to power Resume Builder and Job Fit."}
                 </p>
 
                 <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
@@ -3197,19 +3196,6 @@ export default function UserProfilePage() {
                   Use in Resume Builder
                 </span>
                 <ArrowRight className="relative z-10 size-4 transition-transform group-hover:translate-x-0.5" />
-              </Button>
-
-              <Button
-                variant="ghost"
-                nativeButton={false}
-                render={<Link href="/interview-prep" />}
-                className={`h-10 w-full justify-between px-4 text-xs font-semibold ${SOLID_CONTROL_BTN_CLASS}`}
-              >
-                <span className="flex items-center gap-2">
-                  <MessageSquareQuote className="size-4 text-muted-foreground" />
-                  Practice Interview for this Role
-                </span>
-                <ArrowRight className="size-3.5 text-muted-foreground" />
               </Button>
 
               <Button

@@ -188,7 +188,6 @@ const ALLOWED_INTERNAL_PATHS = new Set([
   "/ai",
   "/jobs",
   "/profile",
-  "/interview-prep",
   "/resume-builder",
   "/ats-scanner",
   "/applied",
@@ -1139,7 +1138,7 @@ async function fetchInlineJobs(params: JobSearchParams): Promise<{
       return { jobs: [], totalJobsFound: 0 };
     }
 
-    const mapped: InlineJobCard[] = result.jobs.slice(0, 5).map((job) => {
+    const mapped: InlineJobCard[] = result.jobs.slice(0, 6).map((job) => {
       const summary = sanitizeLine(job.summary || job.fullDescription, 420);
       return {
         id: job.id,
@@ -1278,7 +1277,6 @@ ${activeJobBlock}
 AVAILABLE JOB PILOT WORKSPACE TOOLS (ONLY link to these internal routes when the user's request is about jobs, profile, interviews, resumes, ATS, or career advice):
 - /jobs — Find Jobs (supports ?q=<query> search query parameter, e.g. /jobs?q=frontend+react)
 - /profile — User Profile (import resume or edit career details)
-- /interview-prep — Interview Prep (AI mock interview tutor & 5-question MCQ quiz)
 - /resume-builder — Resume Builder (ATS resume & cover letter studio)
 - /ats-scanner — ATS Scanner (keyword coverage scan)
 - /applied — Applied To (application tracker)

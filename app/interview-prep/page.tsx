@@ -1224,7 +1224,7 @@ export default function InterviewPrepPage() {
                     className={`group relative flex size-8 cursor-pointer items-center justify-center rounded-full transition-all ${
                       isActive
                         ? p.id === "groq"
-                          ? "bg-[#F55036]/12 ring-1 ring-[#F55036]/45 shadow-xs dark:bg-[#F55036]/20 dark:ring-[#F55036]/55"
+                          ? "bg-[#0b0d12] text-white ring-1 ring-black/20 shadow-xs dark:bg-white/[0.14] dark:text-white dark:ring-white/30"
                           : "bg-[#4285F4]/12 ring-1 ring-[#9B72CB]/45 shadow-xs dark:bg-[#4285F4]/20 dark:ring-[#9B72CB]/55"
                         : "opacity-60 hover:bg-black/[0.04] hover:opacity-100 dark:hover:bg-[#1e212b]"
                     }`}

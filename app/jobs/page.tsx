@@ -3821,9 +3821,77 @@ function JobsWorkspace() {
                       )}
 
                       <div className="min-w-0 space-y-2">
-                        <h3 className="font-heading text-sm font-semibold text-foreground sm:text-base">
-                          Job Description
-                        </h3>
+                        <div className="flex items-center justify-between gap-2">
+                          <h3 className="font-heading text-sm font-semibold text-foreground sm:text-base">
+                            Job Description
+                          </h3>
+                          {(selectedJob.summary ||
+                            selectedJob.fullDescription ||
+                            responsibilityItems.length > 0 ||
+                            selectedJob.requirements.length > 0) && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => {
+                                const parts: string[] = [
+                                  `${selectedJob.title} — ${selectedJob.company}`,
+                                  [
+                                    selectedJob.location,
+                                    selectedJob.workMode,
+                                    selectedJob.salaryRange &&
+                                    selectedJob.salaryRange !== "Not provided"
+                                      ? selectedJob.salaryRange
+                                      : "",
+                                  ]
+                                    .filter(Boolean)
+                                    .join(" · "),
+                                ];
+                                const desc = (
+                                  selectedJob.fullDescription ||
+                                  selectedJob.summary ||
+                                  ""
+                                ).trim();
+                                if (desc) {
+                                  parts.push("", desc);
+                                }
+                                if (responsibilityItems.length > 0) {
+                                  parts.push(
+                                    "",
+                                    "Responsibilities:",
+                                    ...responsibilityItems.map((r) => `- ${r}`)
+                                  );
+                                }
+                                if (selectedJob.requirements.length > 0) {
+                                  parts.push(
+                                    "",
+                                    "Requirements:",
+                                    ...selectedJob.requirements.map(
+                                      (req) => `- ${req}`
+                                    )
+                                  );
+                                }
+                                void handleCopy(
+                                  "job-description",
+                                  parts.join("\n").trim()
+                                );
+                              }}
+                              className={`h-7 px-2.5 text-xs ${GLASS_CONTROL_CLASS}`}
+                            >
+                              {copiedKey === "job-description" ? (
+                                <>
+                                  <Check className="size-3.5 text-emerald-500" />
+                                  Copied
+                                </>
+                              ) : (
+                                <>
+                                  <Copy className="size-3.5" />
+                                  Copy Description
+                                </>
+                              )}
+                            </Button>
+                          )}
+                        </div>
                         {selectedJob.summary || selectedJob.fullDescription ? (
                           <p className="text-sm leading-relaxed break-words text-muted-foreground">
                             {selectedJob.summary || selectedJob.fullDescription}
@@ -4062,8 +4130,34 @@ function JobsWorkspace() {
                           {/* Full Posting Description (when available) */}
                           {selectedJob.fullDescription.trim().length > 0 && (
                             <div className="min-w-0 space-y-3 rounded-2xl border border-black/[0.08] bg-white/45 p-4 sm:p-5 dark:border-white/[0.08] dark:bg-[#171920]">
-                              <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                                Full Posting Description
+                              <div className="flex items-center justify-between gap-2">
+                                <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                                  Full Posting Description
+                                </div>
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="ghost"
+                                  onClick={() =>
+                                    void handleCopy(
+                                      "full-posting-description",
+                                      selectedJob.fullDescription
+                                    )
+                                  }
+                                  className={`h-7 px-2.5 text-xs ${GLASS_CONTROL_CLASS}`}
+                                >
+                                  {copiedKey === "full-posting-description" ? (
+                                    <>
+                                      <Check className="size-3.5 text-emerald-500" />
+                                      Copied
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Copy className="size-3.5" />
+                                      Copy
+                                    </>
+                                  )}
+                                </Button>
                               </div>
                               <div className="custom-scrollbar max-h-80 overflow-y-auto pr-2 text-sm leading-relaxed break-words whitespace-pre-wrap text-muted-foreground">
                                 {selectedJob.fullDescription}

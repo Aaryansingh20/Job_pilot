@@ -66,13 +66,14 @@ export const NAV_ITEMS: NavItem[] = [
     iconName: "settings",
     group: "workspace",
   },
-  {
-    title: "Interview Prep",
-    href: "/interview-prep",
-    description: "Practice STAR behavioral, technical & system design prompts",
-    iconName: "message-square-quote",
-    group: "tools",
-  },
+  // Hidden from sidebar navigation for this version; keep app/interview-prep/page.tsx for future use.
+  // {
+  //   title: "Interview Prep",
+  //   href: "/interview-prep",
+  //   description: "Practice STAR behavioral, technical & system design prompts",
+  //   iconName: "message-square-quote",
+  //   group: "tools",
+  // },
   {
     title: "ATS Scanner",
     href: "/ats-scanner",

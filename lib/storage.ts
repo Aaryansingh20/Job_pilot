@@ -210,6 +210,21 @@ export const storage = {
       DEFAULT_CUSTOM_ACCENT_HEX
     );
 
+    const legacyPresetAccentMap: Record<string, { oldHex: string; nextHex: string }> = {
+      ocean: { oldHex: "#5EEAD4", nextHex: "#3B82F6" },
+      aurora: { oldHex: "#B8F36B", nextHex: "#10B981" },
+      sunset: { oldHex: "#FF8A5B", nextHex: "#F59E0B" },
+      orchid: { oldHex: "#F0ABFC", nextHex: "#8B5CF6" },
+      ember: { oldHex: "#FF6B4A", nextHex: "#F43F5E" },
+    };
+    const legacyMatch = legacyPresetAccentMap[merged.darkPreset];
+    if (
+      legacyMatch &&
+      merged.customAccentHex.toUpperCase() === legacyMatch.oldHex
+    ) {
+      merged.customAccentHex = legacyMatch.nextHex;
+    }
+
     return merged;
   },
   saveSettings: (s: JobPilotSettings) => writeJson(KEYS.settings, s),
