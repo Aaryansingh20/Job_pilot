@@ -72,7 +72,7 @@ function getInitials(name: string) {
 
 export function AppSidebar() {
   const pathname = usePathname();
-  const { settings, userProfile, history, appliedJobs, health, workspaceDraft, user } =
+  const { settings, userProfile, history, appliedJobs, user } =
     useJobPilot();
 
   const workspaceItems = NAV_ITEMS.filter((item) => item.group === "workspace");
@@ -121,24 +121,6 @@ export function AppSidebar() {
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
-
-        <div className="px-2 pt-1 group-data-[collapsible=icon]:hidden">
-          <div className="flex items-center justify-between gap-2 rounded-lg border bg-background/70 px-2.5 py-1.5 text-xs">
-            <span className="flex items-center gap-1.5 font-medium capitalize">
-              <span
-                className={
-                  health.status === "online"
-                    ? "size-2 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.7)]"
-                    : "size-2 rounded-full bg-emerald-500"
-                }
-              />
-              {workspaceDraft.provider}
-            </span>
-            <span className="truncate font-mono text-[10px] text-muted-foreground">
-              {workspaceDraft.geminiModel}
-            </span>
-          </div>
-        </div>
       </SidebarHeader>
 
       <SidebarSeparator className="mx-2 w-auto group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:w-6" />
@@ -198,11 +180,16 @@ export function AppSidebar() {
           {user ? (
             <SidebarMenuItem>
               <SidebarMenuButton
+                type="button"
                 size="lg"
                 tooltip={`${userProfile.fullName || user.name} · Profile`}
-                render={<Link href="/profile" />}
+                onClick={() =>
+                  window.dispatchEvent(
+                    new CustomEvent("job-pilot:open-profile-drawer")
+                  )
+                }
                 isActive={isRouteActive("/profile")}
-                className="rounded-xl border border-black/[0.08] bg-white/65 transition-colors hover:border-primary/30 dark:border-white/[0.08] dark:bg-white/[0.04] group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:border-0 group-data-[collapsible=icon]:bg-transparent"
+                className="cursor-pointer rounded-xl border border-black/[0.08] bg-white/65 transition-colors hover:border-primary/30 dark:border-white/[0.08] dark:bg-white/[0.04] group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:border-0 group-data-[collapsible=icon]:bg-transparent"
               >
                 <Avatar className="size-8 shrink-0 rounded-lg">
                   <AvatarFallback className="rounded-lg bg-primary/15 text-primary font-semibold">
