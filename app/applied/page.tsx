@@ -3,19 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  Check,
-  Copy,
-  ExternalLink,
-  FileText,
-  MessageSquareQuote,
-  Plus,
-  Save,
-  Search,
-  Sparkles,
-  Trash2,
-  X,
-} from "lucide-react";
+import { AppIcon, type AppIconName } from "@/components/app-icon";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -46,20 +34,36 @@ const NOTES_STORAGE_KEY = "job_pilot_applied_notes_v1";
 
 // Shared translucent glass tokens matching landing page & /jobs
 const GLASS_SURFACE_CLASS =
-  "rounded-2xl border border-black/[0.09] bg-white/65 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_18px_42px_-20px_rgba(11,14,13,0.10)] dark:border-white/[0.08] dark:bg-[#111216] dark:shadow-[0_18px_42px_-20px_rgba(0,0,0,0.65)]";
+  "rounded-2xl border border-black/[0.09] bg-white/65 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_18px_42px_-20px_rgba(11,14,13,0.10)] dark:border-white/[0.08] dark:bg-[#12141c] dark:shadow-[0_18px_42px_-20px_rgba(0,0,0,0.65)]";
 
 // Static card for repeating grid/list items (zero scroll lag)
 const GLASS_CARD_STATIC_CLASS =
-  "rounded-2xl border border-black/[0.09] bg-white/65 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_12px_30px_-18px_rgba(11,14,13,0.10)] transition-all duration-200 dark:border-white/[0.08] dark:bg-[#111216] dark:shadow-[0_18px_42px_-20px_rgba(0,0,0,0.65)]";
+  "rounded-2xl border border-black/[0.09] bg-white/65 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_12px_30px_-18px_rgba(11,14,13,0.10)] transition-all duration-200 dark:border-white/[0.08] dark:bg-[#12141c] dark:shadow-[0_18px_42px_-20px_rgba(0,0,0,0.65)]";
 
 const GLASS_PILL_BUTTON_CLASS =
-  "rounded-full border border-black/[0.09] bg-white/60 text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] transition-all duration-200 hover:-translate-y-0.5 hover:border-black/[0.18] hover:bg-white/80 dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b]";
+  "rounded-full border border-black/[0.09] bg-white/60 text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] transition-all duration-200 hover:-translate-y-0.5 hover:border-black/[0.18] hover:bg-white/80 dark:border-white/[0.10] dark:bg-[#161922] dark:shadow-none dark:hover:border-white/[0.18] dark:hover:bg-[#1d212e]";
 
 const PRIMARY_PILL_CLASS =
   "group relative overflow-hidden rounded-full bg-[var(--accent,var(--primary))] text-[var(--accent-ink,var(--primary-foreground))] shadow-[0_0_24px_-6px_color-mix(in_srgb,var(--accent,var(--primary))_60%,transparent)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[var(--accent,var(--primary))] hover:shadow-[0_0_32px_-4px_color-mix(in_srgb,var(--accent,var(--primary))_80%,transparent)]";
 
 const GLASS_INNER_PANEL_CLASS =
-  "rounded-2xl border border-black/[0.08] bg-black/[0.025] dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none";
+  "rounded-2xl border border-black/[0.08] bg-black/[0.025] dark:border-white/[0.08] dark:bg-[#161922] dark:shadow-none";
+
+const DARK_INPUT_CLASS =
+  "dark:border-white/[0.10] dark:bg-[#0b0d14] dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)] dark:hover:border-white/[0.18] dark:focus-visible:border-[var(--accent,var(--primary))] dark:focus-visible:bg-[#0e121d] dark:focus-visible:ring-2 dark:focus-visible:ring-[var(--accent,var(--primary))]/25";
+
+function statusIconName(status: ApplicationStatus): AppIconName {
+  switch (status) {
+    case "Offer":
+      return "trophy";
+    case "Interview":
+      return "clock";
+    case "Rejected":
+      return "close";
+    default:
+      return "check";
+  }
+}
 
 function statusBadgeVariant(status: ApplicationStatus) {
   switch (status) {
@@ -290,7 +294,7 @@ export default function AppliedPage() {
             className={`h-10 px-4 ${GLASS_PILL_BUTTON_CLASS}`}
             onClick={() => setShowAddModal(true)}
           >
-            <Plus className="size-4" />
+            <AppIcon name="plus" size={17} />
             Add Application
           </Button>
           <Button
@@ -298,7 +302,7 @@ export default function AppliedPage() {
             nativeButton={false}
             render={<Link href="/jobs" />}
           >
-            <Sparkles className="size-4" />
+            <AppIcon name="sparkles" size={18} />
             Tailor &amp; Add Role
           </Button>
         </div>
@@ -328,8 +332,9 @@ export default function AppliedPage() {
               }`}
             >
               <CardHeader className="gap-1.5">
-                <CardDescription className="text-sm font-medium">
-                  {status}
+                <CardDescription className="flex items-center justify-between text-sm font-medium">
+                  <span>{status}</span>
+                  <AppIcon name={statusIconName(status)} size={20} />
                 </CardDescription>
                 <CardTitle className="text-3xl font-bold tabular-nums">
                   {count}
@@ -347,7 +352,7 @@ export default function AppliedPage() {
             setFilter(value as "All" | ApplicationStatus)
           }
         >
-          <TabsList className="h-auto flex-wrap rounded-full border border-black/[0.09] bg-white/60 p-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none">
+          <TabsList className="h-auto flex-wrap rounded-full border border-black/[0.09] bg-white/60 p-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] dark:border-white/[0.10] dark:bg-[#161922] dark:shadow-none">
             <TabsTrigger value="All" className="rounded-full px-3.5 py-1.5 text-xs sm:text-sm">
               All ({appliedJobs.length})
             </TabsTrigger>
@@ -364,21 +369,27 @@ export default function AppliedPage() {
         </Tabs>
 
         <div className="relative w-full md:w-80">
-          <Search className="pointer-events-none absolute top-3 left-3.5 size-4 text-muted-foreground" />
+          <AppIcon
+            name="search"
+            size={17}
+            className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2"
+          />
           <Input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Filter by role, company, or location..."
-            className="h-10 rounded-full border-black/[0.09] bg-white/60 pl-10 pr-9 text-sm shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none"
+            className={`h-10 rounded-full border-black/[0.09] bg-white/60 pl-10 pr-9 text-sm shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] ${DARK_INPUT_CLASS}`}
           />
           {query && (
             <button
               type="button"
               aria-label="Clear search"
               onClick={() => setQuery("")}
-              className="absolute top-2.5 right-3 rounded-full p-0.5 text-muted-foreground hover:text-foreground"
+              className="absolute top-1/2 right-3 -translate-y-1/2 rounded-full p-0.5 text-muted-foreground hover:text-foreground"
             >
-              <X className="size-4" />
+              <span aria-hidden="true" className="text-base leading-none">
+                ×
+              </span>
             </button>
           )}
         </div>
@@ -387,6 +398,10 @@ export default function AppliedPage() {
       {filtered.length === 0 ? (
         <Card className={`border-dashed [--card-spacing:--spacing(6)] ${GLASS_SURFACE_CLASS}`}>
           <CardContent className="flex flex-col items-center justify-center gap-4 py-14 text-center">
+            <AppIcon
+              name={appliedJobs.length === 0 ? "folder-open" : "mag"}
+              size={48}
+            />
             <p className="text-base font-medium">
               {appliedJobs.length === 0
                 ? "No applications saved yet"
@@ -445,8 +460,9 @@ export default function AppliedPage() {
                         </Badge>
                         <Badge
                           variant={statusBadgeVariant(job.status)}
-                          className="rounded-full"
+                          className="gap-1.5 rounded-full"
                         >
+                          <AppIcon name={statusIconName(job.status)} size={14} />
                           {job.status}
                         </Badge>
                       </div>
@@ -471,7 +487,9 @@ export default function AppliedPage() {
                           onClick={(e) => e.stopPropagation()}
                           className="inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline"
                         >
-                          <ExternalLink className="size-3.5" />
+                          <span aria-hidden="true" className="text-xs leading-none">
+                            ↗
+                          </span>
                           View posting on {getDomainLabel(itemSourceUrl)}
                         </a>
                       </div>
@@ -491,8 +509,9 @@ export default function AppliedPage() {
                   </Badge>
                   <Badge
                     variant={statusBadgeVariant(selectedJob.status)}
-                    className="rounded-full"
+                    className="gap-1.5 rounded-full"
                   >
+                    <AppIcon name={statusIconName(selectedJob.status)} size={14} />
                     {selectedJob.status}
                   </Badge>
                   <Badge variant="outline" className="rounded-full">
@@ -531,7 +550,7 @@ export default function AppliedPage() {
                     aria-label="Delete saved application"
                     onClick={() => handleDelete(selectedJob.id)}
                   >
-                    <Trash2 className="size-4" />
+                    <AppIcon name="trash" size={17} />
                     {confirmDeleteId === selectedJob.id ? "Confirm Delete" : ""}
                   </Button>
                 </CardAction>
@@ -563,7 +582,9 @@ export default function AppliedPage() {
                         />
                       }
                     >
-                      <ExternalLink className="size-4" />
+                      <span aria-hidden="true" className="text-sm leading-none">
+                        ↗
+                      </span>
                       Verify Original Posting
                     </Button>
                   </div>
@@ -581,13 +602,14 @@ export default function AppliedPage() {
                           key={status}
                           size="sm"
                           variant={active ? "default" : "outline"}
-                          className={`h-9 px-4 ${
+                          className={`h-9 gap-1.5 px-4 ${
                             active ? PRIMARY_PILL_CLASS : GLASS_PILL_BUTTON_CLASS
                           }`}
                           onClick={() =>
                             updateAppliedStatus(selectedJob.id, status)
                           }
                         >
+                          <AppIcon name={statusIconName(status)} size={16} />
                           {status}
                         </Button>
                       );
@@ -602,7 +624,7 @@ export default function AppliedPage() {
                   }
                 >
                   <div className="flex flex-wrap items-center justify-between gap-3">
-                    <TabsList className="h-auto rounded-full border border-black/[0.09] bg-white/60 p-1 dark:border-white/[0.08] dark:bg-[#171920]">
+                    <TabsList className="h-auto rounded-full border border-black/[0.09] bg-white/60 p-1 dark:border-white/[0.10] dark:bg-[#161922]">
                       <TabsTrigger value="resume" className="rounded-full px-3.5 py-1.5 text-xs sm:text-sm">
                         Saved Resume
                       </TabsTrigger>
@@ -626,7 +648,11 @@ export default function AppliedPage() {
                           )
                         }
                       >
-                        {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
+                        {copied ? (
+                          <AppIcon name="check" size={17} />
+                        ) : (
+                          <AppIcon name="copy" size={17} />
+                        )}
                         {copied ? "Copied" : "Copy"}
                       </Button>
                     )}
@@ -657,7 +683,7 @@ export default function AppliedPage() {
                         setNoteSaved(false);
                       }}
                       placeholder="Add recruiter contacts, interview dates, follow-up reminders, or compensation notes..."
-                      className="rounded-2xl border-black/[0.09] bg-white/60 p-4 text-sm leading-relaxed dark:border-white/[0.08] dark:bg-[#171920]"
+                      className={`rounded-2xl border-black/[0.09] bg-white/60 p-4 text-sm leading-relaxed ${DARK_INPUT_CLASS}`}
                     />
                     <div className="flex items-center justify-between gap-3">
                       <span className="text-xs text-muted-foreground">
@@ -669,7 +695,11 @@ export default function AppliedPage() {
                         className={`h-9 px-4 ${PRIMARY_PILL_CLASS}`}
                         onClick={handleSaveNote}
                       >
-                        {noteSaved ? <Check className="size-4" /> : <Save className="size-4" />}
+                        {noteSaved ? (
+                          <AppIcon name="check" size={17} />
+                        ) : (
+                          <AppIcon name="save" size={17} />
+                        )}
                         {noteSaved ? "Saved!" : "Save Note"}
                       </Button>
                     </div>
@@ -685,7 +715,7 @@ export default function AppliedPage() {
                     className={`h-9 px-4 ${GLASS_PILL_BUTTON_CLASS}`}
                     onClick={() => handlePrepInterview(selectedJob)}
                   >
-                    <MessageSquareQuote className="size-4" />
+                    <AppIcon name="interview" size={18} />
                     Prep Interview
                   </Button>
                   <Button
@@ -694,7 +724,7 @@ export default function AppliedPage() {
                     className={`h-9 px-4 ${GLASS_PILL_BUTTON_CLASS}`}
                     onClick={() => handleOpenInBuilder(selectedJob)}
                   >
-                    <FileText className="size-4" />
+                    <AppIcon name="resume" size={18} />
                     Resume Builder
                   </Button>
                 </div>
@@ -703,7 +733,7 @@ export default function AppliedPage() {
                   className={`h-9 px-4 ${PRIMARY_PILL_CLASS}`}
                   onClick={() => handleReopenInMain(selectedJob)}
                 >
-                  <Sparkles className="size-4" />
+                  <AppIcon name="sparkles" size={18} />
                   Re-tailor in Find Jobs
                 </Button>
               </CardFooter>
@@ -737,7 +767,9 @@ export default function AppliedPage() {
                     aria-label="Close modal"
                     onClick={() => setShowAddModal(false)}
                   >
-                    <X className="size-4" />
+                    <span aria-hidden="true" className="text-base leading-none">
+                      ×
+                    </span>
                   </Button>
                 </div>
                 <CardDescription>
@@ -755,7 +787,7 @@ export default function AppliedPage() {
                       value={newRole}
                       onChange={(e) => setNewRole(e.target.value)}
                       placeholder="e.g. Senior Frontend Engineer"
-                      className="h-10 rounded-full"
+                      className={`h-10 rounded-xl ${DARK_INPUT_CLASS}`}
                     />
                   </div>
                   <div className="space-y-1.5">
@@ -766,7 +798,7 @@ export default function AppliedPage() {
                       value={newCompany}
                       onChange={(e) => setNewCompany(e.target.value)}
                       placeholder="e.g. Linear"
-                      className="h-10 rounded-full"
+                      className={`h-10 rounded-xl ${DARK_INPUT_CLASS}`}
                     />
                   </div>
                 </div>
@@ -779,7 +811,7 @@ export default function AppliedPage() {
                       value={newLocation}
                       onChange={(e) => setNewLocation(e.target.value)}
                       placeholder="e.g. Remote (US)"
-                      className="h-10 rounded-full"
+                      className={`h-10 rounded-xl ${DARK_INPUT_CLASS}`}
                     />
                   </div>
                   <div className="space-y-1.5">
@@ -789,7 +821,7 @@ export default function AppliedPage() {
                       value={newSalary}
                       onChange={(e) => setNewSalary(e.target.value)}
                       placeholder="e.g. $160k - $190k"
-                      className="h-10 rounded-full"
+                      className={`h-10 rounded-xl ${DARK_INPUT_CLASS}`}
                     />
                   </div>
                 </div>
@@ -803,7 +835,7 @@ export default function AppliedPage() {
                       onChange={(e) =>
                         setNewStatus(e.target.value as ApplicationStatus)
                       }
-                      className="flex h-10 w-full rounded-full border border-black/[0.09] bg-white/60 px-3.5 text-sm text-foreground outline-none dark:border-white/[0.08] dark:bg-[#171920] dark:hover:border-white/[0.18] dark:[color-scheme:dark]"
+                      className={`flex h-10 w-full rounded-xl border border-black/[0.09] bg-white/60 px-3.5 text-sm text-foreground outline-none dark:[color-scheme:dark] ${DARK_INPUT_CLASS}`}
                     >
                       {STATUSES.map((s) => (
                         <option key={s} value={s}>
@@ -818,7 +850,7 @@ export default function AppliedPage() {
                       id="add-fit"
                       value={newFit}
                       onChange={(e) => setNewFit(e.target.value as FitVerdict)}
-                      className="flex h-10 w-full rounded-full border border-black/[0.09] bg-white/60 px-3.5 text-sm text-foreground outline-none dark:border-white/[0.08] dark:bg-[#171920] dark:hover:border-white/[0.18] dark:[color-scheme:dark]"
+                      className={`flex h-10 w-full rounded-xl border border-black/[0.09] bg-white/60 px-3.5 text-sm text-foreground outline-none dark:[color-scheme:dark] ${DARK_INPUT_CLASS}`}
                     >
                       {(
                         [
@@ -844,7 +876,7 @@ export default function AppliedPage() {
                     value={newSourceUrl}
                     onChange={(e) => setNewSourceUrl(e.target.value)}
                     placeholder="https://..."
-                    className="h-10 rounded-full"
+                    className={`h-10 rounded-xl ${DARK_INPUT_CLASS}`}
                   />
                 </div>
 
@@ -856,7 +888,7 @@ export default function AppliedPage() {
                     value={newDescription}
                     onChange={(e) => setNewDescription(e.target.value)}
                     placeholder="Optional job description or notes..."
-                    className="rounded-2xl"
+                    className={`rounded-xl ${DARK_INPUT_CLASS}`}
                   />
                 </div>
               </CardContent>
