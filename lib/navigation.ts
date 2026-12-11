@@ -1,18 +1,10 @@
+import type { AppIconName } from "@/components/app-icon";
+
 export type NavItem = {
   title: string;
   href: string;
   description: string;
-  iconName:
-    | "bot"
-    | "user-round"
-    | "sparkles"
-    | "file-text"
-    | "briefcase"
-    | "history"
-    | "settings"
-    | "message-square-quote"
-    | "scan-search"
-    | "badge-dollar-sign";
+  iconName: AppIconName;
   group: "workspace" | "tools";
 };
 
@@ -21,21 +13,21 @@ export const NAV_ITEMS: NavItem[] = [
     title: "AI Copilot",
     href: "/ai",
     description: "Ask AI to find jobs, fill your profile, prep interviews & tailor resumes",
-    iconName: "bot",
+    iconName: "robot",
     group: "workspace",
   },
   {
     title: "Find Jobs",
     href: "/jobs",
     description: "Search live jobs, upload PDF resume, score fit & tailor",
-    iconName: "sparkles",
+    iconName: "search",
     group: "workspace",
   },
   {
     title: "Resume Builder",
     href: "/resume-builder",
     description: "Create a job-specific ATS resume & cover letter",
-    iconName: "file-text",
+    iconName: "resume",
     group: "workspace",
   },
   // Profile is now accessed via the top-right profile icon & right-side slide-over drawer; keep app/profile/page.tsx intact.
@@ -43,14 +35,14 @@ export const NAV_ITEMS: NavItem[] = [
   //   title: "User Profile",
   //   href: "/profile",
   //   description: "Import resume details & manage your editable career profile",
-  //   iconName: "user-round",
+  //   iconName: "user",
   //   group: "workspace",
   // },
   {
     title: "Applied To",
     href: "/applied",
     description: "Track applications, status & saved tailored documents",
-    iconName: "briefcase",
+    iconName: "applied",
     group: "workspace",
   },
   {
@@ -72,14 +64,14 @@ export const NAV_ITEMS: NavItem[] = [
   //   title: "Interview Prep",
   //   href: "/interview-prep",
   //   description: "Practice STAR behavioral, technical & system design prompts",
-  //   iconName: "message-square-quote",
+  //   iconName: "interview",
   //   group: "tools",
   // },
   {
     title: "ATS Scanner",
     href: "/ats-scanner",
     description: "Inspect resume keyword coverage against job specs",
-    iconName: "scan-search",
+    iconName: "scanner",
     group: "tools",
   },
   // Hidden from sidebar navigation for now; keep app/salary-insights/page.tsx for future use.
@@ -87,7 +79,7 @@ export const NAV_ITEMS: NavItem[] = [
   //   title: "Salary Insights",
   //   href: "/salary-insights",
   //   description: "Total compensation calculator & offer checklist",
-  //   iconName: "badge-dollar-sign",
+  //   iconName: "salary",
   //   group: "tools",
   // },
 ];
@@ -105,7 +97,7 @@ export function getNavItemByPath(pathname: string): NavItem {
       title: "User Profile",
       href: "/profile",
       description: "Import resume details & manage your editable career profile",
-      iconName: "user-round",
+      iconName: "user",
       group: "workspace",
     };
   }

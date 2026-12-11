@@ -2,7 +2,6 @@ import * as React from "react"
 import { mergeProps } from "@base-ui/react/merge-props"
 import { useRender } from "@base-ui/react/use-render"
 import { cn } from "cn"
-import { ChevronRightIcon, MoreHorizontalIcon } from "lucide-react"
 
 function Breadcrumb({ className, ...props }: React.ComponentProps<"nav">) {
   return (
@@ -85,7 +84,9 @@ function BreadcrumbSeparator({
       {...props}
     >
       {children ?? (
-        <ChevronRightIcon />
+        <span aria-hidden="true" className="text-sm leading-none opacity-60">
+          ›
+        </span>
       )}
     </li>
   )
@@ -106,8 +107,9 @@ function BreadcrumbEllipsis({
       )}
       {...props}
     >
-      <MoreHorizontalIcon
-      />
+      <span aria-hidden="true" className="text-sm leading-none">
+        …
+      </span>
       <span className="sr-only">More</span>
     </span>
   )

@@ -3,26 +3,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import {
-  AlertCircle,
-  Award,
-  Briefcase,
-  Check,
-  Code2,
-  ExternalLink,
-  FolderGit2,
-  Globe,
-  GraduationCap,
-  Languages,
-  Loader2,
-  MapPin,
-  Pencil,
-  RefreshCw,
-  Sparkles,
-  Upload,
-  User,
-  X,
-} from "lucide-react";
+import { AppIcon } from "@/components/app-icon";
 import {
   DEFAULT_AVATAR_PRESET,
   DEFAULT_COVER_PRESET,
@@ -46,6 +27,33 @@ import type {
 
 const ONBOARDING_DISMISSED_KEY = "job_pilot_profile_onboarding_dismissed_v1";
 const ACCEPTED_RESUME_TYPES = ".pdf,.png,.jpg,.jpeg,.webp,.txt,.md";
+
+const SKILL_CHIP_PALETTES = [
+  {
+    chip: "border-sky-500/20 bg-sky-500/[0.07] text-sky-900 dark:border-sky-400/25 dark:bg-sky-500/12 dark:text-sky-200",
+    dot: "bg-sky-500 dark:bg-sky-400",
+  },
+  {
+    chip: "border-violet-500/20 bg-violet-500/[0.07] text-violet-900 dark:border-violet-400/25 dark:bg-violet-500/12 dark:text-violet-200",
+    dot: "bg-violet-500 dark:bg-violet-400",
+  },
+  {
+    chip: "border-emerald-500/20 bg-emerald-500/[0.07] text-emerald-900 dark:border-emerald-400/25 dark:bg-emerald-500/12 dark:text-emerald-200",
+    dot: "bg-emerald-500 dark:bg-emerald-400",
+  },
+  {
+    chip: "border-amber-500/20 bg-amber-500/[0.08] text-amber-900 dark:border-amber-400/25 dark:bg-amber-500/12 dark:text-amber-200",
+    dot: "bg-amber-500 dark:bg-amber-400",
+  },
+  {
+    chip: "border-rose-500/20 bg-rose-500/[0.07] text-rose-900 dark:border-rose-400/25 dark:bg-rose-500/12 dark:text-rose-200",
+    dot: "bg-rose-500 dark:bg-rose-400",
+  },
+  {
+    chip: "border-cyan-500/20 bg-cyan-500/[0.07] text-cyan-900 dark:border-cyan-400/25 dark:bg-cyan-500/12 dark:text-cyan-200",
+    dot: "bg-cyan-500 dark:bg-cyan-400",
+  },
+] as const;
 
 type ExtractProfileApiResponse = {
   profile?: {
@@ -440,7 +448,9 @@ function ProfileDrawerContent({ onClose }: { onClose: () => void }) {
               aria-label="Close profile drawer"
               className="absolute top-3 right-3 flex size-8 cursor-pointer items-center justify-center rounded-full border border-black/[0.10] bg-white text-zinc-700 shadow-sm transition-colors hover:bg-zinc-100 hover:text-zinc-950 dark:border-white/[0.12] dark:bg-[#11131a] dark:text-zinc-300 dark:hover:bg-[#1c202c] dark:hover:text-white"
             >
-              <X className="size-4" />
+              <span aria-hidden="true" className="text-base leading-none">
+                ×
+              </span>
             </button>
           </div>
 
@@ -462,7 +472,7 @@ function ProfileDrawerContent({ onClose }: { onClose: () => void }) {
                 onClick={() => handleNavigate("/profile")}
                 className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-black/[0.10] bg-white px-4 py-2 text-[12.5px] font-medium text-zinc-900 transition-colors hover:bg-black/[0.03] dark:border-white/[0.12] dark:bg-[#181b25] dark:text-zinc-100 dark:hover:bg-white/[0.06]"
               >
-                <Pencil className="size-3.5 text-zinc-500 dark:text-zinc-400" />
+                <AppIcon name="edit" size={16} />
                 <span>Edit Profile</span>
               </button>
             </div>
@@ -487,13 +497,13 @@ function ProfileDrawerContent({ onClose }: { onClose: () => void }) {
                     className="inline-flex items-center gap-1.5 rounded-full border border-black/[0.07] bg-black/[0.02] px-2.5 py-1 dark:border-white/[0.08] dark:bg-white/[0.03]"
                   >
                     {item.key === "location" && (
-                      <MapPin className="size-3.5 shrink-0 text-rose-500 dark:text-rose-400" />
+                      <AppIcon name="location" size={15} />
                     )}
                     {item.key === "level" && (
-                      <Sparkles className="size-3.5 shrink-0 text-amber-500 dark:text-amber-400" />
+                      <AppIcon name="star" size={15} />
                     )}
                     {item.key === "work" && (
-                      <Globe className="size-3.5 shrink-0 text-emerald-500 dark:text-emerald-400" />
+                      <AppIcon name="globe" size={15} />
                     )}
                     <span>{item.label}</span>
                   </span>
@@ -605,7 +615,12 @@ function ProfileDrawerContent({ onClose }: { onClose: () => void }) {
                         )}
                       >
                         {copiedKey === "email" ? (
-                          <Check className="size-[18px] text-emerald-600 dark:text-emerald-400" />
+                          <span
+                            aria-hidden="true"
+                            className="text-base font-bold leading-none text-emerald-600 dark:text-emerald-400"
+                          >
+                            ✓
+                          </span>
                         ) : (
                           <img
                             src="/profile-media/icons/gmail.png"
@@ -635,7 +650,12 @@ function ProfileDrawerContent({ onClose }: { onClose: () => void }) {
                         )}
                       >
                         {copiedKey === "phone" ? (
-                          <Check className="size-[18px] text-emerald-600 dark:text-emerald-400" />
+                          <span
+                            aria-hidden="true"
+                            className="text-base font-bold leading-none text-emerald-600 dark:text-emerald-400"
+                          >
+                            ✓
+                          </span>
                         ) : (
                           <img
                             src="/profile-media/icons/phone.png"
@@ -654,7 +674,9 @@ function ProfileDrawerContent({ onClose }: { onClose: () => void }) {
 
                   {copiedKey && (
                     <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
-                      <Check className="size-3" />
+                      <span aria-hidden="true" className="font-bold leading-none">
+                        ✓
+                      </span>
                       Copied
                     </span>
                   )}
@@ -665,7 +687,7 @@ function ProfileDrawerContent({ onClose }: { onClose: () => void }) {
                   onClick={() => handleNavigate("/profile")}
                   className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-dashed border-black/[0.12] px-3 py-1.5 text-[12px] font-medium text-zinc-500 transition-colors hover:border-black/[0.24] hover:text-zinc-900 dark:border-white/[0.12] dark:text-zinc-400 dark:hover:border-white/[0.24] dark:hover:text-zinc-100"
                 >
-                  <Globe className="size-3.5 text-emerald-500" />
+                  <AppIcon name="globe" size={16} />
                   <span>Add links in Edit Profile</span>
                 </button>
               )}
@@ -676,9 +698,9 @@ function ProfileDrawerContent({ onClose }: { onClose: () => void }) {
 
           {/* Clean Read-Only Showcase Sections or Empty State */}
           {!hasCareerDetails ? (
-            <div className="rounded-2xl border border-black/[0.08] bg-black/[0.015] p-8 text-center dark:border-white/[0.08] dark:bg-white/[0.02]">
-              <div className="mx-auto flex size-12 items-center justify-center rounded-2xl border border-violet-500/20 bg-violet-500/10 text-violet-600 dark:border-violet-400/25 dark:bg-violet-500/15 dark:text-violet-400">
-                <Sparkles className="size-5" />
+            <div className="rounded-2xl border border-black/[0.08] bg-black/[0.015] p-8 text-center dark:border-white/[0.08] dark:bg-[#0d1018]">
+              <div className="mx-auto flex size-12 items-center justify-center">
+                <AppIcon name="sparkles" size={38} />
               </div>
               <h3 className="mt-4 text-[16px] font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
                 Bring your career profile to life
@@ -693,7 +715,7 @@ function ProfileDrawerContent({ onClose }: { onClose: () => void }) {
                   onClick={() => handleNavigate("/profile")}
                   className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-black/[0.10] bg-white px-4 py-2 text-[12.5px] font-medium text-zinc-900 transition-colors hover:bg-black/[0.03] dark:border-white/[0.12] dark:bg-[#181b25] dark:text-zinc-100 dark:hover:bg-white/[0.06]"
                 >
-                  <Pencil className="size-3.5" />
+                  <AppIcon name="edit" size={16} />
                   <span>Edit Profile</span>
                 </button>
                 <button
@@ -705,7 +727,7 @@ function ProfileDrawerContent({ onClose }: { onClose: () => void }) {
                     color: "var(--accent-ink)",
                   }}
                 >
-                  <Sparkles className="size-3.5" />
+                  <AppIcon name="sparkles" size={16} />
                   <span>Import Resume with AI</span>
                 </button>
               </div>
@@ -716,9 +738,7 @@ function ProfileDrawerContent({ onClose }: { onClose: () => void }) {
               {userProfile.summary.trim() && (
                 <section>
                   <div className="flex items-center gap-2.5">
-                    <span className="flex size-7 items-center justify-center rounded-lg bg-sky-500/12 text-sky-600 dark:bg-sky-500/20 dark:text-sky-400">
-                      <User className="size-3.5" />
-                    </span>
+                    <AppIcon name="user" size={22} />
                     <h3 className="text-[12px] font-semibold tracking-wider text-zinc-700 uppercase dark:text-zinc-300">
                       About
                     </h3>
@@ -736,70 +756,99 @@ function ProfileDrawerContent({ onClose }: { onClose: () => void }) {
                 <section className="space-y-4">
                   {userProfile.skills.length > 0 && (
                     <div>
-                      <div className="flex items-center gap-2.5">
-                        <span className="flex size-7 items-center justify-center rounded-lg bg-violet-500/12 text-violet-600 dark:bg-violet-500/20 dark:text-violet-400">
-                          <Code2 className="size-3.5" />
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2.5">
+                          <AppIcon name="skills" size={22} />
+                          <h3 className="text-[12px] font-semibold tracking-wider text-zinc-700 uppercase dark:text-zinc-300">
+                            Skills & Tech
+                          </h3>
+                        </div>
+                        <span className="text-[11px] font-medium text-zinc-400 dark:text-zinc-500">
+                          {userProfile.skills.length}
                         </span>
-                        <h3 className="text-[12px] font-semibold tracking-wider text-zinc-700 uppercase dark:text-zinc-300">
-                          Skills & Tech
-                        </h3>
                       </div>
-                      <div className="mt-3 flex flex-wrap gap-1.5">
-                        {userProfile.skills.map((skill, idx) => (
-                          <span
-                            key={`${skill}-${idx}`}
-                            className="inline-flex items-center rounded-lg border border-black/[0.08] bg-black/[0.02] px-2.5 py-1 text-[12px] font-medium text-zinc-800 dark:border-white/[0.09] dark:bg-white/[0.03] dark:text-zinc-200"
-                          >
-                            {skill}
-                          </span>
-                        ))}
+                      <div className="mt-3 rounded-2xl border border-black/[0.06] bg-black/[0.015] p-3.5 dark:border-white/[0.08] dark:bg-[#0b0d14]">
+                        <div className="flex flex-wrap gap-1.5">
+                          {userProfile.skills.map((skill, idx) => {
+                            const palette =
+                              SKILL_CHIP_PALETTES[
+                                idx % SKILL_CHIP_PALETTES.length
+                              ];
+                            return (
+                              <span
+                                key={`${skill}-${idx}`}
+                                className={cn(
+                                  "inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[12px] font-medium transition-colors",
+                                  palette.chip
+                                )}
+                              >
+                                <span
+                                  aria-hidden="true"
+                                  className={cn(
+                                    "size-1.5 shrink-0 rounded-full",
+                                    palette.dot
+                                  )}
+                                />
+                                {skill}
+                              </span>
+                            );
+                          })}
+                        </div>
                       </div>
                     </div>
                   )}
 
-                  {userProfile.languages.length > 0 && (
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="flex size-6 items-center justify-center rounded-md bg-sky-500/12 text-sky-600 dark:bg-sky-500/20 dark:text-sky-400">
-                          <Languages className="size-3.5" />
-                        </span>
-                        <span className="text-[11.5px] font-semibold tracking-wider text-zinc-600 uppercase dark:text-zinc-400">
-                          Languages
-                        </span>
-                      </div>
-                      <div className="mt-2 flex flex-wrap gap-1.5">
-                        {userProfile.languages.map((lang, idx) => (
-                          <span
-                            key={`${lang}-${idx}`}
-                            className="inline-flex items-center rounded-lg border border-black/[0.07] bg-white px-2.5 py-0.5 text-[11.5px] font-medium text-zinc-700 dark:border-white/[0.09] dark:bg-[#171a24] dark:text-zinc-300"
-                          >
-                            {lang}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  )}
+                  {(userProfile.languages.length > 0 ||
+                    userProfile.certifications.length > 0) && (
+                    <div
+                      className={cn(
+                        "grid grid-cols-1 gap-3",
+                        userProfile.languages.length > 0 &&
+                          userProfile.certifications.length > 0 &&
+                          "sm:grid-cols-2"
+                      )}
+                    >
+                      {userProfile.languages.length > 0 && (
+                        <div className="rounded-2xl border border-black/[0.06] bg-black/[0.015] p-4 dark:border-white/[0.08] dark:bg-[#0d1018]">
+                          <div className="flex items-center gap-2">
+                            <AppIcon name="languages" size={20} />
+                            <span className="text-[11.5px] font-semibold tracking-wider text-zinc-600 uppercase dark:text-zinc-300">
+                              Languages
+                            </span>
+                          </div>
+                          <div className="mt-2.5 flex flex-wrap gap-1.5">
+                            {userProfile.languages.map((lang, idx) => (
+                              <span
+                                key={`${lang}-${idx}`}
+                                className="inline-flex items-center rounded-lg border border-black/[0.07] bg-white px-2.5 py-1 text-[11.5px] font-medium text-zinc-700 dark:border-white/[0.09] dark:bg-[#151926] dark:text-zinc-200"
+                              >
+                                {lang}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
 
-                  {userProfile.certifications.length > 0 && (
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="flex size-6 items-center justify-center rounded-md bg-amber-500/12 text-amber-600 dark:bg-amber-500/20 dark:text-amber-400">
-                          <Award className="size-3.5" />
-                        </span>
-                        <span className="text-[11.5px] font-semibold tracking-wider text-zinc-600 uppercase dark:text-zinc-400">
-                          Certifications
-                        </span>
-                      </div>
-                      <div className="mt-2 flex flex-wrap gap-1.5">
-                        {userProfile.certifications.map((cert, idx) => (
-                          <span
-                            key={`${cert}-${idx}`}
-                            className="inline-flex items-center rounded-lg border border-black/[0.07] bg-white px-2.5 py-0.5 text-[11.5px] font-medium text-zinc-700 dark:border-white/[0.09] dark:bg-[#171a24] dark:text-zinc-300"
-                          >
-                            {cert}
-                          </span>
-                        ))}
-                      </div>
+                      {userProfile.certifications.length > 0 && (
+                        <div className="rounded-2xl border border-black/[0.06] bg-black/[0.015] p-4 dark:border-white/[0.08] dark:bg-[#0d1018]">
+                          <div className="flex items-center gap-2">
+                            <AppIcon name="certificate" size={20} />
+                            <span className="text-[11.5px] font-semibold tracking-wider text-zinc-600 uppercase dark:text-zinc-300">
+                              Certifications
+                            </span>
+                          </div>
+                          <div className="mt-2.5 flex flex-wrap gap-1.5">
+                            {userProfile.certifications.map((cert, idx) => (
+                              <span
+                                key={`${cert}-${idx}`}
+                                className="inline-flex items-center rounded-lg border border-black/[0.07] bg-white px-2.5 py-1 text-[11.5px] font-medium text-zinc-700 dark:border-white/[0.09] dark:bg-[#151926] dark:text-zinc-200"
+                              >
+                                {cert}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
                     </div>
                   )}
                 </section>
@@ -809,9 +858,7 @@ function ProfileDrawerContent({ onClose }: { onClose: () => void }) {
               {userProfile.experiences.length > 0 && (
                 <section>
                   <div className="flex items-center gap-2.5">
-                    <span className="flex size-7 items-center justify-center rounded-lg bg-amber-500/12 text-amber-600 dark:bg-amber-500/20 dark:text-amber-400">
-                      <Briefcase className="size-3.5" />
-                    </span>
+                    <AppIcon name="briefcase" size={22} />
                     <h3 className="text-[12px] font-semibold tracking-wider text-zinc-700 uppercase dark:text-zinc-300">
                       Experience
                     </h3>
@@ -871,9 +918,7 @@ function ProfileDrawerContent({ onClose }: { onClose: () => void }) {
               {userProfile.projects.length > 0 && (
                 <section>
                   <div className="flex items-center gap-2.5">
-                    <span className="flex size-7 items-center justify-center rounded-lg bg-emerald-500/12 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-400">
-                      <FolderGit2 className="size-3.5" />
-                    </span>
+                    <AppIcon name="projects" size={22} />
                     <h3 className="text-[12px] font-semibold tracking-wider text-zinc-700 uppercase dark:text-zinc-300">
                       Projects
                     </h3>
@@ -908,7 +953,12 @@ function ProfileDrawerContent({ onClose }: { onClose: () => void }) {
                                   aria-label={`Open ${proj.name || "project"} link`}
                                   className="flex size-8 items-center justify-center rounded-lg border border-emerald-500/20 bg-emerald-500/[0.08] text-emerald-600 transition-colors hover:bg-emerald-500/15 dark:border-emerald-400/25 dark:bg-emerald-500/15 dark:text-emerald-400 dark:hover:bg-emerald-500/25"
                                 >
-                                  <ExternalLink className="size-3.5" />
+                                  <span
+                                    aria-hidden="true"
+                                    className="text-sm font-semibold leading-none"
+                                  >
+                                    ↗
+                                  </span>
                                 </a>
                                 <HoverTooltipPill
                                   text={formatTooltipUrl(link)}
@@ -934,9 +984,7 @@ function ProfileDrawerContent({ onClose }: { onClose: () => void }) {
               {userProfile.education.length > 0 && (
                 <section>
                   <div className="flex items-center gap-2.5">
-                    <span className="flex size-7 items-center justify-center rounded-lg bg-rose-500/12 text-rose-600 dark:bg-rose-500/20 dark:text-rose-400">
-                      <GraduationCap className="size-3.5" />
-                    </span>
+                    <AppIcon name="education" size={22} />
                     <h3 className="text-[12px] font-semibold tracking-wider text-zinc-700 uppercase dark:text-zinc-300">
                       Education
                     </h3>
@@ -991,12 +1039,12 @@ function ProfileDrawerContent({ onClose }: { onClose: () => void }) {
           >
             {syncedFeedback ? (
               <>
-                <Check className="size-3.5 text-emerald-600 dark:text-emerald-400" />
+                <AppIcon name="check" size={16} />
                 <span>Synced ✓</span>
               </>
             ) : (
               <>
-                <RefreshCw className="size-3.5" />
+                <AppIcon name="refresh" size={16} />
                 <span>Sync to Resume Builder</span>
               </>
             )}
@@ -1011,7 +1059,7 @@ function ProfileDrawerContent({ onClose }: { onClose: () => void }) {
               color: "var(--accent-ink)",
             }}
           >
-            <Pencil className="size-3.5" />
+            <AppIcon name="edit" size={16} />
             <span>Edit Profile</span>
           </button>
         </div>
@@ -1269,7 +1317,10 @@ export function ProfileOnboardingModal({
         >
           {isExtracting ? (
             <>
-              <Loader2 className="mb-2 size-6 animate-spin text-zinc-700 dark:text-zinc-200" />
+              <span
+                aria-hidden="true"
+                className="mb-2 inline-block size-6 animate-spin rounded-full border-2 border-zinc-700 border-r-transparent dark:border-zinc-200 dark:border-r-transparent"
+              />
               <p className="text-[13.5px] font-semibold text-zinc-900 dark:text-zinc-100">
                 Extracting your career profile...
               </p>
@@ -1286,7 +1337,7 @@ export function ProfileOnboardingModal({
                   color: "var(--accent-ink)",
                 }}
               >
-                <Upload className="size-4" />
+                <AppIcon name="upload" size={18} />
                 <span>Upload Resume with AI</span>
               </div>
               <p className="text-[12px] text-zinc-500 dark:text-zinc-400">
@@ -1307,7 +1358,7 @@ export function ProfileOnboardingModal({
 
         {error && (
           <div className="mt-3 flex items-start gap-2 rounded-xl border border-red-500/20 bg-red-500/[0.07] px-3 py-2 text-[12px] text-red-700 dark:text-red-300">
-            <AlertCircle className="mt-0.5 size-3.5 shrink-0" />
+            <AppIcon name="warning" size={16} className="mt-0.5" />
             <span>{error}</span>
           </div>
         )}
@@ -1319,7 +1370,7 @@ export function ProfileOnboardingModal({
           disabled={isExtracting}
           className="mt-3 flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-black/[0.10] bg-white px-4 py-2.5 text-[13px] font-medium text-zinc-800 transition-colors hover:bg-black/[0.03] disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/[0.11] dark:bg-[#171a24] dark:text-zinc-100 dark:hover:bg-white/[0.06]"
         >
-          <User className="size-4 text-zinc-500 dark:text-zinc-400" />
+          <AppIcon name="user" size={17} />
           <span>Fill Manually</span>
         </button>
 

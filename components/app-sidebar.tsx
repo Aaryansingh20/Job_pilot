@@ -2,20 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import {
-  BadgeDollarSign,
-  Bot,
-  BriefcaseBusiness,
-  Compass,
-  FileText,
-  History,
-  LogIn,
-  MessageSquareQuote,
-  ScanSearch,
-  Settings,
-  Sparkles,
-  UserRound,
-} from "lucide-react";
+import { AppIcon } from "@/components/app-icon";
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
@@ -37,28 +24,7 @@ import { useJobPilot } from "@/lib/job-pilot-store";
 import { NAV_ITEMS, type NavItem } from "@/lib/navigation";
 
 function NavIcon({ iconName }: { iconName: NavItem["iconName"] }) {
-  switch (iconName) {
-    case "bot":
-      return <Bot />;
-    case "user-round":
-      return <UserRound />;
-    case "sparkles":
-      return <Sparkles />;
-    case "file-text":
-      return <FileText />;
-    case "briefcase":
-      return <BriefcaseBusiness />;
-    case "history":
-      return <History />;
-    case "settings":
-      return <Settings />;
-    case "message-square-quote":
-      return <MessageSquareQuote />;
-    case "scan-search":
-      return <ScanSearch />;
-    case "badge-dollar-sign":
-      return <BadgeDollarSign />;
-  }
+  return <AppIcon name={iconName} size={20} />;
 }
 
 function getInitials(name: string) {
@@ -107,8 +73,8 @@ export function AppSidebar() {
               tooltip="Job Pilot — Landing Page"
               render={<Link href="/" />}
             >
-              <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-primary/70 text-primary-foreground shadow-sm">
-                <Compass className="size-4" />
+              <div className="flex aspect-square size-8 shrink-0 items-center justify-center">
+                <AppIcon name="compass" size={26} />
               </div>
               <div className="grid flex-1 text-left text-sm leading-tight">
                 <span className="truncate font-semibold tracking-tight">
@@ -138,6 +104,7 @@ export function AppSidebar() {
                       render={<Link href={item.href} />}
                       isActive={isRouteActive(item.href)}
                       tooltip={item.title}
+                      className="group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-1.5!"
                     >
                       <NavIcon iconName={item.iconName} />
                       <span>{item.title}</span>
@@ -162,6 +129,7 @@ export function AppSidebar() {
                     render={<Link href={item.href} />}
                     isActive={isRouteActive(item.href)}
                     tooltip={item.title}
+                    className="group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-1.5!"
                   >
                     <NavIcon iconName={item.iconName} />
                     <span>{item.title}</span>
@@ -215,8 +183,8 @@ export function AppSidebar() {
                 isActive={pathname === "/login" || pathname === "/signup"}
                 className="rounded-xl border border-black/[0.08] bg-white/75 transition-colors hover:border-primary/30 dark:border-white/[0.09] dark:bg-white/[0.04] group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:border-0 group-data-[collapsible=icon]:bg-transparent"
               >
-                <div className="flex aspect-square size-8 shrink-0 items-center justify-center rounded-lg border bg-primary/10 text-primary">
-                  <LogIn className="size-4" />
+                <div className="flex aspect-square size-8 shrink-0 items-center justify-center">
+                  <AppIcon name="user" size={22} />
                 </div>
                 <div className="grid min-w-0 flex-1 text-left text-sm leading-tight group-data-[collapsible=icon]:hidden">
                   <span className="truncate font-semibold tracking-tight">

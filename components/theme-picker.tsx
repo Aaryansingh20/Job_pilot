@@ -2,16 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import {
-  Check,
-  Minus,
-  Monitor,
-  Moon,
-  Palette,
-  Plus,
-  SlidersHorizontal,
-  Sun,
-} from "lucide-react";
+import { AppIcon, type AppIconName } from "@/components/app-icon";
 
 import { useJobPilot } from "@/lib/job-pilot-store";
 import {
@@ -26,10 +17,10 @@ import {
   type ThemeMode,
 } from "@/lib/themes";
 
-const MODES: { id: ThemeMode; label: string; icon: typeof Sun }[] = [
-  { id: "system", label: "System", icon: Monitor },
-  { id: "light", label: "Light", icon: Sun },
-  { id: "dark", label: "Dark", icon: Moon },
+const MODES: { id: ThemeMode; label: string; icon: AppIconName }[] = [
+  { id: "system", label: "System", icon: "laptop" },
+  { id: "light", label: "Light", icon: "sun" },
+  { id: "dark", label: "Dark", icon: "moon" },
 ];
 
 const CONTRAST_OPTIONS: { id: ContrastMode; label: string }[] = [
@@ -116,9 +107,9 @@ export function ThemePicker() {
         aria-expanded={open}
         aria-haspopup="dialog"
         onClick={() => setOpen((prev) => !prev)}
-        className="inline-flex h-8 cursor-pointer items-center gap-2 rounded-full border border-border/80 bg-background/70 px-3 text-xs font-medium text-foreground backdrop-blur-[20px] transition-all duration-200 hover:bg-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:border-white/10 dark:bg-white/[0.05] dark:hover:border-white/20 dark:hover:bg-white/[0.09]"
+        className="inline-flex h-8 cursor-pointer items-center gap-2 rounded-full border border-border/80 bg-background/95 px-3 text-xs font-medium text-foreground transition-all duration-200 hover:bg-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:border-white/[0.10] dark:bg-[#161922] dark:hover:border-white/[0.16] dark:hover:bg-[#1b1f2b]"
       >
-        <Palette className="size-3.5 text-muted-foreground" />
+        <AppIcon name="theme" size={16} />
         <span className="flex items-center -space-x-1" aria-hidden="true">
           <span
             className="size-2.5 rounded-full ring-1 ring-[var(--bg)]"
@@ -140,7 +131,7 @@ export function ThemePicker() {
         <div
           role="dialog"
           aria-label="Theme settings"
-          className="animate-popover-in absolute right-0 z-50 mt-2 w-80 max-w-[calc(100vw-2rem)] origin-top-right rounded-2xl border border-border/80 bg-popover/95 p-4 text-popover-foreground shadow-2xl backdrop-blur-xl dark:border-white/12"
+          className="animate-popover-in absolute right-0 z-50 mt-2 w-80 max-w-[calc(100vw-2rem)] origin-top-right rounded-2xl border border-border/80 bg-popover p-4 text-popover-foreground shadow-2xl dark:border-white/12 dark:bg-[#12141c]"
         >
           <div className="space-y-4">
             <div className="space-y-2">
@@ -149,7 +140,6 @@ export function ThemePicker() {
               </div>
               <div className="grid grid-cols-3 gap-1 rounded-xl bg-muted/80 p-1">
                 {MODES.map((m) => {
-                  const Icon = m.icon;
                   const active = currentMode === m.id;
                   return (
                     <button
@@ -167,7 +157,7 @@ export function ThemePicker() {
                           : "text-muted-foreground hover:text-foreground"
                       }`}
                     >
-                      <Icon className="size-3.5" />
+                      <AppIcon name={m.icon} size={15} />
                       {m.label}
                     </button>
                   );
@@ -215,7 +205,9 @@ export function ThemePicker() {
                     onClick={() => handleStepFontSize(-1)}
                     className="flex size-6 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-card hover:text-foreground disabled:opacity-40"
                   >
-                    <Minus className="size-3.5" />
+                    <span aria-hidden="true" className="text-sm font-medium leading-none">
+                      −
+                    </span>
                   </button>
                   <span className="font-mono text-xs font-medium text-foreground">
                     {currentFontSize}px
@@ -227,7 +219,9 @@ export function ThemePicker() {
                     onClick={() => handleStepFontSize(1)}
                     className="flex size-6 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-card hover:text-foreground disabled:opacity-40"
                   >
-                    <Plus className="size-3.5" />
+                    <span aria-hidden="true" className="text-sm font-medium leading-none">
+                      +
+                    </span>
                   </button>
                 </div>
               </div>
@@ -272,8 +266,8 @@ export function ThemePicker() {
                         }}
                       >
                         {active && (
-                          <span className="flex size-4 items-center justify-center rounded-full bg-black/60 text-white shadow-sm">
-                            <Check className="size-2.5 stroke-[3]" />
+                          <span className="flex size-4 items-center justify-center rounded-full bg-black/60 text-[10px] font-bold leading-none text-white shadow-sm">
+                            ✓
                           </span>
                         )}
                       </span>
@@ -293,7 +287,7 @@ export function ThemePicker() {
                 className="flex items-center justify-between rounded-xl px-2.5 py-2 text-xs font-medium text-foreground transition-colors hover:bg-muted"
               >
                 <span className="flex items-center gap-2">
-                  <SlidersHorizontal className="size-3.5 text-primary" />
+                  <AppIcon name="settings" size={16} />
                   Full Appearance Settings →
                 </span>
               </Link>

@@ -3,19 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import {
-  ArrowRight,
-  Bot,
-  BriefcaseBusiness,
-  FileText,
-  History,
-  ScanSearch,
-  Search,
-  Settings,
-  Sparkles,
-  UserRound,
-  X,
-} from "lucide-react";
+import { AppIcon, type AppIconName } from "@/components/app-icon";
 
 import { AppSidebar } from "@/components/app-sidebar";
 import {
@@ -43,7 +31,7 @@ import {
 } from "@/components/ui/sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { JobPilotProvider, useJobPilot } from "@/lib/job-pilot-store";
-import { getNavItemByPath, NAV_ITEMS, type NavItem } from "@/lib/navigation";
+import { getNavItemByPath, NAV_ITEMS } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 
 const FULL_BLEED_ROUTES = new Set(["/", "/login", "/signup"]);
@@ -54,7 +42,7 @@ type SearchSuggestion = {
   title: string;
   subtitle: string;
   href: string;
-  icon: "bot" | "sparkles" | "file-text" | "user-round" | "briefcase" | "history" | "settings" | "scan-search" | "search";
+  icon: AppIconName;
   action?: "open-profile";
 };
 
@@ -70,45 +58,7 @@ const PAGE_KEYWORDS: Record<string, string[]> = {
 };
 
 function SuggestionIcon({ icon }: { icon: SearchSuggestion["icon"] }) {
-  const cls = "size-4 shrink-0";
-  switch (icon) {
-    case "bot":
-      return <Bot className={cls} />;
-    case "sparkles":
-      return <Sparkles className={cls} />;
-    case "file-text":
-      return <FileText className={cls} />;
-    case "user-round":
-      return <UserRound className={cls} />;
-    case "briefcase":
-      return <BriefcaseBusiness className={cls} />;
-    case "history":
-      return <History className={cls} />;
-    case "settings":
-      return <Settings className={cls} />;
-    case "scan-search":
-      return <ScanSearch className={cls} />;
-    case "search":
-      return <Search className={cls} />;
-  }
-}
-
-function navIconToSuggestionIcon(
-  iconName: NavItem["iconName"]
-): SearchSuggestion["icon"] {
-  if (
-    iconName === "bot" ||
-    iconName === "sparkles" ||
-    iconName === "file-text" ||
-    iconName === "user-round" ||
-    iconName === "briefcase" ||
-    iconName === "history" ||
-    iconName === "settings" ||
-    iconName === "scan-search"
-  ) {
-    return iconName;
-  }
-  return "search";
+  return <AppIcon name={icon} size={22} />;
 }
 
 function AppHeader({ onOpenProfile }: { onOpenProfile: () => void }) {
@@ -149,7 +99,7 @@ function AppHeader({ onOpenProfile }: { onOpenProfile: () => void }) {
           title: item.title,
           subtitle: item.description,
           href: item.href,
-          icon: navIconToSuggestionIcon(item.iconName),
+          icon: item.iconName,
         });
       }
     }
@@ -168,7 +118,7 @@ function AppHeader({ onOpenProfile }: { onOpenProfile: () => void }) {
         title: profileTitle,
         subtitle: profileSubtitle,
         href: "/profile",
-        icon: "user-round",
+        icon: "user",
         action: "open-profile",
       });
     }
@@ -219,7 +169,7 @@ function AppHeader({ onOpenProfile }: { onOpenProfile: () => void }) {
         title: `Ask AI Copilot about "${headerQuery.trim()}"`,
         subtitle: "Jump to AI Copilot workspace",
         href: "/ai",
-        icon: "bot",
+        icon: "robot",
       });
     }
 
@@ -354,9 +304,9 @@ function AppHeader({ onOpenProfile }: { onOpenProfile: () => void }) {
         <form
           onSubmit={handleHeaderSearch}
           role="search"
-          className="group relative flex h-9 w-full items-center rounded-full border border-black/[0.09] bg-black/[0.03] px-3.5 transition-[border-color,background-color,box-shadow] duration-150 hover:border-black/[0.16] hover:bg-black/[0.045] focus-within:border-[var(--accent,var(--primary))]/55 focus-within:bg-white focus-within:ring-2 focus-within:ring-[var(--accent,var(--primary))]/15 dark:border-white/[0.10] dark:bg-[#171922] dark:hover:border-white/[0.18] dark:hover:bg-[#1c1f2b] dark:focus-within:border-[var(--accent,var(--primary))]/60 dark:focus-within:bg-[#191d28]"
+          className="group relative flex h-9 w-full items-center rounded-full border border-black/[0.09] bg-black/[0.03] px-3.5 transition-[border-color,background-color,box-shadow] duration-150 hover:border-black/[0.16] hover:bg-black/[0.045] focus-within:border-[var(--accent,var(--primary))]/55 focus-within:bg-white focus-within:ring-2 focus-within:ring-[var(--accent,var(--primary))]/15 dark:border-white/[0.10] dark:bg-[#0b0d14] dark:shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)] dark:hover:border-white/[0.18] dark:focus-within:border-[var(--accent,var(--primary))] dark:focus-within:bg-[#0e121d] dark:focus-within:ring-2 dark:focus-within:ring-[var(--accent,var(--primary))]/25"
         >
-          <Search className="mr-2 size-3.5 shrink-0 text-muted-foreground transition-colors group-focus-within:text-[var(--accent,var(--primary))]" />
+          <AppIcon name="search" size={16} className="mr-2" />
           <input
             ref={searchInputRef}
             type="text"
@@ -387,7 +337,9 @@ function AppHeader({ onOpenProfile }: { onOpenProfile: () => void }) {
               aria-label="Clear search"
               className="ml-1.5 flex size-5 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-black/[0.07] hover:text-foreground dark:hover:bg-white/[0.10]"
             >
-              <X className="size-3" />
+              <span aria-hidden="true" className="text-sm leading-none">
+                ×
+              </span>
             </button>
           ) : (
             <kbd className="pointer-events-none ml-2 hidden shrink-0 items-center rounded-md border border-black/[0.08] bg-white/80 px-1.5 py-0.5 font-mono text-[10px] font-medium text-muted-foreground sm:inline-flex dark:border-white/[0.10] dark:bg-white/[0.05]">
@@ -401,7 +353,7 @@ function AppHeader({ onOpenProfile }: { onOpenProfile: () => void }) {
           <div
             id="header-search-listbox"
             role="listbox"
-            className="absolute top-full right-0 left-0 z-50 mt-2 max-h-[380px] overflow-y-auto overscroll-contain rounded-2xl border border-black/[0.09] bg-white p-1.5 shadow-[0_20px_50px_-14px_rgba(15,23,42,0.20)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden dark:border-white/[0.10] dark:bg-[#14161f] dark:shadow-[0_24px_64px_-16px_rgba(0,0,0,0.85)]"
+            className="absolute top-full right-0 left-0 z-50 mt-2 max-h-[380px] overflow-y-auto overscroll-contain rounded-2xl border border-black/[0.09] bg-white p-1.5 shadow-[0_20px_50px_-14px_rgba(15,23,42,0.20)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden dark:border-white/[0.10] dark:bg-[#12141c] dark:shadow-[0_24px_64px_-16px_rgba(0,0,0,0.85)]"
           >
             {groupedSuggestions.map((group) => (
               <div key={group.label} className="mb-1 last:mb-0">
@@ -427,13 +379,7 @@ function AppHeader({ onOpenProfile }: { onOpenProfile: () => void }) {
                           : "text-foreground/85 hover:bg-black/[0.035] dark:hover:bg-white/[0.05]"
                       }`}
                     >
-                      <span
-                        className={`flex size-8 shrink-0 items-center justify-center rounded-lg border ${
-                          isActive
-                            ? "border-[var(--accent,var(--primary))]/35 bg-[var(--accent,var(--primary))]/12 text-[var(--accent,var(--primary))]"
-                            : "border-black/[0.07] bg-black/[0.025] text-muted-foreground dark:border-white/[0.08] dark:bg-[#1a1d27]"
-                        }`}
-                      >
+                      <span className="flex size-8 shrink-0 items-center justify-center">
                         <SuggestionIcon icon={item.icon} />
                       </span>
                       <div className="min-w-0 flex-1">
@@ -445,7 +391,12 @@ function AppHeader({ onOpenProfile }: { onOpenProfile: () => void }) {
                         </div>
                       </div>
                       {isActive && (
-                        <ArrowRight className="size-3.5 shrink-0 text-[var(--accent,var(--primary))]" />
+                        <span
+                          aria-hidden="true"
+                          className="shrink-0 text-base font-medium leading-none text-[var(--accent,var(--primary))]"
+                        >
+                          ›
+                        </span>
                       )}
                     </button>
                   );
