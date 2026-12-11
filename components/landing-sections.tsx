@@ -31,12 +31,12 @@ import {
 } from "@/components/scroll-reveal";
 import { Button } from "@/components/ui/button";
 
-// Shared translucent glass tokens: allows ambient multi-color orb & hazes to bleed through.
+// Shared crisp matte surface tokens (no blur filters for smooth 60fps scrolling).
 export const GLASS_CARD_CLASS =
-  "group relative rounded-[16px] border border-black/[0.09] bg-white shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_18px_42px_-20px_rgba(15,23,42,0.08)] backdrop-blur-[12px] transition-all duration-300 ease-out hover:-translate-y-1 hover:border-black/[0.18] hover:bg-white dark:border-white/[0.10] dark:border-t-white/[0.16] dark:border-l-white/[0.14] dark:bg-white/[0.05] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_20px_48px_-20px_rgba(0,0,0,0.55)] dark:hover:border-white/[0.24] dark:hover:bg-white/[0.08]";
+  "group relative rounded-[16px] border border-black/[0.09] bg-white/95 shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_18px_42px_-20px_rgba(15,23,42,0.08)] transition-[transform,border-color,background-color] duration-300 ease-out hover:-translate-y-1 hover:border-black/[0.18] hover:bg-white dark:border-white/[0.10] dark:border-t-white/[0.16] dark:border-l-white/[0.14] dark:bg-[#12141c]/94 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_20px_48px_-20px_rgba(0,0,0,0.55)] dark:hover:border-white/[0.24] dark:hover:bg-[#171a25]";
 
 export const GLASS_PILL_CLASS =
-  "rounded-full border border-black/[0.09] bg-white shadow-[inset_0_1px_0_rgba(255,255,255,0.9)] backdrop-blur-[12px] transition-all duration-200 hover:border-black/[0.18] hover:bg-[#F4F5F7] dark:border-white/[0.10] dark:bg-white/[0.05] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] dark:hover:border-white/[0.22] dark:hover:bg-white/[0.08]";
+  "rounded-full border border-black/[0.09] bg-white/95 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)] transition-[transform,border-color,background-color] duration-200 hover:border-black/[0.18] hover:bg-white dark:border-white/[0.10] dark:border-t-white/[0.16] dark:bg-[#12141c]/94 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] dark:hover:border-white/[0.22] dark:hover:bg-[#171a25]";
 
 export const NEUTRAL_ICON_TILE_CLASS =
   "flex items-center justify-center border border-black/[0.08] bg-[#F4F5F7] text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.7)] dark:border-white/[0.12] dark:bg-white/[0.06] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]";
@@ -306,12 +306,12 @@ function CategoryGlassCard({
               )}
             </div>
 
-            {/* 32px neutral frosted glass overlapping brand logo circles */}
+            {/* 32px crisp matte overlapping brand logo circles */}
             <div className="flex items-center -space-x-2" aria-hidden="true">
               {avatarBrands.map((brand) => (
                 <span
                   key={brand}
-                  className="flex size-8 shrink-0 items-center justify-center rounded-full border border-black/[0.10] bg-white p-1.5 shadow-sm ring-2 ring-[var(--bg,var(--background))] backdrop-blur-md dark:border-white/[0.16] dark:bg-white/[0.08]"
+                  className="flex size-8 shrink-0 items-center justify-center rounded-full border border-black/[0.10] bg-white/95 p-1.5 shadow-sm ring-2 ring-[var(--bg,var(--background))] dark:border-white/[0.16] dark:border-t-white/[0.22] dark:bg-[#171a25]"
                 >
                   <BrandLogo
                     brand={brand}
@@ -837,7 +837,7 @@ export function AtsMatchShowcaseSection() {
                 size="lg"
                 nativeButton={false}
                 render={<Link href="/ats-scanner" />}
-                className="group relative h-11 overflow-hidden rounded-xl bg-[var(--accent,var(--primary))] px-5 text-sm font-semibold text-[var(--accent-ink,var(--primary-foreground))] shadow-[0_0_26px_-4px_color-mix(in_srgb,var(--accent,var(--primary))_65%,transparent)] transition-all duration-200 hover:-translate-y-0.5"
+                className="group relative h-11 overflow-hidden rounded-xl bg-[var(--accent,var(--primary))] px-5 text-sm font-semibold text-[var(--accent-ink,var(--primary-foreground))] shadow-[0_0_26px_-4px_color-mix(in_srgb,var(--accent,var(--primary))_65%,transparent)] transition-[transform,border-color,background-color] duration-200 hover:-translate-y-0.5"
               >
                 <span
                   aria-hidden="true"
@@ -1115,7 +1115,7 @@ export function PricingSection() {
                       size="lg"
                       nativeButton={false}
                       render={<Link href={plan.href} />}
-                      className="group relative h-11 w-full overflow-hidden rounded-xl bg-[var(--accent,var(--primary))] text-sm font-semibold text-[var(--accent-ink,var(--primary-foreground))] shadow-[0_0_26px_-4px_color-mix(in_srgb,var(--accent,var(--primary))_65%,transparent)] transition-all duration-200 hover:-translate-y-0.5"
+                      className="group relative h-11 w-full overflow-hidden rounded-xl bg-[var(--accent,var(--primary))] text-sm font-semibold text-[var(--accent-ink,var(--primary-foreground))] shadow-[0_0_26px_-4px_color-mix(in_srgb,var(--accent,var(--primary))_65%,transparent)] transition-[transform,border-color,background-color] duration-200 hover:-translate-y-0.5"
                     >
                       <span
                         aria-hidden="true"
@@ -1351,7 +1351,7 @@ export function FinalCtaSection() {
                 size="lg"
                 nativeButton={false}
                 render={<Link href="/jobs" />}
-                className="group relative h-11 overflow-hidden rounded-xl bg-[var(--accent,var(--primary))] px-6 text-sm font-semibold text-[var(--accent-ink,var(--primary-foreground))] shadow-[0_0_28px_-4px_color-mix(in_srgb,var(--accent,var(--primary))_70%,transparent)] transition-all duration-200 hover:-translate-y-0.5"
+                className="group relative h-11 overflow-hidden rounded-xl bg-[var(--accent,var(--primary))] px-6 text-sm font-semibold text-[var(--accent-ink,var(--primary-foreground))] shadow-[0_0_28px_-4px_color-mix(in_srgb,var(--accent,var(--primary))_70%,transparent)] transition-[transform,border-color,background-color] duration-200 hover:-translate-y-0.5"
               >
                 <span
                   aria-hidden="true"
