@@ -7,7 +7,9 @@ import {
   Award,
   Briefcase,
   Check,
+  Code2,
   ExternalLink,
+  FolderGit2,
   Globe,
   GraduationCap,
   Languages,
@@ -128,17 +130,11 @@ function LinkedInIcon({ className }: { className?: string }) {
   return (
     <svg
       viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
+      fill="currentColor"
       aria-hidden="true"
       className={className}
     >
-      <path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z" />
-      <rect width="4" height="12" x="2" y="9" />
-      <circle cx="4" cy="4" r="2" />
+      <path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 0 1-2.063-2.065 2.064 2.064 0 1 1 2.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z" />
     </svg>
   );
 }
@@ -147,16 +143,11 @@ function GitHubIcon({ className }: { className?: string }) {
   return (
     <svg
       viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
+      fill="currentColor"
       aria-hidden="true"
       className={className}
     >
-      <path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4" />
-      <path d="M9 18c-4.51 2-5-2-7-2" />
+      <path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12" />
     </svg>
   );
 }
@@ -289,11 +280,27 @@ async function extractProfileFromResume(params: {
   }
 }
 
-function HoverTooltipPill({ text }: { text: string }) {
+function HoverTooltipPill({
+  text,
+  align = "left",
+}: {
+  text: string;
+  align?: "left" | "right" | "center";
+}) {
+  const alignClass =
+    align === "right"
+      ? "right-0"
+      : align === "center"
+        ? "left-1/2 -translate-x-1/2"
+        : "left-0";
+
   return (
     <span
       role="tooltip"
-      className="pointer-events-none absolute bottom-full left-1/2 z-30 mb-2 max-w-[230px] -translate-x-1/2 truncate rounded-lg bg-zinc-900 px-2.5 py-1 text-[11px] font-medium whitespace-nowrap text-white opacity-0 shadow-md transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100 dark:bg-zinc-100 dark:text-zinc-950"
+      className={cn(
+        "pointer-events-none absolute bottom-full z-30 mb-2 max-w-[260px] truncate rounded-lg bg-zinc-900 px-2.5 py-1 text-[11px] font-medium whitespace-nowrap text-white opacity-0 shadow-md transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100 dark:bg-zinc-100 dark:text-zinc-950",
+        alignClass
+      )}
     >
       {text}
     </span>
@@ -366,10 +373,12 @@ function ProfileDrawerContent({ onClose }: { onClose: () => void }) {
   );
 
   const metadataItems = React.useMemo(() => {
-    const items: Array<{ key: string; label: string; isLocation?: boolean }> =
-      [];
+    const items: Array<{
+      key: "location" | "level" | "work";
+      label: string;
+    }> = [];
     if (location) {
-      items.push({ key: "location", label: location, isLocation: true });
+      items.push({ key: "location", label: location });
     }
     if (profilePopulated && userProfile.experienceLevel) {
       items.push({ key: "level", label: userProfile.experienceLevel });
@@ -427,8 +436,8 @@ function ProfileDrawerContent({ onClose }: { onClose: () => void }) {
 
   const canSyncResume = Boolean(profileToResumeText(userProfile).trim());
 
-  const iconButtonClass =
-    "flex size-9 cursor-pointer items-center justify-center rounded-xl border border-black/[0.08] bg-black/[0.02] text-zinc-700 transition-colors hover:border-black/[0.18] hover:bg-black/[0.05] hover:text-zinc-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent,var(--primary))]/35 dark:border-white/[0.09] dark:bg-white/[0.03] dark:text-zinc-300 dark:hover:border-white/[0.20] dark:hover:bg-white/[0.07] dark:hover:text-white";
+  const iconButtonBase =
+    "flex size-10 cursor-pointer items-center justify-center rounded-xl border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent,var(--primary))]/35";
 
   return (
     <div
@@ -442,21 +451,21 @@ function ProfileDrawerContent({ onClose }: { onClose: () => void }) {
         }
       }}
     >
-      <div className="ml-auto flex h-full w-full max-w-[480px] flex-col border-l border-black/[0.08] bg-white shadow-2xl animate-in slide-in-from-right duration-200 dark:border-white/[0.08] dark:bg-[#11131a]">
+      <div className="ml-auto flex h-full w-full flex-col border-l border-black/[0.08] bg-white shadow-2xl animate-in slide-in-from-right duration-200 sm:w-[82vw] md:w-1/2 md:min-w-[540px] dark:border-white/[0.08] dark:bg-[#11131a]">
         {/* Scrollable View Body */}
-        <div className="flex-1 overflow-y-auto overscroll-contain px-5 pt-5 pb-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div className="flex-1 overflow-y-auto overscroll-contain px-6 pt-6 pb-8 [scrollbar-width:none] sm:px-8 [&::-webkit-scrollbar]:hidden">
           {/* Hero Cover Banner */}
           <div className="relative">
             <ProfileCoverBanner
               coverPreset={userProfile.coverPreset || DEFAULT_COVER_PRESET}
               coverUrl={userProfile.coverUrl}
-              className="h-32 w-full rounded-2xl"
+              className="h-40 w-full rounded-2xl sm:h-44"
             />
             <button
               type="button"
               onClick={onClose}
               aria-label="Close profile drawer"
-              className="absolute top-2.5 right-2.5 flex size-8 cursor-pointer items-center justify-center rounded-full border border-black/[0.10] bg-white text-zinc-700 shadow-sm transition-colors hover:bg-zinc-100 hover:text-zinc-950 dark:border-white/[0.12] dark:bg-[#11131a] dark:text-zinc-300 dark:hover:bg-[#1c202c] dark:hover:text-white"
+              className="absolute top-3 right-3 flex size-8 cursor-pointer items-center justify-center rounded-full border border-black/[0.10] bg-white text-zinc-700 shadow-sm transition-colors hover:bg-zinc-100 hover:text-zinc-950 dark:border-white/[0.12] dark:bg-[#11131a] dark:text-zinc-300 dark:hover:bg-[#1c202c] dark:hover:text-white"
             >
               <X className="size-4" />
             </button>
@@ -464,20 +473,21 @@ function ProfileDrawerContent({ onClose }: { onClose: () => void }) {
 
           {/* Overlapping Circular Avatar + Edit Profile Action */}
           <div className="flex items-end justify-between gap-3">
-            <div className="relative z-10 -mt-10 ml-4 rounded-full ring-4 ring-white dark:ring-[#11131a]">
+            <div className="relative z-10 -mt-12 ml-5 rounded-full ring-4 ring-white dark:ring-[#11131a]">
               <ProfileAvatar
                 avatarPreset={userProfile.avatarPreset || DEFAULT_AVATAR_PRESET}
                 avatarUrl={userProfile.avatarUrl}
                 name={displayName}
                 size="xl"
+                className="size-24"
               />
             </div>
 
-            <div className="pt-3">
+            <div className="pt-3.5">
               <button
                 type="button"
                 onClick={() => handleNavigate("/profile")}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-black/[0.10] bg-white px-3.5 py-1.5 text-[12.5px] font-medium text-zinc-900 transition-colors hover:bg-black/[0.03] dark:border-white/[0.12] dark:bg-[#181b25] dark:text-zinc-100 dark:hover:bg-white/[0.06]"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-black/[0.10] bg-white px-4 py-2 text-[12.5px] font-medium text-zinc-900 transition-colors hover:bg-black/[0.03] dark:border-white/[0.12] dark:bg-[#181b25] dark:text-zinc-100 dark:hover:bg-white/[0.06]"
               >
                 <Pencil className="size-3.5 text-zinc-500 dark:text-zinc-400" />
                 <span>Edit Profile</span>
@@ -487,40 +497,39 @@ function ProfileDrawerContent({ onClose }: { onClose: () => void }) {
 
           {/* Identity Header */}
           <div className="mt-4 px-1">
-            <h2 className="text-[20px] font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
+            <h2 className="text-[22px] font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
               {displayName}
             </h2>
             {headline && (
-              <p className="mt-0.5 text-[13.5px] leading-snug text-zinc-600 dark:text-zinc-400">
+              <p className="mt-1 text-[14px] leading-snug text-zinc-600 dark:text-zinc-400">
                 {headline}
               </p>
             )}
 
             {metadataItems.length > 0 && (
-              <div className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-zinc-500 dark:text-zinc-400">
-                {metadataItems.map((item, index) => (
-                  <React.Fragment key={item.key}>
-                    {index > 0 && (
-                      <span
-                        aria-hidden="true"
-                        className="text-zinc-300 dark:text-zinc-600"
-                      >
-                        ·
-                      </span>
+              <div className="mt-3 flex flex-wrap items-center gap-2 text-[12px] font-medium text-zinc-600 dark:text-zinc-300">
+                {metadataItems.map((item) => (
+                  <span
+                    key={item.key}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-black/[0.07] bg-black/[0.02] px-2.5 py-1 dark:border-white/[0.08] dark:bg-white/[0.03]"
+                  >
+                    {item.key === "location" && (
+                      <MapPin className="size-3.5 shrink-0 text-rose-500 dark:text-rose-400" />
                     )}
-                    <span className="inline-flex items-center gap-1">
-                      {item.isLocation && (
-                        <MapPin className="size-3.5 shrink-0 text-zinc-400 dark:text-zinc-500" />
-                      )}
-                      <span>{item.label}</span>
-                    </span>
-                  </React.Fragment>
+                    {item.key === "level" && (
+                      <Sparkles className="size-3.5 shrink-0 text-amber-500 dark:text-amber-400" />
+                    )}
+                    {item.key === "work" && (
+                      <Globe className="size-3.5 shrink-0 text-emerald-500 dark:text-emerald-400" />
+                    )}
+                    <span>{item.label}</span>
+                  </span>
                 ))}
               </div>
             )}
 
-            {/* Icon-Only Social & Contact Bar */}
-            <div className="mt-4 flex flex-wrap items-center gap-2">
+            {/* Icon-Only Brand-Colored Social & Contact Bar */}
+            <div className="mt-4 flex flex-wrap items-center gap-2.5">
               {hasAnyContact ? (
                 <>
                   {linkedinUrl && (
@@ -531,11 +540,17 @@ function ProfileDrawerContent({ onClose }: { onClose: () => void }) {
                         rel="noopener noreferrer"
                         title={linkedinUrl}
                         aria-label={`LinkedIn: ${linkedinUrl}`}
-                        className={iconButtonClass}
+                        className={cn(
+                          iconButtonBase,
+                          "border-[#0A66C2]/25 bg-[#0A66C2]/10 text-[#0A66C2] hover:bg-[#0A66C2]/18 dark:border-[#0A66C2]/35 dark:bg-[#0A66C2]/20 dark:text-[#60A5FA]"
+                        )}
                       >
-                        <LinkedInIcon className="size-4" />
+                        <LinkedInIcon className="size-[18px]" />
                       </a>
-                      <HoverTooltipPill text={formatTooltipUrl(linkedinUrl)} />
+                      <HoverTooltipPill
+                        text={formatTooltipUrl(linkedinUrl)}
+                        align="left"
+                      />
                     </div>
                   )}
 
@@ -547,11 +562,17 @@ function ProfileDrawerContent({ onClose }: { onClose: () => void }) {
                         rel="noopener noreferrer"
                         title={githubUrl}
                         aria-label={`GitHub: ${githubUrl}`}
-                        className={iconButtonClass}
+                        className={cn(
+                          iconButtonBase,
+                          "border-zinc-900/18 bg-zinc-900/8 text-zinc-900 hover:bg-zinc-900/15 dark:border-white/20 dark:bg-white/10 dark:text-white dark:hover:bg-white/18"
+                        )}
                       >
-                        <GitHubIcon className="size-4" />
+                        <GitHubIcon className="size-[18px]" />
                       </a>
-                      <HoverTooltipPill text={formatTooltipUrl(githubUrl)} />
+                      <HoverTooltipPill
+                        text={formatTooltipUrl(githubUrl)}
+                        align="left"
+                      />
                     </div>
                   )}
 
@@ -563,11 +584,17 @@ function ProfileDrawerContent({ onClose }: { onClose: () => void }) {
                         rel="noopener noreferrer"
                         title={portfolioUrl}
                         aria-label={`Portfolio: ${portfolioUrl}`}
-                        className={iconButtonClass}
+                        className={cn(
+                          iconButtonBase,
+                          "border-emerald-500/25 bg-emerald-500/10 text-emerald-600 hover:bg-emerald-500/18 dark:border-emerald-400/30 dark:bg-emerald-500/15 dark:text-emerald-400"
+                        )}
                       >
-                        <Globe className="size-4" />
+                        <Globe className="size-[18px]" />
                       </a>
-                      <HoverTooltipPill text={formatTooltipUrl(portfolioUrl)} />
+                      <HoverTooltipPill
+                        text={formatTooltipUrl(portfolioUrl)}
+                        align="left"
+                      />
                     </div>
                   )}
 
@@ -578,16 +605,20 @@ function ProfileDrawerContent({ onClose }: { onClose: () => void }) {
                         onClick={() => void handleCopyContact("email", emailValue)}
                         title={emailValue}
                         aria-label={`Copy email: ${emailValue}`}
-                        className={iconButtonClass}
+                        className={cn(
+                          iconButtonBase,
+                          "border-rose-500/25 bg-rose-500/10 text-rose-600 hover:bg-rose-500/18 dark:border-rose-400/30 dark:bg-rose-500/15 dark:text-rose-400"
+                        )}
                       >
                         {copiedKey === "email" ? (
-                          <Check className="size-4 text-emerald-600 dark:text-emerald-400" />
+                          <Check className="size-[18px] text-emerald-600 dark:text-emerald-400" />
                         ) : (
-                          <Mail className="size-4" />
+                          <Mail className="size-[18px]" />
                         )}
                       </button>
                       <HoverTooltipPill
                         text={copiedKey === "email" ? "Copied" : emailValue}
+                        align="left"
                       />
                     </div>
                   )}
@@ -599,22 +630,26 @@ function ProfileDrawerContent({ onClose }: { onClose: () => void }) {
                         onClick={() => void handleCopyContact("phone", phoneValue)}
                         title={phoneValue}
                         aria-label={`Copy phone: ${phoneValue}`}
-                        className={iconButtonClass}
+                        className={cn(
+                          iconButtonBase,
+                          "border-violet-500/25 bg-violet-500/10 text-violet-600 hover:bg-violet-500/18 dark:border-violet-400/30 dark:bg-violet-500/15 dark:text-violet-400"
+                        )}
                       >
                         {copiedKey === "phone" ? (
-                          <Check className="size-4 text-emerald-600 dark:text-emerald-400" />
+                          <Check className="size-[18px] text-emerald-600 dark:text-emerald-400" />
                         ) : (
-                          <Phone className="size-4" />
+                          <Phone className="size-[18px]" />
                         )}
                       </button>
                       <HoverTooltipPill
                         text={copiedKey === "phone" ? "Copied" : phoneValue}
+                        align="left"
                       />
                     </div>
                   )}
 
                   {copiedKey && (
-                    <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+                    <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
                       <Check className="size-3" />
                       Copied
                     </span>
@@ -626,25 +661,25 @@ function ProfileDrawerContent({ onClose }: { onClose: () => void }) {
                   onClick={() => handleNavigate("/profile")}
                   className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-dashed border-black/[0.12] px-3 py-1.5 text-[12px] font-medium text-zinc-500 transition-colors hover:border-black/[0.24] hover:text-zinc-900 dark:border-white/[0.12] dark:text-zinc-400 dark:hover:border-white/[0.24] dark:hover:text-zinc-100"
                 >
-                  <Globe className="size-3.5" />
+                  <Globe className="size-3.5 text-emerald-500" />
                   <span>Add links in Edit Profile</span>
                 </button>
               )}
             </div>
           </div>
 
-          <div className="my-5 h-px w-full bg-black/[0.07] dark:bg-white/[0.08]" />
+          <div className="my-6 h-px w-full bg-black/[0.07] dark:bg-white/[0.08]" />
 
           {/* Clean Read-Only Showcase Sections or Empty State */}
           {!hasCareerDetails ? (
-            <div className="rounded-2xl border border-black/[0.08] bg-black/[0.015] p-6 text-center dark:border-white/[0.08] dark:bg-white/[0.02]">
-              <div className="mx-auto flex size-11 items-center justify-center rounded-2xl border border-black/[0.08] bg-white text-zinc-700 dark:border-white/[0.10] dark:bg-[#181b25] dark:text-zinc-200">
+            <div className="rounded-2xl border border-black/[0.08] bg-black/[0.015] p-8 text-center dark:border-white/[0.08] dark:bg-white/[0.02]">
+              <div className="mx-auto flex size-12 items-center justify-center rounded-2xl border border-violet-500/20 bg-violet-500/10 text-violet-600 dark:border-violet-400/25 dark:bg-violet-500/15 dark:text-violet-400">
                 <Sparkles className="size-5" />
               </div>
-              <h3 className="mt-3.5 text-[15px] font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
+              <h3 className="mt-4 text-[16px] font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
                 Bring your career profile to life
               </h3>
-              <p className="mx-auto mt-1.5 max-w-[320px] text-[12.5px] leading-relaxed text-zinc-500 dark:text-zinc-400">
+              <p className="mx-auto mt-1.5 max-w-[360px] text-[13px] leading-relaxed text-zinc-500 dark:text-zinc-400">
                 Add your experience, skills, and projects manually or import
                 your resume with AI in seconds.
               </p>
@@ -672,14 +707,19 @@ function ProfileDrawerContent({ onClose }: { onClose: () => void }) {
               </div>
             </div>
           ) : (
-            <div className="space-y-6 px-1">
+            <div className="space-y-7 px-1">
               {/* About */}
               {userProfile.summary.trim() && (
                 <section>
-                  <h3 className="text-[11px] font-semibold tracking-wider text-zinc-400 uppercase dark:text-zinc-500">
-                    About
-                  </h3>
-                  <p className="mt-2 whitespace-pre-line text-[13.5px] leading-relaxed text-zinc-700 dark:text-zinc-300">
+                  <div className="flex items-center gap-2.5">
+                    <span className="flex size-7 items-center justify-center rounded-lg bg-sky-500/12 text-sky-600 dark:bg-sky-500/20 dark:text-sky-400">
+                      <User className="size-3.5" />
+                    </span>
+                    <h3 className="text-[12px] font-semibold tracking-wider text-zinc-700 uppercase dark:text-zinc-300">
+                      About
+                    </h3>
+                  </div>
+                  <p className="mt-3 whitespace-pre-line text-[13.5px] leading-relaxed text-zinc-700 dark:text-zinc-300">
                     {userProfile.summary.trim()}
                   </p>
                 </section>
@@ -692,10 +732,15 @@ function ProfileDrawerContent({ onClose }: { onClose: () => void }) {
                 <section className="space-y-4">
                   {userProfile.skills.length > 0 && (
                     <div>
-                      <h3 className="text-[11px] font-semibold tracking-wider text-zinc-400 uppercase dark:text-zinc-500">
-                        Skills & Tech
-                      </h3>
-                      <div className="mt-2.5 flex flex-wrap gap-1.5">
+                      <div className="flex items-center gap-2.5">
+                        <span className="flex size-7 items-center justify-center rounded-lg bg-violet-500/12 text-violet-600 dark:bg-violet-500/20 dark:text-violet-400">
+                          <Code2 className="size-3.5" />
+                        </span>
+                        <h3 className="text-[12px] font-semibold tracking-wider text-zinc-700 uppercase dark:text-zinc-300">
+                          Skills & Tech
+                        </h3>
+                      </div>
+                      <div className="mt-3 flex flex-wrap gap-1.5">
                         {userProfile.skills.map((skill, idx) => (
                           <span
                             key={`${skill}-${idx}`}
@@ -710,9 +755,13 @@ function ProfileDrawerContent({ onClose }: { onClose: () => void }) {
 
                   {userProfile.languages.length > 0 && (
                     <div>
-                      <div className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-zinc-400 uppercase dark:text-zinc-500">
-                        <Languages className="size-3.5" />
-                        <span>Languages</span>
+                      <div className="flex items-center gap-2">
+                        <span className="flex size-6 items-center justify-center rounded-md bg-sky-500/12 text-sky-600 dark:bg-sky-500/20 dark:text-sky-400">
+                          <Languages className="size-3.5" />
+                        </span>
+                        <span className="text-[11.5px] font-semibold tracking-wider text-zinc-600 uppercase dark:text-zinc-400">
+                          Languages
+                        </span>
                       </div>
                       <div className="mt-2 flex flex-wrap gap-1.5">
                         {userProfile.languages.map((lang, idx) => (
@@ -729,9 +778,13 @@ function ProfileDrawerContent({ onClose }: { onClose: () => void }) {
 
                   {userProfile.certifications.length > 0 && (
                     <div>
-                      <div className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-zinc-400 uppercase dark:text-zinc-500">
-                        <Award className="size-3.5" />
-                        <span>Certifications</span>
+                      <div className="flex items-center gap-2">
+                        <span className="flex size-6 items-center justify-center rounded-md bg-amber-500/12 text-amber-600 dark:bg-amber-500/20 dark:text-amber-400">
+                          <Award className="size-3.5" />
+                        </span>
+                        <span className="text-[11.5px] font-semibold tracking-wider text-zinc-600 uppercase dark:text-zinc-400">
+                          Certifications
+                        </span>
                       </div>
                       <div className="mt-2 flex flex-wrap gap-1.5">
                         {userProfile.certifications.map((cert, idx) => (
@@ -751,26 +804,27 @@ function ProfileDrawerContent({ onClose }: { onClose: () => void }) {
               {/* Experience */}
               {userProfile.experiences.length > 0 && (
                 <section>
-                  <div className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-zinc-400 uppercase dark:text-zinc-500">
-                    <Briefcase className="size-3.5" />
-                    <span>Experience</span>
+                  <div className="flex items-center gap-2.5">
+                    <span className="flex size-7 items-center justify-center rounded-lg bg-amber-500/12 text-amber-600 dark:bg-amber-500/20 dark:text-amber-400">
+                      <Briefcase className="size-3.5" />
+                    </span>
+                    <h3 className="text-[12px] font-semibold tracking-wider text-zinc-700 uppercase dark:text-zinc-300">
+                      Experience
+                    </h3>
                   </div>
-                  <div className="mt-3 space-y-4">
+                  <div className="mt-3.5 ml-3 space-y-5 border-l-2 border-amber-500/20 pl-5 dark:border-amber-400/20">
                     {userProfile.experiences.map((exp) => {
                       const cleanHighlights = exp.highlights
                         .map((h) => h.trim())
                         .filter(Boolean);
                       return (
-                        <div
-                          key={exp.id}
-                          className="relative border-l border-black/[0.09] pl-4 dark:border-white/[0.10]"
-                        >
+                        <div key={exp.id} className="relative">
                           <span
                             aria-hidden="true"
-                            className="absolute top-1.5 -left-[4.5px] size-2 rounded-full border border-white bg-zinc-400 dark:border-[#11131a] dark:bg-zinc-500"
+                            className="absolute top-1.5 -left-[25px] size-2.5 rounded-full border-2 border-white bg-amber-500 ring-2 ring-amber-500/20 dark:border-[#11131a] dark:bg-amber-400 dark:ring-amber-400/25"
                           />
                           <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
-                            <h4 className="text-[13.5px] font-semibold text-zinc-950 dark:text-zinc-100">
+                            <h4 className="text-[14px] font-semibold text-zinc-950 dark:text-zinc-100">
                               {exp.role.trim() || "Role"}
                             </h4>
                             {exp.duration.trim() && (
@@ -780,7 +834,7 @@ function ProfileDrawerContent({ onClose }: { onClose: () => void }) {
                             )}
                           </div>
                           {(exp.company.trim() || exp.location.trim()) && (
-                            <p className="mt-0.5 text-[12.5px] text-zinc-500 dark:text-zinc-400">
+                            <p className="mt-0.5 text-[12.5px] font-medium text-zinc-500 dark:text-zinc-400">
                               {[exp.company.trim(), exp.location.trim()]
                                 .filter(Boolean)
                                 .join(" · ")}
@@ -795,7 +849,7 @@ function ProfileDrawerContent({ onClose }: { onClose: () => void }) {
                                 >
                                   <span
                                     aria-hidden="true"
-                                    className="mt-2 size-1 shrink-0 rounded-full bg-zinc-400 dark:bg-zinc-500"
+                                    className="mt-2 size-1.5 shrink-0 rounded-full bg-amber-500/60 dark:bg-amber-400/60"
                                   />
                                   <span>{bullet}</span>
                                 </li>
@@ -812,16 +866,21 @@ function ProfileDrawerContent({ onClose }: { onClose: () => void }) {
               {/* Projects */}
               {userProfile.projects.length > 0 && (
                 <section>
-                  <h3 className="text-[11px] font-semibold tracking-wider text-zinc-400 uppercase dark:text-zinc-500">
-                    Projects
-                  </h3>
-                  <div className="mt-2.5 space-y-2.5">
+                  <div className="flex items-center gap-2.5">
+                    <span className="flex size-7 items-center justify-center rounded-lg bg-emerald-500/12 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-400">
+                      <FolderGit2 className="size-3.5" />
+                    </span>
+                    <h3 className="text-[12px] font-semibold tracking-wider text-zinc-700 uppercase dark:text-zinc-300">
+                      Projects
+                    </h3>
+                  </div>
+                  <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
                     {userProfile.projects.map((proj) => {
                       const link = proj.link?.trim() || "";
                       return (
                         <div
                           key={proj.id}
-                          className="rounded-2xl border border-black/[0.07] bg-black/[0.015] p-3.5 dark:border-white/[0.08] dark:bg-white/[0.02]"
+                          className="flex flex-col rounded-2xl border border-black/[0.07] bg-black/[0.015] p-4 dark:border-white/[0.08] dark:bg-white/[0.02]"
                         >
                           <div className="flex items-start justify-between gap-2">
                             <div className="min-w-0">
@@ -829,7 +888,7 @@ function ProfileDrawerContent({ onClose }: { onClose: () => void }) {
                                 {proj.name.trim() || "Project"}
                               </h4>
                               {proj.techStack.trim() && (
-                                <span className="mt-1 inline-flex rounded-md border border-black/[0.07] bg-white px-2 py-0.5 text-[11px] font-medium text-zinc-600 dark:border-white/[0.09] dark:bg-[#171a24] dark:text-zinc-300">
+                                <span className="mt-1.5 inline-flex rounded-md border border-emerald-500/20 bg-emerald-500/[0.07] px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:border-emerald-400/25 dark:bg-emerald-500/12 dark:text-emerald-300">
                                   {proj.techStack.trim()}
                                 </span>
                               )}
@@ -843,17 +902,20 @@ function ProfileDrawerContent({ onClose }: { onClose: () => void }) {
                                   rel="noopener noreferrer"
                                   title={link}
                                   aria-label={`Open ${proj.name || "project"} link`}
-                                  className="flex size-8 items-center justify-center rounded-lg border border-black/[0.08] bg-white text-zinc-600 transition-colors hover:border-black/[0.18] hover:text-zinc-950 dark:border-white/[0.09] dark:bg-[#171a24] dark:text-zinc-300 dark:hover:border-white/[0.20] dark:hover:text-white"
+                                  className="flex size-8 items-center justify-center rounded-lg border border-emerald-500/20 bg-emerald-500/[0.08] text-emerald-600 transition-colors hover:bg-emerald-500/15 dark:border-emerald-400/25 dark:bg-emerald-500/15 dark:text-emerald-400 dark:hover:bg-emerald-500/25"
                                 >
                                   <ExternalLink className="size-3.5" />
                                 </a>
-                                <HoverTooltipPill text={formatTooltipUrl(link)} />
+                                <HoverTooltipPill
+                                  text={formatTooltipUrl(link)}
+                                  align="right"
+                                />
                               </div>
                             )}
                           </div>
 
                           {proj.description.trim() && (
-                            <p className="mt-2 text-[12.5px] leading-relaxed text-zinc-600 dark:text-zinc-300">
+                            <p className="mt-2.5 text-[12.5px] leading-relaxed text-zinc-600 dark:text-zinc-300">
                               {proj.description.trim()}
                             </p>
                           )}
@@ -867,15 +929,24 @@ function ProfileDrawerContent({ onClose }: { onClose: () => void }) {
               {/* Education */}
               {userProfile.education.length > 0 && (
                 <section>
-                  <div className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-zinc-400 uppercase dark:text-zinc-500">
-                    <GraduationCap className="size-3.5" />
-                    <span>Education</span>
+                  <div className="flex items-center gap-2.5">
+                    <span className="flex size-7 items-center justify-center rounded-lg bg-rose-500/12 text-rose-600 dark:bg-rose-500/20 dark:text-rose-400">
+                      <GraduationCap className="size-3.5" />
+                    </span>
+                    <h3 className="text-[12px] font-semibold tracking-wider text-zinc-700 uppercase dark:text-zinc-300">
+                      Education
+                    </h3>
                   </div>
-                  <div className="mt-2.5 space-y-2.5">
+                  <div
+                    className={cn(
+                      "mt-3 grid grid-cols-1 gap-3",
+                      userProfile.education.length > 1 && "sm:grid-cols-2"
+                    )}
+                  >
                     {userProfile.education.map((edu) => (
                       <div
                         key={edu.id}
-                        className="rounded-2xl border border-black/[0.07] bg-black/[0.015] px-3.5 py-3 dark:border-white/[0.08] dark:bg-white/[0.02]"
+                        className="rounded-2xl border border-black/[0.07] bg-black/[0.015] px-4 py-3.5 dark:border-white/[0.08] dark:bg-white/[0.02]"
                       >
                         <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
                           <h4 className="text-[13.5px] font-semibold text-zinc-950 dark:text-zinc-100">
@@ -907,7 +978,7 @@ function ProfileDrawerContent({ onClose }: { onClose: () => void }) {
         </div>
 
         {/* Minimal Sticky Footer */}
-        <div className="flex shrink-0 items-center justify-between gap-3 border-t border-black/[0.08] bg-white px-5 py-3.5 dark:border-white/[0.08] dark:bg-[#11131a]">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-t border-black/[0.08] bg-white px-6 py-3.5 sm:px-8 dark:border-white/[0.08] dark:bg-[#11131a]">
           <button
             type="button"
             onClick={handleSyncToResumeBuilder}

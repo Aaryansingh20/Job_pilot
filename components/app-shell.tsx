@@ -476,7 +476,7 @@ function AppHeader({ onOpenProfile }: { onOpenProfile: () => void }) {
               avatarUrl={userProfile.avatarUrl}
               name={profileDisplayName}
               size="xs"
-              className="size-full"
+              className="pointer-events-none size-full"
             />
           </button>
           {!isProfileFilled && (
