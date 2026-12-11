@@ -560,7 +560,7 @@ export default function SettingsPage() {
               </CardTitle>
               <Badge variant="secondary" className="gap-1.5 rounded-full font-medium">
                 <AppIcon name="theme" size={14} />
-                Dark Theme
+                Theme Palette
               </Badge>
             </div>
             <CardDescription className="text-[13px]">

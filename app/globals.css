@@ -99,7 +99,7 @@
   --surface-pill: #F2F3F7;
   --surface-pill-hover: #E5E8EE;
   --surface-border: rgba(15, 23, 42, 0.09);
-  transition: --bg 600ms ease, --accent 600ms ease, --accent-ink 600ms ease, --glow-1 600ms ease, --glow-2 600ms ease, --glow-3 600ms ease, background-color 600ms ease, color 600ms ease;
+  transition: --glow-1 200ms ease, --glow-2 200ms ease, --glow-3 200ms ease;
 
   --background: var(--bg);
   --foreground: #0B0E14;

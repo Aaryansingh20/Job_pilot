@@ -3164,7 +3164,7 @@ export default function AiCopilotPage() {
                     />
 
                     <div className="min-w-0 flex-1 space-y-3">
-                      <article className="rounded-2xl border border-[var(--surface-border)] bg-white/90 px-4 py-3 sm:px-5 sm:py-3.5 dark:bg-[var(--surface-card)]">
+                      <article className="rounded-2xl border border-[var(--surface-border)] bg-white px-4 py-3 sm:px-5 sm:py-3.5 dark:bg-[var(--surface-card)]">
                         {/* Clean Editorial Reply Content */}
                         <FormattedReplyContent
                           content={displayedContent}
@@ -3208,7 +3208,7 @@ export default function AiCopilotPage() {
                                 return (
                                   <article
                                     key={job.id}
-                                    className="group/job relative flex flex-col justify-between overflow-hidden rounded-2xl border border-[var(--surface-border)] bg-white/90 p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-[color-mix(in_srgb,var(--accent,var(--primary))_48%,var(--surface-border))] hover:shadow-[0_14px_34px_-16px_rgba(15,23,42,0.16)] dark:bg-[var(--surface-card)] dark:hover:bg-[var(--surface-pill-hover)] dark:hover:shadow-[0_18px_40px_-16px_color-mix(in_srgb,var(--accent,var(--primary))_24%,rgba(0,0,0,0.88))]"
+                                    className="group/job relative flex flex-col justify-between overflow-hidden rounded-2xl border border-[var(--surface-border)] bg-white p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-[color-mix(in_srgb,var(--accent,var(--primary))_48%,var(--surface-border))] hover:shadow-[0_14px_34px_-16px_rgba(15,23,42,0.16)] dark:bg-[var(--surface-card)] dark:hover:bg-[var(--surface-pill-hover)] dark:hover:shadow-[0_18px_40px_-16px_color-mix(in_srgb,var(--accent,var(--primary))_24%,rgba(0,0,0,0.88))]"
                                   >
                                     {/* Subtle top hairline accent highlight on hover */}
                                     <span
@@ -3942,7 +3942,7 @@ export default function AiCopilotPage() {
               </div>
             )}
 
-            <div className="mx-auto w-full max-w-[980px] rounded-2xl border border-[var(--surface-border)] bg-[var(--surface-field)] px-3 py-2 text-[#0f172a] shadow-[0_18px_48px_-16px_rgba(15,23,42,0.14)] transition-[border-color,box-shadow,background-color] duration-200 focus-within:border-[var(--accent,var(--primary))]/55 focus-within:bg-[var(--surface-card)] focus-within:ring-2 focus-within:ring-[var(--accent,var(--primary))]/20 sm:px-3.5 sm:py-2.5 dark:text-zinc-100 dark:shadow-[0_22px_64px_-16px_rgba(0,0,0,0.78),0_0_28px_-14px_color-mix(in_srgb,var(--glow-1)_26%,transparent)]">
+            <div className="mx-auto w-full max-w-[980px] rounded-2xl border border-[var(--surface-border)] bg-white px-3 py-2 text-[#0f172a] shadow-[0_18px_48px_-16px_rgba(15,23,42,0.14)] transition-[border-color,box-shadow,background-color] duration-200 focus-within:border-[var(--accent,var(--primary))]/55 focus-within:ring-2 focus-within:ring-[var(--accent,var(--primary))]/20 sm:px-3.5 sm:py-2.5 dark:bg-[var(--surface-field)] dark:text-zinc-100 dark:shadow-[0_22px_64px_-16px_rgba(0,0,0,0.78),0_0_28px_-14px_color-mix(in_srgb,var(--glow-1)_26%,transparent)] dark:focus-within:bg-[var(--surface-card)]">
               <textarea
                 ref={textareaRef}
                 rows={1}
