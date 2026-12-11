@@ -71,6 +71,30 @@ export const DOODLE_AVATARS: readonly DoodleAvatarPreset[] = [
     bg: "#FFE4E9",
     imageSrc: "/profile-media/avatars/doodle-minimal.jpg",
   },
+  {
+    id: "doodle-sophia",
+    label: "Sophia",
+    bg: "#FCE7F3",
+    imageSrc: "/profile-media/avatars/doodle-sophia.png",
+  },
+  {
+    id: "doodle-maya",
+    label: "Maya",
+    bg: "#EDE9FE",
+    imageSrc: "/profile-media/avatars/doodle-maya.png",
+  },
+  {
+    id: "doodle-priya",
+    label: "Priya",
+    bg: "#FFEDD5",
+    imageSrc: "/profile-media/avatars/doodle-priya.png",
+  },
+  {
+    id: "doodle-elena",
+    label: "Elena",
+    bg: "#DCFCE7",
+    imageSrc: "/profile-media/avatars/doodle-elena.png",
+  },
 ] as const;
 
 export const COVER_PRESETS: readonly CoverBannerPreset[] = [
