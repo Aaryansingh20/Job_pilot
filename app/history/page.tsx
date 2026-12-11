@@ -43,7 +43,7 @@ const GLASS_PILL_BUTTON_CLASS =
   "rounded-full border border-[var(--surface-border)] bg-[var(--surface-pill)] text-foreground transition-all duration-200 hover:-translate-y-0.5 hover:bg-[var(--surface-pill-hover)]";
 
 const PRIMARY_PILL_CLASS =
-  "group relative overflow-hidden rounded-full bg-[var(--accent,var(--primary))] text-[var(--accent-ink,var(--primary-foreground))] shadow-[0_0_24px_-6px_color-mix(in_srgb,var(--accent,var(--primary))_60%,transparent)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[var(--accent,var(--primary))] hover:shadow-[0_0_32px_-4px_color-mix(in_srgb,var(--accent,var(--primary))_80%,transparent)]";
+  "group relative overflow-hidden rounded-full bg-[var(--accent,var(--primary))] text-[var(--accent-ink,var(--primary-foreground))] shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-[var(--accent,var(--primary))]";
 
 const GLASS_INNER_PANEL_CLASS =
   "rounded-2xl border border-[var(--surface-border)] bg-[var(--surface-field)]";

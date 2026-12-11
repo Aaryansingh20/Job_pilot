@@ -327,7 +327,7 @@ const STUDIO_PANEL_CLASS =
   "rounded-2xl border border-[var(--surface-border)] bg-[var(--surface-card)] shadow-sm";
 
 const COMPACT_INNER_CARD_CLASS =
-  "rounded-xl border border-[var(--surface-border)] bg-black/[0.02] dark:bg-white/[0.025]";
+  "rounded-xl border border-[var(--surface-border)] bg-black/[0.02] dark:bg-[#050507]";
 
 const GLASS_PILL_BUTTON_CLASS =
   "h-8 rounded-full border border-[var(--surface-border)] bg-[var(--surface-pill)] px-3.5 text-xs font-medium text-muted-foreground transition-[border-color,background-color,color,transform] duration-150 hover:-translate-y-0.5 hover:bg-[var(--surface-pill-hover)] hover:text-foreground";
@@ -367,7 +367,7 @@ function getSectionIconName(sectionKey: string): AppIconName {
 }
 
 const PRIMARY_PILL_CTA_CLASS =
-  "group relative h-9 overflow-hidden rounded-full border border-transparent bg-[var(--accent,var(--primary))] px-4 text-xs font-semibold text-[var(--accent-ink,var(--primary-foreground))] shadow-[0_0_24px_-6px_color-mix(in_srgb,var(--accent,var(--primary))_60%,transparent)] transition-[transform,box-shadow,opacity] duration-150 hover:-translate-y-0.5 hover:bg-[var(--accent,var(--primary))] hover:shadow-[0_0_32px_-4px_color-mix(in_srgb,var(--accent,var(--primary))_80%,transparent)] sm:text-sm";
+  "group relative h-9 overflow-hidden rounded-full border border-transparent bg-[var(--accent,var(--primary))] px-4 text-xs font-semibold text-[var(--accent-ink,var(--primary-foreground))] shadow-sm transition-[transform,box-shadow,opacity] duration-150 hover:-translate-y-0.5 hover:bg-[var(--accent,var(--primary))] sm:text-sm";
 
 function ClearTextButton({
   ariaLabel,
@@ -2512,7 +2512,7 @@ function ReorderableSectionCard({
       onDragLeave={() => onDragLeave(sectionKey)}
       onDrop={(e) => onDrop(e, sectionKey)}
       onDragEnd={onDragEnd}
-      className={`rounded-2xl border bg-black/[0.02] transition-colors dark:bg-white/[0.025] ${
+      className={`rounded-2xl border bg-black/[0.02] transition-colors dark:bg-[#050507] ${
         compact ? "space-y-2 px-3.5 py-2.5" : "space-y-3 p-4 sm:p-5"
       } ${
         isDropTarget

@@ -54,7 +54,7 @@ const GLASS_TEXTAREA_CLASS =
   "rounded-xl border border-[var(--surface-border)] bg-[var(--surface-field)] text-sm leading-relaxed text-foreground placeholder:text-muted-foreground transition-[border-color,background-color] duration-150 hover:bg-[var(--surface-field-hover)] focus-visible:border-[var(--accent,var(--primary))]/60 focus-visible:ring-2 focus-visible:ring-[var(--accent,var(--primary))]/20";
 
 const PRIMARY_PILL_CTA_CLASS =
-  "group relative h-10 overflow-hidden rounded-full border border-transparent bg-[var(--accent,var(--primary))] px-5 text-sm font-medium text-[var(--accent-ink,var(--primary-foreground))] shadow-[0_0_24px_-6px_color-mix(in_srgb,var(--accent,var(--primary))_60%,transparent)] transition-[transform,box-shadow,opacity] duration-200 hover:-translate-y-0.5 hover:bg-[var(--accent,var(--primary))] hover:shadow-[0_0_32px_-4px_color-mix(in_srgb,var(--accent,var(--primary))_80%,transparent)]";
+  "group relative h-10 overflow-hidden rounded-full border border-transparent bg-[var(--accent,var(--primary))] px-5 text-sm font-medium text-[var(--accent-ink,var(--primary-foreground))] shadow-sm transition-[transform,box-shadow,opacity] duration-200 hover:-translate-y-0.5 hover:bg-[var(--accent,var(--primary))]";
 
 type ScanResult = {
   score: number;
