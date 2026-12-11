@@ -464,26 +464,44 @@ export function buildCustomThemeVariables(
     const sidebarL = bg.L > 0.145 ? bg.L - 0.018 : Math.max(0.085, bg.L - 0.012);
     const sidebar = shiftLightness(mixOklab(bg, acc, 0.035), sidebarL);
 
-    const card = mixOklab(
-      mixOklab(bg, fg, isStrong ? 0.095 : 0.072),
+    const surfaceCard = mixOklab(
+      mixOklab(bg, fg, isStrong ? 0.08 : 0.052),
+      acc,
+      0.02
+    );
+    const surfaceField = mixOklab(
+      mixOklab(bg, fg, isStrong ? 0.165 : 0.135),
+      acc,
+      0.022
+    );
+    const surfaceFieldHover = mixOklab(
+      mixOklab(bg, fg, isStrong ? 0.21 : 0.175),
       acc,
       0.028
     );
-    const popover = mixOklab(
-      mixOklab(bg, fg, isStrong ? 0.125 : 0.098),
+    const surfacePill = mixOklab(
+      mixOklab(bg, fg, isStrong ? 0.155 : 0.125),
       acc,
-      0.034
+      0.02
+    );
+    const surfacePillHover = mixOklab(
+      mixOklab(bg, fg, isStrong ? 0.205 : 0.17),
+      acc,
+      0.026
+    );
+
+    const card = surfaceCard;
+    const popover = mixOklab(
+      mixOklab(bg, fg, isStrong ? 0.105 : 0.075),
+      acc,
+      0.024
     );
     const muted = mixOklab(
-      mixOklab(bg, fg, isStrong ? 0.15 : 0.12),
+      mixOklab(bg, fg, isStrong ? 0.135 : 0.105),
       acc,
-      0.032
+      0.02
     );
-    const secondary = mixOklab(
-      mixOklab(bg, fg, isStrong ? 0.18 : 0.145),
-      acc,
-      0.04
-    );
+    const secondary = surfacePill;
     const surfaceAccent = mixOklab(bg, acc, isStrong ? 0.22 : 0.16);
     const sidebarAccent = mixOklab(sidebar, acc, isStrong ? 0.22 : 0.16);
 
@@ -498,6 +516,7 @@ export function buildCustomThemeVariables(
     const borderAlpha = isStrong ? 28 : 12;
     const inputAlpha = isStrong ? 34 : 17;
     const sidebarBorderAlpha = isStrong ? 24 : 10;
+    const surfaceBorderCss = oklabToOklchCss(borderTint, isStrong ? 20 : 10);
 
     const backgroundCss = rawBg.L <= 0.45 ? rawBgHex : oklabToOklchCss(bg);
     const foregroundCss =
@@ -515,6 +534,12 @@ export function buildCustomThemeVariables(
     const accentCss = rawAccHex;
     const [glow1Css, glow2Css, glow3Css] = resolveGlowTriplet(true);
 
+    const surfaceCardCss = oklabToOklchCss(surfaceCard);
+    const surfaceFieldCss = oklabToOklchCss(surfaceField);
+    const surfaceFieldHoverCss = oklabToOklchCss(surfaceFieldHover);
+    const surfacePillCss = oklabToOklchCss(surfacePill);
+    const surfacePillHoverCss = oklabToOklchCss(surfacePillHover);
+
     return {
       "--bg": backgroundCss,
       "--accent": accentCss,
@@ -522,6 +547,12 @@ export function buildCustomThemeVariables(
       "--glow-1": glow1Css,
       "--glow-2": glow2Css,
       "--glow-3": glow3Css,
+      "--surface-card": surfaceCardCss,
+      "--surface-field": surfaceFieldCss,
+      "--surface-field-hover": surfaceFieldHoverCss,
+      "--surface-pill": surfacePillCss,
+      "--surface-pill-hover": surfacePillHoverCss,
+      "--surface-border": surfaceBorderCss,
       "--background": backgroundCss,
       "--foreground": foregroundCss,
       "--sidebar": oklabToOklchCss(sidebar),
@@ -570,7 +601,6 @@ export function buildCustomThemeVariables(
   const card = mixOklab(bg, pureWhiteLab, 0.65);
   const popover = mixOklab(bg, pureWhiteLab, 0.75);
   const muted = mixOklab(bg, fg, isStrong ? 0.08 : 0.045);
-  const secondary = mixOklab(bg, fg, isStrong ? 0.095 : 0.055);
   const surfaceAccent = mixOklab(bg, acc, isStrong ? 0.14 : 0.1);
   const sidebarAccent = mixOklab(sidebar, acc, isStrong ? 0.16 : 0.11);
 
@@ -596,12 +626,56 @@ export function buildCustomThemeVariables(
     !hasCustomLightBg && !isStrong ? "#FAFAFC" : oklabToOklchCss(sidebar);
   const sidebarFgCss =
     !hasCustomDarkFg && !isStrong ? "#0B0E14" : oklabToOklchCss(sidebarFg);
-  const secondaryCss =
-    !hasCustomLightBg && !isStrong ? "#F4F5F7" : oklabToOklchCss(secondary);
+  const surfaceCardCss = cardCss;
+  const surfaceFieldCss = !hasCustomLightBg
+    ? oklabToOklchCss(
+        mixOklab(hexToOklab("#F1F3F6"), acc, isNearWhiteAccent ? 0 : 0.035)
+      )
+    : oklabToOklchCss(
+        mixOklab(
+          mixOklab(bg, fg, isStrong ? 0.08 : 0.055),
+          acc,
+          isNearWhiteAccent ? 0 : 0.035
+        )
+      );
+  const surfaceFieldHoverCss = !hasCustomLightBg
+    ? oklabToOklchCss(
+        mixOklab(hexToOklab("#E8EBF0"), acc, isNearWhiteAccent ? 0 : 0.045)
+      )
+    : oklabToOklchCss(
+        mixOklab(
+          mixOklab(bg, fg, isStrong ? 0.115 : 0.085),
+          acc,
+          isNearWhiteAccent ? 0 : 0.045
+        )
+      );
+  const surfacePillCss = !hasCustomLightBg
+    ? oklabToOklchCss(
+        mixOklab(hexToOklab("#F1F3F6"), acc, isNearWhiteAccent ? 0 : 0.035)
+      )
+    : oklabToOklchCss(
+        mixOklab(
+          mixOklab(bg, fg, isStrong ? 0.08 : 0.055),
+          acc,
+          isNearWhiteAccent ? 0 : 0.035
+        )
+      );
+  const surfacePillHoverCss = !hasCustomLightBg
+    ? oklabToOklchCss(
+        mixOklab(hexToOklab("#E5E8EE"), acc, isNearWhiteAccent ? 0 : 0.05)
+      )
+    : oklabToOklchCss(
+        mixOklab(
+          mixOklab(bg, fg, isStrong ? 0.12 : 0.09),
+          acc,
+          isNearWhiteAccent ? 0 : 0.05
+        )
+      );
+  const secondaryCss = surfacePillCss;
   const secondaryFgCss =
     !hasCustomDarkFg && !isStrong ? "#141821" : oklabToOklchCss(secondaryFg);
   const mutedCss =
-    !hasCustomLightBg && !isStrong ? "#F4F5F7" : oklabToOklchCss(muted);
+    !hasCustomLightBg && !isStrong ? surfacePillCss : oklabToOklchCss(muted);
   const borderCss =
     !hasCustomLightBg && !hasCustomDarkFg && !isStrong
       ? "rgba(15, 23, 42, 0.09)"
@@ -624,6 +698,12 @@ export function buildCustomThemeVariables(
     "--glow-1": glow1Css,
     "--glow-2": glow2Css,
     "--glow-3": glow3Css,
+    "--surface-card": surfaceCardCss,
+    "--surface-field": surfaceFieldCss,
+    "--surface-field-hover": surfaceFieldHoverCss,
+    "--surface-pill": surfacePillCss,
+    "--surface-pill-hover": surfacePillHoverCss,
+    "--surface-border": borderCss,
     "--background": backgroundCss,
     "--foreground": foregroundCss,
     "--sidebar": sidebarCss,

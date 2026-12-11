@@ -107,7 +107,7 @@ export function ThemePicker() {
         aria-expanded={open}
         aria-haspopup="dialog"
         onClick={() => setOpen((prev) => !prev)}
-        className="inline-flex h-8 cursor-pointer items-center gap-2 rounded-full border border-border/80 bg-background/95 px-3 text-xs font-medium text-foreground transition-all duration-200 hover:bg-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:border-white/[0.10] dark:bg-[#161922] dark:hover:border-white/[0.16] dark:hover:bg-[#1b1f2b]"
+        className="inline-flex h-8 cursor-pointer items-center gap-2 rounded-full border border-[var(--surface-border)] bg-[var(--surface-pill)] px-3 text-xs font-medium text-foreground transition-all duration-200 hover:bg-[var(--surface-pill-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <AppIcon name="theme" size={16} />
         <span className="flex items-center -space-x-1" aria-hidden="true">
@@ -131,14 +131,14 @@ export function ThemePicker() {
         <div
           role="dialog"
           aria-label="Theme settings"
-          className="animate-popover-in absolute right-0 z-50 mt-2 w-80 max-w-[calc(100vw-2rem)] origin-top-right rounded-2xl border border-border/80 bg-popover p-4 text-popover-foreground shadow-2xl dark:border-white/12 dark:bg-[#12141c]"
+          className="animate-popover-in absolute right-0 z-50 mt-2 w-80 max-w-[calc(100vw-2rem)] origin-top-right rounded-2xl border border-[var(--surface-border)] bg-[var(--surface-card)] p-4 text-popover-foreground shadow-2xl"
         >
           <div className="space-y-4">
             <div className="space-y-2">
               <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                 Theme
               </div>
-              <div className="grid grid-cols-3 gap-1 rounded-xl bg-muted/80 p-1">
+              <div className="grid grid-cols-3 gap-1 rounded-xl bg-[var(--surface-field)] p-1">
                 {MODES.map((m) => {
                   const active = currentMode === m.id;
                   return (
@@ -153,7 +153,7 @@ export function ThemePicker() {
                       }
                       className={`flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs transition-all duration-150 ${
                         active
-                          ? "bg-card font-medium text-foreground shadow-sm"
+                          ? "bg-[var(--surface-card)] font-medium text-foreground shadow-sm"
                           : "text-muted-foreground hover:text-foreground"
                       }`}
                     >
@@ -170,7 +170,7 @@ export function ThemePicker() {
                 <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                   Contrast
                 </div>
-                <div className="grid grid-cols-2 gap-1 rounded-xl bg-muted/80 p-1">
+                <div className="grid grid-cols-2 gap-1 rounded-xl bg-[var(--surface-field)] p-1">
                   {CONTRAST_OPTIONS.map((option) => {
                     const active = currentContrast === option.id;
                     return (
@@ -182,7 +182,7 @@ export function ThemePicker() {
                         }
                         className={`rounded-lg px-2 py-1 text-xs transition-all duration-150 ${
                           active
-                            ? "bg-card font-medium text-foreground shadow-sm"
+                            ? "bg-[var(--surface-card)] font-medium text-foreground shadow-sm"
                             : "text-muted-foreground hover:text-foreground"
                         }`}
                       >
@@ -197,13 +197,13 @@ export function ThemePicker() {
                 <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                   Font Size
                 </div>
-                <div className="flex items-center justify-between rounded-xl bg-muted/80 p-1">
+                <div className="flex items-center justify-between rounded-xl bg-[var(--surface-field)] p-1">
                   <button
                     type="button"
                     aria-label="Decrease font size"
                     disabled={!canDecreaseFont}
                     onClick={() => handleStepFontSize(-1)}
-                    className="flex size-6 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-card hover:text-foreground disabled:opacity-40"
+                    className="flex size-6 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-[var(--surface-card)] hover:text-foreground disabled:opacity-40"
                   >
                     <span aria-hidden="true" className="text-sm font-medium leading-none">
                       −
@@ -217,7 +217,7 @@ export function ThemePicker() {
                     aria-label="Increase font size"
                     disabled={!canIncreaseFont}
                     onClick={() => handleStepFontSize(1)}
-                    className="flex size-6 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-card hover:text-foreground disabled:opacity-40"
+                    className="flex size-6 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-[var(--surface-card)] hover:text-foreground disabled:opacity-40"
                   >
                     <span aria-hidden="true" className="text-sm font-medium leading-none">
                       +
@@ -250,8 +250,8 @@ export function ThemePicker() {
                       onClick={() => handleSelectPreset(preset)}
                       className={`group relative flex cursor-pointer flex-col items-center gap-1.5 rounded-xl border p-2.5 transition-all duration-200 hover:scale-105 ${
                         active
-                          ? "border-[var(--accent)]/70 bg-black/[0.05] ring-2 ring-[var(--accent)] dark:bg-white/[0.08]"
-                          : "border-border/70 bg-black/[0.03] hover:border-foreground/25 hover:bg-black/[0.06] dark:border-white/10 dark:bg-white/[0.03] dark:hover:border-white/25 dark:hover:bg-white/[0.06]"
+                          ? "border-[var(--accent)]/70 bg-[var(--surface-pill-hover)] ring-2 ring-[var(--accent)]"
+                          : "border-[var(--surface-border)] bg-[var(--surface-pill)] hover:border-foreground/25 hover:bg-[var(--surface-pill-hover)]"
                       }`}
                       style={
                         active
@@ -280,11 +280,11 @@ export function ThemePicker() {
               </div>
             </div>
 
-            <div className="border-t pt-3">
+            <div className="border-t border-[var(--surface-border)] pt-3">
               <Link
                 href="/settings"
                 onClick={() => setOpen(false)}
-                className="flex items-center justify-between rounded-xl px-2.5 py-2 text-xs font-medium text-foreground transition-colors hover:bg-muted"
+                className="flex items-center justify-between rounded-xl px-2.5 py-2 text-xs font-medium text-foreground transition-colors hover:bg-[var(--surface-pill)]"
               >
                 <span className="flex items-center gap-2">
                   <AppIcon name="settings" size={16} />

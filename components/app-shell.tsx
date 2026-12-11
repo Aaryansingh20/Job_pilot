@@ -274,7 +274,7 @@ function AppHeader({ onOpenProfile }: { onOpenProfile: () => void }) {
   }, [suggestions]);
 
   return (
-    <header className="sticky top-0 z-30 grid h-14 w-full min-w-0 shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 border-b border-black/[0.07] bg-white/95 px-3 sm:grid-cols-[1fr_minmax(0,460px)_1fr] sm:px-5 dark:border-white/[0.08] dark:bg-[#111216]">
+    <header className="sticky top-0 z-30 grid h-14 w-full min-w-0 shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 border-b border-[var(--surface-border)] bg-[var(--surface-card)] px-3 sm:grid-cols-[1fr_minmax(0,460px)_1fr] sm:px-5">
       {/* Left: Sidebar trigger + Breadcrumb */}
       <div className="flex min-w-0 items-center gap-2 overflow-x-hidden">
         <SidebarTrigger className="-ml-1 shrink-0" />
@@ -304,7 +304,7 @@ function AppHeader({ onOpenProfile }: { onOpenProfile: () => void }) {
         <form
           onSubmit={handleHeaderSearch}
           role="search"
-          className="group relative flex h-9 w-full items-center rounded-full border border-black/[0.09] bg-black/[0.03] px-3.5 transition-[border-color,background-color,box-shadow] duration-150 hover:border-black/[0.16] hover:bg-black/[0.045] focus-within:border-[var(--accent,var(--primary))]/55 focus-within:bg-white focus-within:ring-2 focus-within:ring-[var(--accent,var(--primary))]/15 dark:border-white/[0.10] dark:bg-[#0b0d14] dark:shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)] dark:hover:border-white/[0.18] dark:focus-within:border-[var(--accent,var(--primary))] dark:focus-within:bg-[#0e121d] dark:focus-within:ring-2 dark:focus-within:ring-[var(--accent,var(--primary))]/25"
+          className="group relative flex h-9 w-full items-center rounded-full border border-[var(--surface-border)] bg-[var(--surface-field)] px-3.5 transition-[border-color,background-color,box-shadow] duration-150 hover:bg-[var(--surface-field-hover)] focus-within:border-[var(--accent,var(--primary))]/60 focus-within:bg-[var(--surface-field)] focus-within:ring-2 focus-within:ring-[var(--accent,var(--primary))]/20"
         >
           <AppIcon name="search" size={16} className="mr-2" />
           <input
@@ -335,14 +335,14 @@ function AppHeader({ onOpenProfile }: { onOpenProfile: () => void }) {
                 searchInputRef.current?.focus();
               }}
               aria-label="Clear search"
-              className="ml-1.5 flex size-5 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-black/[0.07] hover:text-foreground dark:hover:bg-white/[0.10]"
+              className="ml-1.5 flex size-5 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-[var(--surface-pill-hover)] hover:text-foreground"
             >
               <span aria-hidden="true" className="text-sm leading-none">
                 ×
               </span>
             </button>
           ) : (
-            <kbd className="pointer-events-none ml-2 hidden shrink-0 items-center rounded-md border border-black/[0.08] bg-white/80 px-1.5 py-0.5 font-mono text-[10px] font-medium text-muted-foreground sm:inline-flex dark:border-white/[0.10] dark:bg-white/[0.05]">
+            <kbd className="pointer-events-none ml-2 hidden shrink-0 items-center rounded-md border border-[var(--surface-border)] bg-[var(--surface-card)] px-1.5 py-0.5 font-mono text-[10px] font-medium text-muted-foreground sm:inline-flex">
               Ctrl K
             </kbd>
           )}
@@ -353,7 +353,7 @@ function AppHeader({ onOpenProfile }: { onOpenProfile: () => void }) {
           <div
             id="header-search-listbox"
             role="listbox"
-            className="absolute top-full right-0 left-0 z-50 mt-2 max-h-[380px] overflow-y-auto overscroll-contain rounded-2xl border border-black/[0.09] bg-white p-1.5 shadow-[0_20px_50px_-14px_rgba(15,23,42,0.20)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden dark:border-white/[0.10] dark:bg-[#12141c] dark:shadow-[0_24px_64px_-16px_rgba(0,0,0,0.85)]"
+            className="absolute top-full right-0 left-0 z-50 mt-2 max-h-[380px] overflow-y-auto overscroll-contain rounded-2xl border border-[var(--surface-border)] bg-[var(--surface-card)] p-1.5 shadow-[0_20px_50px_-14px_rgba(15,23,42,0.20)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden dark:shadow-[0_24px_64px_-16px_rgba(0,0,0,0.85)]"
           >
             {groupedSuggestions.map((group) => (
               <div key={group.label} className="mb-1 last:mb-0">
@@ -375,8 +375,8 @@ function AppHeader({ onOpenProfile }: { onOpenProfile: () => void }) {
                       }}
                       className={`flex w-full cursor-pointer items-center gap-3 rounded-xl px-2.5 py-2 text-left transition-colors ${
                         isActive
-                          ? "bg-black/[0.05] text-foreground dark:bg-white/[0.08]"
-                          : "text-foreground/85 hover:bg-black/[0.035] dark:hover:bg-white/[0.05]"
+                          ? "bg-[var(--surface-pill-hover)] text-foreground"
+                          : "text-foreground/85 hover:bg-[var(--surface-pill)]"
                       }`}
                     >
                       <span className="flex size-8 shrink-0 items-center justify-center">
@@ -403,7 +403,7 @@ function AppHeader({ onOpenProfile }: { onOpenProfile: () => void }) {
                 })}
               </div>
             ))}
-            <div className="mt-1 flex items-center justify-between border-t border-black/[0.06] px-2.5 pt-1.5 pb-1 text-[10px] text-muted-foreground dark:border-white/[0.07]">
+            <div className="mt-1 flex items-center justify-between border-t border-[var(--surface-border)] px-2.5 pt-1.5 pb-1 text-[10px] text-muted-foreground">
               <span>↑↓ to navigate · ↵ to open</span>
               <span>Esc to close</span>
             </div>
@@ -420,7 +420,7 @@ function AppHeader({ onOpenProfile }: { onOpenProfile: () => void }) {
             onClick={onOpenProfile}
             title="Your Profile"
             aria-label="Open User Profile"
-            className="flex size-9 cursor-pointer items-center justify-center overflow-hidden rounded-full border border-black/[0.09] bg-black/[0.03] p-0 transition-[border-color,box-shadow] duration-150 hover:border-[var(--accent,var(--primary))]/55 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent,var(--primary))]/30 dark:border-white/[0.10] dark:bg-[#171922] dark:hover:border-[var(--accent,var(--primary))]/55"
+            className="flex size-9 cursor-pointer items-center justify-center overflow-hidden rounded-full border border-[var(--surface-border)] bg-[var(--surface-pill)] p-0 transition-[border-color,background-color,box-shadow] duration-150 hover:border-[var(--accent,var(--primary))]/55 hover:bg-[var(--surface-pill-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent,var(--primary))]/30"
           >
             <ProfileAvatar
               avatarPreset={userProfile.avatarPreset || DEFAULT_AVATAR_PRESET}
@@ -433,7 +433,7 @@ function AppHeader({ onOpenProfile }: { onOpenProfile: () => void }) {
           {!isProfileFilled && (
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute top-0 right-0 size-2 rounded-full bg-[var(--accent,var(--primary))] ring-2 ring-white dark:ring-[#111216]"
+              className="pointer-events-none absolute top-0 right-0 size-2 rounded-full bg-[var(--accent,var(--primary))] ring-2 ring-[var(--surface-card)]"
             />
           )}
         </div>
