@@ -38,8 +38,8 @@ const SKILL_CHIP_PALETTES = [
     dot: "bg-violet-500 dark:bg-violet-400",
   },
   {
-    chip: "border-emerald-500/20 bg-emerald-500/[0.07] text-emerald-900 dark:border-emerald-400/25 dark:bg-emerald-500/12 dark:text-emerald-200",
-    dot: "bg-emerald-500 dark:bg-emerald-400",
+    chip: "border-indigo-500/20 bg-indigo-500/[0.07] text-indigo-900 dark:border-indigo-400/25 dark:bg-indigo-500/12 dark:text-indigo-200",
+    dot: "bg-indigo-500 dark:bg-indigo-400",
   },
   {
     chip: "border-amber-500/20 bg-amber-500/[0.08] text-amber-900 dark:border-amber-400/25 dark:bg-amber-500/12 dark:text-amber-200",
@@ -617,7 +617,7 @@ function ProfileDrawerContent({ onClose }: { onClose: () => void }) {
                         {copiedKey === "email" ? (
                           <span
                             aria-hidden="true"
-                            className="text-base font-bold leading-none text-emerald-600 dark:text-emerald-400"
+                            className="text-base font-bold leading-none text-[var(--accent,var(--primary))]"
                           >
                             ✓
                           </span>
@@ -646,13 +646,13 @@ function ProfileDrawerContent({ onClose }: { onClose: () => void }) {
                         aria-label={`Copy phone: ${phoneValue}`}
                         className={cn(
                           iconButtonBase,
-                          "border-[var(--surface-border)] bg-[var(--surface-pill)] hover:scale-105 hover:border-emerald-400/50 hover:bg-[var(--surface-pill-hover)]"
+                          "border-[var(--surface-border)] bg-[var(--surface-pill)] hover:scale-105 hover:border-[var(--accent,var(--primary))]/50 hover:bg-[var(--surface-pill-hover)]"
                         )}
                       >
                         {copiedKey === "phone" ? (
                           <span
                             aria-hidden="true"
-                            className="text-base font-bold leading-none text-emerald-600 dark:text-emerald-400"
+                            className="text-base font-bold leading-none text-[var(--accent,var(--primary))]"
                           >
                             ✓
                           </span>
@@ -673,7 +673,7 @@ function ProfileDrawerContent({ onClose }: { onClose: () => void }) {
                   )}
 
                   {copiedKey && (
-                    <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+                    <span className="inline-flex items-center gap-1 rounded-full border border-[var(--accent,var(--primary))]/25 bg-[var(--accent,var(--primary))]/12 px-2.5 py-1 text-[11px] font-medium text-[var(--accent,var(--primary))]">
                       <span aria-hidden="true" className="font-bold leading-none">
                         ✓
                       </span>
@@ -937,7 +937,7 @@ function ProfileDrawerContent({ onClose }: { onClose: () => void }) {
                                 {proj.name.trim() || "Project"}
                               </h4>
                               {proj.techStack.trim() && (
-                                <span className="mt-1.5 inline-flex rounded-md border border-emerald-500/20 bg-emerald-500/[0.07] px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:border-emerald-400/25 dark:bg-emerald-500/12 dark:text-emerald-300">
+                                <span className="mt-1.5 inline-flex rounded-md border border-[var(--surface-border)] bg-[var(--surface-pill)] px-2 py-0.5 text-[11px] font-medium text-foreground">
                                   {proj.techStack.trim()}
                                 </span>
                               )}
@@ -951,7 +951,7 @@ function ProfileDrawerContent({ onClose }: { onClose: () => void }) {
                                   rel="noopener noreferrer"
                                   title={link}
                                   aria-label={`Open ${proj.name || "project"} link`}
-                                  className="flex size-8 items-center justify-center rounded-lg border border-emerald-500/20 bg-emerald-500/[0.08] text-emerald-600 transition-colors hover:bg-emerald-500/15 dark:border-emerald-400/25 dark:bg-emerald-500/15 dark:text-emerald-400 dark:hover:bg-emerald-500/25"
+                                  className="flex size-8 items-center justify-center rounded-lg border border-[var(--accent,var(--primary))]/25 bg-[var(--accent,var(--primary))]/12 text-[var(--accent,var(--primary))] transition-colors hover:bg-[var(--accent,var(--primary))]/20"
                                 >
                                   <span
                                     aria-hidden="true"

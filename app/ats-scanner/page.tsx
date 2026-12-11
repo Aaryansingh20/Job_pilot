@@ -94,7 +94,7 @@ function evaluateAts(resume: string, jd: string): ScanResult {
 function verdictClasses(verdict: FitVerdict) {
   switch (verdict) {
     case "Strong Fit":
-      return "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300";
+      return "border-[var(--accent,var(--primary))]/30 bg-[var(--accent,var(--primary))]/12 text-[var(--accent,var(--primary))]";
     case "Good Fit":
       return "border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300";
     case "Partial Fit":
@@ -736,7 +736,7 @@ export default function AtsScannerPage() {
                 <div className="h-2 w-full overflow-hidden rounded-full bg-black/[0.08] dark:bg-white/[0.08]">
                   <div
                     className={`h-full rounded-full transition-[width] duration-700 ${
-                      result.score >= 75 ? "bg-emerald-500" : "bg-amber-500"
+                      result.score >= 75 ? "bg-[var(--accent,var(--primary))]" : "bg-amber-500"
                     }`}
                     style={{ width: `${result.score}%` }}
                   />
@@ -765,7 +765,7 @@ export default function AtsScannerPage() {
                     {result.matched.map((kw) => (
                       <span
                         key={kw}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-0.5 text-xs font-medium text-emerald-800 dark:border-emerald-400/25 dark:bg-emerald-500/12 dark:text-emerald-200"
+                        className="inline-flex items-center gap-1.5 rounded-full border border-[var(--accent,var(--primary))]/25 bg-[var(--accent,var(--primary))]/12 px-2.5 py-0.5 text-xs font-medium text-[var(--accent,var(--primary))]"
                       >
                         <AppIcon name="check" size={14} />
                         {kw}

@@ -70,8 +70,8 @@ const CHIP_TONES = [
     dot: "bg-violet-500 dark:bg-violet-400",
   },
   {
-    chip: "bg-emerald-50 border-emerald-200/90 text-emerald-700 hover:border-emerald-300 dark:bg-emerald-500/12 dark:border-emerald-400/25 dark:text-emerald-200 dark:hover:border-emerald-400/45 dark:hover:bg-emerald-500/18",
-    dot: "bg-emerald-500 dark:bg-emerald-400",
+    chip: "bg-indigo-50 border-indigo-200/90 text-indigo-700 hover:border-indigo-300 dark:bg-indigo-500/12 dark:border-indigo-400/25 dark:text-indigo-200 dark:hover:border-indigo-400/45 dark:hover:bg-indigo-500/18",
+    dot: "bg-indigo-500 dark:bg-indigo-400",
   },
   {
     chip: "bg-amber-50 border-amber-200/90 text-amber-700 hover:border-amber-300 dark:bg-amber-500/12 dark:border-amber-400/25 dark:text-amber-200 dark:hover:border-amber-400/45 dark:hover:bg-amber-500/18",
@@ -1311,7 +1311,7 @@ export default function UserProfilePage() {
             <div
               className={`mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-xs ${
                 syncNotice.type === "success"
-                  ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                  ? "border-[var(--accent,var(--primary))]/25 bg-[var(--accent,var(--primary))]/12 text-[var(--accent,var(--primary))]"
                   : "border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-300"
               }`}
             >
@@ -1733,7 +1733,7 @@ export default function UserProfilePage() {
                   </div>
                 )}
                 {importSuccess && (
-                  <div className="flex items-center gap-2 rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-700 dark:text-emerald-300">
+                  <div className="flex items-center gap-2 rounded-xl border border-[var(--accent,var(--primary))]/25 bg-[var(--accent,var(--primary))]/12 px-3 py-2 text-xs text-[var(--accent,var(--primary))]">
                     <AppIcon name="check" size={15} />
                     <span>
                       {importSuccess.summary} · {importSuccess.providerUsed}
