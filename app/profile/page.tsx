@@ -787,9 +787,11 @@ export default function UserProfilePage() {
   React.useEffect(() => {
     if (typeof window === "undefined") return;
     const params = new URLSearchParams(window.location.search);
-    if (params.get("import") === "1") {
+    if (params.get("import") !== "1") return;
+    const rafId = window.requestAnimationFrame(() => {
       setImporterOpenOverride(true);
-    }
+    });
+    return () => window.cancelAnimationFrame(rafId);
   }, []);
 
   // Ctrl/Cmd + S shortcut
