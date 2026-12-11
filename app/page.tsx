@@ -4,17 +4,8 @@ import * as React from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  ArrowRight,
-  Globe,
-  LogOut,
-  Menu,
-  Search,
-  UserCheck,
-  X,
-} from "lucide-react";
-
 import { AmbientOrbBackground } from "@/components/ambient-orb-background";
+import { AppIcon } from "@/components/app-icon";
 import {
   GLASS_CARD_CLASS,
   GLASS_PILL_CLASS,
@@ -322,7 +313,7 @@ export default function LandingPage() {
                   href="/jobs"
                   className={`${GLASS_PILL_CLASS} inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-foreground`}
                 >
-                  <UserCheck className="size-4 text-[var(--muted-foreground)]" />
+                  <AppIcon name="user" size={16} />
                   <span className="max-w-[120px] truncate">{user.name}</span>
                 </Link>
                 <Button
@@ -331,7 +322,7 @@ export default function LandingPage() {
                   onClick={() => void logout()}
                   className="h-9 rounded-lg bg-[var(--accent,var(--primary))] px-4 text-sm font-semibold text-[var(--accent-ink,var(--primary-foreground))] shadow-[0_0_20px_-6px_var(--accent,var(--primary))]"
                 >
-                  <LogOut className="size-4" />
+                  <AppIcon name="logout" size={16} />
                   Sign out
                 </Button>
               </>
@@ -365,9 +356,18 @@ export default function LandingPage() {
               className={`${GLASS_PILL_CLASS} flex size-9 items-center justify-center text-foreground`}
             >
               {mobileMenuOpen ? (
-                <X className="size-4" />
+                <span aria-hidden="true" className="text-lg leading-none">
+                  ×
+                </span>
               ) : (
-                <Menu className="size-4" />
+                <span
+                  aria-hidden="true"
+                  className="flex flex-col gap-[3.5px]"
+                >
+                  <span className="block h-[1.5px] w-4 rounded-full bg-current" />
+                  <span className="block h-[1.5px] w-4 rounded-full bg-current" />
+                  <span className="block h-[1.5px] w-4 rounded-full bg-current" />
+                </span>
               )}
             </button>
           </div>
@@ -395,7 +395,7 @@ export default function LandingPage() {
                     onClick={() => setMobileMenuOpen(false)}
                     className="inline-flex items-center gap-1.5 text-sm font-medium text-foreground"
                   >
-                    <UserCheck className="size-4 text-[var(--muted-foreground)]" />
+                    <AppIcon name="user" size={16} />
                     <span>{user.name}</span>
                   </Link>
                   <Button
@@ -447,7 +447,12 @@ export default function LandingPage() {
               className={`${GLASS_PILL_CLASS} group inline-flex items-center gap-2 px-4 py-1.5 text-xs font-medium text-foreground/90 sm:text-sm`}
             >
               <span>Introducing Job Pilot v1.3</span>
-              <ArrowRight className="size-4 text-[var(--muted-foreground)] transition-transform duration-200 group-hover:translate-x-1" />
+              <span
+                aria-hidden="true"
+                className="text-sm leading-none text-[var(--muted-foreground)] transition-transform duration-200 group-hover:translate-x-1"
+              >
+                ›
+              </span>
             </Link>
           </div>
 
@@ -522,7 +527,7 @@ export default function LandingPage() {
                 aria-hidden="true"
                 className="pointer-events-none absolute inset-y-0 -left-full w-1/2 -skew-x-12 bg-gradient-to-r from-transparent via-white/35 to-transparent transition-transform duration-700 ease-out group-hover:translate-x-[340%] motion-reduce:hidden"
               />
-              <Search className="size-4" />
+              <AppIcon name="search" size={18} />
               <span>Find a job</span>
             </Button>
 
@@ -533,7 +538,7 @@ export default function LandingPage() {
               render={<a href="#companies" />}
               className={`${GLASS_PILL_CLASS} h-11 rounded-xl px-6 text-sm font-medium text-foreground hover:-translate-y-0.5`}
             >
-              <Globe className="size-4 text-[var(--muted-foreground)]" />
+              <AppIcon name="globe" size={18} />
               <span>Browse companies</span>
             </Button>
           </div>
@@ -544,7 +549,7 @@ export default function LandingPage() {
             className={`${GLASS_PILL_CLASS} animate-card-enter mx-auto mt-6 flex h-11 max-w-md items-center gap-2 px-3.5`}
             style={{ animationDelay: "320ms" }}
           >
-            <Search className="size-4 shrink-0 text-[var(--muted-foreground)]" />
+            <AppIcon name="search" size={18} />
             <HeroSearchInput value={searchQuery} onChange={setSearchQuery} />
             <button
               type="submit"

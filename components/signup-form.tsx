@@ -3,11 +3,12 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertCircle, Eye, EyeOff, Loader2 } from "lucide-react";
+import { AppIcon } from "@/components/app-icon";
 import { cn } from "cn";
 
 import {
   AUTH_GLASS_CARD_CLASS,
+  AUTH_INPUT_CLASS,
   AuthOrDivider,
   GoogleContinueButton,
   GoogleMissingEnvCallout,
@@ -147,7 +148,7 @@ export function SignupForm({
                   role="alert"
                   className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
                 >
-                  <AlertCircle className="mt-0.5 size-4 shrink-0" />
+                  <AppIcon name="warning" size={16} className="mt-0.5" />
                   <span className="min-w-0 break-words">{errorMsg}</span>
                 </div>
               )}
@@ -159,7 +160,10 @@ export function SignupForm({
               <AuthOrDivider />
 
               <Field data-invalid={nameInvalid || undefined}>
-                <FieldLabel htmlFor="signup-name">Full Name</FieldLabel>
+                <FieldLabel htmlFor="signup-name" className="inline-flex items-center gap-1.5">
+                  <AppIcon name="user" size={16} />
+                  <span>Full Name</span>
+                </FieldLabel>
                 <Input
                   id="signup-name"
                   type="text"
@@ -171,6 +175,7 @@ export function SignupForm({
                     setTouched((prev) => ({ ...prev, name: true }))
                   }
                   aria-invalid={nameInvalid}
+                  className={AUTH_INPUT_CLASS}
                   required
                 />
                 {nameInvalid && (
@@ -181,7 +186,10 @@ export function SignupForm({
               </Field>
 
               <Field data-invalid={emailInvalid || undefined}>
-                <FieldLabel htmlFor="signup-email">Email</FieldLabel>
+                <FieldLabel htmlFor="signup-email" className="inline-flex items-center gap-1.5">
+                  <AppIcon name="email" size={16} />
+                  <span>Email</span>
+                </FieldLabel>
                 <Input
                   id="signup-email"
                   type="email"
@@ -193,6 +201,7 @@ export function SignupForm({
                     setTouched((prev) => ({ ...prev, email: true }))
                   }
                   aria-invalid={emailInvalid}
+                  className={AUTH_INPUT_CLASS}
                   required
                 />
                 {emailInvalid && (
@@ -201,10 +210,13 @@ export function SignupForm({
               </Field>
 
               <Field>
-                <FieldLabel htmlFor="signup-role">
-                  Target Role{" "}
-                  <span className="font-normal text-muted-foreground">
-                    (optional)
+                <FieldLabel htmlFor="signup-role" className="inline-flex items-center gap-1.5">
+                  <AppIcon name="briefcase" size={16} />
+                  <span>
+                    Target Role{" "}
+                    <span className="font-normal text-muted-foreground">
+                      (optional)
+                    </span>
                   </span>
                 </FieldLabel>
                 <Input
@@ -213,6 +225,7 @@ export function SignupForm({
                   placeholder="Senior Frontend Engineer"
                   value={targetRole}
                   onChange={(e) => setTargetRole(e.target.value)}
+                  className={AUTH_INPUT_CLASS}
                 />
               </Field>
 
@@ -222,7 +235,10 @@ export function SignupForm({
                     className="min-w-0"
                     data-invalid={passwordInvalid || undefined}
                   >
-                    <FieldLabel htmlFor="signup-password">Password</FieldLabel>
+                    <FieldLabel htmlFor="signup-password" className="inline-flex items-center gap-1.5">
+                      <AppIcon name="lock" size={16} />
+                      <span>Password</span>
+                    </FieldLabel>
                     <div className="relative">
                       <Input
                         id="signup-password"
@@ -235,7 +251,7 @@ export function SignupForm({
                           setTouched((prev) => ({ ...prev, password: true }))
                         }
                         aria-invalid={passwordInvalid}
-                        className="pr-9"
+                        className={cn(AUTH_INPUT_CLASS, "pr-14")}
                         required
                       />
                       <button
@@ -244,13 +260,9 @@ export function SignupForm({
                         aria-label={
                           showPassword ? "Hide password" : "Show password"
                         }
-                        className="absolute inset-y-0 right-0 flex items-center px-2.5 text-muted-foreground transition-colors hover:text-foreground"
+                        className="absolute inset-y-0 right-0 flex items-center px-3 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
                       >
-                        {showPassword ? (
-                          <EyeOff className="size-4" />
-                        ) : (
-                          <Eye className="size-4" />
-                        )}
+                        {showPassword ? "Hide" : "Show"}
                       </button>
                     </div>
                     {passwordInvalid && (
@@ -262,8 +274,9 @@ export function SignupForm({
                     className="min-w-0"
                     data-invalid={confirmInvalid || undefined}
                   >
-                    <FieldLabel htmlFor="signup-confirm">
-                      Confirm Password
+                    <FieldLabel htmlFor="signup-confirm" className="inline-flex items-center gap-1.5">
+                      <AppIcon name="key" size={16} />
+                      <span>Confirm Password</span>
                     </FieldLabel>
                     <Input
                       id="signup-confirm"
@@ -276,6 +289,7 @@ export function SignupForm({
                         setTouched((prev) => ({ ...prev, confirm: true }))
                       }
                       aria-invalid={confirmInvalid}
+                      className={AUTH_INPUT_CLASS}
                       required
                     />
                     {confirmInvalid && (
@@ -292,11 +306,14 @@ export function SignupForm({
                 <Button
                   type="submit"
                   disabled={isSubmitting}
-                  className="w-full"
+                  className="h-10 w-full rounded-xl"
                 >
                   {isSubmitting ? (
                     <>
-                      <Loader2 className="animate-spin" />
+                      <span
+                        className="inline-block size-4 animate-spin rounded-full border-2 border-current border-r-transparent"
+                        aria-hidden="true"
+                      />
                       Creating account...
                     </>
                   ) : (
