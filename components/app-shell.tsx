@@ -274,7 +274,7 @@ function AppHeader({ onOpenProfile }: { onOpenProfile: () => void }) {
   }, [suggestions]);
 
   return (
-    <header className="sticky top-0 z-30 grid h-14 w-full min-w-0 shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 border-b border-[var(--surface-border)] bg-[var(--surface-card)] px-3 sm:grid-cols-[1fr_minmax(0,460px)_1fr] sm:px-5">
+    <header className="sticky top-0 z-30 grid h-14 w-full min-w-0 shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 border-b border-[var(--surface-border)] bg-white/95 dark:bg-black/95 px-3 sm:grid-cols-[1fr_minmax(0,460px)_1fr] sm:px-5">
       {/* Left: Sidebar trigger + Breadcrumb */}
       <div className="flex min-w-0 items-center gap-2 overflow-x-hidden">
         <SidebarTrigger className="-ml-1 shrink-0" />
@@ -475,7 +475,7 @@ function ShellLayout({ children }: { children: React.ReactNode }) {
         className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[var(--bg)]"
         style={{ contain: "strict", transform: "translateZ(0)" }}
       >
-        <div className="pointer-events-none absolute inset-0 opacity-30 dark:opacity-100">
+        <div className="pointer-events-none absolute inset-0 opacity-30 dark:opacity-[0.22]">
         {/* Top-right pre-feathered curved sphere arc */}
         <div
           className="pointer-events-none absolute -top-[260px] -right-[160px] size-[820px] rounded-full sm:size-[980px]"

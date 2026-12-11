@@ -60,7 +60,7 @@ export type AccentThemeOption = {
   primaryForegroundLight: string;
 };
 
-export const DEFAULT_CUSTOM_BG_HEX = "#080909";
+export const DEFAULT_CUSTOM_BG_HEX = "#000000";
 export const DEFAULT_CUSTOM_FG_HEX = "#F4F4F5";
 export const DEFAULT_CUSTOM_ACCENT_HEX = "#FFFFFF";
 
@@ -108,9 +108,9 @@ export const FONT_FAMILY_OPTIONS: FontFamilyOption[] = [
 export const DARK_PRESETS: DarkPresetOption[] = [
   {
     id: "mono",
-    label: "Mono (#080909 / #FFFFFF)",
+    label: "Mono (#000000 / #FFFFFF)",
     shortLabel: "Mono",
-    bgHex: "#080909",
+    bgHex: "#000000",
     fgHex: "#F4F4F5",
     accentHex: "#FFFFFF",
     glow1: "#FFFFFF",
@@ -120,9 +120,9 @@ export const DARK_PRESETS: DarkPresetOption[] = [
   },
   {
     id: "aurora",
-    label: "Emerald (#060908 / #10B981)",
+    label: "Emerald (#020504 / #10B981)",
     shortLabel: "Emerald",
-    bgHex: "#060908",
+    bgHex: "#020504",
     fgHex: "#F2F5F3",
     accentHex: "#10B981",
     glow1: "#6EE7B7",
@@ -132,9 +132,9 @@ export const DARK_PRESETS: DarkPresetOption[] = [
   },
   {
     id: "sunset",
-    label: "Amber (#0A0806 / #F59E0B)",
+    label: "Amber (#050402 / #F59E0B)",
     shortLabel: "Amber",
-    bgHex: "#0A0806",
+    bgHex: "#050402",
     fgHex: "#F7F4F0",
     accentHex: "#F59E0B",
     glow1: "#FDE68A",
@@ -144,9 +144,9 @@ export const DARK_PRESETS: DarkPresetOption[] = [
   },
   {
     id: "ocean",
-    label: "Ocean (#06080D / #3B82F6)",
+    label: "Ocean (#020408 / #3B82F6)",
     shortLabel: "Ocean",
-    bgHex: "#06080D",
+    bgHex: "#020408",
     fgHex: "#F2F5F8",
     accentHex: "#3B82F6",
     glow1: "#7DD3FC",
@@ -156,9 +156,9 @@ export const DARK_PRESETS: DarkPresetOption[] = [
   },
   {
     id: "orchid",
-    label: "Violet (#08070C / #8B5CF6)",
+    label: "Violet (#040307 / #8B5CF6)",
     shortLabel: "Violet",
-    bgHex: "#08070C",
+    bgHex: "#040307",
     fgHex: "#F5F3F8",
     accentHex: "#8B5CF6",
     glow1: "#C4B5FD",
@@ -168,9 +168,9 @@ export const DARK_PRESETS: DarkPresetOption[] = [
   },
   {
     id: "ember",
-    label: "Crimson (#0A0708 / #F43F5E)",
+    label: "Crimson (#060203 / #F43F5E)",
     shortLabel: "Crimson",
-    bgHex: "#0A0708",
+    bgHex: "#060203",
     fgHex: "#F7F2F3",
     accentHex: "#F43F5E",
     glow1: "#FDA4AF",
@@ -460,47 +460,33 @@ export function buildCustomThemeVariables(
         : hexToOklab(DEFAULT_CUSTOM_FG_HEX);
     const acc = rawAcc;
 
-    // Distinct tonal surface ladder anchored to bg -> fg with subtle accent harmony
-    const sidebarL = bg.L > 0.145 ? bg.L - 0.018 : Math.max(0.085, bg.L - 0.012);
-    const sidebar = shiftLightness(mixOklab(bg, acc, 0.035), sidebarL);
+    // Distinct OLED obsidian tonal surface ladder anchored to bg -> fg with subtle accent harmony
+    const sidebar = shiftLightness(
+      mixOklab(bg, acc, 0.015),
+      Math.min(0.055, bg.L + 0.03)
+    );
 
     const surfaceCard = mixOklab(
-      mixOklab(bg, fg, isStrong ? 0.08 : 0.052),
+      mixOklab(bg, fg, isStrong ? 0.048 : 0.028),
       acc,
-      0.02
+      0.012
     );
     const surfaceField = mixOklab(
-      mixOklab(bg, fg, isStrong ? 0.165 : 0.135),
+      mixOklab(bg, fg, isStrong ? 0.095 : 0.068),
       acc,
-      0.022
+      0.014
     );
     const surfaceFieldHover = mixOklab(
-      mixOklab(bg, fg, isStrong ? 0.21 : 0.175),
+      mixOklab(bg, fg, isStrong ? 0.13 : 0.10),
       acc,
-      0.028
+      0.018
     );
-    const surfacePill = mixOklab(
-      mixOklab(bg, fg, isStrong ? 0.155 : 0.125),
-      acc,
-      0.02
-    );
-    const surfacePillHover = mixOklab(
-      mixOklab(bg, fg, isStrong ? 0.205 : 0.17),
-      acc,
-      0.026
-    );
+    const surfacePill = surfaceField;
+    const surfacePillHover = surfaceFieldHover;
 
     const card = surfaceCard;
-    const popover = mixOklab(
-      mixOklab(bg, fg, isStrong ? 0.105 : 0.075),
-      acc,
-      0.024
-    );
-    const muted = mixOklab(
-      mixOklab(bg, fg, isStrong ? 0.135 : 0.105),
-      acc,
-      0.02
-    );
+    const popover = mixOklab(mixOklab(bg, fg, 0.062), acc, 0.014);
+    const muted = surfaceField;
     const secondary = surfacePill;
     const surfaceAccent = mixOklab(bg, acc, isStrong ? 0.22 : 0.16);
     const sidebarAccent = mixOklab(sidebar, acc, isStrong ? 0.22 : 0.16);
@@ -509,14 +495,14 @@ export function buildCustomThemeVariables(
 
     const sidebarFg = mixOklab(fg, bg, isStrong ? 0.03 : 0.08);
     const secondaryFg = mixOklab(fg, bg, isStrong ? 0.02 : 0.06);
-    const mutedFg = mixOklab(fg, bg, isStrong ? 0.22 : 0.36);
+    const mutedFg = mixOklab(fg, bg, isStrong ? 0.20 : 0.30);
     const accentFg = mixOklab(fg, acc, 0.05);
 
     const borderTint = mixOklab(fg, acc, 0.08);
-    const borderAlpha = isStrong ? 28 : 12;
-    const inputAlpha = isStrong ? 34 : 17;
-    const sidebarBorderAlpha = isStrong ? 24 : 10;
-    const surfaceBorderCss = oklabToOklchCss(borderTint, isStrong ? 20 : 10);
+    const borderAlpha = isStrong ? 19 : 10;
+    const inputAlpha = isStrong ? 24 : 13;
+    const sidebarBorderAlpha = isStrong ? 18 : 9;
+    const surfaceBorderCss = oklabToOklchCss(borderTint, borderAlpha);
 
     const backgroundCss = rawBg.L <= 0.45 ? rawBgHex : oklabToOklchCss(bg);
     const foregroundCss =
@@ -527,7 +513,7 @@ export function buildCustomThemeVariables(
       rawAccHex === "#B8F36B";
     const mutedFgCss =
       isDefaultPalette && !isStrong
-        ? "#A1A1AA"
+        ? "#9EA4B0"
         : isAuroraPalette && !isStrong
           ? "#8A948F"
           : oklabToOklchCss(mutedFg);

@@ -7,7 +7,7 @@
 @property --bg {
   syntax: "<color>";
   inherits: true;
-  initial-value: #080909;
+  initial-value: #000000;
 }
 
 @property --accent {
@@ -135,52 +135,52 @@
   --sidebar-ring: var(--accent);
 }
 
-/* Mono monochrome glass palette */
+/* Mono obsidian OLED palette */
 .dark {
-  --bg: #080909;
+  --bg: #000000;
   --accent: #FFFFFF;
-  --accent-ink: #080909;
+  --accent-ink: #000000;
   --glow-1: #FFFFFF;
   --glow-2: #A1A1AA;
   --glow-3: #52525B;
   --surface-accent: rgba(255, 255, 255, 0.10);
-  --surface-card: #111114;
-  --surface-field: #222328;
-  --surface-field-hover: #2A2B32;
-  --surface-pill: #202126;
-  --surface-pill-hover: #282930;
-  --surface-border: rgba(244, 244, 245, 0.10);
+  --surface-card: #09090C;
+  --surface-field: #121216;
+  --surface-field-hover: #18181E;
+  --surface-pill: #121216;
+  --surface-pill-hover: #18181E;
+  --surface-border: rgba(255, 255, 255, 0.09);
 
   --background: var(--bg);
   --foreground: #F4F4F5;
   --card: var(--surface-card);
   --card-foreground: #F4F4F5;
-  --popover: #141416;
+  --popover: #0E0E12;
   --popover-foreground: #F4F4F5;
   --primary: var(--accent);
   --primary-foreground: var(--accent-ink);
   --glow: var(--glow-2);
   --secondary: var(--surface-pill);
   --secondary-foreground: #E4E4E7;
-  --muted: #18181B;
-  --muted-foreground: #A1A1AA;
+  --muted: #121216;
+  --muted-foreground: #9EA4B0;
   --accent-foreground: #F4F4F5;
   --destructive: #EF4444;
-  --border: rgba(244, 244, 245, 0.10);
-  --input: rgba(255, 255, 255, 0.10);
+  --border: rgba(255, 255, 255, 0.09);
+  --input: rgba(255, 255, 255, 0.12);
   --ring: var(--accent);
   --chart-1: #FFFFFF;
   --chart-2: #A1A1AA;
   --chart-3: #71717A;
   --chart-4: #D4D4D8;
   --chart-5: #52525B;
-  --sidebar: #0B0B0D;
+  --sidebar: #050507;
   --sidebar-foreground: #E4E4E7;
   --sidebar-primary: var(--accent);
   --sidebar-primary-foreground: var(--accent-ink);
   --sidebar-accent: var(--surface-accent);
   --sidebar-accent-foreground: #F4F4F5;
-  --sidebar-border: rgba(244, 244, 245, 0.08);
+  --sidebar-border: rgba(255, 255, 255, 0.08);
   --sidebar-ring: var(--accent);
 }
 
