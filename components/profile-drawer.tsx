@@ -1,28 +1,35 @@
 "use client";
 
 import * as React from "react";
+import { useRouter } from "next/navigation";
 import {
   AlertCircle,
+  Award,
   Briefcase,
   Check,
-  ChevronDown,
-  ChevronUp,
-  Code2,
-  FileText,
-  FolderGit2,
+  ExternalLink,
+  Globe,
   GraduationCap,
-  Link2,
+  Languages,
   Loader2,
-  Plus,
+  Mail,
+  MapPin,
+  Pencil,
+  Phone,
   RefreshCw,
-  Save,
   Sparkles,
-  Trash2,
   Upload,
   User,
   X,
 } from "lucide-react";
-import { AI_PROVIDERS, getDefaultModelForProvider } from "@/lib/ai-providers";
+import {
+  DEFAULT_AVATAR_PRESET,
+  DEFAULT_COVER_PRESET,
+  DOODLE_AVATARS,
+  ProfileAvatar,
+  ProfileCoverBanner,
+} from "@/components/profile-media";
+import { getDefaultModelForProvider } from "@/lib/ai-providers";
 import { useJobPilot } from "@/lib/job-pilot-store";
 import { storage } from "@/lib/storage";
 import { cn } from "@/lib/utils";
@@ -38,22 +45,6 @@ import type {
 
 const ONBOARDING_DISMISSED_KEY = "job_pilot_profile_onboarding_dismissed_v1";
 const ACCEPTED_RESUME_TYPES = ".pdf,.png,.jpg,.jpeg,.webp,.txt,.md";
-
-const EXPERIENCE_LEVELS: readonly ProfileExperienceLevel[] = [
-  "Junior",
-  "Mid-level",
-  "Senior",
-  "Lead / Staff",
-];
-
-const WORK_PREFERENCES: readonly ProfileWorkPreference[] = [
-  "Remote",
-  "Hybrid",
-  "On-site",
-  "Any",
-];
-
-type DrawerTabId = "basics" | "skills" | "experience" | "projects";
 
 type ExtractProfileApiResponse = {
   profile?: {
@@ -88,7 +79,6 @@ type ExtractOutcome =
   | {
       ok: true;
       mergedProfile: UserProfile;
-      summary: string;
       providerUsed: string;
     }
   | {
@@ -97,86 +87,78 @@ type ExtractOutcome =
       isRateLimited: boolean;
     };
 
-function cloneProfile(profile: UserProfile): UserProfile {
-  return {
-    ...profile,
-    skills: [...profile.skills],
-    languages: [...profile.languages],
-    certifications: [...profile.certifications],
-    experiences: profile.experiences.map((exp) => ({
-      ...exp,
-      highlights: [...exp.highlights],
-    })),
-    projects: profile.projects.map((proj) => ({ ...proj })),
-    education: profile.education.map((edu) => ({ ...edu })),
-  };
-}
-
 function isProfileEmpty(profile: UserProfile): boolean {
   return (
     !profile.fullName.trim() &&
+    !profile.headline.trim() &&
+    !profile.summary.trim() &&
     profile.skills.length === 0 &&
-    profile.experiences.length === 0
+    profile.experiences.length === 0 &&
+    !profile.rawResumeText.trim()
   );
 }
 
-function getInitials(fullName: string): string {
-  const parts = fullName.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return "";
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0] ?? ""}${parts[parts.length - 1][0] ?? ""}`.toUpperCase();
+function hasCareerShowcaseContent(profile: UserProfile): boolean {
+  return Boolean(
+    profile.summary.trim() ||
+      profile.skills.length > 0 ||
+      profile.experiences.length > 0 ||
+      profile.projects.length > 0 ||
+      profile.education.length > 0 ||
+      profile.languages.length > 0 ||
+      profile.certifications.length > 0
+  );
 }
 
-function computeProfileCompleteness(profile: UserProfile): number {
-  let score = 0;
-  if (profile.fullName.trim()) score += 12;
-  if (profile.headline.trim() || profile.targetRole.trim()) score += 10;
-  if (profile.email.trim()) score += 10;
-  if (profile.location.trim()) score += 6;
-  if (profile.summary.trim()) score += 12;
-  if (profile.skills.length > 0) score += 15;
-  if (profile.experiences.length > 0) score += 15;
-  if (profile.projects.length > 0) score += 10;
-  if (profile.education.length > 0) score += 10;
-  return Math.min(100, score);
+function normalizeExternalUrl(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return "";
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  return `https://${trimmed}`;
 }
 
-function makeClientId(prefix: string): string {
-  return `${prefix}-${Date.now().toString(36)}-${Math.random()
-    .toString(36)
-    .slice(2, 6)}`;
+function formatTooltipUrl(raw: string): string {
+  return raw
+    .trim()
+    .replace(/^https?:\/\//i, "")
+    .replace(/\/+$/, "");
 }
 
-function buildImportSummary(profile: {
-  skills: string[];
-  experiences: ProfileExperienceItem[];
-  projects: ProfileProjectItem[];
-  education: ProfileEducationItem[];
-}): string {
-  const parts: string[] = [];
-  if (profile.skills.length > 0) {
-    parts.push(
-      `${profile.skills.length} ${profile.skills.length === 1 ? "skill" : "skills"}`
-    );
-  }
-  if (profile.experiences.length > 0) {
-    parts.push(
-      `${profile.experiences.length} ${profile.experiences.length === 1 ? "role" : "roles"}`
-    );
-  }
-  if (profile.projects.length > 0) {
-    parts.push(
-      `${profile.projects.length} ${profile.projects.length === 1 ? "project" : "projects"}`
-    );
-  }
-  if (profile.education.length > 0) {
-    parts.push(
-      `${profile.education.length} ${profile.education.length === 1 ? "degree" : "degrees"}`
-    );
-  }
-  return parts.length > 0
-    ? `Imported ${parts.join(", ")}`
-    : "Imported profile details from resume";
+function LinkedInIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className={className}
+    >
+      <path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z" />
+      <rect width="4" height="12" x="2" y="9" />
+      <circle cx="4" cy="4" r="2" />
+    </svg>
+  );
+}
+
+function GitHubIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className={className}
+    >
+      <path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4" />
+      <path d="M9 18c-4.51 2-5-2-7-2" />
+    </svg>
+  );
 }
 
 async function extractProfileFromResume(params: {
@@ -236,37 +218,11 @@ async function extractProfileFromResume(params: {
         isRateLimited: false,
         error:
           payload.error ||
-          "Could not extract profile from this resume. Try another file or paste the text.",
+          "Could not extract profile from this resume. Try another file or edit manually.",
       };
     }
 
     const extracted = payload.profile;
-    const nextSkills =
-      Array.isArray(extracted.skills) && extracted.skills.length > 0
-        ? extracted.skills
-        : baseProfile.skills;
-    const nextExperiences =
-      Array.isArray(extracted.experiences) && extracted.experiences.length > 0
-        ? extracted.experiences
-        : baseProfile.experiences;
-    const nextProjects =
-      Array.isArray(extracted.projects) && extracted.projects.length > 0
-        ? extracted.projects
-        : baseProfile.projects;
-    const nextEducation =
-      Array.isArray(extracted.education) && extracted.education.length > 0
-        ? extracted.education
-        : baseProfile.education;
-    const nextLanguages =
-      Array.isArray(extracted.languages) && extracted.languages.length > 0
-        ? extracted.languages
-        : baseProfile.languages;
-    const nextCertifications =
-      Array.isArray(extracted.certifications) &&
-      extracted.certifications.length > 0
-        ? extracted.certifications
-        : baseProfile.certifications;
-
     const mergedProfile: UserProfile = {
       ...baseProfile,
       fullName: extracted.fullName?.trim() || baseProfile.fullName,
@@ -283,12 +239,31 @@ async function extractProfileFromResume(params: {
       githubUrl: extracted.githubUrl?.trim() || baseProfile.githubUrl,
       linkedinUrl: extracted.linkedinUrl?.trim() || baseProfile.linkedinUrl,
       summary: extracted.summary?.trim() || baseProfile.summary,
-      skills: nextSkills,
-      experiences: nextExperiences,
-      projects: nextProjects,
-      education: nextEducation,
-      languages: nextLanguages,
-      certifications: nextCertifications,
+      skills:
+        Array.isArray(extracted.skills) && extracted.skills.length > 0
+          ? extracted.skills
+          : baseProfile.skills,
+      experiences:
+        Array.isArray(extracted.experiences) && extracted.experiences.length > 0
+          ? extracted.experiences
+          : baseProfile.experiences,
+      projects:
+        Array.isArray(extracted.projects) && extracted.projects.length > 0
+          ? extracted.projects
+          : baseProfile.projects,
+      education:
+        Array.isArray(extracted.education) && extracted.education.length > 0
+          ? extracted.education
+          : baseProfile.education,
+      languages:
+        Array.isArray(extracted.languages) && extracted.languages.length > 0
+          ? extracted.languages
+          : baseProfile.languages,
+      certifications:
+        Array.isArray(extracted.certifications) &&
+        extracted.certifications.length > 0
+          ? extracted.certifications
+          : baseProfile.certifications,
       rawResumeText:
         payload.rawResumeText?.trim() ||
         extracted.extractedResumeText?.trim() ||
@@ -297,17 +272,9 @@ async function extractProfileFromResume(params: {
       updatedAt: new Date().toISOString(),
     };
 
-    const summary = buildImportSummary({
-      skills: extracted.skills ?? [],
-      experiences: extracted.experiences ?? [],
-      projects: extracted.projects ?? [],
-      education: extracted.education ?? [],
-    });
-
     return {
       ok: true,
       mergedProfile,
-      summary,
       providerUsed: payload.providerUsed || provider,
     };
   } catch (err) {
@@ -322,160 +289,35 @@ async function extractProfileFromResume(params: {
   }
 }
 
-const INPUT_CLASS =
-  "w-full rounded-xl border border-black/[0.09] bg-black/[0.015] px-3 py-2 text-[13px] text-zinc-900 placeholder:text-zinc-400 transition-colors focus:border-black/30 focus:bg-white focus:outline-none dark:border-white/[0.10] dark:bg-white/[0.03] dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-white/30 dark:focus:bg-[#151822]";
-
-const LABEL_CLASS =
-  "mb-1.5 block text-[11px] font-medium tracking-wide text-zinc-500 uppercase dark:text-zinc-400";
-
-function ChipEditor({
-  label,
-  placeholder,
-  items,
-  onChange,
-  helperText,
-}: {
-  label: string;
-  placeholder: string;
-  items: string[];
-  onChange: (next: string[]) => void;
-  helperText?: string;
-}) {
-  const [inputValue, setInputValue] = React.useState("");
-
-  const commitTokens = React.useCallback(
-    (raw: string) => {
-      const tokens = raw
-        .split(",")
-        .map((t) => t.trim())
-        .filter(Boolean);
-      if (tokens.length === 0) return;
-      const existing = new Set(items.map((item) => item.toLowerCase()));
-      const next = [...items];
-      for (const token of tokens) {
-        const key = token.toLowerCase();
-        if (!existing.has(key)) {
-          existing.add(key);
-          next.push(token);
-        }
-      }
-      onChange(next);
-      setInputValue("");
-    },
-    [items, onChange]
-  );
-
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Enter" || e.key === ",") {
-      e.preventDefault();
-      commitTokens(inputValue);
-    } else if (e.key === "Backspace" && !inputValue && items.length > 0) {
-      onChange(items.slice(0, -1));
-    }
-  };
-
-  const removeItem = (idx: number) => {
-    onChange(items.filter((_, i) => i !== idx));
-  };
-
+function HoverTooltipPill({ text }: { text: string }) {
   return (
-    <div className="rounded-2xl border border-black/[0.07] bg-black/[0.015] p-3.5 dark:border-white/[0.08] dark:bg-white/[0.02]">
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <span className="text-[12px] font-semibold text-zinc-900 dark:text-zinc-100">
-          {label}
-        </span>
-        <span className="text-[11px] tabular-nums text-zinc-400 dark:text-zinc-500">
-          {items.length} {items.length === 1 ? "item" : "items"}
-        </span>
-      </div>
-
-      {items.length > 0 && (
-        <div className="mb-2.5 flex flex-wrap gap-1.5">
-          {items.map((item, idx) => (
-            <span
-              key={`${item}-${idx}`}
-              className="inline-flex items-center gap-1 rounded-lg border border-black/[0.08] bg-white px-2.5 py-1 text-[12px] font-medium text-zinc-800 dark:border-white/[0.10] dark:bg-[#171a24] dark:text-zinc-200"
-            >
-              <span>{item}</span>
-              <button
-                type="button"
-                onClick={() => removeItem(idx)}
-                aria-label={`Remove ${item}`}
-                className="ml-0.5 rounded p-0.5 text-zinc-400 transition-colors hover:bg-black/[0.06] hover:text-zinc-700 dark:text-zinc-500 dark:hover:bg-white/[0.08] dark:hover:text-zinc-200"
-              >
-                <X className="size-3" />
-              </button>
-            </span>
-          ))}
-        </div>
-      )}
-
-      <div className="flex items-center gap-2">
-        <input
-          type="text"
-          value={inputValue}
-          onChange={(e) => setInputValue(e.target.value)}
-          onKeyDown={handleKeyDown}
-          onBlur={() => {
-            if (inputValue.trim()) commitTokens(inputValue);
-          }}
-          placeholder={placeholder}
-          className={INPUT_CLASS}
-        />
-        <button
-          type="button"
-          onClick={() => commitTokens(inputValue)}
-          disabled={!inputValue.trim()}
-          className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-black/[0.09] bg-white px-3 py-2 text-[12px] font-medium text-zinc-700 transition-colors hover:bg-black/[0.03] disabled:cursor-not-allowed disabled:opacity-45 dark:border-white/[0.10] dark:bg-[#171a24] dark:text-zinc-200 dark:hover:bg-white/[0.06]"
-        >
-          <Plus className="size-3.5" />
-          Add
-        </button>
-      </div>
-      {helperText && (
-        <p className="mt-1.5 text-[11px] text-zinc-400 dark:text-zinc-500">
-          {helperText}
-        </p>
-      )}
-    </div>
+    <span
+      role="tooltip"
+      className="pointer-events-none absolute bottom-full left-1/2 z-30 mb-2 max-w-[230px] -translate-x-1/2 truncate rounded-lg bg-zinc-900 px-2.5 py-1 text-[11px] font-medium whitespace-nowrap text-white opacity-0 shadow-md transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100 dark:bg-zinc-100 dark:text-zinc-950"
+    >
+      {text}
+    </span>
   );
 }
 
 function ProfileDrawerContent({ onClose }: { onClose: () => void }) {
+  const router = useRouter();
   const {
     userProfile,
-    updateUserProfile,
-    profileToResumeText,
+    user,
     settings,
+    profileToResumeText,
     updateSettings,
     setWorkspaceDraft,
   } = useJobPilot();
 
-  const [draft, setDraft] = React.useState<UserProfile>(() =>
-    cloneProfile(userProfile)
-  );
-  const [activeTab, setActiveTab] = React.useState<DrawerTabId>("basics");
-  const [aiStripOpen, setAiStripOpen] = React.useState<boolean>(() =>
-    isProfileEmpty(userProfile)
-  );
-  const [inputMode, setInputMode] = React.useState<"file" | "paste">("file");
-  const [selectedFile, setSelectedFile] = React.useState<File | null>(null);
-  const [pastedText, setPastedText] = React.useState("");
-  const [isDragging, setIsDragging] = React.useState(false);
-  const [provider, setProvider] = React.useState<ProviderId>(
-    settings.defaultProvider || "gemini"
-  );
-  const [isExtracting, setIsExtracting] = React.useState(false);
-  const [extractSuccess, setExtractSuccess] = React.useState<string | null>(
+  const [syncedFeedback, setSyncedFeedback] = React.useState(false);
+  const [copiedKey, setCopiedKey] = React.useState<"email" | "phone" | null>(
     null
   );
-  const [extractError, setExtractError] = React.useState<string | null>(null);
-  const [savedFeedback, setSavedFeedback] = React.useState(false);
-  const [syncedFeedback, setSyncedFeedback] = React.useState(false);
 
-  const fileInputRef = React.useRef<HTMLInputElement | null>(null);
-  const savedTimerRef = React.useRef<number | null>(null);
   const syncedTimerRef = React.useRef<number | null>(null);
+  const copiedTimerRef = React.useRef<number | null>(null);
 
   React.useEffect(() => {
     const prevOverflow = document.body.style.overflow;
@@ -490,94 +332,84 @@ function ProfileDrawerContent({ onClose }: { onClose: () => void }) {
     return () => {
       document.body.style.overflow = prevOverflow;
       window.removeEventListener("keydown", handleKeyDown);
-      if (savedTimerRef.current !== null) {
-        window.clearTimeout(savedTimerRef.current);
-      }
       if (syncedTimerRef.current !== null) {
         window.clearTimeout(syncedTimerRef.current);
+      }
+      if (copiedTimerRef.current !== null) {
+        window.clearTimeout(copiedTimerRef.current);
       }
     };
   }, [onClose]);
 
-  const completeness = React.useMemo(
-    () => computeProfileCompleteness(draft),
-    [draft]
+  const displayName =
+    userProfile.fullName.trim() ||
+    user?.name?.trim() ||
+    settings.name?.trim() ||
+    "Your Name";
+  const headline =
+    userProfile.headline.trim() || userProfile.targetRole.trim() || "";
+  const location = userProfile.location.trim();
+  const emailValue =
+    userProfile.email.trim() ||
+    user?.email?.trim() ||
+    settings.email?.trim() ||
+    "";
+  const phoneValue = userProfile.phone.trim();
+  const linkedinUrl = userProfile.linkedinUrl.trim();
+  const githubUrl = userProfile.githubUrl.trim();
+  const portfolioUrl = userProfile.portfolioUrl.trim();
+
+  const profilePopulated = !isProfileEmpty(userProfile);
+  const hasCareerDetails = hasCareerShowcaseContent(userProfile);
+  const hasAnyContact = Boolean(
+    linkedinUrl || githubUrl || portfolioUrl || emailValue || phoneValue
   );
-  const initials = React.useMemo(
-    () => getInitials(draft.fullName),
-    [draft.fullName]
-  );
 
-  const handleFileSelected = (file: File | null) => {
-    if (!file) return;
-    setSelectedFile(file);
-    setExtractError(null);
-    setExtractSuccess(null);
+  const metadataItems = React.useMemo(() => {
+    const items: Array<{ key: string; label: string; isLocation?: boolean }> =
+      [];
+    if (location) {
+      items.push({ key: "location", label: location, isLocation: true });
+    }
+    if (profilePopulated && userProfile.experienceLevel) {
+      items.push({ key: "level", label: userProfile.experienceLevel });
+    }
+    if (profilePopulated && userProfile.workPreference) {
+      items.push({ key: "work", label: userProfile.workPreference });
+    }
+    return items;
+  }, [
+    location,
+    profilePopulated,
+    userProfile.experienceLevel,
+    userProfile.workPreference,
+  ]);
+
+  const handleNavigate = (href: string) => {
+    onClose();
+    router.push(href);
   };
 
-  const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    setIsDragging(false);
-    const file = e.dataTransfer.files?.[0];
-    if (file) {
-      setInputMode("file");
-      handleFileSelected(file);
+  const handleCopyContact = async (key: "email" | "phone", value: string) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopiedKey(key);
+      if (copiedTimerRef.current !== null) {
+        window.clearTimeout(copiedTimerRef.current);
+      }
+      copiedTimerRef.current = window.setTimeout(() => {
+        setCopiedKey(null);
+      }, 1800);
+    } catch {
+      // Fallback for clipboard-restricted contexts
+      if (key === "email") {
+        window.location.href = `mailto:${value}`;
+      }
     }
-  };
-
-  const handleExtractWithAi = async () => {
-    const hasFile = inputMode === "file" && Boolean(selectedFile);
-    const hasText = inputMode === "paste" && Boolean(pastedText.trim());
-    if (!hasFile && !hasText) {
-      setExtractError(
-        inputMode === "file"
-          ? "Drop or choose a resume file first."
-          : "Paste your resume text first."
-      );
-      return;
-    }
-
-    setIsExtracting(true);
-    setExtractError(null);
-    setExtractSuccess(null);
-
-    const outcome = await extractProfileFromResume({
-      file: hasFile ? selectedFile : null,
-      resumeText: hasText ? pastedText : undefined,
-      provider,
-      model: getDefaultModelForProvider(provider),
-      baseProfile: draft,
-    });
-
-    setIsExtracting(false);
-
-    if (!outcome.ok) {
-      setExtractError(outcome.error);
-      return;
-    }
-
-    setDraft(cloneProfile(outcome.mergedProfile));
-    updateUserProfile(outcome.mergedProfile);
-    setExtractSuccess(outcome.summary);
-    setSelectedFile(null);
-    if (fileInputRef.current) {
-      fileInputRef.current.value = "";
-    }
-  };
-
-  const handleSaveChanges = () => {
-    updateUserProfile(draft);
-    setSavedFeedback(true);
-    if (savedTimerRef.current !== null) {
-      window.clearTimeout(savedTimerRef.current);
-    }
-    savedTimerRef.current = window.setTimeout(() => {
-      setSavedFeedback(false);
-    }, 2200);
   };
 
   const handleSyncToResumeBuilder = () => {
-    const formatted = profileToResumeText(draft);
+    const formatted = profileToResumeText(userProfile);
     if (!formatted.trim()) return;
     updateSettings({ defaultResumeText: formatted });
     setWorkspaceDraft((prev) => ({
@@ -593,1173 +425,494 @@ function ProfileDrawerContent({ onClose }: { onClose: () => void }) {
     }, 2200);
   };
 
-  const addExperience = () => {
-    setDraft((prev) => ({
-      ...prev,
-      experiences: [
-        {
-          id: makeClientId("exp"),
-          role: "",
-          company: "",
-          location: "",
-          duration: "",
-          highlights: [""],
-        },
-        ...prev.experiences,
-      ],
-    }));
-  };
+  const canSyncResume = Boolean(profileToResumeText(userProfile).trim());
 
-  const updateExperience = (
-    id: string,
-    patch: Partial<ProfileExperienceItem>
-  ) => {
-    setDraft((prev) => ({
-      ...prev,
-      experiences: prev.experiences.map((exp) =>
-        exp.id === id ? { ...exp, ...patch } : exp
-      ),
-    }));
-  };
-
-  const removeExperience = (id: string) => {
-    setDraft((prev) => ({
-      ...prev,
-      experiences: prev.experiences.filter((exp) => exp.id !== id),
-    }));
-  };
-
-  const updateExperienceHighlight = (
-    expId: string,
-    index: number,
-    value: string
-  ) => {
-    setDraft((prev) => ({
-      ...prev,
-      experiences: prev.experiences.map((exp) => {
-        if (exp.id !== expId) return exp;
-        const nextHighlights = [...exp.highlights];
-        nextHighlights[index] = value;
-        return { ...exp, highlights: nextHighlights };
-      }),
-    }));
-  };
-
-  const addExperienceHighlight = (expId: string) => {
-    setDraft((prev) => ({
-      ...prev,
-      experiences: prev.experiences.map((exp) =>
-        exp.id === expId
-          ? { ...exp, highlights: [...exp.highlights, ""] }
-          : exp
-      ),
-    }));
-  };
-
-  const removeExperienceHighlight = (expId: string, index: number) => {
-    setDraft((prev) => ({
-      ...prev,
-      experiences: prev.experiences.map((exp) =>
-        exp.id === expId
-          ? {
-              ...exp,
-              highlights: exp.highlights.filter((_, idx) => idx !== index),
-            }
-          : exp
-      ),
-    }));
-  };
-
-  const addProject = () => {
-    setDraft((prev) => ({
-      ...prev,
-      projects: [
-        {
-          id: makeClientId("proj"),
-          name: "",
-          techStack: "",
-          link: "",
-          description: "",
-        },
-        ...prev.projects,
-      ],
-    }));
-  };
-
-  const updateProject = (id: string, patch: Partial<ProfileProjectItem>) => {
-    setDraft((prev) => ({
-      ...prev,
-      projects: prev.projects.map((proj) =>
-        proj.id === id ? { ...proj, ...patch } : proj
-      ),
-    }));
-  };
-
-  const removeProject = (id: string) => {
-    setDraft((prev) => ({
-      ...prev,
-      projects: prev.projects.filter((proj) => proj.id !== id),
-    }));
-  };
-
-  const addEducation = () => {
-    setDraft((prev) => ({
-      ...prev,
-      education: [
-        {
-          id: makeClientId("edu"),
-          degree: "",
-          institution: "",
-          year: "",
-          details: "",
-        },
-        ...prev.education,
-      ],
-    }));
-  };
-
-  const updateEducation = (
-    id: string,
-    patch: Partial<ProfileEducationItem>
-  ) => {
-    setDraft((prev) => ({
-      ...prev,
-      education: prev.education.map((edu) =>
-        edu.id === id ? { ...edu, ...patch } : edu
-      ),
-    }));
-  };
-
-  const removeEducation = (id: string) => {
-    setDraft((prev) => ({
-      ...prev,
-      education: prev.education.filter((edu) => edu.id !== id),
-    }));
-  };
-
-  const tabs: { id: DrawerTabId; label: string; count?: number }[] = [
-    { id: "basics", label: "Basics" },
-    { id: "skills", label: "Skills", count: draft.skills.length },
-    { id: "experience", label: "Experience", count: draft.experiences.length },
-    {
-      id: "projects",
-      label: "Projects & Edu",
-      count: draft.projects.length + draft.education.length,
-    },
-  ];
+  const iconButtonClass =
+    "flex size-9 cursor-pointer items-center justify-center rounded-xl border border-black/[0.08] bg-black/[0.02] text-zinc-700 transition-colors hover:border-black/[0.18] hover:bg-black/[0.05] hover:text-zinc-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent,var(--primary))]/35 dark:border-white/[0.09] dark:bg-white/[0.03] dark:text-zinc-300 dark:hover:border-white/[0.20] dark:hover:bg-white/[0.07] dark:hover:text-white";
 
   return (
     <div
       className="fixed inset-0 z-50 flex bg-black/45 animate-in fade-in duration-200"
       role="dialog"
       aria-modal="true"
-      aria-label="Career Profile Drawer"
+      aria-label="Career Profile"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) {
           onClose();
         }
       }}
     >
-      <div className="ml-auto flex h-full w-full max-w-[560px] flex-col border-l border-black/[0.08] bg-white shadow-2xl animate-in slide-in-from-right duration-200 dark:border-white/[0.10] dark:bg-[#0f1118]">
-        {/* Drawer Header */}
-        <div className="shrink-0 border-b border-black/[0.07] px-5 pt-5 pb-4 dark:border-white/[0.08]">
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-3.5">
-              <div
-                className="flex size-11 shrink-0 items-center justify-center rounded-2xl border border-black/[0.08] bg-black/[0.03] text-[14px] font-semibold tracking-tight text-zinc-900 dark:border-white/[0.12] dark:bg-white/[0.06] dark:text-zinc-100"
-                style={{
-                  boxShadow: "0 0 0 2px color-mix(in srgb, var(--accent) 42%, transparent)",
-                }}
-              >
-                {initials || <User className="size-4.5 text-zinc-500 dark:text-zinc-400" />}
-              </div>
-              <div className="min-w-0">
-                <h2 className="truncate text-[16px] font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
-                  {draft.fullName.trim() || "Your Career Profile"}
-                </h2>
-                <p className="truncate text-[12.5px] text-zinc-500 dark:text-zinc-400">
-                  {draft.headline.trim() ||
-                    draft.targetRole.trim() ||
-                    "Add your headline, skills, and career history"}
-                </p>
-              </div>
-            </div>
-
+      <div className="ml-auto flex h-full w-full max-w-[480px] flex-col border-l border-black/[0.08] bg-white shadow-2xl animate-in slide-in-from-right duration-200 dark:border-white/[0.08] dark:bg-[#11131a]">
+        {/* Scrollable View Body */}
+        <div className="flex-1 overflow-y-auto overscroll-contain px-5 pt-5 pb-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {/* Hero Cover Banner */}
+          <div className="relative">
+            <ProfileCoverBanner
+              coverPreset={userProfile.coverPreset || DEFAULT_COVER_PRESET}
+              coverUrl={userProfile.coverUrl}
+              className="h-32 w-full rounded-2xl"
+            />
             <button
               type="button"
               onClick={onClose}
               aria-label="Close profile drawer"
-              className="flex size-8 shrink-0 items-center justify-center rounded-xl border border-transparent text-zinc-500 transition-colors hover:border-black/[0.08] hover:bg-black/[0.04] hover:text-zinc-900 dark:text-zinc-400 dark:hover:border-white/[0.10] dark:hover:bg-white/[0.06] dark:hover:text-zinc-100"
+              className="absolute top-2.5 right-2.5 flex size-8 cursor-pointer items-center justify-center rounded-full border border-black/[0.10] bg-white text-zinc-700 shadow-sm transition-colors hover:bg-zinc-100 hover:text-zinc-950 dark:border-white/[0.12] dark:bg-[#11131a] dark:text-zinc-300 dark:hover:bg-[#1c202c] dark:hover:text-white"
             >
               <X className="size-4" />
             </button>
           </div>
 
-          {/* Profile Completeness Bar + AI Auto-Fill Toggle */}
-          <div className="mt-4 flex items-center justify-between gap-3">
-            <div className="flex min-w-0 flex-1 items-center gap-2.5">
-              <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-black/[0.07] dark:bg-white/[0.08]">
-                <div
-                  className="h-full rounded-full transition-all duration-300"
-                  style={{
-                    width: `${completeness}%`,
-                    backgroundColor: "var(--accent)",
-                  }}
-                />
-              </div>
-              <span className="inline-flex shrink-0 items-center rounded-full border border-black/[0.08] bg-black/[0.025] px-2 py-0.5 text-[11px] font-medium tabular-nums text-zinc-700 dark:border-white/[0.10] dark:bg-white/[0.05] dark:text-zinc-300">
-                {completeness}% complete
-              </span>
+          {/* Overlapping Circular Avatar + Edit Profile Action */}
+          <div className="flex items-end justify-between gap-3">
+            <div className="relative z-10 -mt-10 ml-4 rounded-full ring-4 ring-white dark:ring-[#11131a]">
+              <ProfileAvatar
+                avatarPreset={userProfile.avatarPreset || DEFAULT_AVATAR_PRESET}
+                avatarUrl={userProfile.avatarUrl}
+                name={displayName}
+                size="xl"
+              />
             </div>
 
-            <button
-              type="button"
-              onClick={() => setAiStripOpen((prev) => !prev)}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-black/[0.09] bg-black/[0.025] px-2.5 py-1.5 text-[11.5px] font-medium text-zinc-800 transition-colors hover:bg-black/[0.05] dark:border-white/[0.10] dark:bg-white/[0.04] dark:text-zinc-200 dark:hover:bg-white/[0.08]"
-            >
-              <Sparkles className="size-3.5" />
-              <span>Import from Resume (AI)</span>
-              {aiStripOpen ? (
-                <ChevronUp className="size-3.5 text-zinc-400" />
-              ) : (
-                <ChevronDown className="size-3.5 text-zinc-400" />
-              )}
-            </button>
+            <div className="pt-3">
+              <button
+                type="button"
+                onClick={() => handleNavigate("/profile")}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-black/[0.10] bg-white px-3.5 py-1.5 text-[12.5px] font-medium text-zinc-900 transition-colors hover:bg-black/[0.03] dark:border-white/[0.12] dark:bg-[#181b25] dark:text-zinc-100 dark:hover:bg-white/[0.06]"
+              >
+                <Pencil className="size-3.5 text-zinc-500 dark:text-zinc-400" />
+                <span>Edit Profile</span>
+              </button>
+            </div>
           </div>
 
-          {/* Collapsible AI Resume Auto-Fill Strip */}
-          {aiStripOpen && (
-            <div className="mt-3.5 rounded-2xl border border-black/[0.08] bg-black/[0.02] p-3.5 dark:border-white/[0.09] dark:bg-white/[0.025]">
-              <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-                <div className="inline-flex rounded-xl border border-black/[0.08] bg-white p-0.5 dark:border-white/[0.09] dark:bg-[#151822]">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setInputMode("file");
-                      setExtractError(null);
-                    }}
-                    className={cn(
-                      "rounded-lg px-2.5 py-1 text-[11.5px] font-medium transition-colors",
-                      inputMode === "file"
-                        ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-950"
-                        : "text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"
-                    )}
-                  >
-                    Upload File
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setInputMode("paste");
-                      setExtractError(null);
-                    }}
-                    className={cn(
-                      "rounded-lg px-2.5 py-1 text-[11.5px] font-medium transition-colors",
-                      inputMode === "paste"
-                        ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-950"
-                        : "text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"
-                    )}
-                  >
-                    Paste Resume Text
-                  </button>
-                </div>
+          {/* Identity Header */}
+          <div className="mt-4 px-1">
+            <h2 className="text-[20px] font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
+              {displayName}
+            </h2>
+            {headline && (
+              <p className="mt-0.5 text-[13.5px] leading-snug text-zinc-600 dark:text-zinc-400">
+                {headline}
+              </p>
+            )}
 
-                {/* Compact Gemini / Groq switcher */}
-                <div className="inline-flex items-center rounded-xl border border-black/[0.08] bg-white p-0.5 dark:border-white/[0.09] dark:bg-[#151822]">
-                  {AI_PROVIDERS.map((p) => (
-                    <button
-                      key={p.id}
-                      type="button"
-                      onClick={() => setProvider(p.id)}
-                      className={cn(
-                        "rounded-lg px-2.5 py-1 text-[11px] font-medium transition-colors",
-                        provider === p.id
-                          ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-950"
-                          : "text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"
+            {metadataItems.length > 0 && (
+              <div className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-zinc-500 dark:text-zinc-400">
+                {metadataItems.map((item, index) => (
+                  <React.Fragment key={item.key}>
+                    {index > 0 && (
+                      <span
+                        aria-hidden="true"
+                        className="text-zinc-300 dark:text-zinc-600"
+                      >
+                        ·
+                      </span>
+                    )}
+                    <span className="inline-flex items-center gap-1">
+                      {item.isLocation && (
+                        <MapPin className="size-3.5 shrink-0 text-zinc-400 dark:text-zinc-500" />
                       )}
-                    >
-                      {p.shortLabel}
-                    </button>
-                  ))}
-                </div>
+                      <span>{item.label}</span>
+                    </span>
+                  </React.Fragment>
+                ))}
               </div>
+            )}
 
-              {inputMode === "file" ? (
-                <div
-                  onDragOver={(e) => {
-                    e.preventDefault();
-                    setIsDragging(true);
-                  }}
-                  onDragLeave={() => setIsDragging(false)}
-                  onDrop={handleDrop}
-                  onClick={() => fileInputRef.current?.click()}
-                  className={cn(
-                    "flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-dashed px-3.5 py-3 transition-colors",
-                    isDragging
-                      ? "border-zinc-900 bg-black/[0.04] dark:border-white dark:bg-white/[0.06]"
-                      : "border-black/[0.15] bg-white hover:border-black/30 dark:border-white/[0.16] dark:bg-[#141722] dark:hover:border-white/30"
-                  )}
-                >
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-black/[0.04] text-zinc-700 dark:bg-white/[0.07] dark:text-zinc-200">
-                      {selectedFile ? (
-                        <FileText className="size-4" />
-                      ) : (
-                        <Upload className="size-4" />
-                      )}
+            {/* Icon-Only Social & Contact Bar */}
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              {hasAnyContact ? (
+                <>
+                  {linkedinUrl && (
+                    <div className="group relative">
+                      <a
+                        href={normalizeExternalUrl(linkedinUrl)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title={linkedinUrl}
+                        aria-label={`LinkedIn: ${linkedinUrl}`}
+                        className={iconButtonClass}
+                      >
+                        <LinkedInIcon className="size-4" />
+                      </a>
+                      <HoverTooltipPill text={formatTooltipUrl(linkedinUrl)} />
                     </div>
-                    <div className="min-w-0">
-                      <p className="truncate text-[12.5px] font-medium text-zinc-900 dark:text-zinc-100">
-                        {selectedFile
-                          ? selectedFile.name
-                          : "Drop resume or click to browse"}
-                      </p>
-                      <p className="text-[11px] text-zinc-400 dark:text-zinc-500">
-                        PDF, PNG, JPG, WEBP, TXT, or MD
-                      </p>
-                    </div>
-                  </div>
-                  {selectedFile && (
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setSelectedFile(null);
-                        if (fileInputRef.current) {
-                          fileInputRef.current.value = "";
-                        }
-                      }}
-                      aria-label="Clear selected file"
-                      className="rounded-lg p-1 text-zinc-400 hover:bg-black/[0.05] hover:text-zinc-700 dark:hover:bg-white/[0.08] dark:hover:text-zinc-200"
-                    >
-                      <X className="size-3.5" />
-                    </button>
                   )}
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept={ACCEPTED_RESUME_TYPES}
-                    onChange={(e) =>
-                      handleFileSelected(e.target.files?.[0] ?? null)
-                    }
-                    className="hidden"
-                  />
-                </div>
+
+                  {githubUrl && (
+                    <div className="group relative">
+                      <a
+                        href={normalizeExternalUrl(githubUrl)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title={githubUrl}
+                        aria-label={`GitHub: ${githubUrl}`}
+                        className={iconButtonClass}
+                      >
+                        <GitHubIcon className="size-4" />
+                      </a>
+                      <HoverTooltipPill text={formatTooltipUrl(githubUrl)} />
+                    </div>
+                  )}
+
+                  {portfolioUrl && (
+                    <div className="group relative">
+                      <a
+                        href={normalizeExternalUrl(portfolioUrl)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title={portfolioUrl}
+                        aria-label={`Portfolio: ${portfolioUrl}`}
+                        className={iconButtonClass}
+                      >
+                        <Globe className="size-4" />
+                      </a>
+                      <HoverTooltipPill text={formatTooltipUrl(portfolioUrl)} />
+                    </div>
+                  )}
+
+                  {emailValue && (
+                    <div className="group relative">
+                      <button
+                        type="button"
+                        onClick={() => void handleCopyContact("email", emailValue)}
+                        title={emailValue}
+                        aria-label={`Copy email: ${emailValue}`}
+                        className={iconButtonClass}
+                      >
+                        {copiedKey === "email" ? (
+                          <Check className="size-4 text-emerald-600 dark:text-emerald-400" />
+                        ) : (
+                          <Mail className="size-4" />
+                        )}
+                      </button>
+                      <HoverTooltipPill
+                        text={copiedKey === "email" ? "Copied" : emailValue}
+                      />
+                    </div>
+                  )}
+
+                  {phoneValue && (
+                    <div className="group relative">
+                      <button
+                        type="button"
+                        onClick={() => void handleCopyContact("phone", phoneValue)}
+                        title={phoneValue}
+                        aria-label={`Copy phone: ${phoneValue}`}
+                        className={iconButtonClass}
+                      >
+                        {copiedKey === "phone" ? (
+                          <Check className="size-4 text-emerald-600 dark:text-emerald-400" />
+                        ) : (
+                          <Phone className="size-4" />
+                        )}
+                      </button>
+                      <HoverTooltipPill
+                        text={copiedKey === "phone" ? "Copied" : phoneValue}
+                      />
+                    </div>
+                  )}
+
+                  {copiedKey && (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+                      <Check className="size-3" />
+                      Copied
+                    </span>
+                  )}
+                </>
               ) : (
-                <textarea
-                  value={pastedText}
-                  onChange={(e) => {
-                    setPastedText(e.target.value);
-                    setExtractError(null);
-                  }}
-                  rows={4}
-                  placeholder="Paste your full resume text here..."
-                  className={cn(
-                    INPUT_CLASS,
-                    "resize-none leading-relaxed [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-                  )}
-                />
-              )}
-
-              <div className="mt-2.5 flex items-center justify-between gap-2">
-                <div className="min-w-0 flex-1">
-                  {extractError && (
-                    <p className="flex items-center gap-1.5 text-[11.5px] text-red-600 dark:text-red-400">
-                      <AlertCircle className="size-3.5 shrink-0" />
-                      <span className="truncate">{extractError}</span>
-                    </p>
-                  )}
-                  {!extractError && extractSuccess && (
-                    <p className="flex items-center gap-1.5 text-[11.5px] font-medium text-emerald-700 dark:text-emerald-400">
-                      <Check className="size-3.5 shrink-0" />
-                      <span className="truncate">{extractSuccess}</span>
-                    </p>
-                  )}
-                </div>
-
                 <button
                   type="button"
-                  onClick={handleExtractWithAi}
-                  disabled={
-                    isExtracting ||
-                    (inputMode === "file"
-                      ? !selectedFile
-                      : !pastedText.trim())
-                  }
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-[12px] font-semibold transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
+                  onClick={() => handleNavigate("/profile")}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-dashed border-black/[0.12] px-3 py-1.5 text-[12px] font-medium text-zinc-500 transition-colors hover:border-black/[0.24] hover:text-zinc-900 dark:border-white/[0.12] dark:text-zinc-400 dark:hover:border-white/[0.24] dark:hover:text-zinc-100"
+                >
+                  <Globe className="size-3.5" />
+                  <span>Add links in Edit Profile</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="my-5 h-px w-full bg-black/[0.07] dark:bg-white/[0.08]" />
+
+          {/* Clean Read-Only Showcase Sections or Empty State */}
+          {!hasCareerDetails ? (
+            <div className="rounded-2xl border border-black/[0.08] bg-black/[0.015] p-6 text-center dark:border-white/[0.08] dark:bg-white/[0.02]">
+              <div className="mx-auto flex size-11 items-center justify-center rounded-2xl border border-black/[0.08] bg-white text-zinc-700 dark:border-white/[0.10] dark:bg-[#181b25] dark:text-zinc-200">
+                <Sparkles className="size-5" />
+              </div>
+              <h3 className="mt-3.5 text-[15px] font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
+                Bring your career profile to life
+              </h3>
+              <p className="mx-auto mt-1.5 max-w-[320px] text-[12.5px] leading-relaxed text-zinc-500 dark:text-zinc-400">
+                Add your experience, skills, and projects manually or import
+                your resume with AI in seconds.
+              </p>
+              <div className="mt-5 flex flex-col justify-center gap-2.5 sm:flex-row">
+                <button
+                  type="button"
+                  onClick={() => handleNavigate("/profile")}
+                  className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-black/[0.10] bg-white px-4 py-2 text-[12.5px] font-medium text-zinc-900 transition-colors hover:bg-black/[0.03] dark:border-white/[0.12] dark:bg-[#181b25] dark:text-zinc-100 dark:hover:bg-white/[0.06]"
+                >
+                  <Pencil className="size-3.5" />
+                  <span>Edit Profile</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleNavigate("/profile?import=1")}
+                  className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-[12.5px] font-semibold transition-opacity hover:opacity-90"
                   style={{
                     backgroundColor: "var(--accent)",
                     color: "var(--accent-ink)",
                   }}
                 >
-                  {isExtracting ? (
-                    <>
-                      <Loader2 className="size-3.5 animate-spin" />
-                      Extracting...
-                    </>
-                  ) : (
-                    <>
-                      <Sparkles className="size-3.5" />
-                      Extract &amp; Fill with AI
-                    </>
-                  )}
+                  <Sparkles className="size-3.5" />
+                  <span>Import Resume with AI</span>
                 </button>
               </div>
             </div>
-          )}
-
-          {/* Segmented Tabs */}
-          <div className="mt-4 grid grid-cols-4 gap-1 rounded-2xl border border-black/[0.07] bg-black/[0.025] p-1 dark:border-white/[0.08] dark:bg-white/[0.03]">
-            {tabs.map((tab) => {
-              const active = activeTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setActiveTab(tab.id)}
-                  className={cn(
-                    "flex items-center justify-center gap-1.5 rounded-xl px-2 py-1.5 text-[12px] font-medium transition-all",
-                    active
-                      ? "bg-white text-zinc-950 shadow-xs dark:bg-[#191d29] dark:text-zinc-50"
-                      : "text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"
-                  )}
-                >
-                  <span className="truncate">{tab.label}</span>
-                  {typeof tab.count === "number" && tab.count > 0 && (
-                    <span
-                      className={cn(
-                        "rounded-full px-1.5 py-0.2 text-[10px] tabular-nums",
-                        active
-                          ? "bg-black/[0.06] text-zinc-700 dark:bg-white/[0.10] dark:text-zinc-200"
-                          : "bg-black/[0.04] text-zinc-400 dark:bg-white/[0.05] dark:text-zinc-500"
-                      )}
-                    >
-                      {tab.count}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Scrollable Drawer Body */}
-        <div className="flex-1 overflow-y-auto px-5 py-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {activeTab === "basics" && (
-            <div className="space-y-4">
-              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-                <div>
-                  <label className={LABEL_CLASS} htmlFor="profile-full-name">
-                    Full Name
-                  </label>
-                  <input
-                    id="profile-full-name"
-                    type="text"
-                    value={draft.fullName}
-                    onChange={(e) =>
-                      setDraft((prev) => ({ ...prev, fullName: e.target.value }))
-                    }
-                    placeholder="Alex Rivera"
-                    className={INPUT_CLASS}
-                  />
-                </div>
-                <div>
-                  <label className={LABEL_CLASS} htmlFor="profile-target-role">
-                    Target Role
-                  </label>
-                  <input
-                    id="profile-target-role"
-                    type="text"
-                    value={draft.targetRole}
-                    onChange={(e) =>
-                      setDraft((prev) => ({
-                        ...prev,
-                        targetRole: e.target.value,
-                      }))
-                    }
-                    placeholder="Senior Frontend Engineer"
-                    className={INPUT_CLASS}
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className={LABEL_CLASS} htmlFor="profile-headline">
-                  Headline
-                </label>
-                <input
-                  id="profile-headline"
-                  type="text"
-                  value={draft.headline}
-                  onChange={(e) =>
-                    setDraft((prev) => ({ ...prev, headline: e.target.value }))
-                  }
-                  placeholder="Design-minded Full-Stack Engineer · TypeScript, React & AI Systems"
-                  className={INPUT_CLASS}
-                />
-              </div>
-
-              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
-                <div>
-                  <label className={LABEL_CLASS} htmlFor="profile-email">
-                    Email
-                  </label>
-                  <input
-                    id="profile-email"
-                    type="email"
-                    value={draft.email}
-                    onChange={(e) =>
-                      setDraft((prev) => ({ ...prev, email: e.target.value }))
-                    }
-                    placeholder="alex@domain.com"
-                    className={INPUT_CLASS}
-                  />
-                </div>
-                <div>
-                  <label className={LABEL_CLASS} htmlFor="profile-phone">
-                    Phone
-                  </label>
-                  <input
-                    id="profile-phone"
-                    type="tel"
-                    value={draft.phone}
-                    onChange={(e) =>
-                      setDraft((prev) => ({ ...prev, phone: e.target.value }))
-                    }
-                    placeholder="+1 (555) 234-5678"
-                    className={INPUT_CLASS}
-                  />
-                </div>
-                <div>
-                  <label className={LABEL_CLASS} htmlFor="profile-location">
-                    Location
-                  </label>
-                  <input
-                    id="profile-location"
-                    type="text"
-                    value={draft.location}
-                    onChange={(e) =>
-                      setDraft((prev) => ({
-                        ...prev,
-                        location: e.target.value,
-                      }))
-                    }
-                    placeholder="San Francisco, CA"
-                    className={INPUT_CLASS}
-                  />
-                </div>
-              </div>
-
-              {/* Experience Level Pills */}
-              <div>
-                <span className={LABEL_CLASS}>Experience Level</span>
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                  {EXPERIENCE_LEVELS.map((level) => {
-                    const selected = draft.experienceLevel === level;
-                    return (
-                      <button
-                        key={level}
-                        type="button"
-                        onClick={() =>
-                          setDraft((prev) => ({
-                            ...prev,
-                            experienceLevel: level,
-                          }))
-                        }
-                        className={cn(
-                          "rounded-xl border px-3 py-2 text-[12px] font-medium transition-colors",
-                          selected
-                            ? "border-transparent shadow-xs"
-                            : "border-black/[0.08] bg-black/[0.015] text-zinc-600 hover:border-black/20 hover:text-zinc-900 dark:border-white/[0.09] dark:bg-white/[0.02] dark:text-zinc-400 dark:hover:border-white/20 dark:hover:text-zinc-100"
-                        )}
-                        style={
-                          selected
-                            ? {
-                                backgroundColor: "var(--accent)",
-                                color: "var(--accent-ink)",
-                              }
-                            : undefined
-                        }
-                      >
-                        {level}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Work Preference Pills */}
-              <div>
-                <span className={LABEL_CLASS}>Work Preference</span>
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                  {WORK_PREFERENCES.map((pref) => {
-                    const selected = draft.workPreference === pref;
-                    return (
-                      <button
-                        key={pref}
-                        type="button"
-                        onClick={() =>
-                          setDraft((prev) => ({
-                            ...prev,
-                            workPreference: pref,
-                          }))
-                        }
-                        className={cn(
-                          "rounded-xl border px-3 py-2 text-[12px] font-medium transition-colors",
-                          selected
-                            ? "border-transparent shadow-xs"
-                            : "border-black/[0.08] bg-black/[0.015] text-zinc-600 hover:border-black/20 hover:text-zinc-900 dark:border-white/[0.09] dark:bg-white/[0.02] dark:text-zinc-400 dark:hover:border-white/20 dark:hover:text-zinc-100"
-                        )}
-                        style={
-                          selected
-                            ? {
-                                backgroundColor: "var(--accent)",
-                                color: "var(--accent-ink)",
-                              }
-                            : undefined
-                        }
-                      >
-                        {pref}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Links */}
-              <div className="rounded-2xl border border-black/[0.07] bg-black/[0.015] p-3.5 dark:border-white/[0.08] dark:bg-white/[0.02]">
-                <div className="mb-2.5 flex items-center gap-1.5 text-[12px] font-semibold text-zinc-900 dark:text-zinc-100">
-                  <Link2 className="size-3.5 text-zinc-400" />
-                  <span>Links &amp; Profiles</span>
-                </div>
-                <div className="space-y-2.5">
-                  <div>
-                    <label className={LABEL_CLASS} htmlFor="profile-linkedin">
-                      LinkedIn URL
-                    </label>
-                    <input
-                      id="profile-linkedin"
-                      type="url"
-                      value={draft.linkedinUrl}
-                      onChange={(e) =>
-                        setDraft((prev) => ({
-                          ...prev,
-                          linkedinUrl: e.target.value,
-                        }))
-                      }
-                      placeholder="https://linkedin.com/in/username"
-                      className={INPUT_CLASS}
-                    />
-                  </div>
-                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                    <div>
-                      <label className={LABEL_CLASS} htmlFor="profile-github">
-                        GitHub URL
-                      </label>
-                      <input
-                        id="profile-github"
-                        type="url"
-                        value={draft.githubUrl}
-                        onChange={(e) =>
-                          setDraft((prev) => ({
-                            ...prev,
-                            githubUrl: e.target.value,
-                          }))
-                        }
-                        placeholder="https://github.com/username"
-                        className={INPUT_CLASS}
-                      />
-                    </div>
-                    <div>
-                      <label className={LABEL_CLASS} htmlFor="profile-portfolio">
-                        Portfolio URL
-                      </label>
-                      <input
-                        id="profile-portfolio"
-                        type="url"
-                        value={draft.portfolioUrl}
-                        onChange={(e) =>
-                          setDraft((prev) => ({
-                            ...prev,
-                            portfolioUrl: e.target.value,
-                          }))
-                        }
-                        placeholder="https://yoursite.dev"
-                        className={INPUT_CLASS}
-                      />
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Professional Summary */}
-              <div>
-                <label className={LABEL_CLASS} htmlFor="profile-summary">
-                  Professional Summary
-                </label>
-                <textarea
-                  id="profile-summary"
-                  rows={4}
-                  value={draft.summary}
-                  onChange={(e) =>
-                    setDraft((prev) => ({ ...prev, summary: e.target.value }))
-                  }
-                  placeholder="Concise 2-3 sentence summary highlighting your core impact, domain expertise, and strengths..."
-                  className={cn(
-                    INPUT_CLASS,
-                    "resize-none leading-relaxed [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-                  )}
-                />
-              </div>
-            </div>
-          )}
-
-          {activeTab === "skills" && (
-            <div className="space-y-4">
-              <ChipEditor
-                label="Skills & Tech Stack"
-                placeholder="Type a skill (e.g. TypeScript, Next.js, Python) and press Enter"
-                items={draft.skills}
-                onChange={(skills) => setDraft((prev) => ({ ...prev, skills }))}
-                helperText="Press Enter or comma to add. Paste a comma-separated list to add multiple at once."
-              />
-
-              <ChipEditor
-                label="Languages"
-                placeholder="e.g. English (Native), Spanish (Conversational)"
-                items={draft.languages}
-                onChange={(languages) =>
-                  setDraft((prev) => ({ ...prev, languages }))
-                }
-              />
-
-              <ChipEditor
-                label="Certifications"
-                placeholder="e.g. AWS Solutions Architect, Google Cloud Professional"
-                items={draft.certifications}
-                onChange={(certifications) =>
-                  setDraft((prev) => ({ ...prev, certifications }))
-                }
-              />
-            </div>
-          )}
-
-          {activeTab === "experience" && (
-            <div className="space-y-3.5">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Briefcase className="size-4 text-zinc-400" />
-                  <h3 className="text-[13px] font-semibold text-zinc-900 dark:text-zinc-100">
-                    Work Experience
+          ) : (
+            <div className="space-y-6 px-1">
+              {/* About */}
+              {userProfile.summary.trim() && (
+                <section>
+                  <h3 className="text-[11px] font-semibold tracking-wider text-zinc-400 uppercase dark:text-zinc-500">
+                    About
                   </h3>
-                </div>
-                <button
-                  type="button"
-                  onClick={addExperience}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-black/[0.09] bg-white px-3 py-1.5 text-[12px] font-medium text-zinc-800 transition-colors hover:bg-black/[0.03] dark:border-white/[0.10] dark:bg-[#171a24] dark:text-zinc-200 dark:hover:bg-white/[0.06]"
-                >
-                  <Plus className="size-3.5" />
-                  Add Role
-                </button>
-              </div>
-
-              {draft.experiences.length === 0 ? (
-                <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-black/[0.12] px-5 py-10 text-center dark:border-white/[0.12]">
-                  <Briefcase className="mb-2.5 size-6 text-zinc-400" />
-                  <p className="text-[13px] font-medium text-zinc-800 dark:text-zinc-200">
-                    No work experience added yet
+                  <p className="mt-2 whitespace-pre-line text-[13.5px] leading-relaxed text-zinc-700 dark:text-zinc-300">
+                    {userProfile.summary.trim()}
                   </p>
-                  <p className="mt-1 max-w-[300px] text-[12px] text-zinc-500 dark:text-zinc-400">
-                    Add roles manually or import from your resume above to auto-fill your career history.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={addExperience}
-                    className="mt-4 inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-[12px] font-semibold transition-opacity hover:opacity-90"
-                    style={{
-                      backgroundColor: "var(--accent)",
-                      color: "var(--accent-ink)",
-                    }}
-                  >
-                    <Plus className="size-3.5" />
-                    Add Experience
-                  </button>
-                </div>
-              ) : (
-                draft.experiences.map((exp, expIdx) => (
-                  <div
-                    key={exp.id}
-                    className="rounded-2xl border border-black/[0.08] bg-black/[0.015] p-4 dark:border-white/[0.09] dark:bg-white/[0.02]"
-                  >
-                    <div className="mb-3 flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-semibold tracking-wide text-zinc-400 uppercase dark:text-zinc-500">
-                        Role #{expIdx + 1}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => removeExperience(exp.id)}
-                        aria-label={`Delete experience ${exp.role || expIdx + 1}`}
-                        className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11.5px] font-medium text-zinc-400 transition-colors hover:bg-red-500/10 hover:text-red-600 dark:hover:text-red-400"
-                      >
-                        <Trash2 className="size-3.5" />
-                        Remove
-                      </button>
-                    </div>
+                </section>
+              )}
 
-                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                      <div>
-                        <label className={LABEL_CLASS}>Role / Title</label>
-                        <input
-                          type="text"
-                          value={exp.role}
-                          onChange={(e) =>
-                            updateExperience(exp.id, { role: e.target.value })
-                          }
-                          placeholder="Senior Software Engineer"
-                          className={INPUT_CLASS}
-                        />
-                      </div>
-                      <div>
-                        <label className={LABEL_CLASS}>Company</label>
-                        <input
-                          type="text"
-                          value={exp.company}
-                          onChange={(e) =>
-                            updateExperience(exp.id, {
-                              company: e.target.value,
-                            })
-                          }
-                          placeholder="Linear"
-                          className={INPUT_CLASS}
-                        />
-                      </div>
-                      <div>
-                        <label className={LABEL_CLASS}>Location</label>
-                        <input
-                          type="text"
-                          value={exp.location}
-                          onChange={(e) =>
-                            updateExperience(exp.id, {
-                              location: e.target.value,
-                            })
-                          }
-                          placeholder="Remote / New York, NY"
-                          className={INPUT_CLASS}
-                        />
-                      </div>
-                      <div>
-                        <label className={LABEL_CLASS}>Duration</label>
-                        <input
-                          type="text"
-                          value={exp.duration}
-                          onChange={(e) =>
-                            updateExperience(exp.id, {
-                              duration: e.target.value,
-                            })
-                          }
-                          placeholder="Jan 2023 – Present"
-                          className={INPUT_CLASS}
-                        />
-                      </div>
-                    </div>
-
-                    {/* Bullet Highlights */}
-                    <div className="mt-3.5">
-                      <div className="mb-1.5 flex items-center justify-between">
-                        <span className="text-[11px] font-medium tracking-wide text-zinc-500 uppercase dark:text-zinc-400">
-                          Key Highlights
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => addExperienceHighlight(exp.id)}
-                          className="inline-flex items-center gap-1 text-[11.5px] font-medium text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-100"
-                        >
-                          <Plus className="size-3" />
-                          Add bullet
-                        </button>
-                      </div>
-
-                      <div className="space-y-2">
-                        {exp.highlights.map((bullet, bIdx) => (
-                          <div
-                            key={`${exp.id}-b-${bIdx}`}
-                            className="flex items-center gap-2"
+              {/* Skills & Tech (+ Optional Languages & Certifications) */}
+              {(userProfile.skills.length > 0 ||
+                userProfile.languages.length > 0 ||
+                userProfile.certifications.length > 0) && (
+                <section className="space-y-4">
+                  {userProfile.skills.length > 0 && (
+                    <div>
+                      <h3 className="text-[11px] font-semibold tracking-wider text-zinc-400 uppercase dark:text-zinc-500">
+                        Skills & Tech
+                      </h3>
+                      <div className="mt-2.5 flex flex-wrap gap-1.5">
+                        {userProfile.skills.map((skill, idx) => (
+                          <span
+                            key={`${skill}-${idx}`}
+                            className="inline-flex items-center rounded-lg border border-black/[0.08] bg-black/[0.02] px-2.5 py-1 text-[12px] font-medium text-zinc-800 dark:border-white/[0.09] dark:bg-white/[0.03] dark:text-zinc-200"
                           >
-                            <span className="text-[12px] text-zinc-400">•</span>
-                            <input
-                              type="text"
-                              value={bullet}
-                              onChange={(e) =>
-                                updateExperienceHighlight(
-                                  exp.id,
-                                  bIdx,
-                                  e.target.value
-                                )
-                              }
-                              onKeyDown={(e) => {
-                                if (e.key === "Enter") {
-                                  e.preventDefault();
-                                  addExperienceHighlight(exp.id);
-                                }
-                              }}
-                              placeholder="Shipped feature X reducing latency by 40%..."
-                              className={INPUT_CLASS}
-                            />
-                            <button
-                              type="button"
-                              onClick={() =>
-                                removeExperienceHighlight(exp.id, bIdx)
-                              }
-                              aria-label="Remove highlight"
-                              className="rounded-lg p-1.5 text-zinc-400 transition-colors hover:bg-black/[0.05] hover:text-zinc-700 dark:hover:bg-white/[0.08] dark:hover:text-zinc-200"
-                            >
-                              <X className="size-3.5" />
-                            </button>
-                          </div>
+                            {skill}
+                          </span>
                         ))}
                       </div>
                     </div>
-                  </div>
-                ))
+                  )}
+
+                  {userProfile.languages.length > 0 && (
+                    <div>
+                      <div className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-zinc-400 uppercase dark:text-zinc-500">
+                        <Languages className="size-3.5" />
+                        <span>Languages</span>
+                      </div>
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        {userProfile.languages.map((lang, idx) => (
+                          <span
+                            key={`${lang}-${idx}`}
+                            className="inline-flex items-center rounded-lg border border-black/[0.07] bg-white px-2.5 py-0.5 text-[11.5px] font-medium text-zinc-700 dark:border-white/[0.09] dark:bg-[#171a24] dark:text-zinc-300"
+                          >
+                            {lang}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {userProfile.certifications.length > 0 && (
+                    <div>
+                      <div className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-zinc-400 uppercase dark:text-zinc-500">
+                        <Award className="size-3.5" />
+                        <span>Certifications</span>
+                      </div>
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        {userProfile.certifications.map((cert, idx) => (
+                          <span
+                            key={`${cert}-${idx}`}
+                            className="inline-flex items-center rounded-lg border border-black/[0.07] bg-white px-2.5 py-0.5 text-[11.5px] font-medium text-zinc-700 dark:border-white/[0.09] dark:bg-[#171a24] dark:text-zinc-300"
+                          >
+                            {cert}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </section>
               )}
-            </div>
-          )}
 
-          {activeTab === "projects" && (
-            <div className="space-y-6">
-              {/* Projects Section */}
-              <div className="space-y-3.5">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <FolderGit2 className="size-4 text-zinc-400" />
-                    <h3 className="text-[13px] font-semibold text-zinc-900 dark:text-zinc-100">
-                      Projects
-                    </h3>
+              {/* Experience */}
+              {userProfile.experiences.length > 0 && (
+                <section>
+                  <div className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-zinc-400 uppercase dark:text-zinc-500">
+                    <Briefcase className="size-3.5" />
+                    <span>Experience</span>
                   </div>
-                  <button
-                    type="button"
-                    onClick={addProject}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-black/[0.09] bg-white px-3 py-1.5 text-[12px] font-medium text-zinc-800 transition-colors hover:bg-black/[0.03] dark:border-white/[0.10] dark:bg-[#171a24] dark:text-zinc-200 dark:hover:bg-white/[0.06]"
-                  >
-                    <Plus className="size-3.5" />
-                    Add Project
-                  </button>
-                </div>
-
-                {draft.projects.length === 0 ? (
-                  <div className="rounded-2xl border border-dashed border-black/[0.12] px-4 py-6 text-center dark:border-white/[0.12]">
-                    <Code2 className="mx-auto mb-1.5 size-5 text-zinc-400" />
-                    <p className="text-[12.5px] text-zinc-500 dark:text-zinc-400">
-                      Highlight notable shipped products, open-source work, or side projects.
-                    </p>
-                  </div>
-                ) : (
-                  draft.projects.map((proj, idx) => (
-                    <div
-                      key={proj.id}
-                      className="rounded-2xl border border-black/[0.08] bg-black/[0.015] p-4 dark:border-white/[0.09] dark:bg-white/[0.02]"
-                    >
-                      <div className="mb-3 flex items-center justify-between gap-2">
-                        <span className="text-[11px] font-semibold tracking-wide text-zinc-400 uppercase dark:text-zinc-500">
-                          Project #{idx + 1}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => removeProject(proj.id)}
-                          aria-label={`Delete project ${proj.name || idx + 1}`}
-                          className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11.5px] font-medium text-zinc-400 transition-colors hover:bg-red-500/10 hover:text-red-600 dark:hover:text-red-400"
+                  <div className="mt-3 space-y-4">
+                    {userProfile.experiences.map((exp) => {
+                      const cleanHighlights = exp.highlights
+                        .map((h) => h.trim())
+                        .filter(Boolean);
+                      return (
+                        <div
+                          key={exp.id}
+                          className="relative border-l border-black/[0.09] pl-4 dark:border-white/[0.10]"
                         >
-                          <Trash2 className="size-3.5" />
-                          Remove
-                        </button>
-                      </div>
-
-                      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                        <div>
-                          <label className={LABEL_CLASS}>Project Name</label>
-                          <input
-                            type="text"
-                            value={proj.name}
-                            onChange={(e) =>
-                              updateProject(proj.id, { name: e.target.value })
-                            }
-                            placeholder="Job Pilot"
-                            className={INPUT_CLASS}
+                          <span
+                            aria-hidden="true"
+                            className="absolute top-1.5 -left-[4.5px] size-2 rounded-full border border-white bg-zinc-400 dark:border-[#11131a] dark:bg-zinc-500"
                           />
-                        </div>
-                        <div>
-                          <label className={LABEL_CLASS}>Tech Stack</label>
-                          <input
-                            type="text"
-                            value={proj.techStack}
-                            onChange={(e) =>
-                              updateProject(proj.id, {
-                                techStack: e.target.value,
-                              })
-                            }
-                            placeholder="Next.js, TypeScript, Tailwind"
-                            className={INPUT_CLASS}
-                          />
-                        </div>
-                      </div>
-
-                      <div className="mt-2.5">
-                        <label className={LABEL_CLASS}>Link (Optional)</label>
-                        <input
-                          type="url"
-                          value={proj.link ?? ""}
-                          onChange={(e) =>
-                            updateProject(proj.id, { link: e.target.value })
-                          }
-                          placeholder="https://github.com/username/project"
-                          className={INPUT_CLASS}
-                        />
-                      </div>
-
-                      <div className="mt-2.5">
-                        <label className={LABEL_CLASS}>Description</label>
-                        <textarea
-                          rows={2}
-                          value={proj.description}
-                          onChange={(e) =>
-                            updateProject(proj.id, {
-                              description: e.target.value,
-                            })
-                          }
-                          placeholder="What you built, technical challenges solved, and measurable impact..."
-                          className={cn(
-                            INPUT_CLASS,
-                            "resize-none leading-relaxed [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                          <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+                            <h4 className="text-[13.5px] font-semibold text-zinc-950 dark:text-zinc-100">
+                              {exp.role.trim() || "Role"}
+                            </h4>
+                            {exp.duration.trim() && (
+                              <span className="text-[11.5px] font-medium text-zinc-400 dark:text-zinc-500">
+                                {exp.duration.trim()}
+                              </span>
+                            )}
+                          </div>
+                          {(exp.company.trim() || exp.location.trim()) && (
+                            <p className="mt-0.5 text-[12.5px] text-zinc-500 dark:text-zinc-400">
+                              {[exp.company.trim(), exp.location.trim()]
+                                .filter(Boolean)
+                                .join(" · ")}
+                            </p>
                           )}
-                        />
-                      </div>
-                    </div>
-                  ))
-                )}
-              </div>
-
-              {/* Education Section */}
-              <div className="space-y-3.5 border-t border-black/[0.07] pt-5 dark:border-white/[0.08]">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <GraduationCap className="size-4 text-zinc-400" />
-                    <h3 className="text-[13px] font-semibold text-zinc-900 dark:text-zinc-100">
-                      Education
-                    </h3>
+                          {cleanHighlights.length > 0 && (
+                            <ul className="mt-2 space-y-1.5 text-[12.5px] leading-relaxed text-zinc-600 dark:text-zinc-300">
+                              {cleanHighlights.map((bullet, idx) => (
+                                <li
+                                  key={`${exp.id}-h-${idx}`}
+                                  className="flex items-start gap-2"
+                                >
+                                  <span
+                                    aria-hidden="true"
+                                    className="mt-2 size-1 shrink-0 rounded-full bg-zinc-400 dark:bg-zinc-500"
+                                  />
+                                  <span>{bullet}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </div>
+                      );
+                    })}
                   </div>
-                  <button
-                    type="button"
-                    onClick={addEducation}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-black/[0.09] bg-white px-3 py-1.5 text-[12px] font-medium text-zinc-800 transition-colors hover:bg-black/[0.03] dark:border-white/[0.10] dark:bg-[#171a24] dark:text-zinc-200 dark:hover:bg-white/[0.06]"
-                  >
-                    <Plus className="size-3.5" />
-                    Add Education
-                  </button>
-                </div>
+                </section>
+              )}
 
-                {draft.education.length === 0 ? (
-                  <div className="rounded-2xl border border-dashed border-black/[0.12] px-4 py-6 text-center dark:border-white/[0.12]">
-                    <GraduationCap className="mx-auto mb-1.5 size-5 text-zinc-400" />
-                    <p className="text-[12.5px] text-zinc-500 dark:text-zinc-400">
-                      Add your degrees, bootcamps, or academic credentials.
-                    </p>
-                  </div>
-                ) : (
-                  draft.education.map((edu, idx) => (
-                    <div
-                      key={edu.id}
-                      className="rounded-2xl border border-black/[0.08] bg-black/[0.015] p-4 dark:border-white/[0.09] dark:bg-white/[0.02]"
-                    >
-                      <div className="mb-3 flex items-center justify-between gap-2">
-                        <span className="text-[11px] font-semibold tracking-wide text-zinc-400 uppercase dark:text-zinc-500">
-                          Education #{idx + 1}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => removeEducation(edu.id)}
-                          aria-label={`Delete education ${edu.degree || idx + 1}`}
-                          className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11.5px] font-medium text-zinc-400 transition-colors hover:bg-red-500/10 hover:text-red-600 dark:hover:text-red-400"
+              {/* Projects */}
+              {userProfile.projects.length > 0 && (
+                <section>
+                  <h3 className="text-[11px] font-semibold tracking-wider text-zinc-400 uppercase dark:text-zinc-500">
+                    Projects
+                  </h3>
+                  <div className="mt-2.5 space-y-2.5">
+                    {userProfile.projects.map((proj) => {
+                      const link = proj.link?.trim() || "";
+                      return (
+                        <div
+                          key={proj.id}
+                          className="rounded-2xl border border-black/[0.07] bg-black/[0.015] p-3.5 dark:border-white/[0.08] dark:bg-white/[0.02]"
                         >
-                          <Trash2 className="size-3.5" />
-                          Remove
-                        </button>
-                      </div>
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <h4 className="text-[13.5px] font-semibold text-zinc-950 dark:text-zinc-100">
+                                {proj.name.trim() || "Project"}
+                              </h4>
+                              {proj.techStack.trim() && (
+                                <span className="mt-1 inline-flex rounded-md border border-black/[0.07] bg-white px-2 py-0.5 text-[11px] font-medium text-zinc-600 dark:border-white/[0.09] dark:bg-[#171a24] dark:text-zinc-300">
+                                  {proj.techStack.trim()}
+                                </span>
+                              )}
+                            </div>
 
-                      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                        <div>
-                          <label className={LABEL_CLASS}>Degree</label>
-                          <input
-                            type="text"
-                            value={edu.degree}
-                            onChange={(e) =>
-                              updateEducation(edu.id, {
-                                degree: e.target.value,
-                              })
-                            }
-                            placeholder="B.S. Computer Science"
-                            className={INPUT_CLASS}
-                          />
-                        </div>
-                        <div>
-                          <label className={LABEL_CLASS}>Institution</label>
-                          <input
-                            type="text"
-                            value={edu.institution}
-                            onChange={(e) =>
-                              updateEducation(edu.id, {
-                                institution: e.target.value,
-                              })
-                            }
-                            placeholder="University of California, Berkeley"
-                            className={INPUT_CLASS}
-                          />
-                        </div>
-                      </div>
+                            {link && (
+                              <div className="group relative shrink-0">
+                                <a
+                                  href={normalizeExternalUrl(link)}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  title={link}
+                                  aria-label={`Open ${proj.name || "project"} link`}
+                                  className="flex size-8 items-center justify-center rounded-lg border border-black/[0.08] bg-white text-zinc-600 transition-colors hover:border-black/[0.18] hover:text-zinc-950 dark:border-white/[0.09] dark:bg-[#171a24] dark:text-zinc-300 dark:hover:border-white/[0.20] dark:hover:text-white"
+                                >
+                                  <ExternalLink className="size-3.5" />
+                                </a>
+                                <HoverTooltipPill text={formatTooltipUrl(link)} />
+                              </div>
+                            )}
+                          </div>
 
-                      <div className="mt-2.5 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-                        <div>
-                          <label className={LABEL_CLASS}>Year</label>
-                          <input
-                            type="text"
-                            value={edu.year}
-                            onChange={(e) =>
-                              updateEducation(edu.id, { year: e.target.value })
-                            }
-                            placeholder="2020 – 2024"
-                            className={INPUT_CLASS}
-                          />
+                          {proj.description.trim() && (
+                            <p className="mt-2 text-[12.5px] leading-relaxed text-zinc-600 dark:text-zinc-300">
+                              {proj.description.trim()}
+                            </p>
+                          )}
                         </div>
-                        <div className="sm:col-span-2">
-                          <label className={LABEL_CLASS}>
-                            Details (Optional)
-                          </label>
-                          <input
-                            type="text"
-                            value={edu.details ?? ""}
-                            onChange={(e) =>
-                              updateEducation(edu.id, {
-                                details: e.target.value,
-                              })
-                            }
-                            placeholder="GPA 3.9, Honors, Relevant Coursework..."
-                            className={INPUT_CLASS}
-                          />
+                      );
+                    })}
+                  </div>
+                </section>
+              )}
+
+              {/* Education */}
+              {userProfile.education.length > 0 && (
+                <section>
+                  <div className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-zinc-400 uppercase dark:text-zinc-500">
+                    <GraduationCap className="size-3.5" />
+                    <span>Education</span>
+                  </div>
+                  <div className="mt-2.5 space-y-2.5">
+                    {userProfile.education.map((edu) => (
+                      <div
+                        key={edu.id}
+                        className="rounded-2xl border border-black/[0.07] bg-black/[0.015] px-3.5 py-3 dark:border-white/[0.08] dark:bg-white/[0.02]"
+                      >
+                        <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+                          <h4 className="text-[13.5px] font-semibold text-zinc-950 dark:text-zinc-100">
+                            {edu.degree.trim() || "Degree"}
+                          </h4>
+                          {edu.year.trim() && (
+                            <span className="text-[11.5px] font-medium text-zinc-400 dark:text-zinc-500">
+                              {edu.year.trim()}
+                            </span>
+                          )}
                         </div>
+                        {edu.institution.trim() && (
+                          <p className="mt-0.5 text-[12.5px] text-zinc-500 dark:text-zinc-400">
+                            {edu.institution.trim()}
+                          </p>
+                        )}
+                        {edu.details?.trim() && (
+                          <p className="mt-1 text-[12px] text-zinc-500 dark:text-zinc-400">
+                            {edu.details.trim()}
+                          </p>
+                        )}
                       </div>
-                    </div>
-                  ))
-                )}
-              </div>
+                    ))}
+                  </div>
+                </section>
+              )}
             </div>
           )}
         </div>
 
-        {/* Sticky Drawer Footer */}
-        <div className="flex shrink-0 items-center justify-between gap-3 border-t border-black/[0.08] bg-white px-5 py-3.5 dark:border-white/[0.09] dark:bg-[#0f1118]">
+        {/* Minimal Sticky Footer */}
+        <div className="flex shrink-0 items-center justify-between gap-3 border-t border-black/[0.08] bg-white px-5 py-3.5 dark:border-white/[0.08] dark:bg-[#11131a]">
           <button
             type="button"
             onClick={handleSyncToResumeBuilder}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-black/[0.10] bg-black/[0.02] px-3.5 py-2 text-[12.5px] font-medium text-zinc-800 transition-colors hover:bg-black/[0.05] dark:border-white/[0.11] dark:bg-white/[0.03] dark:text-zinc-200 dark:hover:bg-white/[0.07]"
+            disabled={!canSyncResume}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-black/[0.10] bg-black/[0.02] px-3.5 py-2 text-[12.5px] font-medium text-zinc-800 transition-colors hover:bg-black/[0.05] disabled:cursor-not-allowed disabled:opacity-45 dark:border-white/[0.11] dark:bg-white/[0.03] dark:text-zinc-200 dark:hover:bg-white/[0.07]"
           >
             {syncedFeedback ? (
               <>
@@ -1776,24 +929,15 @@ function ProfileDrawerContent({ onClose }: { onClose: () => void }) {
 
           <button
             type="button"
-            onClick={handleSaveChanges}
-            className="inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-[12.5px] font-semibold shadow-xs transition-opacity hover:opacity-90"
+            onClick={() => handleNavigate("/profile")}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-[12.5px] font-semibold shadow-2xs transition-opacity hover:opacity-90"
             style={{
               backgroundColor: "var(--accent)",
               color: "var(--accent-ink)",
             }}
           >
-            {savedFeedback ? (
-              <>
-                <Check className="size-3.5" />
-                <span>Saved ✓</span>
-              </>
-            ) : (
-              <>
-                <Save className="size-3.5" />
-                <span>Save Changes</span>
-              </>
-            )}
+            <Pencil className="size-3.5" />
+            <span>Edit Profile</span>
           </button>
         </div>
       </div>
@@ -1817,7 +961,8 @@ export function ProfileOnboardingModal({
 }: {
   onOpenDrawer: () => void;
 }) {
-  const { userProfile, updateUserProfile, settings } = useJobPilot();
+  const router = useRouter();
+  const { userProfile, updateUserProfile, settings, user } = useJobPilot();
   const [visible, setVisible] = React.useState(false);
   const [isDragging, setIsDragging] = React.useState(false);
   const [isExtracting, setIsExtracting] = React.useState(false);
@@ -1868,8 +1013,21 @@ export function ProfileOnboardingModal({
     if (isExtracting) return;
     markDismissed();
     setVisible(false);
-    onOpenDrawer();
-  }, [isExtracting, markDismissed, onOpenDrawer]);
+    router.push("/profile");
+  }, [isExtracting, markDismissed, router]);
+
+  const handleSelectDoodle = React.useCallback(
+    (presetId: string) => {
+      if (isExtracting) return;
+      updateUserProfile({
+        ...latestProfileRef.current,
+        avatarPreset: presetId,
+        avatarUrl: "",
+        updatedAt: new Date().toISOString(),
+      });
+    },
+    [isExtracting, updateUserProfile]
+  );
 
   const handleResumeUpload = React.useCallback(
     async (file: File | null) => {
@@ -1922,6 +1080,10 @@ export function ProfileOnboardingModal({
 
   if (!visible) return null;
 
+  const activePreset = userProfile.avatarPreset || DEFAULT_AVATAR_PRESET;
+  const previewName =
+    userProfile.fullName.trim() || user?.name?.trim() || settings.name || "You";
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 animate-in fade-in duration-200"
@@ -1934,16 +1096,27 @@ export function ProfileOnboardingModal({
         }
       }}
     >
-      <div className="w-full max-w-[500px] rounded-3xl border border-black/[0.09] bg-white p-6 shadow-2xl animate-in zoom-in-95 duration-200 dark:border-white/[0.10] dark:bg-[#11131a]">
+      <div className="w-full max-w-[520px] rounded-3xl border border-black/[0.09] bg-white p-6 shadow-2xl animate-in zoom-in-95 duration-200 dark:border-white/[0.10] dark:bg-[#11131a]">
         <div className="flex items-start justify-between gap-3">
-          <div
-            className="flex size-11 items-center justify-center rounded-2xl border border-black/[0.08] bg-black/[0.03] dark:border-white/[0.10] dark:bg-white/[0.05]"
-            style={{
-              boxShadow:
-                "0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent)",
-            }}
-          >
-            <Sparkles className="size-5 text-zinc-900 dark:text-zinc-100" />
+          <div className="flex items-center gap-3.5">
+            <ProfileAvatar
+              avatarPreset={activePreset}
+              avatarUrl={userProfile.avatarUrl}
+              name={previewName}
+              size="lg"
+              className="ring-2 ring-black/[0.08] dark:ring-white/[0.12]"
+            />
+            <div>
+              <h2
+                id="profile-onboarding-title"
+                className="text-[19px] font-semibold tracking-tight text-zinc-950 dark:text-zinc-50"
+              >
+                Set up your Job Pilot profile
+              </h2>
+              <p className="mt-0.5 text-[13px] text-zinc-500 dark:text-zinc-400">
+                Pick a doodle avatar and import your resume or fill it manually.
+              </p>
+            </div>
           </div>
 
           <button
@@ -1951,24 +1124,50 @@ export function ProfileOnboardingModal({
             onClick={handleSkip}
             disabled={isExtracting}
             aria-label="Close onboarding modal"
-            className="flex size-8 items-center justify-center rounded-xl text-zinc-400 transition-colors hover:bg-black/[0.05] hover:text-zinc-800 disabled:opacity-40 dark:hover:bg-white/[0.07] dark:hover:text-zinc-100"
+            className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-xl text-zinc-400 transition-colors hover:bg-black/[0.05] hover:text-zinc-800 disabled:opacity-40 dark:hover:bg-white/[0.07] dark:hover:text-zinc-100"
           >
             <X className="size-4" />
           </button>
         </div>
 
-        <h2
-          id="profile-onboarding-title"
-          className="mt-4 text-[20px] font-semibold tracking-tight text-zinc-950 dark:text-zinc-50"
-        >
-          Set up your Job Pilot profile
-        </h2>
-        <p className="mt-1.5 text-[13.5px] leading-relaxed text-zinc-500 dark:text-zinc-400">
-          Upload your resume to auto-fill everything in seconds, or fill it
-          manually — you can edit anytime from the top-right profile icon.
-        </p>
+        {/* Quick Doodle Avatar Picker */}
+        <div className="mt-5">
+          <div className="mb-2 flex items-center justify-between">
+            <span className="text-[11px] font-semibold tracking-wider text-zinc-400 uppercase dark:text-zinc-500">
+              Choose your avatar
+            </span>
+            <span className="text-[11px] text-zinc-400 dark:text-zinc-500">
+              Saves instantly
+            </span>
+          </div>
+          <div className="grid grid-cols-4 gap-2 sm:grid-cols-8">
+            {DOODLE_AVATARS.map((preset) => {
+              const isSelected =
+                !userProfile.avatarUrl && activePreset === preset.id;
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={() => handleSelectDoodle(preset.id)}
+                  disabled={isExtracting}
+                  title={preset.label}
+                  aria-label={`Select ${preset.label} avatar`}
+                  aria-pressed={isSelected}
+                  className={cn(
+                    "flex cursor-pointer items-center justify-center rounded-full p-0.5 transition-transform hover:scale-105 focus-visible:outline-none",
+                    isSelected
+                      ? "ring-2 ring-[var(--accent,var(--primary))] ring-offset-2 ring-offset-white dark:ring-offset-[#11131a]"
+                      : "opacity-85 hover:opacity-100"
+                  )}
+                >
+                  <ProfileAvatar avatarPreset={preset.id} size="sm" />
+                </button>
+              );
+            })}
+          </div>
+        </div>
 
-        {/* Option 1 (Primary): Interactive Dropzone / Button */}
+        {/* Option 1 (Primary): AI Resume Upload Dropzone */}
         <div
           onDragOver={(e) => {
             e.preventDefault();
@@ -1985,7 +1184,7 @@ export function ProfileOnboardingModal({
             if (!isExtracting) fileInputRef.current?.click();
           }}
           className={cn(
-            "mt-5 flex cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed px-5 py-6 text-center transition-colors",
+            "mt-5 flex cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed px-5 py-5 text-center transition-colors",
             isExtracting
               ? "cursor-wait border-black/[0.14] bg-black/[0.025] dark:border-white/[0.14] dark:bg-white/[0.03]"
               : isDragging
@@ -1995,7 +1194,7 @@ export function ProfileOnboardingModal({
         >
           {isExtracting ? (
             <>
-              <Loader2 className="mb-2.5 size-6 animate-spin text-zinc-700 dark:text-zinc-200" />
+              <Loader2 className="mb-2 size-6 animate-spin text-zinc-700 dark:text-zinc-200" />
               <p className="text-[13.5px] font-semibold text-zinc-900 dark:text-zinc-100">
                 Extracting your career profile...
               </p>
@@ -2006,17 +1205,17 @@ export function ProfileOnboardingModal({
           ) : (
             <>
               <div
-                className="mb-3 inline-flex items-center gap-2 rounded-xl px-4 py-2 text-[13px] font-semibold shadow-xs"
+                className="mb-2.5 inline-flex items-center gap-2 rounded-xl px-4 py-2 text-[13px] font-semibold shadow-2xs"
                 style={{
                   backgroundColor: "var(--accent)",
                   color: "var(--accent-ink)",
                 }}
               >
                 <Upload className="size-4" />
-                <span>Upload Resume (PDF, Image, or TXT)</span>
+                <span>Upload Resume with AI</span>
               </div>
               <p className="text-[12px] text-zinc-500 dark:text-zinc-400">
-                Drag and drop here or click to select · PDF, PNG, JPG, WEBP, TXT, MD
+                Drag and drop or click · PDF, PNG, JPG, WEBP, TXT, MD
               </p>
             </>
           )}
@@ -2024,7 +1223,9 @@ export function ProfileOnboardingModal({
             ref={fileInputRef}
             type="file"
             accept={ACCEPTED_RESUME_TYPES}
-            onChange={(e) => void handleResumeUpload(e.target.files?.[0] ?? null)}
+            onChange={(e) =>
+              void handleResumeUpload(e.target.files?.[0] ?? null)
+            }
             className="hidden"
           />
         </div>
@@ -2036,24 +1237,24 @@ export function ProfileOnboardingModal({
           </div>
         )}
 
-        {/* Option 2: Fill Manually */}
+        {/* Option 2: Fill Manually -> navigates to /profile */}
         <button
           type="button"
           onClick={handleFillManually}
           disabled={isExtracting}
-          className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-black/[0.10] bg-white px-4 py-2.5 text-[13px] font-medium text-zinc-800 transition-colors hover:bg-black/[0.03] disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/[0.11] dark:bg-[#171a24] dark:text-zinc-100 dark:hover:bg-white/[0.06]"
+          className="mt-3 flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-black/[0.10] bg-white px-4 py-2.5 text-[13px] font-medium text-zinc-800 transition-colors hover:bg-black/[0.03] disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/[0.11] dark:bg-[#171a24] dark:text-zinc-100 dark:hover:bg-white/[0.06]"
         >
           <User className="size-4 text-zinc-500 dark:text-zinc-400" />
           <span>Fill Manually</span>
         </button>
 
-        {/* Option 3: Subtle Skip for now */}
+        {/* Option 3: Skip for now */}
         <div className="mt-3.5 text-center">
           <button
             type="button"
             onClick={handleSkip}
             disabled={isExtracting}
-            className="text-[12px] font-medium text-zinc-400 transition-colors hover:text-zinc-700 disabled:opacity-40 dark:text-zinc-500 dark:hover:text-zinc-300"
+            className="cursor-pointer text-[12px] font-medium text-zinc-400 transition-colors hover:text-zinc-700 disabled:opacity-40 dark:text-zinc-500 dark:hover:text-zinc-300"
           >
             Skip for now
           </button>

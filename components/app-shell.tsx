@@ -22,6 +22,10 @@ import {
   ProfileDrawer,
   ProfileOnboardingModal,
 } from "@/components/profile-drawer";
+import {
+  DEFAULT_AVATAR_PRESET,
+  ProfileAvatar,
+} from "@/components/profile-media";
 import { ThemePicker } from "@/components/theme-picker";
 import {
   Breadcrumb,
@@ -107,16 +111,6 @@ function navIconToSuggestionIcon(
   return "search";
 }
 
-function getInitials(name: string): string {
-  return name
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? "")
-    .join("");
-}
-
 function AppHeader({ onOpenProfile }: { onOpenProfile: () => void }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -125,7 +119,6 @@ function AppHeader({ onOpenProfile }: { onOpenProfile: () => void }) {
 
   const profileDisplayName =
     userProfile.fullName || user?.name || settings.name || "";
-  const profileInitials = getInitials(profileDisplayName);
   const isProfileFilled = Boolean(
     userProfile.fullName.trim() ||
       userProfile.headline.trim() ||
@@ -470,25 +463,29 @@ function AppHeader({ onOpenProfile }: { onOpenProfile: () => void }) {
       {/* Right: Theme Picker & Profile Avatar */}
       <div className="flex shrink-0 items-center gap-2 justify-self-end">
         <ThemePicker />
-        <button
-          type="button"
-          onClick={onOpenProfile}
-          title="Your Profile"
-          aria-label="Open User Profile"
-          className="relative flex size-9 cursor-pointer items-center justify-center rounded-full border border-black/[0.09] bg-black/[0.03] text-xs font-semibold tracking-tight text-foreground transition-[border-color,background-color,color,box-shadow] duration-150 hover:border-[var(--accent,var(--primary))]/55 hover:bg-black/[0.055] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent,var(--primary))]/30 dark:border-white/[0.10] dark:bg-[#171922] dark:hover:border-[var(--accent,var(--primary))]/55 dark:hover:bg-[#1c1f2b]"
-        >
-          {profileInitials ? (
-            <span>{profileInitials}</span>
-          ) : (
-            <UserRound className="size-4" />
-          )}
+        <div className="relative">
+          <button
+            type="button"
+            onClick={onOpenProfile}
+            title="Your Profile"
+            aria-label="Open User Profile"
+            className="flex size-9 cursor-pointer items-center justify-center overflow-hidden rounded-full border border-black/[0.09] bg-black/[0.03] p-0 transition-[border-color,box-shadow] duration-150 hover:border-[var(--accent,var(--primary))]/55 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent,var(--primary))]/30 dark:border-white/[0.10] dark:bg-[#171922] dark:hover:border-[var(--accent,var(--primary))]/55"
+          >
+            <ProfileAvatar
+              avatarPreset={userProfile.avatarPreset || DEFAULT_AVATAR_PRESET}
+              avatarUrl={userProfile.avatarUrl}
+              name={profileDisplayName}
+              size="xs"
+              className="size-full"
+            />
+          </button>
           {!isProfileFilled && (
             <span
               aria-hidden="true"
-              className="absolute top-0.5 right-0.5 size-2 rounded-full bg-[var(--accent,var(--primary))] ring-2 ring-white dark:ring-[#111216]"
+              className="pointer-events-none absolute top-0 right-0 size-2 rounded-full bg-[var(--accent,var(--primary))] ring-2 ring-white dark:ring-[#111216]"
             />
           )}
-        </button>
+        </div>
       </div>
     </header>
   );
