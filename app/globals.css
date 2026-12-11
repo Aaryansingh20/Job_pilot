@@ -155,7 +155,7 @@
   --accent-foreground: #F4F4F5;
   --destructive: #EF4444;
   --border: rgba(244, 244, 245, 0.10);
-  --input: rgba(244, 244, 245, 0.14);
+  --input: rgba(255, 255, 255, 0.10);
   --ring: var(--accent);
   --chart-1: #FFFFFF;
   --chart-2: #A1A1AA;
