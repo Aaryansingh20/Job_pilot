@@ -177,16 +177,16 @@ const SCROLL_AREA_CLASS =
   "overflow-y-auto overscroll-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden";
 
 const OUTER_SURFACE_CLASS =
-  "rounded-2xl border border-black/[0.09] bg-white shadow-sm dark:border-white/[0.08] dark:bg-[#111216] dark:shadow-none";
+  "rounded-2xl border border-[var(--surface-border)] bg-[var(--surface-card)] shadow-sm dark:shadow-none";
 
 const INNER_CARD_CLASS =
-  "rounded-xl border border-black/[0.09] bg-white dark:border-white/[0.08] dark:bg-[#171920]";
+  "rounded-xl border border-[var(--surface-border)] bg-[var(--surface-field)]";
 
 const SELECT_CLASS =
-  "h-9 rounded-xl border border-black/[0.09] bg-white px-2.5 text-xs font-medium text-foreground outline-none transition-colors focus:border-[var(--accent,var(--primary))] dark:border-white/[0.10] dark:bg-[#0b0d14] dark:text-zinc-100 dark:shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)] dark:hover:border-white/[0.18] dark:focus:border-[var(--accent,var(--primary))] dark:focus:bg-[#0e121d] dark:[color-scheme:dark]";
+  "h-9 rounded-xl border border-[var(--surface-border)] bg-[var(--surface-field)] px-2.5 text-xs font-medium text-foreground outline-none transition-colors hover:bg-[var(--surface-field-hover)] focus:border-[var(--accent,var(--primary))]/60 focus:ring-2 focus:ring-[var(--accent,var(--primary))]/20 dark:[color-scheme:dark]";
 
 const DARK_INPUT_POLISH_CLASS =
-  "dark:border-white/[0.10] dark:bg-[#0b0d14] dark:shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)] dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:hover:border-white/[0.18] dark:focus-visible:border-[var(--accent,var(--primary))] dark:focus-visible:bg-[#0e121d] dark:focus-visible:ring-2 dark:focus-visible:ring-[var(--accent,var(--primary))]/25";
+  "border border-[var(--surface-border)] bg-[var(--surface-field)] text-foreground placeholder:text-muted-foreground hover:bg-[var(--surface-field-hover)] focus-visible:border-[var(--accent,var(--primary))]/60 focus-visible:ring-2 focus-visible:ring-[var(--accent,var(--primary))]/20";
 
 const PRIMARY_BTN_CLASS =
   "rounded-full bg-[var(--accent,var(--primary))] text-[var(--accent-ink,var(--primary-foreground))] shadow-sm transition-all hover:opacity-95 active:scale-[0.99]";
@@ -328,10 +328,10 @@ function ProviderSymbolBadge({
   return (
     <span
       title={label}
-      className="group relative inline-flex size-6 items-center justify-center rounded-full border border-black/[0.09] bg-white text-foreground transition-colors dark:border-white/[0.08] dark:bg-[#171920]"
+      className="group relative inline-flex size-6 items-center justify-center rounded-full border border-[var(--surface-border)] bg-[var(--surface-pill)] text-foreground transition-colors"
     >
       <AppIcon name={isGroq ? "lightning" : "sparkles"} size={14} />
-      <span className="pointer-events-none absolute -top-8 left-1/2 z-20 hidden -translate-x-1/2 whitespace-nowrap rounded-md border border-black/[0.09] bg-white px-2 py-0.5 text-[11px] font-medium text-foreground shadow-sm group-hover:block dark:border-white/[0.08] dark:bg-[#171920]">
+      <span className="pointer-events-none absolute -top-8 left-1/2 z-20 hidden -translate-x-1/2 whitespace-nowrap rounded-md border border-[var(--surface-border)] bg-[var(--surface-card)] px-2 py-0.5 text-[11px] font-medium text-foreground shadow-sm group-hover:block">
         {label}
       </span>
     </span>
@@ -1123,7 +1123,7 @@ export default function InterviewPrepPage() {
 
           {/* Compact Gemini / Groq Symbol Switcher + Model Dropdown */}
           <div className="flex items-center gap-2">
-            <div className="inline-flex items-center rounded-full border border-black/[0.09] bg-white p-0.5 dark:border-white/[0.08] dark:bg-[#171920]">
+            <div className="inline-flex items-center rounded-full border border-[var(--surface-border)] bg-[var(--surface-pill)] p-0.5">
               {AI_PROVIDERS.map((p) => {
                 const isActive = provider === p.id;
                 const tooltipModel = isActive
@@ -1142,14 +1142,14 @@ export default function InterviewPrepPage() {
                         ? p.id === "groq"
                           ? "bg-[#0b0d12] text-white ring-1 ring-black/20 shadow-xs dark:bg-white/[0.14] dark:text-white dark:ring-white/30"
                           : "bg-[#4285F4]/12 ring-1 ring-[#9B72CB]/45 shadow-xs dark:bg-[#4285F4]/20 dark:ring-[#9B72CB]/55"
-                        : "opacity-60 hover:bg-black/[0.04] hover:opacity-100 dark:hover:bg-[#1e212b]"
+                        : "opacity-60 hover:bg-[var(--surface-pill-hover)] hover:opacity-100"
                     }`}
                   >
                     <AppIcon
                       name={p.id === "groq" ? "lightning" : "sparkles"}
                       size={16}
                     />
-                    <span className="pointer-events-none absolute -top-9 left-1/2 z-20 hidden -translate-x-1/2 whitespace-nowrap rounded-md border border-black/[0.09] bg-white px-2 py-0.5 text-[11px] font-medium text-foreground shadow-sm group-hover:block dark:border-white/[0.08] dark:bg-[#171920]">
+                    <span className="pointer-events-none absolute -top-9 left-1/2 z-20 hidden -translate-x-1/2 whitespace-nowrap rounded-md border border-[var(--surface-border)] bg-[var(--surface-card)] px-2 py-0.5 text-[11px] font-medium text-foreground shadow-sm group-hover:block">
                       {tooltipText}
                     </span>
                   </button>
@@ -1207,7 +1207,7 @@ export default function InterviewPrepPage() {
                 value={role}
                 onChange={(e) => setRoleOverride(e.target.value)}
                 placeholder="e.g. Full-Stack Engineer"
-                className={`h-10 rounded-xl border-black/[0.09] bg-white text-sm ${DARK_INPUT_POLISH_CLASS}`}
+                className={`h-10 rounded-xl text-sm ${DARK_INPUT_POLISH_CLASS}`}
               />
             </div>
 
@@ -1220,7 +1220,7 @@ export default function InterviewPrepPage() {
                 value={company}
                 onChange={(e) => setCompanyOverride(e.target.value)}
                 placeholder="e.g. Stripe, Vercel, Google"
-                className={`h-10 rounded-xl border-black/[0.09] bg-white text-sm ${DARK_INPUT_POLISH_CLASS}`}
+                className={`h-10 rounded-xl text-sm ${DARK_INPUT_POLISH_CLASS}`}
               />
             </div>
           </div>
@@ -1241,7 +1241,7 @@ export default function InterviewPrepPage() {
                     className={`cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors ${
                       isActive
                         ? "bg-[var(--accent,var(--primary))] text-[var(--accent-ink,var(--primary-foreground))] shadow-xs"
-                        : "border border-black/[0.09] bg-white text-foreground hover:bg-black/[0.03] dark:border-white/[0.08] dark:bg-[#171920] dark:hover:bg-[#1e212b]"
+                        : "border border-[var(--surface-border)] bg-[var(--surface-pill)] text-foreground hover:bg-[var(--surface-pill-hover)]"
                     }`}
                   >
                     {lvl}
@@ -1267,7 +1267,7 @@ export default function InterviewPrepPage() {
                     className={`cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors ${
                       isActive
                         ? "bg-[var(--accent,var(--primary))] text-[var(--accent-ink,var(--primary-foreground))] shadow-xs"
-                        : "border border-black/[0.09] bg-white text-foreground hover:bg-black/[0.03] dark:border-white/[0.08] dark:bg-[#171920] dark:hover:bg-[#1e212b]"
+                        : "border border-[var(--surface-border)] bg-[var(--surface-pill)] text-foreground hover:bg-[var(--surface-pill-hover)]"
                     }`}
                   >
                     {t}
@@ -1287,8 +1287,8 @@ export default function InterviewPrepPage() {
               onClick={() => setSelectedMode("interactive-lesson")}
               className={`group flex cursor-pointer flex-col justify-between rounded-2xl border p-5 text-left transition-all ${
                 selectedMode === "interactive-lesson"
-                  ? "border-[var(--accent,var(--primary))] bg-white ring-2 ring-[var(--accent,var(--primary))]/25 dark:bg-[#171920]"
-                  : "border-black/[0.09] bg-white hover:border-black/20 dark:border-white/[0.08] dark:bg-[#111216] dark:hover:bg-[#171920]"
+                  ? "border-[var(--accent,var(--primary))] bg-[var(--surface-pill)] ring-2 ring-[var(--accent,var(--primary))]/25"
+                  : "border-[var(--surface-border)] bg-[var(--surface-card)] hover:bg-[var(--surface-pill-hover)]"
               }`}
             >
               <div className="space-y-3">
@@ -1329,8 +1329,8 @@ export default function InterviewPrepPage() {
               onClick={() => setSelectedMode("mock-chat")}
               className={`group flex cursor-pointer flex-col justify-between rounded-2xl border p-5 text-left transition-all ${
                 selectedMode === "mock-chat"
-                  ? "border-[var(--accent,var(--primary))] bg-white ring-2 ring-[var(--accent,var(--primary))]/25 dark:bg-[#171920]"
-                  : "border-black/[0.09] bg-white hover:border-black/20 dark:border-white/[0.08] dark:bg-[#111216] dark:hover:bg-[#171920]"
+                  ? "border-[var(--accent,var(--primary))] bg-[var(--surface-pill)] ring-2 ring-[var(--accent,var(--primary))]/25"
+                  : "border-[var(--surface-border)] bg-[var(--surface-card)] hover:bg-[var(--surface-pill-hover)]"
               }`}
             >
               <div className="space-y-3">
@@ -1368,8 +1368,8 @@ export default function InterviewPrepPage() {
               onClick={() => setSelectedMode("quiz-sprint")}
               className={`group flex cursor-pointer flex-col justify-between rounded-2xl border p-5 text-left transition-all ${
                 selectedMode === "quiz-sprint"
-                  ? "border-[var(--accent,var(--primary))] bg-white ring-2 ring-[var(--accent,var(--primary))]/25 dark:bg-[#171920]"
-                  : "border-black/[0.09] bg-white hover:border-black/20 dark:border-white/[0.08] dark:bg-[#111216] dark:hover:bg-[#171920]"
+                  ? "border-[var(--accent,var(--primary))] bg-[var(--surface-pill)] ring-2 ring-[var(--accent,var(--primary))]/25"
+                  : "border-[var(--surface-border)] bg-[var(--surface-card)] hover:bg-[var(--surface-pill-hover)]"
               }`}
             >
               <div className="space-y-3">
@@ -1447,7 +1447,7 @@ export default function InterviewPrepPage() {
             type="button"
             onClick={() => setActiveView("lobby")}
             aria-label="Exit lesson"
-            className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-black/[0.09] bg-white text-muted-foreground transition-colors hover:text-foreground dark:border-white/[0.08] dark:bg-[#171920] dark:hover:bg-[#1e212b]"
+            className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[var(--surface-border)] bg-[var(--surface-pill)] text-muted-foreground transition-colors hover:bg-[var(--surface-pill-hover)] hover:text-foreground"
           >
             <span aria-hidden="true" className="text-base leading-none">
               ×
@@ -1597,7 +1597,7 @@ export default function InterviewPrepPage() {
                         ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
                         : outcome === "failed"
                           ? "border-rose-500/40 bg-rose-500/15 text-rose-700 dark:text-rose-300"
-                          : "border-black/[0.09] bg-white text-muted-foreground dark:border-white/[0.08] dark:bg-[#171920]"
+                          : "border-[var(--surface-border)] bg-[var(--surface-pill)] text-muted-foreground"
                     }`}
                   >
                     {outcome === "passed" ? (
@@ -1626,7 +1626,7 @@ export default function InterviewPrepPage() {
                 type="button"
                 variant="outline"
                 onClick={() => setActiveView("lobby")}
-                className="h-10 rounded-full border-black/[0.09] bg-white px-5 dark:border-white/[0.08] dark:bg-[#171920] dark:hover:bg-[#1e212b]"
+                className="h-10 rounded-full border border-[var(--surface-border)] bg-[var(--surface-pill)] px-5 hover:bg-[var(--surface-pill-hover)]"
               >
                 Back to Lobby
               </Button>
@@ -1692,7 +1692,7 @@ export default function InterviewPrepPage() {
                       <button
                         type="button"
                         onClick={() => setShowRoundHint((prev) => !prev)}
-                        className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-black/[0.09] bg-white px-2.5 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground dark:border-white/[0.08] dark:bg-[#111216] dark:hover:bg-[#1e212b]"
+                        className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[var(--surface-border)] bg-[var(--surface-pill)] px-2.5 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-[var(--surface-pill-hover)] hover:text-foreground"
                       >
                         <AppIcon name="idea" size={14} />
                         {showRoundHint ? "Hide hint" : "Need a hint?"}
@@ -1737,13 +1737,13 @@ export default function InterviewPrepPage() {
                     const isCorrectOption = idx === currentRound.correctIndex;
 
                     let cardStyle =
-                      "border-black/[0.09] bg-white hover:border-black/25 dark:border-white/[0.08] dark:bg-[#171920] dark:hover:bg-[#1e212b]";
+                      "border-[var(--surface-border)] bg-[var(--surface-pill)] hover:bg-[var(--surface-pill-hover)]";
                     let keyBadgeStyle =
-                      "border-black/[0.12] bg-white text-muted-foreground dark:border-white/[0.12] dark:bg-[#111216]";
+                      "border-[var(--surface-border)] bg-[var(--surface-card)] text-muted-foreground";
 
                     if (!isChecked && isSelected) {
                       cardStyle =
-                        "border-[var(--accent,var(--primary))] bg-[var(--accent,var(--primary))]/[0.07] ring-2 ring-[var(--accent,var(--primary))]/25 dark:bg-[#1e212b]";
+                        "border-[var(--accent,var(--primary))] bg-[var(--surface-pill-hover)] ring-2 ring-[var(--accent,var(--primary))]/25";
                       keyBadgeStyle =
                         "border-[var(--accent,var(--primary))] bg-[var(--accent,var(--primary))] text-[var(--accent-ink,var(--primary-foreground))]";
                     } else if (isChecked && isCorrectOption) {
@@ -1757,7 +1757,7 @@ export default function InterviewPrepPage() {
                       keyBadgeStyle = "border-rose-500 bg-rose-500 text-white";
                     } else if (isChecked) {
                       cardStyle =
-                        "border-black/[0.07] bg-white opacity-60 dark:border-white/[0.06] dark:bg-[#171920]";
+                        "border-[var(--surface-border)] bg-[var(--surface-pill)] opacity-60";
                     }
 
                     return (
@@ -1833,7 +1833,7 @@ export default function InterviewPrepPage() {
                   }}
                   placeholder="Reply to Coach Pilot in your own words..."
                   rows={4}
-                  className={`min-h-[116px] resize-none rounded-xl border-black/[0.09] bg-white p-3.5 text-sm leading-relaxed ${DARK_INPUT_POLISH_CLASS}`}
+                  className={`min-h-[116px] resize-none rounded-xl p-3.5 text-sm leading-relaxed ${DARK_INPUT_POLISH_CLASS}`}
                 />
 
                 {isGradingOpen ? (
@@ -1932,7 +1932,7 @@ export default function InterviewPrepPage() {
                 )}
 
                 {roundFeedback.idealTakeaway && (
-                  <div className="rounded-xl border border-black/[0.08] bg-white px-3.5 py-2.5 text-xs leading-relaxed text-foreground dark:border-white/[0.08] dark:bg-[#111216]">
+                  <div className="rounded-xl border border-[var(--surface-border)] bg-[var(--surface-card)] px-3.5 py-2.5 text-xs leading-relaxed text-foreground">
                     <span className="font-semibold">Ideal Takeaway: </span>
                     {roundFeedback.idealTakeaway}
                   </div>
@@ -1975,7 +1975,7 @@ export default function InterviewPrepPage() {
               type="button"
               onClick={() => setActiveView("lobby")}
               aria-label="Back to lobby"
-              className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-black/[0.09] bg-white text-muted-foreground transition-colors hover:text-foreground dark:border-white/[0.08] dark:bg-[#171920] dark:hover:bg-[#1e212b]"
+              className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[var(--surface-border)] bg-[var(--surface-pill)] text-muted-foreground transition-colors hover:bg-[var(--surface-pill-hover)] hover:text-foreground"
             >
               <span aria-hidden="true" className="text-base leading-none">
                 ×
@@ -2018,7 +2018,7 @@ export default function InterviewPrepPage() {
               variant="outline"
               disabled={isLaunching || isSubmittingTurn}
               onClick={() => void launchMockChat()}
-              className="h-8 gap-1.5 rounded-full border-black/[0.09] bg-white px-3 text-xs dark:border-white/[0.08] dark:bg-[#171920] dark:hover:bg-[#1e212b]"
+              className="h-8 gap-1.5 rounded-full border border-[var(--surface-border)] bg-[var(--surface-pill)] px-3 text-xs hover:bg-[var(--surface-pill-hover)]"
             >
               <AppIcon name="refresh" size={14} />
               Restart
@@ -2068,7 +2068,7 @@ export default function InterviewPrepPage() {
                         <button
                           type="button"
                           onClick={() => toggleChatHint(item.id)}
-                          className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-black/[0.09] bg-white px-2.5 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground dark:border-white/[0.08] dark:bg-[#111216] dark:hover:bg-[#1e212b]"
+                          className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[var(--surface-border)] bg-[var(--surface-pill)] px-2.5 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-[var(--surface-pill-hover)] hover:text-foreground"
                         >
                           <AppIcon name="idea" size={14} />
                           {isHintOpen ? "Hide hint" : "Need a hint?"}
@@ -2173,7 +2173,7 @@ export default function InterviewPrepPage() {
                   </div>
 
                   {item.idealTakeaway && (
-                    <div className="rounded-xl border border-black/[0.08] bg-white px-3 py-2.5 text-xs leading-relaxed text-foreground dark:border-white/[0.08] dark:bg-[#111216]">
+                    <div className="rounded-xl border border-[var(--surface-border)] bg-[var(--surface-card)] px-3 py-2.5 text-xs leading-relaxed text-foreground">
                       <span className="font-semibold">Ideal Takeaway: </span>
                       {item.idealTakeaway}
                     </div>
@@ -2202,7 +2202,7 @@ export default function InterviewPrepPage() {
         {/* Compact Bottom Reply Composer */}
         <form
           onSubmit={handleSubmitChatTurn}
-          className="flex shrink-0 items-end gap-2.5 border-t border-black/[0.08] bg-white p-3 sm:p-4 dark:border-white/[0.08] dark:bg-[#111216]"
+          className="flex shrink-0 items-end gap-2.5 border-t border-[var(--surface-border)] bg-[var(--surface-card)] p-3 sm:p-4"
         >
           <Textarea
             value={draftAnswer}
@@ -2216,7 +2216,7 @@ export default function InterviewPrepPage() {
             }}
             placeholder="Type your answer to Coach Pilot... (Ctrl/Cmd + Enter to send)"
             rows={2}
-            className={`min-h-[48px] max-h-36 flex-1 resize-none rounded-xl border-black/[0.09] bg-white px-3.5 py-2.5 text-sm ${DARK_INPUT_POLISH_CLASS}`}
+            className={`min-h-[48px] max-h-36 flex-1 resize-none rounded-xl px-3.5 py-2.5 text-sm ${DARK_INPUT_POLISH_CLASS}`}
           />
           <Button
             type="submit"

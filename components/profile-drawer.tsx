@@ -432,7 +432,7 @@ function ProfileDrawerContent({ onClose }: { onClose: () => void }) {
         }
       }}
     >
-      <div className="ml-auto flex h-full w-full flex-col border-l border-black/[0.08] bg-white shadow-2xl animate-in slide-in-from-right duration-200 sm:w-[82vw] md:w-1/2 md:min-w-[540px] dark:border-white/[0.08] dark:bg-[#11131a]">
+      <div className="ml-auto flex h-full w-full flex-col border-l border-[var(--surface-border)] bg-[var(--surface-card)] shadow-2xl animate-in slide-in-from-right duration-200 sm:w-[82vw] md:w-1/2 md:min-w-[540px]">
         {/* Scrollable View Body */}
         <div className="flex-1 overflow-y-auto overscroll-contain px-6 pt-6 pb-8 [scrollbar-width:none] sm:px-8 [&::-webkit-scrollbar]:hidden">
           {/* Hero Cover Banner */}
@@ -446,7 +446,7 @@ function ProfileDrawerContent({ onClose }: { onClose: () => void }) {
               type="button"
               onClick={onClose}
               aria-label="Close profile drawer"
-              className="absolute top-3 right-3 flex size-8 cursor-pointer items-center justify-center rounded-full border border-black/[0.10] bg-white text-zinc-700 shadow-sm transition-colors hover:bg-zinc-100 hover:text-zinc-950 dark:border-white/[0.12] dark:bg-[#11131a] dark:text-zinc-300 dark:hover:bg-[#1c202c] dark:hover:text-white"
+              className="absolute top-3 right-3 flex size-8 cursor-pointer items-center justify-center rounded-full border border-[var(--surface-border)] bg-[var(--surface-pill)] text-muted-foreground shadow-sm transition-colors hover:bg-[var(--surface-pill-hover)] hover:text-foreground"
             >
               <span aria-hidden="true" className="text-base leading-none">
                 ×
@@ -470,7 +470,7 @@ function ProfileDrawerContent({ onClose }: { onClose: () => void }) {
               <button
                 type="button"
                 onClick={() => handleNavigate("/profile")}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-black/[0.10] bg-white px-4 py-2 text-[12.5px] font-medium text-zinc-900 transition-colors hover:bg-black/[0.03] dark:border-white/[0.12] dark:bg-[#181b25] dark:text-zinc-100 dark:hover:bg-white/[0.06]"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--surface-border)] bg-[var(--surface-pill)] px-4 py-2 text-[12.5px] font-medium text-foreground transition-colors hover:bg-[var(--surface-pill-hover)]"
               >
                 <AppIcon name="edit" size={16} />
                 <span>Edit Profile</span>
@@ -494,7 +494,7 @@ function ProfileDrawerContent({ onClose }: { onClose: () => void }) {
                 {metadataItems.map((item) => (
                   <span
                     key={item.key}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-black/[0.07] bg-black/[0.02] px-2.5 py-1 dark:border-white/[0.08] dark:bg-white/[0.03]"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[var(--surface-border)] bg-[var(--surface-pill)] px-2.5 py-1"
                   >
                     {item.key === "location" && (
                       <AppIcon name="location" size={15} />
@@ -525,7 +525,7 @@ function ProfileDrawerContent({ onClose }: { onClose: () => void }) {
                         aria-label={`LinkedIn: ${linkedinUrl}`}
                         className={cn(
                           iconButtonBase,
-                          "border-black/[0.08] bg-white hover:scale-105 hover:border-[#0A66C2]/40 dark:border-white/[0.10] dark:bg-[#171a24] dark:hover:border-[#0A66C2]/50"
+                          "border-[var(--surface-border)] bg-[var(--surface-pill)] hover:scale-105 hover:border-[#0A66C2]/50 hover:bg-[var(--surface-pill-hover)]"
                         )}
                       >
                         <img
@@ -552,7 +552,7 @@ function ProfileDrawerContent({ onClose }: { onClose: () => void }) {
                         aria-label={`GitHub: ${githubUrl}`}
                         className={cn(
                           iconButtonBase,
-                          "border-black/[0.08] bg-white hover:scale-105 hover:border-zinc-400 dark:border-white/[0.10] dark:bg-[#171a24] dark:hover:border-white/30"
+                          "border-[var(--surface-border)] bg-[var(--surface-pill)] hover:scale-105 hover:border-foreground/30 hover:bg-[var(--surface-pill-hover)]"
                         )}
                       >
                         <img
@@ -585,7 +585,7 @@ function ProfileDrawerContent({ onClose }: { onClose: () => void }) {
                         aria-label={`Portfolio: ${portfolioUrl}`}
                         className={cn(
                           iconButtonBase,
-                          "border-black/[0.08] bg-white hover:scale-105 hover:border-sky-400/50 dark:border-white/[0.10] dark:bg-[#171a24] dark:hover:border-sky-400/40"
+                          "border-[var(--surface-border)] bg-[var(--surface-pill)] hover:scale-105 hover:border-sky-400/50 hover:bg-[var(--surface-pill-hover)]"
                         )}
                       >
                         <img
@@ -611,7 +611,7 @@ function ProfileDrawerContent({ onClose }: { onClose: () => void }) {
                         aria-label={`Copy email: ${emailValue}`}
                         className={cn(
                           iconButtonBase,
-                          "border-black/[0.08] bg-white hover:scale-105 hover:border-rose-400/50 dark:border-white/[0.10] dark:bg-[#171a24] dark:hover:border-rose-400/40"
+                          "border-[var(--surface-border)] bg-[var(--surface-pill)] hover:scale-105 hover:border-rose-400/50 hover:bg-[var(--surface-pill-hover)]"
                         )}
                       >
                         {copiedKey === "email" ? (
@@ -646,7 +646,7 @@ function ProfileDrawerContent({ onClose }: { onClose: () => void }) {
                         aria-label={`Copy phone: ${phoneValue}`}
                         className={cn(
                           iconButtonBase,
-                          "border-black/[0.08] bg-white hover:scale-105 hover:border-emerald-400/50 dark:border-white/[0.10] dark:bg-[#171a24] dark:hover:border-emerald-400/40"
+                          "border-[var(--surface-border)] bg-[var(--surface-pill)] hover:scale-105 hover:border-emerald-400/50 hover:bg-[var(--surface-pill-hover)]"
                         )}
                       >
                         {copiedKey === "phone" ? (
@@ -698,7 +698,7 @@ function ProfileDrawerContent({ onClose }: { onClose: () => void }) {
 
           {/* Clean Read-Only Showcase Sections or Empty State */}
           {!hasCareerDetails ? (
-            <div className="rounded-2xl border border-black/[0.08] bg-black/[0.015] p-8 text-center dark:border-white/[0.08] dark:bg-[#0d1018]">
+            <div className="rounded-2xl border border-[var(--surface-border)] bg-[var(--surface-field)] p-8 text-center">
               <div className="mx-auto flex size-12 items-center justify-center">
                 <AppIcon name="sparkles" size={38} />
               </div>
@@ -713,7 +713,7 @@ function ProfileDrawerContent({ onClose }: { onClose: () => void }) {
                 <button
                   type="button"
                   onClick={() => handleNavigate("/profile")}
-                  className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-black/[0.10] bg-white px-4 py-2 text-[12.5px] font-medium text-zinc-900 transition-colors hover:bg-black/[0.03] dark:border-white/[0.12] dark:bg-[#181b25] dark:text-zinc-100 dark:hover:bg-white/[0.06]"
+                  className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[var(--surface-border)] bg-[var(--surface-pill)] px-4 py-2 text-[12.5px] font-medium text-foreground transition-colors hover:bg-[var(--surface-pill-hover)]"
                 >
                   <AppIcon name="edit" size={16} />
                   <span>Edit Profile</span>
@@ -767,7 +767,7 @@ function ProfileDrawerContent({ onClose }: { onClose: () => void }) {
                           {userProfile.skills.length}
                         </span>
                       </div>
-                      <div className="mt-3 rounded-2xl border border-black/[0.06] bg-black/[0.015] p-3.5 dark:border-white/[0.08] dark:bg-[#0b0d14]">
+                      <div className="mt-3 rounded-2xl border border-[var(--surface-border)] bg-[var(--surface-field)] p-3.5">
                         <div className="flex flex-wrap gap-1.5">
                           {userProfile.skills.map((skill, idx) => {
                             const palette =
@@ -809,7 +809,7 @@ function ProfileDrawerContent({ onClose }: { onClose: () => void }) {
                       )}
                     >
                       {userProfile.languages.length > 0 && (
-                        <div className="rounded-2xl border border-black/[0.06] bg-black/[0.015] p-4 dark:border-white/[0.08] dark:bg-[#0d1018]">
+                        <div className="rounded-2xl border border-[var(--surface-border)] bg-[var(--surface-field)] p-4">
                           <div className="flex items-center gap-2">
                             <AppIcon name="languages" size={20} />
                             <span className="text-[11.5px] font-semibold tracking-wider text-zinc-600 uppercase dark:text-zinc-300">
@@ -820,7 +820,7 @@ function ProfileDrawerContent({ onClose }: { onClose: () => void }) {
                             {userProfile.languages.map((lang, idx) => (
                               <span
                                 key={`${lang}-${idx}`}
-                                className="inline-flex items-center rounded-lg border border-black/[0.07] bg-white px-2.5 py-1 text-[11.5px] font-medium text-zinc-700 dark:border-white/[0.09] dark:bg-[#151926] dark:text-zinc-200"
+                                className="inline-flex items-center rounded-lg border border-[var(--surface-border)] bg-[var(--surface-pill)] px-2.5 py-1 text-[11.5px] font-medium text-foreground"
                               >
                                 {lang}
                               </span>
@@ -830,7 +830,7 @@ function ProfileDrawerContent({ onClose }: { onClose: () => void }) {
                       )}
 
                       {userProfile.certifications.length > 0 && (
-                        <div className="rounded-2xl border border-black/[0.06] bg-black/[0.015] p-4 dark:border-white/[0.08] dark:bg-[#0d1018]">
+                        <div className="rounded-2xl border border-[var(--surface-border)] bg-[var(--surface-field)] p-4">
                           <div className="flex items-center gap-2">
                             <AppIcon name="certificate" size={20} />
                             <span className="text-[11.5px] font-semibold tracking-wider text-zinc-600 uppercase dark:text-zinc-300">
@@ -841,7 +841,7 @@ function ProfileDrawerContent({ onClose }: { onClose: () => void }) {
                             {userProfile.certifications.map((cert, idx) => (
                               <span
                                 key={`${cert}-${idx}`}
-                                className="inline-flex items-center rounded-lg border border-black/[0.07] bg-white px-2.5 py-1 text-[11.5px] font-medium text-zinc-700 dark:border-white/[0.09] dark:bg-[#151926] dark:text-zinc-200"
+                                className="inline-flex items-center rounded-lg border border-[var(--surface-border)] bg-[var(--surface-pill)] px-2.5 py-1 text-[11.5px] font-medium text-foreground"
                               >
                                 {cert}
                               </span>
@@ -872,7 +872,7 @@ function ProfileDrawerContent({ onClose }: { onClose: () => void }) {
                         <div key={exp.id} className="relative">
                           <span
                             aria-hidden="true"
-                            className="absolute top-1.5 -left-[25px] size-2.5 rounded-full border-2 border-white bg-amber-500 ring-2 ring-amber-500/20 dark:border-[#11131a] dark:bg-amber-400 dark:ring-amber-400/25"
+                            className="absolute top-1.5 -left-[25px] size-2.5 rounded-full border-2 border-[var(--surface-card)] bg-amber-500 ring-2 ring-amber-500/20 dark:bg-amber-400 dark:ring-amber-400/25"
                           />
                           <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
                             <h4 className="text-[14px] font-semibold text-zinc-950 dark:text-zinc-100">
@@ -929,7 +929,7 @@ function ProfileDrawerContent({ onClose }: { onClose: () => void }) {
                       return (
                         <div
                           key={proj.id}
-                          className="flex flex-col rounded-2xl border border-black/[0.07] bg-black/[0.015] p-4 dark:border-white/[0.08] dark:bg-white/[0.02]"
+                          className="flex flex-col rounded-2xl border border-[var(--surface-border)] bg-[var(--surface-field)] p-4"
                         >
                           <div className="flex items-start justify-between gap-2">
                             <div className="min-w-0">
@@ -998,7 +998,7 @@ function ProfileDrawerContent({ onClose }: { onClose: () => void }) {
                     {userProfile.education.map((edu) => (
                       <div
                         key={edu.id}
-                        className="rounded-2xl border border-black/[0.07] bg-black/[0.015] px-4 py-3.5 dark:border-white/[0.08] dark:bg-white/[0.02]"
+                        className="rounded-2xl border border-[var(--surface-border)] bg-[var(--surface-field)] px-4 py-3.5"
                       >
                         <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
                           <h4 className="text-[13.5px] font-semibold text-zinc-950 dark:text-zinc-100">
@@ -1030,12 +1030,12 @@ function ProfileDrawerContent({ onClose }: { onClose: () => void }) {
         </div>
 
         {/* Minimal Sticky Footer */}
-        <div className="flex shrink-0 items-center justify-between gap-3 border-t border-black/[0.08] bg-white px-6 py-3.5 sm:px-8 dark:border-white/[0.08] dark:bg-[#11131a]">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-t border-[var(--surface-border)] bg-[var(--surface-card)] px-6 py-3.5 sm:px-8">
           <button
             type="button"
             onClick={handleSyncToResumeBuilder}
             disabled={!canSyncResume}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-black/[0.10] bg-black/[0.02] px-3.5 py-2 text-[12.5px] font-medium text-zinc-800 transition-colors hover:bg-black/[0.05] disabled:cursor-not-allowed disabled:opacity-45 dark:border-white/[0.11] dark:bg-white/[0.03] dark:text-zinc-200 dark:hover:bg-white/[0.07]"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--surface-border)] bg-[var(--surface-pill)] px-3.5 py-2 text-[12.5px] font-medium text-foreground transition-colors hover:bg-[var(--surface-pill-hover)] disabled:cursor-not-allowed disabled:opacity-45"
           >
             {syncedFeedback ? (
               <>
@@ -1219,7 +1219,7 @@ export function ProfileOnboardingModal({
         }
       }}
     >
-      <div className="w-full max-w-[520px] rounded-3xl border border-black/[0.09] bg-white p-6 shadow-2xl animate-in zoom-in-95 duration-200 dark:border-white/[0.10] dark:bg-[#11131a]">
+      <div className="w-full max-w-[520px] rounded-3xl border border-[var(--surface-border)] bg-[var(--surface-card)] p-6 shadow-2xl animate-in zoom-in-95 duration-200">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3.5">
             <ProfileAvatar
@@ -1373,7 +1373,7 @@ export function ProfileOnboardingModal({
           type="button"
           onClick={handleFillManually}
           disabled={isExtracting}
-          className="mt-3 flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-black/[0.10] bg-white px-4 py-2.5 text-[13px] font-medium text-zinc-800 transition-colors hover:bg-black/[0.03] disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/[0.11] dark:bg-[#171a24] dark:text-zinc-100 dark:hover:bg-white/[0.06]"
+          className="mt-3 flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-[var(--surface-border)] bg-[var(--surface-pill)] px-4 py-2.5 text-[13px] font-medium text-foreground transition-colors hover:bg-[var(--surface-pill-hover)] disabled:cursor-not-allowed disabled:opacity-50"
         >
           <AppIcon name="user" size={17} />
           <span>Fill Manually</span>

@@ -40,22 +40,22 @@ import type {
 // Solid Matte Studio Design Tokens
 // ---------------------------------------------------------------------------
 const SURFACE_CARD_CLASS =
-  "rounded-2xl border border-black/[0.08] bg-white shadow-[0_14px_34px_-22px_rgba(15,23,42,0.12)] dark:border-white/[0.07] dark:bg-[#12141c] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.04),0_18px_42px_-24px_rgba(0,0,0,0.65)]";
+  "rounded-2xl border border-[var(--surface-border)] bg-[var(--surface-card)] shadow-[0_14px_34px_-22px_rgba(15,23,42,0.12)] dark:shadow-[0_18px_42px_-24px_rgba(0,0,0,0.65)]";
 
 const SUB_CARD_CLASS =
-  "rounded-xl border border-black/[0.08] bg-neutral-50/75 transition-colors duration-200 hover:border-black/[0.14] dark:border-white/[0.08] dark:bg-[#161922] dark:hover:border-white/[0.16]";
+  "rounded-xl border border-[var(--surface-border)] bg-[var(--surface-field)] transition-colors duration-200 hover:bg-[var(--surface-field-hover)]";
 
 const STUDIO_INPUT_CLASS =
-  "h-10 rounded-xl border border-black/[0.09] bg-white px-3.5 text-sm text-foreground shadow-none transition-[color,background-color,border-color,box-shadow] duration-200 placeholder:text-muted-foreground/70 hover:border-black/[0.18] focus-visible:border-[var(--accent,var(--primary))] focus-visible:ring-2 focus-visible:ring-[var(--accent,var(--primary))]/20 dark:border-white/[0.10] dark:bg-[#0b0d14] dark:shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)] dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:hover:border-white/[0.18] dark:focus-visible:border-[var(--accent,var(--primary))] dark:focus-visible:bg-[#0e121d] dark:focus-visible:ring-2 dark:focus-visible:ring-[var(--accent,var(--primary))]/25";
+  "h-10 rounded-xl border border-[var(--surface-border)] bg-[var(--surface-field)] px-3.5 text-sm text-foreground shadow-none transition-[color,background-color,border-color,box-shadow] duration-200 placeholder:text-muted-foreground/70 hover:bg-[var(--surface-field-hover)] focus-visible:border-[var(--accent,var(--primary))]/60 focus-visible:ring-2 focus-visible:ring-[var(--accent,var(--primary))]/20";
 
 const STUDIO_TEXTAREA_CLASS =
-  "rounded-xl border border-black/[0.09] bg-white px-3.5 py-2.5 text-sm text-foreground shadow-none transition-[color,background-color,border-color,box-shadow] duration-200 placeholder:text-muted-foreground/70 hover:border-black/[0.18] focus-visible:border-[var(--accent,var(--primary))] focus-visible:ring-2 focus-visible:ring-[var(--accent,var(--primary))]/20 dark:border-white/[0.10] dark:bg-[#0b0d14] dark:shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)] dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:hover:border-white/[0.18] dark:focus-visible:border-[var(--accent,var(--primary))] dark:focus-visible:bg-[#0e121d] dark:focus-visible:ring-2 dark:focus-visible:ring-[var(--accent,var(--primary))]/25";
+  "rounded-xl border border-[var(--surface-border)] bg-[var(--surface-field)] px-3.5 py-2.5 text-sm text-foreground shadow-none transition-[color,background-color,border-color,box-shadow] duration-200 placeholder:text-muted-foreground/70 hover:bg-[var(--surface-field-hover)] focus-visible:border-[var(--accent,var(--primary))]/60 focus-visible:ring-2 focus-visible:ring-[var(--accent,var(--primary))]/20";
 
 const STUDIO_SELECT_CLASS =
-  "h-10 w-full cursor-pointer rounded-xl border border-black/[0.09] bg-white px-3 text-sm text-foreground outline-none transition-[color,background-color,border-color,box-shadow] duration-200 hover:border-black/[0.18] focus-visible:border-[var(--accent,var(--primary))] focus-visible:ring-2 focus-visible:ring-[var(--accent,var(--primary))]/20 dark:border-white/[0.10] dark:bg-[#0b0d14] dark:shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)] dark:text-zinc-100 dark:hover:border-white/[0.18] dark:focus-visible:border-[var(--accent,var(--primary))] dark:focus-visible:bg-[#0e121d] dark:focus-visible:ring-2 dark:focus-visible:ring-[var(--accent,var(--primary))]/25 dark:[color-scheme:dark]";
+  "h-10 w-full cursor-pointer rounded-xl border border-[var(--surface-border)] bg-[var(--surface-field)] px-3 text-sm text-foreground outline-none transition-[color,background-color,border-color,box-shadow] duration-200 hover:bg-[var(--surface-field-hover)] focus-visible:border-[var(--accent,var(--primary))]/60 focus-visible:ring-2 focus-visible:ring-[var(--accent,var(--primary))]/20 dark:[color-scheme:dark]";
 
 const SECONDARY_BTN_CLASS =
-  "rounded-xl border border-black/[0.09] bg-white text-foreground transition-colors duration-200 hover:border-black/[0.18] hover:bg-neutral-50 dark:border-white/10 dark:bg-[#1a1d28] dark:text-zinc-100 dark:hover:border-white/[0.18] dark:hover:bg-[#20242f]";
+  "rounded-xl border border-[var(--surface-border)] bg-[var(--surface-pill)] text-foreground transition-colors duration-200 hover:bg-[var(--surface-pill-hover)]";
 
 const PRIMARY_BTN_CLASS =
   "rounded-xl bg-[var(--accent,var(--primary))] text-[var(--accent-ink,var(--primary-foreground))] shadow-sm transition-opacity duration-200 hover:opacity-90";
@@ -438,7 +438,7 @@ function ChipEditor({
         >
           {iconName && <AppIcon name={iconName} size={18} />}
           <span>{label}</span>
-          <span className="rounded-full border border-black/[0.08] bg-neutral-50 px-2 py-0.5 text-[11px] font-medium text-foreground dark:border-white/10 dark:bg-[#161922] dark:text-zinc-300">
+          <span className="rounded-full border border-[var(--surface-border)] bg-[var(--surface-pill)] px-2 py-0.5 text-[11px] font-medium text-foreground">
             {items.length}
           </span>
         </Label>
@@ -510,7 +510,7 @@ function ChipEditor({
         </div>
       ) : (
         emptyLabel && (
-          <div className="flex items-center gap-2.5 rounded-xl border border-dashed border-black/[0.12] bg-white/70 px-3.5 py-3 text-xs text-muted-foreground dark:border-white/[0.10] dark:bg-[#12141c]/70 dark:text-zinc-400">
+          <div className="flex items-center gap-2.5 rounded-xl border border-dashed border-[var(--surface-border)] bg-[var(--surface-card)] px-3.5 py-3 text-xs text-muted-foreground">
             {iconName && <AppIcon name={iconName} size={20} />}
             <span>{emptyLabel}</span>
           </div>
@@ -528,7 +528,7 @@ function ChipEditor({
                 key={suggestion}
                 type="button"
                 onClick={() => addTokens(suggestion)}
-                className="inline-flex items-center gap-1 rounded-full border border-dashed border-black/[0.15] bg-white px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors duration-200 hover:border-[var(--accent,var(--primary))] hover:text-foreground dark:border-white/[0.12] dark:bg-[#161922] dark:text-zinc-300 dark:hover:border-white/[0.24] dark:hover:text-zinc-100"
+                className="inline-flex items-center gap-1 rounded-full border border-dashed border-[var(--surface-border)] bg-[var(--surface-pill)] px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors duration-200 hover:border-[var(--accent,var(--primary))] hover:bg-[var(--surface-pill-hover)] hover:text-foreground"
               >
                 <span aria-hidden="true">+</span>
                 {suggestion}
@@ -1213,7 +1213,7 @@ export default function UserProfilePage() {
           <button
             type="button"
             onClick={() => openMediaPicker("cover")}
-            className="absolute right-3 bottom-3 inline-flex items-center gap-1.5 rounded-xl border border-black/[0.12] bg-white px-3 py-1.5 text-xs font-semibold text-neutral-900 shadow-md transition-colors hover:bg-neutral-100 dark:border-white/[0.14] dark:bg-[#12141c] dark:text-white dark:hover:bg-[#1c202c]"
+            className="absolute right-3 bottom-3 inline-flex items-center gap-1.5 rounded-xl border border-[var(--surface-border)] bg-[var(--surface-card)] px-3 py-1.5 text-xs font-semibold text-foreground shadow-md transition-colors hover:bg-[var(--surface-pill-hover)]"
           >
             <AppIcon name="map" size={16} />
             <span>Change Cover</span>
@@ -1238,7 +1238,7 @@ export default function UserProfilePage() {
                   onClick={() => openMediaPicker("avatar")}
                   aria-label="Change Avatar"
                   title="Change Avatar"
-                  className="absolute right-0 bottom-0 flex size-8 items-center justify-center rounded-full border-2 border-white bg-neutral-900 text-white shadow-md transition-transform hover:scale-105 dark:border-[#12141c] dark:bg-[#1a1d28] dark:text-white"
+                  className="absolute right-0 bottom-0 flex size-8 items-center justify-center rounded-full border-2 border-[var(--surface-card)] bg-[var(--surface-pill)] text-foreground shadow-md transition-transform hover:scale-105 hover:bg-[var(--surface-pill-hover)]"
                 >
                   <AppIcon name="theme" size={16} />
                 </button>
@@ -1347,10 +1347,10 @@ export default function UserProfilePage() {
 
           {/* Expandable Inline Avatar & Cover Studio Picker Panel */}
           {mediaPickerOpen && (
-            <div className="mt-5 rounded-2xl border border-black/[0.08] bg-neutral-50/75 p-4 sm:p-5 dark:border-white/[0.08] dark:bg-[#161922]">
+            <div className="mt-5 rounded-2xl border border-[var(--surface-border)] bg-[var(--surface-field)] p-4 sm:p-5">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-black/[0.07] pb-3.5 dark:border-white/[0.08]">
                 {/* Segmented Switcher: Avatar | Cover Banner */}
-                <div className="inline-flex rounded-xl border border-black/[0.08] bg-white p-1 dark:border-white/[0.08] dark:bg-[#12141c]">
+                <div className="inline-flex rounded-xl border border-[var(--surface-border)] bg-[var(--surface-card)] p-1">
                   <button
                     type="button"
                     onClick={() => {
@@ -1444,7 +1444,7 @@ export default function UserProfilePage() {
                     type="button"
                     onClick={() => setMediaPickerOpen(false)}
                     aria-label="Close appearance studio"
-                    className="flex size-8 items-center justify-center rounded-xl border border-black/[0.08] bg-white text-base leading-none text-muted-foreground transition-colors hover:text-foreground dark:border-white/[0.08] dark:bg-[#12141c]"
+                    className="flex size-8 items-center justify-center rounded-xl border border-[var(--surface-border)] bg-[var(--surface-card)] text-base leading-none text-muted-foreground transition-colors hover:bg-[var(--surface-pill-hover)] hover:text-foreground"
                   >
                     <span aria-hidden="true">×</span>
                   </button>
@@ -1474,7 +1474,7 @@ export default function UserProfilePage() {
                             avatarUrl: "",
                           })
                         }
-                        className={`group flex flex-col items-center gap-2 rounded-xl border bg-white p-3 text-center transition-all dark:bg-[#12141c] ${
+                        className={`group flex flex-col items-center gap-2 rounded-xl border bg-[var(--surface-card)] p-3 text-center transition-all ${
                           isSelected
                             ? "border-transparent ring-2 ring-[var(--accent,var(--primary))]"
                             : "border-black/[0.08] hover:border-black/[0.18] dark:border-white/[0.08] dark:hover:border-white/[0.20]"
@@ -1504,7 +1504,7 @@ export default function UserProfilePage() {
                             coverUrl: "",
                           })
                         }
-                        className={`group flex flex-col gap-2 rounded-xl border bg-white p-2 text-left transition-all dark:bg-[#12141c] ${
+                        className={`group flex flex-col gap-2 rounded-xl border bg-[var(--surface-card)] p-2 text-left transition-all ${
                           isSelected
                             ? "border-transparent ring-2 ring-[var(--accent,var(--primary))]"
                             : "border-black/[0.08] hover:border-black/[0.18] dark:border-white/[0.08] dark:hover:border-white/[0.20]"
@@ -1575,13 +1575,13 @@ export default function UserProfilePage() {
           <div className="mt-4 space-y-4 border-t border-black/[0.07] pt-4 dark:border-white/[0.08]">
             {/* Mode + Provider/Model Row */}
             <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-              <div className="inline-flex self-start rounded-xl border border-black/[0.08] bg-neutral-50 p-1 dark:border-white/[0.08] dark:bg-[#161922]">
+              <div className="inline-flex self-start rounded-xl border border-[var(--surface-border)] bg-[var(--surface-field)] p-1">
                 <button
                   type="button"
                   onClick={() => setImportMode("file")}
                   className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
                     importMode === "file"
-                      ? "bg-white text-foreground shadow-xs dark:bg-[#12141c]"
+                      ? "bg-[var(--surface-card)] text-foreground shadow-xs"
                       : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
@@ -1593,7 +1593,7 @@ export default function UserProfilePage() {
                   onClick={() => setImportMode("paste")}
                   className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
                     importMode === "paste"
-                      ? "bg-white text-foreground shadow-xs dark:bg-[#12141c]"
+                      ? "bg-[var(--surface-card)] text-foreground shadow-xs"
                       : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
@@ -1603,7 +1603,7 @@ export default function UserProfilePage() {
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                <div className="inline-flex rounded-xl border border-black/[0.08] bg-neutral-50 p-1 dark:border-white/[0.08] dark:bg-[#161922]">
+                <div className="inline-flex rounded-xl border border-[var(--surface-border)] bg-[var(--surface-field)] p-1">
                   {AI_PROVIDERS.map((provider) => (
                     <button
                       key={provider.id}
@@ -1616,7 +1616,7 @@ export default function UserProfilePage() {
                       }}
                       className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors ${
                         activeProvider === provider.id
-                          ? "bg-white text-foreground shadow-xs dark:bg-[#12141c]"
+                          ? "bg-[var(--surface-card)] text-foreground shadow-xs"
                           : "text-muted-foreground hover:text-foreground"
                       }`}
                     >
@@ -1640,7 +1640,7 @@ export default function UserProfilePage() {
                 </select>
 
                 {remainingDay !== null && (
-                  <span className="rounded-full border border-black/[0.08] bg-neutral-50 px-2.5 py-1 text-[11px] font-medium text-muted-foreground dark:border-white/[0.08] dark:bg-[#161922]">
+                  <span className="rounded-full border border-[var(--surface-border)] bg-[var(--surface-pill)] px-2.5 py-1 text-[11px] font-medium text-muted-foreground">
                     {remainingDay} left today
                   </span>
                 )}
@@ -1667,8 +1667,8 @@ export default function UserProfilePage() {
                 }}
                 className={`flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed px-4 py-6 text-center transition-colors ${
                   isDragging
-                    ? "border-[var(--accent,var(--primary))] bg-neutral-50 dark:bg-[#161922]"
-                    : "border-black/[0.15] bg-neutral-50/50 hover:border-black/[0.28] dark:border-white/[0.12] dark:bg-[#161922]/60 dark:hover:border-white/[0.24]"
+                    ? "border-[var(--accent,var(--primary))] bg-[var(--surface-field-hover)]"
+                    : "border-[var(--surface-border)] bg-[var(--surface-field)] hover:border-[var(--accent,var(--primary))]/45 hover:bg-[var(--surface-field-hover)]"
                 }`}
               >
                 <input
@@ -1780,7 +1780,7 @@ export default function UserProfilePage() {
                 className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
                   active
                     ? "border-transparent bg-[var(--accent,var(--primary))] text-[var(--accent-ink,var(--primary-foreground))]"
-                    : "border-black/[0.08] bg-white text-muted-foreground hover:border-black/[0.16] hover:text-foreground dark:border-white/10 dark:bg-[#161922] dark:text-zinc-300 dark:hover:border-white/[0.18] dark:hover:text-zinc-100"
+                    : "border-[var(--surface-border)] bg-[var(--surface-pill)] text-muted-foreground hover:bg-[var(--surface-pill-hover)] hover:text-foreground"
                 }`}
               >
                 <span>{tab.label}</span>
@@ -1938,7 +1938,7 @@ export default function UserProfilePage() {
                         className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
                           active
                             ? "border-transparent bg-[var(--accent,var(--primary))] text-[var(--accent-ink,var(--primary-foreground))]"
-                            : "border-black/[0.09] bg-white text-muted-foreground hover:border-black/[0.18] hover:text-foreground dark:border-white/10 dark:bg-[#161922] dark:text-zinc-300 dark:hover:border-white/[0.18] dark:hover:text-zinc-100"
+                            : "border-[var(--surface-border)] bg-[var(--surface-pill)] text-muted-foreground hover:bg-[var(--surface-pill-hover)] hover:text-foreground"
                         }`}
                       >
                         {level}
@@ -1961,7 +1961,7 @@ export default function UserProfilePage() {
                         className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
                           active
                             ? "border-transparent bg-[var(--accent,var(--primary))] text-[var(--accent-ink,var(--primary-foreground))]"
-                            : "border-black/[0.09] bg-white text-muted-foreground hover:border-black/[0.18] hover:text-foreground dark:border-white/10 dark:bg-[#161922] dark:text-zinc-300 dark:hover:border-white/[0.18] dark:hover:text-zinc-100"
+                            : "border-[var(--surface-border)] bg-[var(--surface-pill)] text-muted-foreground hover:bg-[var(--surface-pill-hover)] hover:text-foreground"
                         }`}
                       >
                         {pref}
@@ -2121,7 +2121,7 @@ export default function UserProfilePage() {
             description="Press Enter or comma to add tags quickly. Click any tag's × to remove."
           />
 
-          <div className="rounded-2xl border border-black/[0.06] bg-black/[0.015] p-4 sm:p-5 dark:border-white/[0.08] dark:bg-[#0b0d14]">
+          <div className="rounded-2xl border border-[var(--surface-border)] bg-[var(--surface-field)] p-4 sm:p-5">
             <ChipEditor
               id="profile-skills-input"
               label="Core Skills"
@@ -2135,7 +2135,7 @@ export default function UserProfilePage() {
           </div>
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <div className="rounded-2xl border border-black/[0.06] bg-black/[0.015] p-4 sm:p-5 dark:border-white/[0.08] dark:bg-[#0d1018]">
+            <div className="rounded-2xl border border-[var(--surface-border)] bg-[var(--surface-field)] p-4 sm:p-5">
               <ChipEditor
                 id="profile-languages-input"
                 label="Languages"
@@ -2148,7 +2148,7 @@ export default function UserProfilePage() {
               />
             </div>
 
-            <div className="rounded-2xl border border-black/[0.06] bg-black/[0.015] p-4 sm:p-5 dark:border-white/[0.08] dark:bg-[#0d1018]">
+            <div className="rounded-2xl border border-[var(--surface-border)] bg-[var(--surface-field)] p-4 sm:p-5">
               <ChipEditor
                 id="profile-certifications-input"
                 label="Certifications"
@@ -2186,7 +2186,7 @@ export default function UserProfilePage() {
           />
 
           {draft.experiences.length === 0 ? (
-            <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-black/[0.12] px-4 py-10 text-center dark:border-white/[0.10] dark:bg-[#0d1018]/60">
+            <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-[var(--surface-border)] bg-[var(--surface-field)] px-4 py-10 text-center">
               <AppIcon name="briefcase" size={28} />
               <p className="text-sm font-medium text-foreground">
                 No work experience added yet
@@ -2403,7 +2403,7 @@ export default function UserProfilePage() {
             />
 
             {draft.projects.length === 0 ? (
-              <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-black/[0.12] px-4 py-8 text-center dark:border-white/[0.10] dark:bg-[#0d1018]/60">
+              <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-[var(--surface-border)] bg-[var(--surface-field)] px-4 py-8 text-center">
                 <AppIcon name="projects" size={28} />
                 <p className="text-sm font-medium text-foreground">
                   No projects added yet
@@ -2547,7 +2547,7 @@ export default function UserProfilePage() {
             />
 
             {draft.education.length === 0 ? (
-              <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-black/[0.12] px-4 py-8 text-center dark:border-white/[0.10] dark:bg-[#0d1018]/60">
+              <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-[var(--surface-border)] bg-[var(--surface-field)] px-4 py-8 text-center">
                 <AppIcon name="education" size={28} />
                 <p className="text-sm font-medium text-foreground">
                   No education added yet

@@ -44,22 +44,22 @@ import {
 import type { ProviderId } from "@/types/job-pilot";
 
 const GLASS_SURFACE_CLASS =
-  "rounded-2xl border border-black/[0.09] bg-white/65 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_18px_42px_-20px_rgba(11,14,13,0.10)] dark:border-white/[0.08] dark:bg-[#12141c] dark:shadow-[0_18px_42px_-20px_rgba(0,0,0,0.65)]";
+  "rounded-2xl border border-[var(--surface-border)] bg-[var(--surface-card)] shadow-[0_18px_42px_-20px_rgba(11,14,13,0.10)] dark:shadow-[0_18px_42px_-20px_rgba(0,0,0,0.65)]";
 
 const GLASS_PILL_BUTTON_CLASS =
-  "rounded-full border border-black/[0.09] bg-white/60 text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] transition-all duration-200 hover:-translate-y-0.5 hover:border-black/[0.18] hover:bg-white/80 dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b]";
+  "rounded-full border border-[var(--surface-border)] bg-[var(--surface-pill)] text-foreground transition-all duration-200 hover:-translate-y-0.5 hover:bg-[var(--surface-pill-hover)]";
 
 const PRIMARY_PILL_CLASS =
   "group relative overflow-hidden rounded-full bg-[var(--accent,var(--primary))] text-[var(--accent-ink,var(--primary-foreground))] shadow-[0_0_24px_-6px_color-mix(in_srgb,var(--accent,var(--primary))_60%,transparent)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[var(--accent,var(--primary))] hover:shadow-[0_0_32px_-4px_color-mix(in_srgb,var(--accent,var(--primary))_80%,transparent)]";
 
 const GLASS_INNER_PANEL_CLASS =
-  "rounded-2xl border border-black/[0.08] bg-black/[0.025] dark:border-white/[0.08] dark:bg-[#0d1018] dark:shadow-none";
+  "rounded-2xl border border-[var(--surface-border)] bg-[var(--surface-field)]";
 
 const SELECT_BASE_CLASS =
-  "h-9 w-full appearance-none rounded-full border border-black/[0.09] bg-white/60 pl-4 pr-9 text-sm font-medium text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] outline-none transition-all hover:border-black/[0.18] focus:border-[var(--accent,var(--primary))]/60 focus:ring-2 focus:ring-[var(--accent,var(--primary))]/25 dark:border-white/[0.10] dark:bg-[#0b0d14] dark:text-zinc-100 dark:shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)] dark:hover:border-white/[0.18] dark:focus:border-[var(--accent,var(--primary))] dark:focus:bg-[#0e121d] dark:focus:ring-2 dark:focus:ring-[var(--accent,var(--primary))]/25 dark:[color-scheme:dark]";
+  "h-9 w-full appearance-none rounded-full border border-[var(--surface-border)] bg-[var(--surface-field)] pl-4 pr-9 text-sm font-medium text-foreground outline-none transition-all hover:bg-[var(--surface-field-hover)] focus:border-[var(--accent,var(--primary))]/60 focus:ring-2 focus:ring-[var(--accent,var(--primary))]/25 dark:[color-scheme:dark]";
 
 const SETTINGS_INPUT_CLASS =
-  "h-10 rounded-full border-black/[0.09] bg-white/60 px-4 dark:rounded-xl dark:border-white/[0.10] dark:bg-[#0b0d14] dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)] dark:hover:border-white/[0.18] dark:focus-visible:border-[var(--accent,var(--primary))] dark:focus-visible:bg-[#0e121d] dark:focus-visible:ring-2 dark:focus-visible:ring-[var(--accent,var(--primary))]/25";
+  "h-10 rounded-full border border-[var(--surface-border)] bg-[var(--surface-field)] px-4 text-foreground placeholder:text-muted-foreground hover:bg-[var(--surface-field-hover)] focus-visible:border-[var(--accent,var(--primary))]/60 focus-visible:ring-2 focus-visible:ring-[var(--accent,var(--primary))]/20";
 
 type ColorHexRowProps = {
   id: string;
@@ -121,7 +121,7 @@ function ColorHexRow({
             }
           }}
           onBlur={() => setEditingText(null)}
-          className="h-9 w-28 rounded-full border-black/[0.09] bg-white/60 text-center font-mono text-sm uppercase tracking-wide dark:border-white/[0.10] dark:bg-[#0b0d14] dark:text-zinc-100 dark:shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)] dark:hover:border-white/[0.18] dark:focus-visible:border-[var(--accent,var(--primary))] dark:focus-visible:bg-[#0e121d] dark:focus-visible:ring-2 dark:focus-visible:ring-[var(--accent,var(--primary))]/25"
+          className="h-9 w-28 rounded-full border border-[var(--surface-border)] bg-[var(--surface-field)] text-center font-mono text-sm uppercase tracking-wide text-foreground placeholder:text-muted-foreground hover:bg-[var(--surface-field-hover)] focus-visible:border-[var(--accent,var(--primary))]/60 focus-visible:ring-2 focus-visible:ring-[var(--accent,var(--primary))]/20"
         />
       </div>
 
@@ -160,7 +160,7 @@ function ColorHexRow({
             ).map((ch) => (
               <label
                 key={ch.key}
-                className="flex items-center gap-1 rounded-full border border-black/[0.08] bg-white/60 px-2.5 py-1 dark:border-white/[0.10] dark:bg-[#0b0d14] dark:shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)] dark:focus-within:border-[var(--accent,var(--primary))] dark:focus-within:bg-[#0e121d]"
+                className="flex items-center gap-1 rounded-full border border-[var(--surface-border)] bg-[var(--surface-field)] px-2.5 py-1 focus-within:border-[var(--accent,var(--primary))]/60"
               >
                 <span className="text-[11px] font-semibold text-muted-foreground">
                   {ch.label}
@@ -460,7 +460,7 @@ export default function SettingsPage() {
                 Match your system preference or lock Light or Dark mode.
               </p>
             </div>
-            <div className="inline-grid grid-cols-3 gap-1 rounded-full border border-black/[0.09] bg-black/[0.04] p-1 sm:min-w-[260px] dark:border-white/[0.08] dark:bg-[#0b0d14]">
+            <div className="inline-grid grid-cols-3 gap-1 rounded-full border border-[var(--surface-border)] bg-[var(--surface-field)] p-1 sm:min-w-[260px]">
               {(
                 [
                   { id: "system", label: "System", icon: "laptop" },
@@ -481,7 +481,7 @@ export default function SettingsPage() {
                     }
                     className={`flex items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-sm transition-all duration-150 ${
                       active
-                        ? "bg-white/90 font-medium text-foreground shadow-sm dark:bg-[#1e212b]"
+                        ? "bg-[var(--surface-card)] font-medium text-foreground shadow-sm"
                         : "text-muted-foreground hover:text-foreground"
                     }`}
                   >
@@ -503,7 +503,7 @@ export default function SettingsPage() {
                 Boost border visibility and secondary text contrast.
               </p>
             </div>
-            <div className="inline-grid grid-cols-2 gap-1 rounded-full border border-black/[0.09] bg-black/[0.04] p-1 sm:min-w-[200px] dark:border-white/[0.08] dark:bg-[#0b0d14]">
+            <div className="inline-grid grid-cols-2 gap-1 rounded-full border border-[var(--surface-border)] bg-[var(--surface-field)] p-1 sm:min-w-[200px]">
               {(
                 [
                   { id: "default", label: "Default" },
@@ -518,7 +518,7 @@ export default function SettingsPage() {
                     onClick={() => updateSettings({ contrastMode: option.id })}
                     className={`rounded-full px-3 py-1.5 text-sm transition-all duration-150 ${
                       active
-                        ? "bg-white/90 font-medium text-foreground shadow-sm dark:bg-[#1e212b]"
+                        ? "bg-[var(--surface-card)] font-medium text-foreground shadow-sm"
                         : "text-muted-foreground hover:text-foreground"
                     }`}
                   >
@@ -712,7 +712,7 @@ export default function SettingsPage() {
           />
         </CardContent>
 
-        <CardFooter className="flex flex-wrap items-center justify-between gap-3 border-t border-black/[0.08] bg-black/[0.02] px-6 py-3.5 dark:border-white/[0.08] dark:bg-[#171920]">
+        <CardFooter className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--surface-border)] bg-[var(--surface-field)] px-6 py-3.5">
           <span className="text-xs font-medium text-muted-foreground">
             Generated Surface Scale
           </span>
@@ -727,7 +727,7 @@ export default function SettingsPage() {
             ].map((swatch) => (
               <div
                 key={swatch.name}
-                className="flex items-center gap-1.5 rounded-full border border-black/[0.08] bg-white/50 px-2.5 py-1 text-[11px] text-muted-foreground dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none"
+                className="flex items-center gap-1.5 rounded-full border border-[var(--surface-border)] bg-[var(--surface-pill)] px-2.5 py-1 text-[11px] text-muted-foreground"
               >
                 <span
                   className={`size-3 rounded-full border border-border ${swatch.cls}`}
@@ -877,7 +877,7 @@ export default function SettingsPage() {
                 <Textarea
                   id="set-resume"
                   rows={6}
-                  className="rounded-2xl border-black/[0.09] bg-white/60 p-4 font-mono text-xs leading-relaxed dark:rounded-xl dark:border-white/[0.10] dark:bg-[#0b0d14] dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)] dark:hover:border-white/[0.18] dark:focus-visible:border-[var(--accent,var(--primary))] dark:focus-visible:bg-[#0e121d] dark:focus-visible:ring-2 dark:focus-visible:ring-[var(--accent,var(--primary))]/25"
+                  className="rounded-xl border border-[var(--surface-border)] bg-[var(--surface-field)] p-4 font-mono text-xs leading-relaxed text-foreground placeholder:text-muted-foreground hover:bg-[var(--surface-field-hover)] focus-visible:border-[var(--accent,var(--primary))]/60 focus-visible:ring-2 focus-visible:ring-[var(--accent,var(--primary))]/20"
                   value={defaultResumeText}
                   onChange={(e) => setDefaultResumeText(e.target.value)}
                   placeholder="Paste your default resume text here to pre-fill Find Jobs..."
