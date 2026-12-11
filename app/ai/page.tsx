@@ -251,10 +251,10 @@ const QUICK_PILLS: QuickPillConfig[] = [
 ];
 
 const PROMPT_PILL_CLASS =
-  "inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border border-black/[0.08] bg-[#f4f6fa] px-3 py-1.5 text-xs font-medium text-[#1e293b] transition-colors hover:border-black/[0.14] hover:bg-[#e8edf5] hover:text-[#0f172a] disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/[0.10] dark:bg-[#1a1d27] dark:text-white/85 dark:hover:border-[var(--accent,var(--primary))]/40 dark:hover:bg-[#232836] dark:hover:text-white";
+  "inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--surface-border)] bg-[var(--surface-pill)] px-3 py-1.5 text-xs font-medium text-[#1e293b] transition-colors hover:border-[var(--accent,var(--primary))]/40 hover:bg-[var(--surface-pill-hover)] hover:text-[#0f172a] disabled:cursor-not-allowed disabled:opacity-50 dark:text-white/85 dark:hover:text-white";
 
 const PROMPT_PILL_COMPACT_CLASS =
-  "inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full border border-black/[0.08] bg-[#f4f6fa] px-2.5 py-1 text-[11px] font-medium text-[#1e293b] transition-colors hover:border-black/[0.14] hover:bg-[#e8edf5] hover:text-[#0f172a] disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/[0.10] dark:bg-[#1a1d27] dark:text-white/85 dark:hover:border-[var(--accent,var(--primary))]/40 dark:hover:bg-[#232836] dark:hover:text-white";
+  "inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full border border-[var(--surface-border)] bg-[var(--surface-pill)] px-2.5 py-1 text-[11px] font-medium text-[#1e293b] transition-colors hover:border-[var(--accent,var(--primary))]/40 hover:bg-[var(--surface-pill-hover)] hover:text-[#0f172a] disabled:cursor-not-allowed disabled:opacity-50 dark:text-white/85 dark:hover:text-white";
 
 const THINKING_STATUS_LABELS = [
   "Thinking...",
@@ -565,7 +565,7 @@ function InlineJobDetailCard({
   };
 
   return (
-    <div className="mt-4 rounded-xl border border-black/[0.09] bg-white p-4 shadow-2xs dark:border-white/[0.10] dark:bg-[#12141c]">
+    <div className="mt-4 rounded-xl border border-[var(--surface-border)] bg-white/90 p-4 shadow-2xs dark:bg-[var(--surface-card)]">
       {/* Header Row */}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
@@ -599,7 +599,7 @@ function InlineJobDetailCard({
             href={safeUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex shrink-0 items-center gap-1 rounded-full border border-black/[0.10] bg-black/[0.03] px-3 py-1.5 text-xs font-medium text-[#0f172a] transition-colors hover:border-black/[0.22] hover:bg-black/[0.06] dark:border-white/[0.12] dark:bg-white/[0.06] dark:text-white/90 dark:hover:border-white/[0.24] dark:hover:bg-white/[0.12]"
+            className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[var(--surface-border)] bg-[var(--surface-pill)] px-3 py-1.5 text-xs font-medium text-[#0f172a] transition-colors hover:bg-[var(--surface-pill-hover)] dark:text-white/90"
           >
             <span>Verify Posting</span>
             <span aria-hidden="true" className="text-xs leading-none">
@@ -624,7 +624,7 @@ function InlineJobDetailCard({
           </span>
         )}
         {jobDetail.source && (
-          <span className="inline-flex items-center rounded-full border border-black/[0.08] bg-black/[0.025] px-2.5 py-0.5 text-[11px] font-medium text-slate-600 dark:border-white/[0.09] dark:bg-white/[0.04] dark:text-white/70">
+          <span className="inline-flex items-center rounded-full border border-[var(--surface-border)] bg-[var(--surface-pill)] px-2.5 py-0.5 text-[11px] font-medium text-slate-600 dark:text-white/70">
             Source: {jobDetail.source}
           </span>
         )}
@@ -690,7 +690,7 @@ function InlineJobDetailCard({
               {benefits.map((benefit, idx) => (
                 <span
                   key={idx}
-                  className="inline-flex items-center rounded-full border border-black/[0.08] bg-black/[0.025] px-2.5 py-0.5 text-[11px] font-medium text-slate-700 dark:border-white/[0.09] dark:bg-[#171920] dark:text-white/80"
+                  className="inline-flex items-center rounded-full border border-[var(--surface-border)] bg-[var(--surface-pill)] px-2.5 py-0.5 text-[11px] font-medium text-slate-700 dark:text-white/80"
                 >
                   {benefit}
                 </span>
@@ -724,7 +724,7 @@ function InlineJobDetailCard({
             </button>
 
             {showFullDescription && (
-              <div className="mt-2 max-h-[280px] overflow-y-auto rounded-lg border border-black/[0.07] bg-[#f8fafc] p-3 text-xs leading-relaxed whitespace-pre-wrap text-slate-700 [scrollbar-width:none] dark:border-white/[0.08] dark:bg-[#171920] dark:text-white/80 [&::-webkit-scrollbar]:hidden">
+              <div className="mt-2 max-h-[280px] overflow-y-auto rounded-lg border border-[var(--surface-border)] bg-[var(--surface-field)] p-3 text-xs leading-relaxed whitespace-pre-wrap text-slate-700 [scrollbar-width:none] dark:text-white/80 [&::-webkit-scrollbar]:hidden">
                 {jobDetail.fullDescription}
               </div>
             )}
@@ -733,7 +733,7 @@ function InlineJobDetailCard({
       </div>
 
       {/* Prominent Bottom CTA Bar */}
-      <div className="mt-4 flex flex-wrap items-center gap-2.5 border-t border-black/[0.07] pt-3.5 dark:border-white/[0.08]">
+      <div className="mt-4 flex flex-wrap items-center gap-2.5 border-t border-[var(--surface-border)] pt-3.5">
         <button
           type="button"
           disabled={isBusy}
@@ -751,7 +751,7 @@ function InlineJobDetailCard({
           className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-medium transition-colors ${
             isSaved
               ? "cursor-default border-emerald-500/30 bg-emerald-500/12 text-emerald-700 dark:border-emerald-400/30 dark:bg-emerald-400/12 dark:text-emerald-300"
-              : "cursor-pointer border-black/[0.10] bg-white text-[#0f172a] hover:border-black/[0.22] hover:bg-black/[0.03] dark:border-white/[0.12] dark:bg-[#171920] dark:text-white/90 dark:hover:border-white/[0.24] dark:hover:bg-[#1e212b]"
+              : "cursor-pointer border-[var(--surface-border)] bg-[var(--surface-pill)] text-[#0f172a] hover:bg-[var(--surface-pill-hover)] dark:text-white/90"
           }`}
         >
           {isSaved ? (
@@ -828,7 +828,7 @@ function InlineGeneratedResumeCard({
   };
 
   return (
-    <div className="mt-4 rounded-xl border border-black/[0.09] bg-white p-4 shadow-2xs dark:border-white/[0.10] dark:bg-[#12141c]">
+    <div className="mt-4 rounded-xl border border-[var(--surface-border)] bg-white/90 p-4 shadow-2xs dark:bg-[var(--surface-card)]">
       {/* Header: Best Template Pill + Reason */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--accent,var(--primary))]/35 bg-[var(--accent,var(--primary))]/15 px-3 py-1 text-xs font-semibold text-foreground">
@@ -856,7 +856,7 @@ function InlineGeneratedResumeCard({
         <div
           role="tablist"
           aria-label="Tailored application documents"
-          className="inline-flex rounded-lg border border-black/[0.08] bg-black/[0.03] p-0.5 dark:border-white/[0.09] dark:bg-[#171920]"
+          className="inline-flex rounded-lg border border-[var(--surface-border)] bg-[var(--surface-field)] p-0.5"
         >
           <button
             type="button"
@@ -865,7 +865,7 @@ function InlineGeneratedResumeCard({
             onClick={() => setActiveTab("resume")}
             className={`cursor-pointer rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
               activeTab === "resume"
-                ? "bg-white text-[#0f172a] shadow-2xs dark:bg-[#111216] dark:text-white"
+                ? "bg-white text-[#0f172a] shadow-2xs dark:bg-[var(--surface-card)] dark:text-white"
                 : "text-slate-600 hover:text-[#0f172a] dark:text-white/65 dark:hover:text-white"
             }`}
           >
@@ -878,7 +878,7 @@ function InlineGeneratedResumeCard({
             onClick={() => setActiveTab("cover")}
             className={`cursor-pointer rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
               activeTab === "cover"
-                ? "bg-white text-[#0f172a] shadow-2xs dark:bg-[#111216] dark:text-white"
+                ? "bg-white text-[#0f172a] shadow-2xs dark:bg-[var(--surface-card)] dark:text-white"
                 : "text-slate-600 hover:text-[#0f172a] dark:text-white/65 dark:hover:text-white"
             }`}
           >
@@ -889,7 +889,7 @@ function InlineGeneratedResumeCard({
         <button
           type="button"
           onClick={() => void handleCopy()}
-          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-black/[0.10] bg-white px-3 py-1 text-xs font-medium text-[#0f172a] transition-colors hover:border-black/[0.22] hover:bg-black/[0.03] dark:border-white/[0.12] dark:bg-[#171920] dark:text-white/90 dark:hover:border-white/[0.24] dark:hover:bg-[#1e212b]"
+          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[var(--surface-border)] bg-[var(--surface-pill)] px-3 py-1 text-xs font-medium text-[#0f172a] transition-colors hover:bg-[var(--surface-pill-hover)] dark:text-white/90"
         >
           {copied ? (
             <>
@@ -906,12 +906,12 @@ function InlineGeneratedResumeCard({
       </div>
 
       {/* Document Viewer */}
-      <pre className="mt-3 max-h-[380px] overflow-y-auto rounded-lg border border-black/[0.07] bg-[#f8fafc] p-3.5 font-mono text-xs leading-relaxed whitespace-pre-wrap text-[#0f172a] [scrollbar-width:none] dark:border-white/[0.08] dark:bg-[#171920] dark:text-[#eef1f8] [&::-webkit-scrollbar]:hidden">
+      <pre className="mt-3 max-h-[380px] overflow-y-auto rounded-lg border border-[var(--surface-border)] bg-[var(--surface-field)] p-3.5 font-mono text-xs leading-relaxed whitespace-pre-wrap text-[#0f172a] [scrollbar-width:none] dark:text-[#eef1f8] [&::-webkit-scrollbar]:hidden">
         {activeContent}
       </pre>
 
       {/* Action Buttons */}
-      <div className="mt-3.5 flex flex-wrap items-center gap-2 border-t border-black/[0.07] pt-3.5 dark:border-white/[0.08]">
+      <div className="mt-3.5 flex flex-wrap items-center gap-2 border-t border-[var(--surface-border)] pt-3.5">
         <button
           type="button"
           onClick={onOpenInBuilder}
@@ -930,7 +930,7 @@ function InlineGeneratedResumeCard({
           className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-medium transition-colors ${
             isSaved
               ? "cursor-default border-emerald-500/30 bg-emerald-500/12 text-emerald-700 dark:border-emerald-400/30 dark:bg-emerald-400/12 dark:text-emerald-300"
-              : "cursor-pointer border-black/[0.10] bg-white text-[#0f172a] hover:border-black/[0.22] hover:bg-black/[0.03] dark:border-white/[0.12] dark:bg-[#171920] dark:text-white/90 dark:hover:border-white/[0.24] dark:hover:bg-[#1e212b]"
+              : "cursor-pointer border-[var(--surface-border)] bg-[var(--surface-pill)] text-[#0f172a] hover:bg-[var(--surface-pill-hover)] dark:text-white/90"
           }`}
         >
           {isSaved ? (
@@ -1059,7 +1059,7 @@ function ProviderBrandAvatar({
 
       <span
         role="tooltip"
-        className="pointer-events-none absolute bottom-full left-0 z-30 mb-1.5 whitespace-nowrap rounded-full border border-black/[0.08] bg-[#0f172a] px-2.5 py-1 text-[11px] font-medium text-white opacity-0 shadow-md transition-opacity duration-150 group-hover/provider:opacity-100 dark:border-white/[0.14] dark:bg-[#191d28] dark:text-white/95"
+        className="pointer-events-none absolute bottom-full left-0 z-30 mb-1.5 whitespace-nowrap rounded-full border border-[var(--surface-border)] bg-[#0f172a] px-2.5 py-1 text-[11px] font-medium text-white opacity-0 shadow-md transition-opacity duration-150 group-hover/provider:opacity-100 dark:bg-[var(--surface-card)] dark:text-white/95"
       >
         {tooltip}
       </span>
@@ -1283,7 +1283,7 @@ function AiThinkingCard({
         pulsing
       />
 
-      <div className="min-w-0 flex-1 rounded-2xl bg-white/80 px-4 py-3 sm:px-5 dark:bg-[#0e1118]/70">
+      <div className="min-w-0 flex-1 rounded-2xl border border-[var(--surface-border)] bg-white/90 px-4 py-3 sm:px-5 dark:bg-[var(--surface-card)]">
         <div className="flex items-center gap-2">
           <span className="text-[13px] font-medium text-[#0f172a] dark:text-[#eef1f8]">
             {activeLabel}
@@ -1819,6 +1819,7 @@ export default function AiCopilotPage() {
     null
   );
   const [highlightUpload, setHighlightUpload] = React.useState(false);
+  const [showScrollToBottom, setShowScrollToBottom] = React.useState(false);
 
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
   const textareaRef = React.useRef<HTMLTextAreaElement | null>(null);
@@ -1826,6 +1827,11 @@ export default function AiCopilotPage() {
   const latestAssistantRef = React.useRef<HTMLDivElement | null>(null);
   const scrolledToTopMessageIdRef = React.useRef<string | null>(null);
   const forceScrollRef = React.useRef(false);
+  const userScrolledAwayRef = React.useRef(false);
+  const isProgrammaticScrollRef = React.useRef(false);
+  const programmaticScrollTimeoutRef = React.useRef<number | null>(null);
+  const lastScrollTopRef = React.useRef(0);
+  const touchStartYRef = React.useRef<number | null>(null);
   const highlightTimeoutRef = React.useRef<number | null>(null);
 
   const isBusy = isSending || isUploadingResume;
@@ -2014,24 +2020,108 @@ export default function AiCopilotPage() {
     };
   }, [streamingMessage]);
 
-  const streamedLength = streamingMessageId ? streamingVisibleChars : 0;
+  const scrollContainerTo = React.useCallback(
+    (top: number, behavior: ScrollBehavior) => {
+      const target = scrollContainerRef.current;
+      if (!target) return;
+      isProgrammaticScrollRef.current = true;
+      if (programmaticScrollTimeoutRef.current !== null) {
+        window.clearTimeout(programmaticScrollTimeoutRef.current);
+      }
+      target.scrollTo({ top, behavior });
+      programmaticScrollTimeoutRef.current = window.setTimeout(
+        () => {
+          isProgrammaticScrollRef.current = false;
+          programmaticScrollTimeoutRef.current = null;
+        },
+        behavior === "smooth" ? 650 : 80
+      );
+    },
+    []
+  );
 
-  const isUserNearBottomRef = React.useRef(true);
+  const handleThreadWheel = React.useCallback(
+    (e: React.WheelEvent<HTMLDivElement>) => {
+      if (e.deltaY < 0) {
+        isProgrammaticScrollRef.current = false;
+        userScrolledAwayRef.current = true;
+        const el = scrollContainerRef.current;
+        if (el) {
+          const distanceFromBottom =
+            el.scrollHeight - el.scrollTop - el.clientHeight;
+          setShowScrollToBottom(distanceFromBottom > 180);
+        }
+      }
+    },
+    []
+  );
+
+  const handleThreadTouchStart = React.useCallback(
+    (e: React.TouchEvent<HTMLDivElement>) => {
+      touchStartYRef.current = e.touches[0]?.clientY ?? null;
+    },
+    []
+  );
+
+  const handleThreadTouchMove = React.useCallback(
+    (e: React.TouchEvent<HTMLDivElement>) => {
+      const startY = touchStartYRef.current;
+      const currentY = e.touches[0]?.clientY;
+      if (startY !== null && typeof currentY === "number") {
+        if (currentY - startY > 8) {
+          isProgrammaticScrollRef.current = false;
+          userScrolledAwayRef.current = true;
+          const el = scrollContainerRef.current;
+          if (el) {
+            const distanceFromBottom =
+              el.scrollHeight - el.scrollTop - el.clientHeight;
+            setShowScrollToBottom(distanceFromBottom > 180);
+          }
+        }
+      }
+    },
+    []
+  );
 
   const handleThreadScroll = React.useCallback(() => {
     const el = scrollContainerRef.current;
     if (!el) return;
     const distanceFromBottom =
       el.scrollHeight - el.scrollTop - el.clientHeight;
-    isUserNearBottomRef.current = distanceFromBottom <= 160;
+
+    if (distanceFromBottom <= 80) {
+      userScrolledAwayRef.current = false;
+      setShowScrollToBottom(false);
+    } else if (!isProgrammaticScrollRef.current) {
+      if (el.scrollTop < lastScrollTopRef.current - 4) {
+        userScrolledAwayRef.current = true;
+      }
+      setShowScrollToBottom(
+        userScrolledAwayRef.current && distanceFromBottom > 180
+      );
+    } else {
+      setShowScrollToBottom(
+        userScrolledAwayRef.current && distanceFromBottom > 180
+      );
+    }
+
+    lastScrollTopRef.current = el.scrollTop;
   }, []);
 
-  // Smart auto-scroll:
-  // - While sending or uploading a resume: scroll smoothly to bottom so the user sees their prompt + Thinking card.
-  // - When the newest message is an assistant reply:
-  //   - If it has job cards OR is taller than 55% of the viewport, scroll smoothly to the TOP of that assistant message
-  //     and avoid yanking the viewport back down to the bottom during/after streaming.
-  //   - Otherwise (short reply), scroll to the bottom as normal.
+  const handleJumpToLatest = React.useCallback(() => {
+    userScrolledAwayRef.current = false;
+    setShowScrollToBottom(false);
+    const target = scrollContainerRef.current;
+    if (!target) return;
+    scrollContainerTo(target.scrollHeight, "smooth");
+  }, [scrollContainerTo]);
+
+  // Smart auto-scroll directly on scrollContainerRef:
+  // - While sending/uploading (and user hasn't scrolled away): scroll smoothly to bottom.
+  // - When an assistant message renders (after first visible chars or non-streaming):
+  //   - If it has structured cards (jobs/jobDetail/generatedResume) or is taller than 62% of the viewport,
+  //     scroll smoothly ONCE to the top of that assistant reply inside scrollContainer.
+  //   - Otherwise (text reply / follow-up), follow the bottom smoothly throughout streaming and on completion.
   React.useEffect(() => {
     const el = scrollContainerRef.current;
     if (!el) return;
@@ -2039,7 +2129,7 @@ export default function AiCopilotPage() {
     const shouldForce = forceScrollRef.current;
     if (shouldForce) {
       forceScrollRef.current = false;
-      isUserNearBottomRef.current = true;
+      userScrolledAwayRef.current = false;
     }
 
     const rafId = window.requestAnimationFrame(() => {
@@ -2048,13 +2138,22 @@ export default function AiCopilotPage() {
 
       if (isSending || isUploadingResume) {
         scrolledToTopMessageIdRef.current = null;
-        isUserNearBottomRef.current = true;
-        target.scrollTo({ top: target.scrollHeight, behavior: "smooth" });
+        if (!userScrolledAwayRef.current) {
+          scrollContainerTo(target.scrollHeight, "smooth");
+        }
         return;
       }
 
       const newestMsg = messages[messages.length - 1];
       if (newestMsg && newestMsg.role === "assistant") {
+        const isStreamingThisMsg = newestMsg.id === streamingMessageId;
+        if (isStreamingThisMsg && streamingVisibleChars === 0) {
+          return;
+        }
+        if (userScrolledAwayRef.current) {
+          return;
+        }
+
         const assistantEl = latestAssistantRef.current;
         const hasStructuredCard = Boolean(
           (newestMsg.jobs && newestMsg.jobs.length > 0) ||
@@ -2063,7 +2162,7 @@ export default function AiCopilotPage() {
         );
         const isTallReply =
           assistantEl !== null &&
-          assistantEl.offsetHeight > target.clientHeight * 0.55;
+          assistantEl.offsetHeight > target.clientHeight * 0.62;
 
         if (hasStructuredCard || isTallReply) {
           if (
@@ -2071,11 +2170,13 @@ export default function AiCopilotPage() {
             assistantEl
           ) {
             scrolledToTopMessageIdRef.current = newestMsg.id;
-            isUserNearBottomRef.current = false;
-            assistantEl.scrollIntoView({
-              behavior: "smooth",
-              block: "start",
-            });
+            const containerRect = target.getBoundingClientRect();
+            const msgRect = assistantEl.getBoundingClientRect();
+            const msgTopInScroll = Math.max(
+              0,
+              target.scrollTop + (msgRect.top - containerRect.top) - 16
+            );
+            scrollContainerTo(msgTopInScroll, "smooth");
           }
           return;
         }
@@ -2083,15 +2184,18 @@ export default function AiCopilotPage() {
         if (scrolledToTopMessageIdRef.current === newestMsg.id) {
           return;
         }
+
+        const shouldSmooth = shouldForce || !isStreamingThisMsg;
+        scrollContainerTo(
+          target.scrollHeight,
+          shouldSmooth ? "smooth" : "auto"
+        );
+        return;
       }
 
-      if (!shouldForce && !isUserNearBottomRef.current) return;
+      if (!shouldForce && userScrolledAwayRef.current) return;
 
-      if (shouldForce) {
-        target.scrollTo({ top: target.scrollHeight, behavior: "smooth" });
-      } else {
-        target.scrollTop = target.scrollHeight;
-      }
+      scrollContainerTo(target.scrollHeight, shouldForce ? "smooth" : "auto");
     });
 
     return () => {
@@ -2101,8 +2205,9 @@ export default function AiCopilotPage() {
     messages,
     isSending,
     isUploadingResume,
-    streamedLength,
+    streamingVisibleChars,
     streamingMessageId,
+    scrollContainerTo,
   ]);
 
   // Auto-resize active textarea
@@ -2114,11 +2219,14 @@ export default function AiCopilotPage() {
     el.style.height = `${Math.min(el.scrollHeight, maxHeight)}px`;
   }, [draft, isHeroMode]);
 
-  // Clean up highlight timeout on unmount
+  // Clean up timers on unmount
   React.useEffect(() => {
     return () => {
       if (highlightTimeoutRef.current !== null) {
         window.clearTimeout(highlightTimeoutRef.current);
+      }
+      if (programmaticScrollTimeoutRef.current !== null) {
+        window.clearTimeout(programmaticScrollTimeoutRef.current);
       }
     };
   }, []);
@@ -2146,6 +2254,8 @@ export default function AiCopilotPage() {
 
   const handleNewChat = () => {
     scrolledToTopMessageIdRef.current = null;
+    userScrolledAwayRef.current = false;
+    setShowScrollToBottom(false);
     setMessages([]);
     setStreamingMessageId(null);
     setStreamingVisibleChars(0);
@@ -2223,6 +2333,8 @@ export default function AiCopilotPage() {
       }));
 
       forceScrollRef.current = true;
+      userScrolledAwayRef.current = false;
+      setShowScrollToBottom(false);
       setMessages((prev) => [...prev, userMsg]);
       setIsSending(true);
 
@@ -2400,6 +2512,8 @@ export default function AiCopilotPage() {
     };
 
     forceScrollRef.current = true;
+    userScrolledAwayRef.current = false;
+    setShowScrollToBottom(false);
     setMessages((prev) => [...prev, userMsg]);
     setIsUploadingResume(true);
 
@@ -2700,7 +2814,7 @@ export default function AiCopilotPage() {
 
   return (
     <div
-      className={`relative flex w-full flex-col overflow-hidden bg-[#ffffff] dark:bg-[#05060b] ${
+      className={`relative flex w-full flex-col overflow-hidden bg-[var(--bg)] ${
         isHeroMode
           ? "min-h-[calc(100dvh-3.5rem)] flex-1"
           : "h-[calc(100dvh-3.5rem)] overflow-hidden"
@@ -2739,7 +2853,7 @@ export default function AiCopilotPage() {
           <div
             role="group"
             aria-label="AI provider"
-            className="inline-flex items-center gap-0.5 rounded-full border border-black/[0.08] bg-white/80 p-0.5 shadow-2xs dark:border-white/[0.10] dark:bg-white/[0.06]"
+            className="inline-flex items-center gap-0.5 rounded-full border border-[var(--surface-border)] bg-[var(--surface-pill)] p-0.5 shadow-2xs"
           >
             {AI_PROVIDERS.map((item) => {
               const isActive = item.id === provider;
@@ -2773,7 +2887,7 @@ export default function AiCopilotPage() {
                   </button>
                   <span
                     role="tooltip"
-                    className="pointer-events-none absolute top-full left-1/2 z-30 mt-1.5 -translate-x-1/2 whitespace-nowrap rounded-full border border-black/[0.08] bg-[#0f172a] px-2.5 py-1 text-[11px] font-medium text-white opacity-0 shadow-md transition-opacity duration-150 group-hover/btn:opacity-100 dark:border-white/[0.14] dark:bg-[#191d28] dark:text-white/95"
+                    className="pointer-events-none absolute top-full left-1/2 z-30 mt-1.5 -translate-x-1/2 whitespace-nowrap rounded-full border border-[var(--surface-border)] bg-[#0f172a] px-2.5 py-1 text-[11px] font-medium text-white opacity-0 shadow-md transition-opacity duration-150 group-hover/btn:opacity-100 dark:bg-[var(--surface-card)] dark:text-white/95"
                   >
                     {providerTooltip}
                   </span>
@@ -2795,13 +2909,13 @@ export default function AiCopilotPage() {
                 activeModelOption?.description ||
                 getProviderModelTooltip(provider, model)
               }
-              className="h-7 max-w-[164px] cursor-pointer appearance-none rounded-full border border-black/[0.08] bg-white/80 py-0 pr-6.5 pl-2.5 text-[11px] font-medium text-[#111420] outline-none transition-colors hover:border-black/[0.16] focus-visible:border-black/30 disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/[0.10] dark:bg-[#0b0d14] dark:text-zinc-100 dark:shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)] dark:hover:border-white/[0.18] dark:focus-visible:border-[var(--accent,var(--primary))] dark:focus-visible:bg-[#0e121d] dark:focus-visible:ring-2 dark:focus-visible:ring-[var(--accent,var(--primary))]/25 dark:[color-scheme:dark]"
+              className="h-7 max-w-[164px] cursor-pointer appearance-none rounded-full border border-[var(--surface-border)] bg-[var(--surface-field)] py-0 pr-6.5 pl-2.5 text-[11px] font-medium text-[#111420] outline-none transition-colors hover:bg-[var(--surface-pill-hover)] focus-visible:border-[var(--accent,var(--primary))]/55 focus-visible:bg-[var(--surface-card)] focus-visible:ring-2 focus-visible:ring-[var(--accent,var(--primary))]/20 disabled:cursor-not-allowed disabled:opacity-60 dark:text-zinc-100 dark:[color-scheme:dark]"
             >
               {activeProviderConfig.models.map((opt) => (
                 <option
                   key={opt.id}
                   value={opt.id}
-                  className="bg-white text-[#101420] dark:bg-[#11131a] dark:text-white"
+                  className="bg-white text-[#101420] dark:bg-[var(--bg)] dark:text-white"
                 >
                   {opt.label}
                 </option>
@@ -2820,7 +2934,7 @@ export default function AiCopilotPage() {
               className={`inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-[11px] font-medium ${
                 remainingDay <= 5
                   ? "border-amber-500/35 bg-amber-500/12 text-amber-800 dark:border-amber-400/35 dark:bg-amber-400/12 dark:text-amber-200"
-                  : "border-black/[0.08] bg-white/75 text-slate-600 dark:border-white/[0.10] dark:bg-white/[0.06] dark:text-white/65"
+                  : "border-[var(--surface-border)] bg-[var(--surface-pill)] text-slate-600 dark:text-white/65"
               }`}
             >
               <AppIcon name="lightning" size={15} />
@@ -2838,7 +2952,7 @@ export default function AiCopilotPage() {
               type="button"
               onClick={handleNewChat}
               disabled={isBusy}
-              className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-full border border-black/[0.08] bg-white/80 px-3 text-[11px] font-medium text-[#111420] transition-colors hover:border-black/[0.18] hover:bg-white disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/[0.10] dark:bg-white/[0.06] dark:text-white/85 dark:hover:border-white/[0.22] dark:hover:bg-white/[0.11]"
+              className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-full border border-[var(--surface-border)] bg-[var(--surface-pill)] px-3 text-[11px] font-medium text-[#111420] transition-colors hover:bg-[var(--surface-pill-hover)] disabled:cursor-not-allowed disabled:opacity-50 dark:text-white/85 dark:hover:text-white"
             >
               <AppIcon name="refresh" size={15} />
               <span>New Chat</span>
@@ -2864,7 +2978,7 @@ export default function AiCopilotPage() {
             </p>
 
             {/* Theme-Harmonized Floating Prompt Card */}
-            <div className="mt-8 w-full max-w-[820px] rounded-[28px] border border-black/[0.09] bg-white p-4 text-left text-[#0f172a] shadow-[0_24px_64px_-18px_rgba(15,23,42,0.16)] transition-[border-color,box-shadow,background-color] duration-200 focus-within:border-black/20 sm:p-5 dark:border-white/[0.10] dark:bg-[#0b0d14] dark:text-zinc-100 dark:shadow-[inset_0_1px_2px_rgba(0,0,0,0.45),0_28px_80px_-18px_rgba(0,0,0,0.82),0_0_36px_-14px_color-mix(in_srgb,var(--glow-1)_32%,transparent)] dark:hover:border-white/[0.18] dark:focus-within:border-[var(--accent,var(--primary))] dark:focus-within:bg-[#0e121d] dark:focus-within:ring-2 dark:focus-within:ring-[var(--accent,var(--primary))]/25">
+            <div className="mt-8 w-full max-w-[820px] rounded-[28px] border border-[var(--surface-border)] bg-[var(--surface-field)] p-4 text-left text-[#0f172a] shadow-[0_24px_64px_-18px_rgba(15,23,42,0.14)] transition-[border-color,box-shadow,background-color] duration-200 focus-within:border-[var(--accent,var(--primary))]/55 focus-within:bg-[var(--surface-card)] focus-within:ring-2 focus-within:ring-[var(--accent,var(--primary))]/20 sm:p-5 dark:text-zinc-100 dark:shadow-[0_28px_80px_-18px_rgba(0,0,0,0.78),0_0_36px_-14px_color-mix(in_srgb,var(--glow-1)_28%,transparent)]">
               <textarea
                 ref={textareaRef}
                 rows={3}
@@ -2983,9 +3097,12 @@ export default function AiCopilotPage() {
           <div
             ref={scrollContainerRef}
             onScroll={handleThreadScroll}
+            onWheel={handleThreadWheel}
+            onTouchStart={handleThreadTouchStart}
+            onTouchMove={handleThreadTouchMove}
             className="relative z-10 min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 [scrollbar-width:none] sm:px-6 [&::-webkit-scrollbar]:hidden"
           >
-            <div className="mx-auto flex w-full max-w-[980px] flex-col gap-5 pb-2">
+            <div className="mx-auto flex w-full max-w-[980px] flex-col gap-5 pb-10 sm:pb-12">
               {messages.map((msg, idx) => {
                 if (msg.role === "user") {
                   return (
@@ -3047,7 +3164,7 @@ export default function AiCopilotPage() {
                     />
 
                     <div className="min-w-0 flex-1 space-y-3">
-                      <article className="rounded-2xl bg-white/80 px-4 py-3 sm:px-5 sm:py-3.5 dark:bg-[#0e1118]/70">
+                      <article className="rounded-2xl border border-[var(--surface-border)] bg-white/90 px-4 py-3 sm:px-5 sm:py-3.5 dark:bg-[var(--surface-card)]">
                         {/* Clean Editorial Reply Content */}
                         <FormattedReplyContent
                           content={displayedContent}
@@ -3091,7 +3208,7 @@ export default function AiCopilotPage() {
                                 return (
                                   <article
                                     key={job.id}
-                                    className="group/job relative flex flex-col justify-between overflow-hidden rounded-2xl border border-black/[0.08] bg-white p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-[color-mix(in_srgb,var(--accent,var(--primary))_42%,rgba(0,0,0,0.12))] hover:shadow-[0_14px_34px_-16px_rgba(15,23,42,0.16)] dark:border-white/[0.08] dark:bg-[#111319] dark:hover:border-[color-mix(in_srgb,var(--accent,var(--primary))_48%,rgba(255,255,255,0.12))] dark:hover:bg-[#141722] dark:hover:shadow-[0_18px_40px_-16px_color-mix(in_srgb,var(--accent,var(--primary))_24%,rgba(0,0,0,0.88))]"
+                                    className="group/job relative flex flex-col justify-between overflow-hidden rounded-2xl border border-[var(--surface-border)] bg-white/90 p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-[color-mix(in_srgb,var(--accent,var(--primary))_48%,var(--surface-border))] hover:shadow-[0_14px_34px_-16px_rgba(15,23,42,0.16)] dark:bg-[var(--surface-card)] dark:hover:bg-[var(--surface-pill-hover)] dark:hover:shadow-[0_18px_40px_-16px_color-mix(in_srgb,var(--accent,var(--primary))_24%,rgba(0,0,0,0.88))]"
                                   >
                                     {/* Subtle top hairline accent highlight on hover */}
                                     <span
@@ -3107,7 +3224,7 @@ export default function AiCopilotPage() {
                                       {/* Top row: Company monogram + Name/Time + Salary */}
                                       <div className="flex items-start justify-between gap-3">
                                         <div className="flex min-w-0 items-center gap-2.5">
-                                          <div className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-black/[0.08] bg-[#f4f6fa] font-heading text-xs font-bold tracking-tight text-[#0f172a] dark:border-white/[0.10] dark:bg-[#191d28] dark:text-white/90">
+                                          <div className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-[var(--surface-border)] bg-[var(--surface-pill)] font-heading text-xs font-bold tracking-tight text-[#0f172a] dark:text-white/90">
                                             {companyInitials}
                                           </div>
                                           <div className="min-w-0">
@@ -3185,7 +3302,7 @@ export default function AiCopilotPage() {
                                     </div>
 
                                     {/* Clean editorial footer bar */}
-                                    <div className="mt-4 flex items-center justify-between gap-3 border-t border-black/[0.06] pt-3 dark:border-white/[0.07]">
+                                    <div className="mt-4 flex items-center justify-between gap-3 border-t border-[var(--surface-border)] pt-3">
                                       <button
                                         type="button"
                                         disabled={isBusy}
@@ -3333,7 +3450,7 @@ export default function AiCopilotPage() {
 
                       {/* Resume Extraction Confirmation Summary Card */}
                       {!isStreamingThisMsg && msg.extractedSummary && (
-                        <div className="mt-4 rounded-xl border border-emerald-500/25 bg-emerald-500/[0.04] p-3.5 dark:border-emerald-400/25 dark:bg-[#12141c]">
+                        <div className="mt-4 rounded-xl border border-emerald-500/25 bg-emerald-500/[0.04] p-3.5 dark:border-emerald-400/25 dark:bg-[var(--surface-card)]">
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <div className="flex items-center gap-2.5">
                               <AppIcon name="party" size={24} />
@@ -3354,7 +3471,7 @@ export default function AiCopilotPage() {
                           </div>
 
                           <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                            <div className="rounded-lg border border-black/[0.07] bg-white px-3 py-2 dark:border-white/[0.07] dark:bg-[#111216]">
+                            <div className="rounded-lg border border-[var(--surface-border)] bg-[var(--surface-field)] px-3 py-2">
                               <span className="block text-[10px] uppercase tracking-wide text-muted-foreground">
                                 Name
                               </span>
@@ -3362,7 +3479,7 @@ export default function AiCopilotPage() {
                                 {msg.extractedSummary.fullName || "Detected"}
                               </span>
                             </div>
-                            <div className="rounded-lg border border-black/[0.07] bg-white px-3 py-2 dark:border-white/[0.07] dark:bg-[#111216]">
+                            <div className="rounded-lg border border-[var(--surface-border)] bg-[var(--surface-field)] px-3 py-2">
                               <span className="block text-[10px] uppercase tracking-wide text-muted-foreground">
                                 Skills
                               </span>
@@ -3370,7 +3487,7 @@ export default function AiCopilotPage() {
                                 {msg.extractedSummary.skillsCount} extracted
                               </span>
                             </div>
-                            <div className="rounded-lg border border-black/[0.07] bg-white px-3 py-2 dark:border-white/[0.07] dark:bg-[#111216]">
+                            <div className="rounded-lg border border-[var(--surface-border)] bg-[var(--surface-field)] px-3 py-2">
                               <span className="block text-[10px] uppercase tracking-wide text-muted-foreground">
                                 Experience
                               </span>
@@ -3381,7 +3498,7 @@ export default function AiCopilotPage() {
                                   : "roles"}
                               </span>
                             </div>
-                            <div className="rounded-lg border border-black/[0.07] bg-white px-3 py-2 dark:border-white/[0.07] dark:bg-[#111216]">
+                            <div className="rounded-lg border border-[var(--surface-border)] bg-[var(--surface-field)] px-3 py-2">
                               <span className="block text-[10px] uppercase tracking-wide text-muted-foreground">
                                 Projects
                               </span>
@@ -3410,7 +3527,7 @@ export default function AiCopilotPage() {
                               {msg.extractedSummary.topSkills.map((skill) => (
                                 <span
                                   key={skill}
-                                  className="rounded-full border border-black/[0.08] bg-white px-2.5 py-0.5 text-[11px] font-medium text-foreground dark:border-white/[0.08] dark:bg-[#111216]"
+                                  className="rounded-full border border-[var(--surface-border)] bg-[var(--surface-pill)] px-2.5 py-0.5 text-[11px] font-medium text-foreground"
                                 >
                                   {skill}
                                 </span>
@@ -3458,7 +3575,7 @@ export default function AiCopilotPage() {
 
                       {/* 1-Click Apply Suggested Profile Updates Card */}
                       {showProfileCard && msg.profileSuggestions && (
-                        <div className="mt-4 rounded-xl border border-black/[0.09] bg-black/[0.02] p-3.5 dark:border-white/[0.10] dark:bg-[#12141c]">
+                        <div className="mt-4 rounded-xl border border-[var(--surface-border)] bg-white/90 p-3.5 dark:bg-[var(--surface-card)]">
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <div className="flex items-center gap-2.5">
                               <AppIcon name="user" size={24} />
@@ -3489,7 +3606,7 @@ export default function AiCopilotPage() {
                                 </span>
                                 <Link
                                   href="/profile"
-                                  className="inline-flex items-center gap-1 rounded-full border border-black/[0.09] bg-white px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:border-black/[0.18] dark:border-white/[0.10] dark:bg-[#161922] dark:hover:border-white/[0.22]"
+                                  className="inline-flex items-center gap-1 rounded-full border border-[var(--surface-border)] bg-[var(--surface-pill)] px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:bg-[var(--surface-pill-hover)]"
                                 >
                                   <span>View Profile</span>
                                   <span aria-hidden="true" className="text-xs leading-none">
@@ -3516,7 +3633,7 @@ export default function AiCopilotPage() {
 
                           <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
                             {msg.profileSuggestions.fullName && (
-                              <div className="rounded-lg border border-black/[0.07] bg-white px-3 py-2 dark:border-white/[0.07] dark:bg-[#111216]">
+                              <div className="rounded-lg border border-[var(--surface-border)] bg-[var(--surface-field)] px-3 py-2">
                                 <span className="block text-[10px] uppercase tracking-wide text-muted-foreground">
                                   Full Name
                                 </span>
@@ -3526,7 +3643,7 @@ export default function AiCopilotPage() {
                               </div>
                             )}
                             {msg.profileSuggestions.headline && (
-                              <div className="rounded-lg border border-black/[0.07] bg-white px-3 py-2 dark:border-white/[0.07] dark:bg-[#111216]">
+                              <div className="rounded-lg border border-[var(--surface-border)] bg-[var(--surface-field)] px-3 py-2">
                                 <span className="block text-[10px] uppercase tracking-wide text-muted-foreground">
                                   Headline
                                 </span>
@@ -3536,7 +3653,7 @@ export default function AiCopilotPage() {
                               </div>
                             )}
                             {msg.profileSuggestions.targetRole && (
-                              <div className="rounded-lg border border-black/[0.07] bg-white px-3 py-2 dark:border-white/[0.07] dark:bg-[#111216]">
+                              <div className="rounded-lg border border-[var(--surface-border)] bg-[var(--surface-field)] px-3 py-2">
                                 <span className="block text-[10px] uppercase tracking-wide text-muted-foreground">
                                   Target Role
                                 </span>
@@ -3546,7 +3663,7 @@ export default function AiCopilotPage() {
                               </div>
                             )}
                             {msg.profileSuggestions.location && (
-                              <div className="rounded-lg border border-black/[0.07] bg-white px-3 py-2 dark:border-white/[0.07] dark:bg-[#111216]">
+                              <div className="rounded-lg border border-[var(--surface-border)] bg-[var(--surface-field)] px-3 py-2">
                                 <span className="block text-[10px] uppercase tracking-wide text-muted-foreground">
                                   Location
                                 </span>
@@ -3556,7 +3673,7 @@ export default function AiCopilotPage() {
                               </div>
                             )}
                             {msg.profileSuggestions.experienceLevel && (
-                              <div className="rounded-lg border border-black/[0.07] bg-white px-3 py-2 dark:border-white/[0.07] dark:bg-[#111216]">
+                              <div className="rounded-lg border border-[var(--surface-border)] bg-[var(--surface-field)] px-3 py-2">
                                 <span className="block text-[10px] uppercase tracking-wide text-muted-foreground">
                                   Experience Level
                                 </span>
@@ -3566,7 +3683,7 @@ export default function AiCopilotPage() {
                               </div>
                             )}
                             {msg.profileSuggestions.workPreference && (
-                              <div className="rounded-lg border border-black/[0.07] bg-white px-3 py-2 dark:border-white/[0.07] dark:bg-[#111216]">
+                              <div className="rounded-lg border border-[var(--surface-border)] bg-[var(--surface-field)] px-3 py-2">
                                 <span className="block text-[10px] uppercase tracking-wide text-muted-foreground">
                                   Work Preference
                                 </span>
@@ -3576,7 +3693,7 @@ export default function AiCopilotPage() {
                               </div>
                             )}
                             {msg.profileSuggestions.linkedinUrl && (
-                              <div className="rounded-lg border border-black/[0.07] bg-white px-3 py-2 dark:border-white/[0.07] dark:bg-[#111216]">
+                              <div className="rounded-lg border border-[var(--surface-border)] bg-[var(--surface-field)] px-3 py-2">
                                 <span className="block text-[10px] uppercase tracking-wide text-muted-foreground">
                                   LinkedIn
                                 </span>
@@ -3586,7 +3703,7 @@ export default function AiCopilotPage() {
                               </div>
                             )}
                             {msg.profileSuggestions.githubUrl && (
-                              <div className="rounded-lg border border-black/[0.07] bg-white px-3 py-2 dark:border-white/[0.07] dark:bg-[#111216]">
+                              <div className="rounded-lg border border-[var(--surface-border)] bg-[var(--surface-field)] px-3 py-2">
                                 <span className="block text-[10px] uppercase tracking-wide text-muted-foreground">
                                   GitHub
                                 </span>
@@ -3596,7 +3713,7 @@ export default function AiCopilotPage() {
                               </div>
                             )}
                             {msg.profileSuggestions.portfolioUrl && (
-                              <div className="rounded-lg border border-black/[0.07] bg-white px-3 py-2 dark:border-white/[0.07] dark:bg-[#111216]">
+                              <div className="rounded-lg border border-[var(--surface-border)] bg-[var(--surface-field)] px-3 py-2">
                                 <span className="block text-[10px] uppercase tracking-wide text-muted-foreground">
                                   Portfolio
                                 </span>
@@ -3608,7 +3725,7 @@ export default function AiCopilotPage() {
                           </div>
 
                           {msg.profileSuggestions.summary && (
-                            <div className="mt-2 rounded-lg border border-black/[0.07] bg-white px-3 py-2 dark:border-white/[0.07] dark:bg-[#111216]">
+                            <div className="mt-2 rounded-lg border border-[var(--surface-border)] bg-[var(--surface-field)] px-3 py-2">
                               <span className="block text-[10px] uppercase tracking-wide text-muted-foreground">
                                 Summary
                               </span>
@@ -3629,7 +3746,7 @@ export default function AiCopilotPage() {
                                     (skill) => (
                                       <span
                                         key={skill}
-                                        className="rounded-full border border-black/[0.08] bg-white px-2.5 py-0.5 text-[11px] font-medium text-foreground dark:border-white/[0.08] dark:bg-[#111216]"
+                                        className="rounded-full border border-[var(--surface-border)] bg-[var(--surface-pill)] px-2.5 py-0.5 text-[11px] font-medium text-foreground"
                                       >
                                         + {skill}
                                       </span>
@@ -3660,8 +3777,8 @@ export default function AiCopilotPage() {
                                   href={action.href}
                                   className={`group flex items-center gap-3 rounded-xl border p-3 transition-[background-color,border-color,transform] duration-200 hover:-translate-y-0.5 ${
                                     isPrimary
-                                      ? "border-[var(--accent,var(--primary))]/45 bg-black/[0.02] hover:border-[var(--accent,var(--primary))]/75 dark:border-[var(--accent,var(--primary))]/40 dark:bg-[#171920] dark:hover:border-[var(--accent,var(--primary))]/70 dark:hover:bg-[#1e212b]"
-                                      : "border-black/[0.08] bg-black/[0.015] hover:border-black/[0.18] dark:border-white/[0.08] dark:bg-[#171920] dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b]"
+                                      ? "border-[var(--accent,var(--primary))]/45 bg-[var(--surface-pill)] hover:border-[var(--accent,var(--primary))]/75 hover:bg-[var(--surface-pill-hover)]"
+                                      : "border-[var(--surface-border)] bg-[var(--surface-pill)] hover:bg-[var(--surface-pill-hover)]"
                                   }`}
                                 >
                                   <span className="flex size-9 shrink-0 items-center justify-center">
@@ -3718,7 +3835,7 @@ export default function AiCopilotPage() {
                                 key={promptText}
                                 type="button"
                                 onClick={() => void sendMessage(promptText)}
-                                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-black/[0.09] bg-white/90 px-3 py-1.5 text-left text-xs font-medium text-[#2c3242] shadow-2xs transition-colors hover:border-black/[0.18] hover:bg-white hover:text-[#0b0e14] dark:border-white/[0.12] dark:bg-[#12141c]/90 dark:text-white/80 dark:hover:border-white/[0.24] dark:hover:bg-[#171920] dark:hover:text-white"
+                                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[var(--surface-border)] bg-[var(--surface-pill)] px-3 py-1.5 text-left text-xs font-medium text-[#2c3242] shadow-2xs transition-colors hover:border-[var(--accent,var(--primary))]/40 hover:bg-[var(--surface-pill-hover)] hover:text-[#0b0e14] dark:text-white/85 dark:hover:text-white"
                               >
                                 <span
                                   aria-hidden="true"
@@ -3788,6 +3905,21 @@ export default function AiCopilotPage() {
 
           {/* Sleek, Compact Docked Bottom Composer */}
           <div className="relative z-10 shrink-0 px-4 pt-1.5 pb-3 sm:px-6 sm:pb-4">
+            {showScrollToBottom && (
+              <div className="pointer-events-none absolute inset-x-0 -top-11 z-20 flex justify-center px-4">
+                <button
+                  type="button"
+                  onClick={handleJumpToLatest}
+                  className="pointer-events-auto inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[var(--surface-border)] bg-[var(--surface-pill)] px-3.5 py-1.5 text-xs font-medium text-foreground shadow-md transition-all hover:border-[var(--accent,var(--primary))]/40 hover:bg-[var(--surface-pill-hover)] active:scale-[0.98]"
+                >
+                  <span>Jump to latest</span>
+                  <span aria-hidden="true" className="text-xs leading-none">
+                    ↓
+                  </span>
+                </button>
+              </div>
+            )}
+
             {highlightUpload && (
               <div className="mx-auto mb-1.5 flex max-w-[980px] items-center justify-between gap-2 rounded-xl border border-sky-500/35 bg-sky-50 px-3 py-1.5 text-xs text-sky-900 shadow-xs dark:border-sky-400/35 dark:bg-[#0d1826]/95 dark:text-sky-200">
                 <div className="flex items-center gap-2">
@@ -3810,7 +3942,7 @@ export default function AiCopilotPage() {
               </div>
             )}
 
-            <div className="mx-auto w-full max-w-[980px] rounded-2xl border border-black/[0.09] bg-white px-3 py-2 text-[#0f172a] shadow-[0_18px_48px_-16px_rgba(15,23,42,0.16)] transition-[border-color,box-shadow,background-color] duration-200 focus-within:border-black/20 sm:px-3.5 sm:py-2.5 dark:border-white/[0.10] dark:bg-[#0b0d14] dark:text-zinc-100 dark:shadow-[inset_0_1px_2px_rgba(0,0,0,0.45),0_22px_64px_-16px_rgba(0,0,0,0.82),0_0_28px_-14px_color-mix(in_srgb,var(--glow-1)_30%,transparent)] dark:hover:border-white/[0.18] dark:focus-within:border-[var(--accent,var(--primary))] dark:focus-within:bg-[#0e121d] dark:focus-within:ring-2 dark:focus-within:ring-[var(--accent,var(--primary))]/25">
+            <div className="mx-auto w-full max-w-[980px] rounded-2xl border border-[var(--surface-border)] bg-[var(--surface-field)] px-3 py-2 text-[#0f172a] shadow-[0_18px_48px_-16px_rgba(15,23,42,0.14)] transition-[border-color,box-shadow,background-color] duration-200 focus-within:border-[var(--accent,var(--primary))]/55 focus-within:bg-[var(--surface-card)] focus-within:ring-2 focus-within:ring-[var(--accent,var(--primary))]/20 sm:px-3.5 sm:py-2.5 dark:text-zinc-100 dark:shadow-[0_22px_64px_-16px_rgba(0,0,0,0.78),0_0_28px_-14px_color-mix(in_srgb,var(--glow-1)_26%,transparent)]">
               <textarea
                 ref={textareaRef}
                 rows={1}
@@ -3833,8 +3965,8 @@ export default function AiCopilotPage() {
                     aria-label="Upload resume"
                     className={`inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full border transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
                       highlightUpload
-                        ? "border-[#0c0e17]/40 bg-white text-[#0b0e14] ring-2 ring-[#0c0e17]/15 dark:border-[var(--accent,var(--primary))]/60 dark:bg-[#232836] dark:text-white dark:ring-[var(--accent,var(--primary))]/25"
-                        : "border-black/[0.08] bg-[#f4f6fa] text-slate-600 hover:border-black/[0.16] hover:bg-[#e8edf5] hover:text-[#0f172a] dark:border-white/[0.10] dark:bg-[#1a1d27] dark:text-white/75 dark:hover:border-white/[0.22] dark:hover:bg-[#232836] dark:hover:text-white"
+                        ? "border-[var(--accent,var(--primary))]/60 bg-[var(--surface-pill-hover)] text-foreground ring-2 ring-[var(--accent,var(--primary))]/25"
+                        : "border-[var(--surface-border)] bg-[var(--surface-pill)] text-slate-600 hover:border-[var(--accent,var(--primary))]/40 hover:bg-[var(--surface-pill-hover)] hover:text-[#0f172a] dark:text-white/75 dark:hover:text-white"
                     }`}
                   >
                     {isUploadingResume ? (
