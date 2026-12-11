@@ -13,7 +13,6 @@ import {
   Check,
   CheckCircle2,
   ChevronDown,
-  ChevronRight,
   ChevronUp,
   Clock,
   Compass,
@@ -1101,12 +1100,10 @@ let lastAnimatedHeroUserKey: string | null = null;
 
 function HeroTypewriterHeading({
   userKey,
-  firstName,
   darkPreset,
   customAccentHex,
 }: {
   userKey: string;
-  firstName?: string;
   darkPreset?: DarkPresetId;
   customAccentHex?: string;
 }) {
@@ -1187,21 +1184,6 @@ function HeroTypewriterHeading({
 
   return (
     <div className="flex flex-col items-center">
-      {/* Subtle minimal greeting eyebrow pill */}
-      <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-black/[0.08] bg-black/[0.025] px-3.5 py-1 text-xs font-medium tracking-wide text-slate-600 dark:border-white/[0.10] dark:bg-white/[0.04] dark:text-white/75">
-        <span
-          aria-hidden="true"
-          className="size-1.5 rounded-full"
-          style={{
-            backgroundColor: isMonoNeutral ? "currentColor" : hueMid,
-            boxShadow: isMonoNeutral
-              ? undefined
-              : `0 0 10px ${hue1}`,
-          }}
-        />
-        <span>{firstName ? `Welcome back, ${firstName}` : "Job Pilot Copilot"}</span>
-      </div>
-
       <h1
         aria-label={HERO_HEADLINE_TEXT}
         className="font-heading relative inline-block text-3xl font-semibold tracking-[-0.035em] leading-[1.12] sm:text-[52px]"
@@ -1495,29 +1477,21 @@ function HorizonBackdrop({
     normalizedCustomAccent !== normalizeHex(preset.accentHex, "#FFFFFF");
   const isMonoNeutral = preset.id === "mono" && !hasCustomAccent;
 
-  const hue1 = hasCustomAccent ? normalizedCustomAccent : preset.glow1;
-  const hue2 = preset.glow2;
-  const hue3 = preset.glow3;
+  const hue1 = isMonoNeutral
+    ? "#94A3B8"
+    : hasCustomAccent
+      ? normalizedCustomAccent
+      : preset.glow1;
+  const hue2 = isMonoNeutral ? "#334155" : preset.glow2;
+  const hue3 = isMonoNeutral ? "#1E293B" : preset.glow3;
 
-  // Light-mode SVG wave colors: neutral charcoal-slate on Mono, theme-tinted deep hues on colored presets
-  const lightWaveStrokePrimaryMid = isMonoNeutral
-    ? "#0f172a"
-    : mixHex(hue1, "#0f172a", 0.52);
-  const lightWaveStrokePrimaryEdge = isMonoNeutral
-    ? "#1e293b"
-    : mixHex(hue2, "#0f172a", 0.45);
-  const lightWaveStrokeSecondaryMid = isMonoNeutral
-    ? "#1e293b"
-    : mixHex(hue2, "#0f172a", 0.45);
-  const lightWaveStrokeSecondaryEdge = isMonoNeutral
-    ? "#0f172a"
-    : mixHex(hue3, "#0f172a", 0.45);
-  const lightWaveFill1 = isMonoNeutral
-    ? "#0f172a"
-    : mixHex(hue1, "#0f172a", 0.45);
-  const lightWaveFill2 = isMonoNeutral
-    ? "#0f172a"
-    : mixHex(hue2, "#0f172a", 0.42);
+  // Light-mode SVG wave colors: unified silky formula across ALL themes (including Mono)
+  const lightWaveStrokePrimaryMid = mixHex(hue1, "#0f172a", 0.52);
+  const lightWaveStrokePrimaryEdge = mixHex(hue2, "#0f172a", 0.45);
+  const lightWaveStrokeSecondaryMid = mixHex(hue2, "#0f172a", 0.45);
+  const lightWaveStrokeSecondaryEdge = mixHex(hue3, "#0f172a", 0.45);
+  const lightWaveFill1 = mixHex(hue1, "#0f172a", 0.45);
+  const lightWaveFill2 = mixHex(hue2, "#0f172a", 0.42);
 
   return (
     <div
@@ -1601,9 +1575,7 @@ function HorizonBackdrop({
         <div
           className="absolute inset-0"
           style={{
-            background: isMonoNeutral
-              ? "linear-gradient(180deg, #ffffff 0%, #fafbfe 46%, #f0f3f9 100%)"
-              : `linear-gradient(180deg, #ffffff 0%, #ffffff 42%, color-mix(in srgb, ${hue2} 10%, #f1f5f9) 100%)`,
+            background: `linear-gradient(180deg, #ffffff 0%, #ffffff 42%, color-mix(in srgb, ${hue2} 10%, #f1f5f9) 100%)`,
           }}
         />
 
@@ -1611,9 +1583,7 @@ function HorizonBackdrop({
         <div
           className="absolute inset-0"
           style={{
-            background: isMonoNeutral
-              ? "radial-gradient(ellipse 96% 68% at 50% 105%, rgba(15, 20, 34, 0.72) 0%, rgba(24, 30, 48, 0.42) 34%, rgba(38, 46, 68, 0.16) 56%, transparent 72%)"
-              : `radial-gradient(ellipse 96% 66% at 50% 106%, color-mix(in srgb, ${hue1} 42%, #0c1018) 0%, color-mix(in srgb, ${hue1} 58%, #161d2b) 28%, color-mix(in srgb, ${hue2} 44%, #1e293b) 52%, color-mix(in srgb, ${hue2} 18%, transparent) 72%, transparent 86%)`,
+            background: `radial-gradient(ellipse 96% 66% at 50% 106%, color-mix(in srgb, ${hue1} 42%, #0c1018) 0%, color-mix(in srgb, ${hue1} 58%, #161d2b) 28%, color-mix(in srgb, ${hue2} 44%, #1e293b) 52%, color-mix(in srgb, ${hue2} 18%, transparent) 72%, transparent 86%)`,
           }}
         />
 
@@ -1621,16 +1591,11 @@ function HorizonBackdrop({
         <div
           className="absolute inset-0"
           style={{
-            opacity: isMonoNeutral ? 1 : 0.78,
-            background: isMonoNeutral
-              ? [
-                  "radial-gradient(ellipse 62% 52% at 14% 100%, rgba(15, 20, 34, 0.52) 0%, rgba(30, 38, 58, 0.24) 44%, transparent 76%)",
-                  "radial-gradient(ellipse 62% 52% at 86% 102%, rgba(15, 20, 34, 0.50) 0%, rgba(30, 38, 58, 0.22) 46%, transparent 76%)",
-                ].join(", ")
-              : [
-                  `radial-gradient(ellipse 62% 52% at 14% 100%, color-mix(in srgb, ${hue2} 46%, #111827) 0%, color-mix(in srgb, ${hue2} 28%, #1e293b) 38%, color-mix(in srgb, ${hue2} 12%, transparent) 62%, transparent 78%)`,
-                  `radial-gradient(ellipse 62% 52% at 86% 102%, color-mix(in srgb, ${hue3} 46%, #111827) 0%, color-mix(in srgb, ${hue3} 28%, #1e293b) 40%, color-mix(in srgb, ${hue3} 12%, transparent) 64%, transparent 78%)`,
-                ].join(", "),
+            opacity: 0.78,
+            background: [
+              `radial-gradient(ellipse 62% 52% at 14% 100%, color-mix(in srgb, ${hue2} 46%, #111827) 0%, color-mix(in srgb, ${hue2} 28%, #1e293b) 38%, color-mix(in srgb, ${hue2} 12%, transparent) 62%, transparent 78%)`,
+              `radial-gradient(ellipse 62% 52% at 86% 102%, color-mix(in srgb, ${hue3} 46%, #111827) 0%, color-mix(in srgb, ${hue3} 28%, #1e293b) 40%, color-mix(in srgb, ${hue3} 12%, transparent) 64%, transparent 78%)`,
+            ].join(", "),
           }}
         />
 
@@ -1638,9 +1603,7 @@ function HorizonBackdrop({
         <div
           className="absolute inset-0"
           style={{
-            background: isMonoNeutral
-              ? "radial-gradient(ellipse 72% 28% at 50% 103%, rgba(15, 23, 42, 0.84) 0%, rgba(15, 20, 34, 0.34) 52%, transparent 82%)"
-              : `radial-gradient(ellipse 72% 28% at 50% 103%, color-mix(in srgb, ${hue1} 36%, #0b0f19) 0%, color-mix(in srgb, ${hue1} 22%, rgba(15, 20, 34, 0.42)) 50%, transparent 82%)`,
+            background: `radial-gradient(ellipse 72% 28% at 50% 103%, color-mix(in srgb, ${hue1} 36%, #0b0f19) 0%, color-mix(in srgb, ${hue1} 22%, rgba(15, 20, 34, 0.42)) 50%, transparent 82%)`,
           }}
         />
 
@@ -2740,13 +2703,6 @@ export default function AiCopilotPage() {
     [model, provider, resumeText, router, setSelectedJob, setWorkspaceDraft]
   );
 
-  const readinessDotClass =
-    profileCompleteness >= 70
-      ? "bg-emerald-500"
-      : profileCompleteness >= 35
-        ? "bg-amber-500"
-        : "bg-slate-400 dark:bg-white/40";
-
   const latestAssistantId = React.useMemo(() => {
     for (let i = messages.length - 1; i >= 0; i--) {
       if (messages[i]?.role === "assistant") {
@@ -2892,18 +2848,8 @@ export default function AiCopilotPage() {
           )}
         </div>
 
-        {/* Right: Profile completeness pill + New Chat button */}
+        {/* Right: New Chat button */}
         <div className="flex items-center gap-2">
-          <Link
-            href="/profile"
-            title="Open User Profile"
-            className="group inline-flex h-7 items-center gap-1.5 rounded-full border border-black/[0.08] bg-white/80 px-3 text-[11px] font-medium text-[#111420] transition-colors hover:border-black/[0.18] hover:bg-white dark:border-white/[0.10] dark:bg-white/[0.06] dark:text-white/85 dark:hover:border-white/[0.22] dark:hover:bg-white/[0.11]"
-          >
-            <span className={`size-1.5 rounded-full ${readinessDotClass}`} />
-            <span>Profile {profileCompleteness}%</span>
-            <ChevronRight className="size-3 opacity-60 transition-transform duration-150 group-hover:translate-x-0.5" />
-          </Link>
-
           {!isHeroMode && (
             <button
               type="button"
@@ -2925,11 +2871,6 @@ export default function AiCopilotPage() {
             <HeroTypewriterHeading
               key={user?.id ?? "guest"}
               userKey={user?.id ?? "guest"}
-              firstName={
-                (userProfile.fullName || user?.name || settings.name || "")
-                  .trim()
-                  .split(/\s+/)[0] || undefined
-              }
               darkPreset={settings.darkPreset}
               customAccentHex={settings.customAccentHex}
             />

@@ -72,7 +72,7 @@ function getInitials(name: string) {
 
 export function AppSidebar() {
   const pathname = usePathname();
-  const { settings, userProfile, history, appliedJobs, health, workspaceDraft, user } =
+  const { settings, userProfile, history, appliedJobs, user } =
     useJobPilot();
 
   const workspaceItems = NAV_ITEMS.filter((item) => item.group === "workspace");
@@ -121,24 +121,6 @@ export function AppSidebar() {
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
-
-        <div className="px-2 pt-1 group-data-[collapsible=icon]:hidden">
-          <div className="flex items-center justify-between gap-2 rounded-lg border bg-background/70 px-2.5 py-1.5 text-xs">
-            <span className="flex items-center gap-1.5 font-medium capitalize">
-              <span
-                className={
-                  health.status === "online"
-                    ? "size-2 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.7)]"
-                    : "size-2 rounded-full bg-emerald-500"
-                }
-              />
-              {workspaceDraft.provider}
-            </span>
-            <span className="truncate font-mono text-[10px] text-muted-foreground">
-              {workspaceDraft.geminiModel}
-            </span>
-          </div>
-        </div>
       </SidebarHeader>
 
       <SidebarSeparator className="mx-2 w-auto group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:w-6" />

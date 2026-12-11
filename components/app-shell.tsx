@@ -2,12 +2,23 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { BriefcaseBusiness, Sparkles } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import {
+  ArrowRight,
+  Bot,
+  BriefcaseBusiness,
+  FileText,
+  History,
+  ScanSearch,
+  Search,
+  Settings,
+  Sparkles,
+  UserRound,
+  X,
+} from "lucide-react";
 
 import { AppSidebar } from "@/components/app-sidebar";
 import { ThemePicker } from "@/components/theme-picker";
-import { Badge } from "@/components/ui/badge";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -16,7 +27,6 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
-import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import {
   SidebarInset,
@@ -25,19 +35,256 @@ import {
 } from "@/components/ui/sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { JobPilotProvider, useJobPilot } from "@/lib/job-pilot-store";
-import { getNavItemByPath } from "@/lib/navigation";
+import { getNavItemByPath, NAV_ITEMS, type NavItem } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 
 const FULL_BLEED_ROUTES = new Set(["/", "/login", "/signup"]);
 
+type SearchSuggestion = {
+  id: string;
+  group: "Pages" | "Your Workspace" | "Search";
+  title: string;
+  subtitle: string;
+  href: string;
+  icon: "bot" | "sparkles" | "file-text" | "user-round" | "briefcase" | "history" | "settings" | "scan-search" | "search";
+};
+
+const PAGE_KEYWORDS: Record<string, string[]> = {
+  "/ai": ["ai", "copilot", "chat", "assistant", "bot", "ask", "help"],
+  "/jobs": ["jobs", "find", "search", "openings", "remote", "hiring", "work", "listings"],
+  "/resume-builder": ["resume", "cv", "builder", "template", "cover letter", "create", "tailor"],
+  "/profile": ["profile", "user", "account", "bio", "skills", "experience", "education", "import"],
+  "/applied": ["applied", "applications", "tracker", "pipeline", "status", "saved"],
+  "/history": ["history", "past", "runs", "documents", "previous", "logs"],
+  "/ats-scanner": ["ats", "scanner", "scan", "keywords", "score", "match"],
+  "/settings": ["settings", "theme", "color", "rgb", "dark", "light", "model", "provider", "preferences"],
+};
+
+function SuggestionIcon({ icon }: { icon: SearchSuggestion["icon"] }) {
+  const cls = "size-4 shrink-0";
+  switch (icon) {
+    case "bot":
+      return <Bot className={cls} />;
+    case "sparkles":
+      return <Sparkles className={cls} />;
+    case "file-text":
+      return <FileText className={cls} />;
+    case "user-round":
+      return <UserRound className={cls} />;
+    case "briefcase":
+      return <BriefcaseBusiness className={cls} />;
+    case "history":
+      return <History className={cls} />;
+    case "settings":
+      return <Settings className={cls} />;
+    case "scan-search":
+      return <ScanSearch className={cls} />;
+    case "search":
+      return <Search className={cls} />;
+  }
+}
+
+function navIconToSuggestionIcon(
+  iconName: NavItem["iconName"]
+): SearchSuggestion["icon"] {
+  if (
+    iconName === "bot" ||
+    iconName === "sparkles" ||
+    iconName === "file-text" ||
+    iconName === "user-round" ||
+    iconName === "briefcase" ||
+    iconName === "history" ||
+    iconName === "settings" ||
+    iconName === "scan-search"
+  ) {
+    return iconName;
+  }
+  return "search";
+}
+
 function AppHeader() {
   const pathname = usePathname();
+  const router = useRouter();
   const currentNav = getNavItemByPath(pathname);
-  const { health, appliedJobs } = useJobPilot();
+  const { appliedJobs, history } = useJobPilot();
+
+  const [headerQuery, setHeaderQuery] = React.useState("");
+  const [isOpen, setIsOpen] = React.useState(false);
+  const [activeIndex, setActiveIndex] = React.useState(0);
+  const searchInputRef = React.useRef<HTMLInputElement | null>(null);
+  const containerRef = React.useRef<HTMLDivElement | null>(null);
+
+  const suggestions = React.useMemo<SearchSuggestion[]>(() => {
+    const q = headerQuery.trim().toLowerCase();
+    const results: SearchSuggestion[] = [];
+
+    // 1. Matching workspace pages
+    for (const item of NAV_ITEMS) {
+      const keywords = PAGE_KEYWORDS[item.href] ?? [];
+      const haystack = `${item.title} ${item.description} ${keywords.join(" ")}`.toLowerCase();
+      if (!q || haystack.includes(q)) {
+        results.push({
+          id: `page-${item.href}`,
+          group: "Pages",
+          title: item.title,
+          subtitle: item.description,
+          href: item.href,
+          icon: navIconToSuggestionIcon(item.iconName),
+        });
+      }
+    }
+
+    // 2. Matching saved Applied jobs & History runs when user types
+    if (q) {
+      const matchedApplied = appliedJobs
+        .filter((j) =>
+          `${j.role} ${j.company} ${j.location ?? ""}`.toLowerCase().includes(q)
+        )
+        .slice(0, 3);
+      for (const job of matchedApplied) {
+        results.push({
+          id: `applied-${job.id}`,
+          group: "Your Workspace",
+          title: `${job.role} — ${job.company}`,
+          subtitle: `Applied To · ${job.status}`,
+          href: "/applied",
+          icon: "briefcase",
+        });
+      }
+
+      const matchedHistory = history
+        .filter((h) => `${h.role} ${h.company}`.toLowerCase().includes(q))
+        .slice(0, 2);
+      for (const run of matchedHistory) {
+        results.push({
+          id: `history-${run.id}`,
+          group: "Your Workspace",
+          title: `${run.role} — ${run.company}`,
+          subtitle: `Past AI Run · ${run.result.fit_verdict}`,
+          href: "/history",
+          icon: "history",
+        });
+      }
+
+      // 3. Direct live job search & AI Copilot jump
+      results.push({
+        id: "action-search-jobs",
+        group: "Search",
+        title: `Search live jobs for "${headerQuery.trim()}"`,
+        subtitle: "Open Find Jobs filtered by this query",
+        href: `/jobs?q=${encodeURIComponent(headerQuery.trim())}`,
+        icon: "search",
+      });
+      results.push({
+        id: "action-ask-ai",
+        group: "Search",
+        title: `Ask AI Copilot about "${headerQuery.trim()}"`,
+        subtitle: "Jump to AI Copilot workspace",
+        href: "/ai",
+        icon: "bot",
+      });
+    }
+
+    return results;
+  }, [appliedJobs, headerQuery, history]);
+
+  const clampedActiveIndex =
+    suggestions.length > 0 ? Math.min(activeIndex, suggestions.length - 1) : 0;
+
+  React.useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+        setIsOpen(true);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  React.useEffect(() => {
+    if (!isOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(e.target as Node)
+      ) {
+        setIsOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    return () => document.removeEventListener("mousedown", onPointerDown);
+  }, [isOpen]);
+
+  const navigateToSuggestion = React.useCallback(
+    (item: SearchSuggestion) => {
+      setIsOpen(false);
+      setHeaderQuery("");
+      searchInputRef.current?.blur();
+      router.push(item.href);
+    },
+    [router]
+  );
+
+  const handleHeaderSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    const chosen = suggestions[clampedActiveIndex];
+    if (chosen) {
+      navigateToSuggestion(chosen);
+      return;
+    }
+    const cleaned = headerQuery.trim();
+    setIsOpen(false);
+    router.push(cleaned ? `/jobs?q=${encodeURIComponent(cleaned)}` : "/jobs");
+  };
+
+  const handleInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Escape") {
+      setIsOpen(false);
+      searchInputRef.current?.blur();
+      return;
+    }
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setIsOpen(true);
+      setActiveIndex((prev) =>
+        suggestions.length > 0 ? (prev + 1) % suggestions.length : 0
+      );
+      return;
+    }
+    if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setIsOpen(true);
+      setActiveIndex((prev) =>
+        suggestions.length > 0
+          ? (prev - 1 + suggestions.length) % suggestions.length
+          : 0
+      );
+    }
+  };
+
+  // Group suggestions while keeping flat index for keyboard highlight
+  const groupedSuggestions = React.useMemo(() => {
+    const groups: Array<{
+      label: SearchSuggestion["group"];
+      items: Array<{ item: SearchSuggestion; flatIndex: number }>;
+    }> = [];
+    suggestions.forEach((item, flatIndex) => {
+      let existing = groups.find((g) => g.label === item.group);
+      if (!existing) {
+        existing = { label: item.group, items: [] };
+        groups.push(existing);
+      }
+      existing.items.push({ item, flatIndex });
+    });
+    return groups;
+  }, [suggestions]);
 
   return (
-    <header className="sticky top-0 z-30 flex h-14 w-full min-w-0 shrink-0 items-center justify-between gap-3 border-b border-black/[0.07] bg-white/95 px-3 backdrop-blur-[8px] sm:px-5 dark:border-white/[0.08] dark:bg-[#111216] dark:backdrop-blur-none">
-      <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-hidden">
+    <header className="sticky top-0 z-30 grid h-14 w-full min-w-0 shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 border-b border-black/[0.07] bg-white/95 px-3 sm:grid-cols-[1fr_minmax(0,460px)_1fr] sm:px-5 dark:border-white/[0.08] dark:bg-[#111216]">
+      {/* Left: Sidebar trigger + Breadcrumb */}
+      <div className="flex min-w-0 items-center gap-2 overflow-x-hidden">
         <SidebarTrigger className="-ml-1 shrink-0" />
         <Separator
           orientation="vertical"
@@ -45,12 +292,12 @@ function AppHeader() {
         />
         <Breadcrumb className="min-w-0 overflow-x-hidden">
           <BreadcrumbList className="flex-nowrap">
-            <BreadcrumbItem className="hidden shrink-0 sm:inline-flex">
+            <BreadcrumbItem className="hidden shrink-0 md:inline-flex">
               <BreadcrumbLink render={<Link href="/" />}>
                 Job Pilot
               </BreadcrumbLink>
             </BreadcrumbItem>
-            <BreadcrumbSeparator className="hidden shrink-0 sm:inline-flex" />
+            <BreadcrumbSeparator className="hidden shrink-0 md:inline-flex" />
             <BreadcrumbItem className="min-w-0">
               <BreadcrumbPage className="truncate font-medium">
                 {currentNav.title}
@@ -60,42 +307,120 @@ function AppHeader() {
         </Breadcrumb>
       </div>
 
-      <div className="flex shrink-0 items-center gap-2">
-        <Badge
-          variant="outline"
-          className="hidden h-8 items-center gap-1.5 rounded-full border-black/[0.08] bg-white px-3 text-xs font-medium text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.85)] sm:inline-flex dark:border-white/[0.10] dark:bg-[#171920] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
+      {/* Center: Universal Spotlight Command Search */}
+      <div ref={containerRef} className="relative mx-auto w-full max-w-[460px]">
+        <form
+          onSubmit={handleHeaderSearch}
+          role="search"
+          className="group relative flex h-9 w-full items-center rounded-full border border-black/[0.09] bg-black/[0.03] px-3.5 transition-[border-color,background-color,box-shadow] duration-150 hover:border-black/[0.16] hover:bg-black/[0.045] focus-within:border-[var(--accent,var(--primary))]/55 focus-within:bg-white focus-within:ring-2 focus-within:ring-[var(--accent,var(--primary))]/15 dark:border-white/[0.10] dark:bg-[#171922] dark:hover:border-white/[0.18] dark:hover:bg-[#1c1f2b] dark:focus-within:border-[var(--accent,var(--primary))]/60 dark:focus-within:bg-[#191d28]"
         >
-          <span className="size-1.5 rounded-full bg-emerald-500" />
-          {health.status === "online" ? "Live / AI" : "Gemini & Groq Free"}
-        </Badge>
-
-        <Button
-          variant="ghost"
-          size="sm"
-          nativeButton={false}
-          render={<Link href="/applied" />}
-          className="hidden h-8 rounded-full border border-black/[0.08] bg-white px-3 text-xs font-medium text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.85)] transition-[transform,background-color,border-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-black/[0.16] hover:bg-[#F4F5F7] md:inline-flex dark:border-white/[0.10] dark:bg-[#171920] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] dark:hover:border-white/[0.20] dark:hover:bg-[#1e212b]"
-        >
-          <BriefcaseBusiness className="size-3.5 text-muted-foreground" />
-          Applied ({appliedJobs.length})
-        </Button>
-
-        <ThemePicker />
-
-        <Button
-          size="sm"
-          nativeButton={false}
-          aria-label="Create Resume"
-          render={<Link href="/resume-builder?mode=create" />}
-          className="group relative h-8 overflow-hidden rounded-full bg-[var(--accent,var(--primary))] px-3.5 text-xs font-semibold text-[var(--accent-ink,var(--primary-foreground))] shadow-[0_0_20px_-6px_color-mix(in_srgb,var(--accent,var(--primary))_60%,transparent)] transition-[transform,box-shadow] duration-300 hover:-translate-y-0.5 hover:bg-[var(--accent,var(--primary))] hover:shadow-[0_0_28px_-4px_color-mix(in_srgb,var(--accent,var(--primary))_80%,transparent)] sm:px-4"
-        >
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 -left-full w-1/2 -skew-x-12 bg-gradient-to-r from-transparent via-white/35 to-transparent transition-transform duration-700 ease-out group-hover:translate-x-[340%] motion-reduce:hidden"
+          <Search className="mr-2 size-3.5 shrink-0 text-muted-foreground transition-colors group-focus-within:text-[var(--accent,var(--primary))]" />
+          <input
+            ref={searchInputRef}
+            type="text"
+            value={headerQuery}
+            onFocus={() => setIsOpen(true)}
+            onChange={(e) => {
+              setHeaderQuery(e.target.value);
+              setActiveIndex(0);
+              setIsOpen(true);
+            }}
+            onKeyDown={handleInputKeyDown}
+            placeholder="Search pages, jobs, profile, or settings..."
+            aria-label="Search workspace and jobs"
+            role="combobox"
+            aria-controls="header-search-listbox"
+            aria-expanded={isOpen}
+            aria-autocomplete="list"
+            className="h-full w-full min-w-0 bg-transparent text-xs text-foreground outline-none placeholder:text-muted-foreground/80 sm:text-[13px]"
           />
-          <Sparkles className="relative z-10 size-3.5" />
-          <span className="relative z-10 hidden sm:inline">Create Resume</span>
-        </Button>
+          {headerQuery ? (
+            <button
+              type="button"
+              onClick={() => {
+                setHeaderQuery("");
+                setActiveIndex(0);
+                searchInputRef.current?.focus();
+              }}
+              aria-label="Clear search"
+              className="ml-1.5 flex size-5 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-black/[0.07] hover:text-foreground dark:hover:bg-white/[0.10]"
+            >
+              <X className="size-3" />
+            </button>
+          ) : (
+            <kbd className="pointer-events-none ml-2 hidden shrink-0 items-center rounded-md border border-black/[0.08] bg-white/80 px-1.5 py-0.5 font-mono text-[10px] font-medium text-muted-foreground sm:inline-flex dark:border-white/[0.10] dark:bg-white/[0.05]">
+              Ctrl K
+            </kbd>
+          )}
+        </form>
+
+        {/* Live Suggestions Dropdown */}
+        {isOpen && suggestions.length > 0 && (
+          <div
+            id="header-search-listbox"
+            role="listbox"
+            className="absolute top-full right-0 left-0 z-50 mt-2 max-h-[380px] overflow-y-auto overscroll-contain rounded-2xl border border-black/[0.09] bg-white p-1.5 shadow-[0_20px_50px_-14px_rgba(15,23,42,0.20)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden dark:border-white/[0.10] dark:bg-[#14161f] dark:shadow-[0_24px_64px_-16px_rgba(0,0,0,0.85)]"
+          >
+            {groupedSuggestions.map((group) => (
+              <div key={group.label} className="mb-1 last:mb-0">
+                <div className="px-2.5 pt-1.5 pb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/75">
+                  {group.label}
+                </div>
+                {group.items.map(({ item, flatIndex }) => {
+                  const isActive = flatIndex === clampedActiveIndex;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      role="option"
+                      aria-selected={isActive}
+                      onMouseEnter={() => setActiveIndex(flatIndex)}
+                      onMouseDown={(e) => {
+                        e.preventDefault();
+                        navigateToSuggestion(item);
+                      }}
+                      className={`flex w-full cursor-pointer items-center gap-3 rounded-xl px-2.5 py-2 text-left transition-colors ${
+                        isActive
+                          ? "bg-black/[0.05] text-foreground dark:bg-white/[0.08]"
+                          : "text-foreground/85 hover:bg-black/[0.035] dark:hover:bg-white/[0.05]"
+                      }`}
+                    >
+                      <span
+                        className={`flex size-8 shrink-0 items-center justify-center rounded-lg border ${
+                          isActive
+                            ? "border-[var(--accent,var(--primary))]/35 bg-[var(--accent,var(--primary))]/12 text-[var(--accent,var(--primary))]"
+                            : "border-black/[0.07] bg-black/[0.025] text-muted-foreground dark:border-white/[0.08] dark:bg-[#1a1d27]"
+                        }`}
+                      >
+                        <SuggestionIcon icon={item.icon} />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-xs font-semibold sm:text-[13px]">
+                          {item.title}
+                        </div>
+                        <div className="truncate text-[11px] text-muted-foreground">
+                          {item.subtitle}
+                        </div>
+                      </div>
+                      {isActive && (
+                        <ArrowRight className="size-3.5 shrink-0 text-[var(--accent,var(--primary))]" />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
+            <div className="mt-1 flex items-center justify-between border-t border-black/[0.06] px-2.5 pt-1.5 pb-1 text-[10px] text-muted-foreground dark:border-white/[0.07]">
+              <span>↑↓ to navigate · ↵ to open</span>
+              <span>Esc to close</span>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Right: Theme Picker Only */}
+      <div className="flex shrink-0 items-center justify-self-end">
+        <ThemePicker />
       </div>
     </header>
   );
