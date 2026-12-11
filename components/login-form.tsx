@@ -94,7 +94,7 @@ export function GoogleMissingEnvCallout() {
   return (
     <div
       role="status"
-      className="flex items-start gap-2.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2.5 text-xs leading-relaxed text-emerald-900 dark:border-emerald-400/25 dark:bg-emerald-400/10 dark:text-emerald-200"
+      className="flex items-start gap-2.5 rounded-lg border border-[var(--accent,var(--primary))]/25 bg-[var(--accent,var(--primary))]/12 px-3 py-2.5 text-xs leading-relaxed text-foreground"
     >
       <AppIcon name="info" size={16} className="mt-0.5" />
       <span className="min-w-0 break-words">

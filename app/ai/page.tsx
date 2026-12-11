@@ -551,7 +551,7 @@ function InlineJobDetailCard({
   const workModeLower = (jobDetail.workMode || "").toLowerCase();
   const workModeBadgeClass =
     workModeLower === "remote"
-      ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:border-emerald-400/25 dark:bg-emerald-400/10 dark:text-emerald-300"
+      ? "border-[var(--accent,var(--primary))]/25 bg-[var(--accent,var(--primary))]/12 text-[var(--accent,var(--primary))]"
       : workModeLower === "hybrid"
         ? "border-sky-500/25 bg-sky-500/10 text-sky-700 dark:border-sky-400/25 dark:bg-sky-400/10 dark:text-sky-300"
         : "border-black/[0.08] bg-black/[0.04] text-slate-700 dark:border-white/[0.10] dark:bg-white/[0.06] dark:text-white/75";
@@ -750,7 +750,7 @@ function InlineJobDetailCard({
           disabled={isSaved}
           className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-medium transition-colors ${
             isSaved
-              ? "cursor-default border-emerald-500/30 bg-emerald-500/12 text-emerald-700 dark:border-emerald-400/30 dark:bg-emerald-400/12 dark:text-emerald-300"
+              ? "cursor-default border-[var(--accent,var(--primary))]/25 bg-[var(--accent,var(--primary))]/12 text-[var(--accent,var(--primary))]"
               : "cursor-pointer border-[var(--surface-border)] bg-[var(--surface-pill)] text-[#0f172a] hover:bg-[var(--surface-pill-hover)] dark:text-white/90"
           }`}
         >
@@ -929,7 +929,7 @@ function InlineGeneratedResumeCard({
           disabled={isSaved}
           className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-medium transition-colors ${
             isSaved
-              ? "cursor-default border-emerald-500/30 bg-emerald-500/12 text-emerald-700 dark:border-emerald-400/30 dark:bg-emerald-400/12 dark:text-emerald-300"
+              ? "cursor-default border-[var(--accent,var(--primary))]/25 bg-[var(--accent,var(--primary))]/12 text-[var(--accent,var(--primary))]"
               : "cursor-pointer border-[var(--surface-border)] bg-[var(--surface-pill)] text-[#0f172a] hover:bg-[var(--surface-pill-hover)] dark:text-white/90"
           }`}
         >
@@ -3190,7 +3190,7 @@ export default function AiCopilotPage() {
                                 ).toLowerCase();
                                 const workModeDotClass =
                                   workModeLower === "remote"
-                                    ? "bg-emerald-500 dark:bg-emerald-400"
+                                    ? "bg-[var(--accent,var(--primary))]"
                                     : workModeLower === "hybrid"
                                       ? "bg-sky-500 dark:bg-sky-400"
                                       : "bg-slate-400 dark:bg-white/40";
@@ -3450,7 +3450,7 @@ export default function AiCopilotPage() {
 
                       {/* Resume Extraction Confirmation Summary Card */}
                       {!isStreamingThisMsg && msg.extractedSummary && (
-                        <div className="mt-4 rounded-xl border border-emerald-500/25 bg-emerald-500/[0.04] p-3.5 dark:border-emerald-400/25 dark:bg-[var(--surface-card)]">
+                        <div className="mt-4 rounded-xl border border-[var(--accent,var(--primary))]/25 bg-[var(--accent,var(--primary))]/[0.04] p-3.5 dark:bg-[var(--surface-card)]">
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <div className="flex items-center gap-2.5">
                               <AppIcon name="party" size={24} />
@@ -3464,7 +3464,7 @@ export default function AiCopilotPage() {
                                 </p>
                               </div>
                             </div>
-                            <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/12 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+                            <span className="inline-flex items-center gap-1 rounded-full border border-[var(--accent,var(--primary))]/25 bg-[var(--accent,var(--primary))]/12 px-2.5 py-0.5 text-[11px] font-medium text-[var(--accent,var(--primary))]">
                               <span aria-hidden="true">✓</span>
                               Synced
                             </span>
@@ -3545,7 +3545,7 @@ export default function AiCopilotPage() {
                           )}
 
                           {msg.extractedSummary.activeJobFollowUp && (
-                            <div className="mt-3 border-t border-emerald-500/20 pt-3 dark:border-emerald-400/20">
+                            <div className="mt-3 border-t border-[var(--surface-border)] pt-3">
                               <button
                                 type="button"
                                 disabled={isBusy}
@@ -3600,7 +3600,7 @@ export default function AiCopilotPage() {
 
                             {msg.profileApplied ? (
                               <div className="flex items-center gap-2">
-                                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/12 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+                                <span className="inline-flex items-center gap-1 rounded-full border border-[var(--accent,var(--primary))]/25 bg-[var(--accent,var(--primary))]/12 px-2.5 py-1 text-xs font-medium text-[var(--accent,var(--primary))]">
                                   <span aria-hidden="true">✓</span>
                                   Applied to Profile
                                 </span>

@@ -327,7 +327,7 @@ const STUDIO_PANEL_CLASS =
   "rounded-2xl border border-[var(--surface-border)] bg-[var(--surface-card)] shadow-sm";
 
 const COMPACT_INNER_CARD_CLASS =
-  "rounded-xl border border-[var(--surface-border)] bg-[var(--surface-field)] shadow-sm dark:shadow-none";
+  "rounded-xl border border-[var(--surface-border)] bg-black/[0.02] dark:bg-white/[0.025]";
 
 const GLASS_PILL_BUTTON_CLASS =
   "h-8 rounded-full border border-[var(--surface-border)] bg-[var(--surface-pill)] px-3.5 text-xs font-medium text-muted-foreground transition-[border-color,background-color,color,transform] duration-150 hover:-translate-y-0.5 hover:bg-[var(--surface-pill-hover)] hover:text-foreground";
@@ -344,7 +344,7 @@ const GLASS_TEXTAREA_CLASS =
 const DARK_CHIP_PALETTES = [
   "dark:border-sky-400/25 dark:bg-sky-500/12 dark:text-sky-200 dark:hover:border-sky-400/45 dark:hover:bg-sky-500/20",
   "dark:border-violet-400/25 dark:bg-violet-500/12 dark:text-violet-200 dark:hover:border-violet-400/45 dark:hover:bg-violet-500/20",
-  "dark:border-emerald-400/25 dark:bg-emerald-500/12 dark:text-emerald-200 dark:hover:border-emerald-400/45 dark:hover:bg-emerald-500/20",
+  "dark:border-cyan-400/25 dark:bg-cyan-500/12 dark:text-cyan-200 dark:hover:border-cyan-400/45 dark:hover:bg-cyan-500/20",
   "dark:border-amber-400/25 dark:bg-amber-500/12 dark:text-amber-200 dark:hover:border-amber-400/45 dark:hover:bg-amber-500/20",
   "dark:border-rose-400/25 dark:bg-rose-500/12 dark:text-rose-200 dark:hover:border-rose-400/45 dark:hover:bg-rose-500/20",
 ] as const;
@@ -425,14 +425,14 @@ const TEMPLATE_PAPER_STYLES: Record<ResumeTemplateId, TemplatePaperStyle> = {
 };
 
 function scoreColor(score: number) {
-  if (score >= 80) return "text-emerald-600 dark:text-emerald-400";
+  if (score >= 80) return "text-[var(--accent,var(--primary))]";
   if (score >= 60) return "text-sky-600 dark:text-sky-400";
   if (score >= 40) return "text-amber-600 dark:text-amber-400";
   return "text-rose-600 dark:text-rose-400";
 }
 
 function barColor(score: number) {
-  if (score >= 80) return "bg-emerald-500";
+  if (score >= 80) return "bg-[var(--accent,var(--primary))]";
   if (score >= 60) return "bg-sky-500";
   if (score >= 40) return "bg-amber-500";
   return "bg-rose-500";
@@ -441,7 +441,7 @@ function barColor(score: number) {
 function verdictClasses(verdict: FitVerdict) {
   switch (verdict) {
     case "Strong Fit":
-      return "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300";
+      return "border-[var(--accent,var(--primary))]/30 bg-[var(--accent,var(--primary))]/12 text-[var(--accent,var(--primary))]";
     case "Good Fit":
       return "border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300";
     case "Partial Fit":
@@ -1851,7 +1851,7 @@ const TemplateShowcaseView = React.memo(function TemplateShowcaseView({
             <h1 className="truncate text-base font-semibold tracking-tight sm:text-lg">
               {selectedTemplate.name}
             </h1>
-            <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+            <span className="inline-flex items-center gap-1 rounded-full border border-[var(--accent,var(--primary))]/25 bg-[var(--accent,var(--primary))]/12 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[var(--accent,var(--primary))]">
               <AppIcon name="shield" size={14} />
               ATS {selectedTemplate.atsScore}
             </span>
@@ -2165,12 +2165,12 @@ function ProfileLinksFields({
   onRemoveExtraLink: (id: string) => void;
 }) {
   return (
-    <div className={`${COMPACT_INNER_CARD_CLASS} space-y-3 p-3.5 sm:p-4`}>
+    <div className={`${COMPACT_INNER_CARD_CLASS} space-y-4 p-5 sm:p-6`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+        <div className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
           <AppIcon name="link" size={16} />
           <span>Profile Links</span>
-          <span className="hidden text-[11px] font-normal text-muted-foreground sm:inline">
+          <span className="hidden text-xs font-normal text-muted-foreground sm:inline">
             · Auto-extracted &amp; saved locally
           </span>
         </div>
@@ -2191,8 +2191,8 @@ function ProfileLinksFields({
           PDFs often hide URLs behind words like &ldquo;LinkedIn&rdquo; or &ldquo;GitHub&rdquo;. We auto-extract embedded PDF links when present, and adding your links here ensures every exported resume &amp; PDF keeps them clickable.
         </p>
       </div>
-      <div className="grid gap-3 sm:grid-cols-3">
-        <div className="space-y-1">
+      <div className="grid gap-4 sm:grid-cols-3 sm:gap-5">
+        <div className="space-y-2">
           <Label htmlFor="rb-linkedin" className="text-xs font-medium">
             LinkedIn URL
           </Label>
@@ -2204,7 +2204,7 @@ function ProfileLinksFields({
             placeholder="linkedin.com/in/you"
           />
         </div>
-        <div className="space-y-1">
+        <div className="space-y-2">
           <Label htmlFor="rb-github" className="text-xs font-medium">
             GitHub URL
           </Label>
@@ -2216,7 +2216,7 @@ function ProfileLinksFields({
             placeholder="github.com/you"
           />
         </div>
-        <div className="space-y-1">
+        <div className="space-y-2">
           <Label htmlFor="rb-portfolio" className="text-xs font-medium">
             Portfolio / Website
           </Label>
@@ -2425,13 +2425,13 @@ function CustomSectionsAdderCard({
   children?: React.ReactNode;
 }) {
   return (
-    <div className={`${COMPACT_INNER_CARD_CLASS} space-y-3 p-3.5 sm:p-4`}>
+    <div className={`${COMPACT_INNER_CARD_CLASS} space-y-4 p-5 sm:p-6`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <div className="text-xs font-semibold text-foreground">
+          <div className="text-sm font-semibold text-foreground">
             Custom Sections
           </div>
-          <p className="text-[11px] text-muted-foreground">
+          <p className="mt-1 text-xs sm:text-[13px] text-muted-foreground">
             Add certifications, awards, publications, languages, or volunteer work
           </p>
         </div>
@@ -2512,12 +2512,12 @@ function ReorderableSectionCard({
       onDragLeave={() => onDragLeave(sectionKey)}
       onDrop={(e) => onDrop(e, sectionKey)}
       onDragEnd={onDragEnd}
-      className={`rounded-2xl border bg-[var(--surface-field)] shadow-sm transition-colors dark:shadow-none ${
-        compact ? "space-y-1.5 px-3 py-2" : "space-y-2.5 p-3.5"
+      className={`rounded-2xl border bg-black/[0.02] transition-colors dark:bg-white/[0.025] ${
+        compact ? "space-y-2 px-3.5 py-2.5" : "space-y-3 p-4 sm:p-5"
       } ${
         isDropTarget
           ? "border-[var(--accent,var(--primary))] ring-2 ring-[var(--accent,var(--primary))]"
-          : "border-black/[0.08] dark:border-white/[0.08]"
+          : "border-[var(--surface-border)]"
       } ${isDragging ? "opacity-60" : ""}`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -2532,12 +2532,12 @@ function ReorderableSectionCard({
           {labelHtmlFor ? (
             <Label
               htmlFor={labelHtmlFor}
-              className="truncate text-xs font-semibold text-foreground"
+              className="truncate text-sm font-semibold text-foreground"
             >
               {title}
             </Label>
           ) : (
-            <span className="truncate text-xs font-semibold text-foreground">
+            <span className="truncate text-sm font-semibold text-foreground">
               {title}
             </span>
           )}
@@ -2754,15 +2754,15 @@ const CreateFormPane = React.memo(function CreateFormPane({
   return (
     <form
       onSubmit={onSubmit}
-      className={`${STUDIO_PANEL_CLASS} mx-auto w-full max-w-5xl space-y-5 p-5 sm:p-6`}
+      className={`${STUDIO_PANEL_CLASS} mx-auto w-full max-w-[1380px] space-y-6 p-6 sm:p-8`}
     >
-      <div className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
+      <div className="space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-1">
           <div>
-            <h2 className="text-base font-semibold tracking-tight sm:text-lg">
+            <h2 className="text-lg font-semibold tracking-tight sm:text-xl">
               Build Tailored ATS Resume
             </h2>
-            <p className="text-xs text-muted-foreground">
+            <p className="mt-1 text-xs sm:text-[13px] text-muted-foreground">
               Import an existing resume to auto-fill sections, or start typing directly with an ATS-verified template.
             </p>
           </div>
@@ -2780,12 +2780,12 @@ const CreateFormPane = React.memo(function CreateFormPane({
         </div>
 
         {/* Step 1: Quick Import Existing Resume (Optional) */}
-        <div className={`${COMPACT_INNER_CARD_CLASS} space-y-3.5 p-3.5 sm:p-4`}>
+        <div className={`${COMPACT_INNER_CARD_CLASS} space-y-5 p-5 sm:p-6`}>
           <div>
-            <div className="text-xs font-semibold text-foreground">
+            <div className="text-sm font-semibold text-foreground">
               Step 1 · Quick Import Existing Resume (Optional)
             </div>
-            <p className="mt-0.5 text-[11px] text-muted-foreground">
+            <p className="mt-1 text-xs sm:text-[13px] text-muted-foreground">
               Drop a file, pick a saved doc, or paste text to auto-fill your editable sections below
             </p>
           </div>
@@ -2838,7 +2838,7 @@ const CreateFormPane = React.memo(function CreateFormPane({
                     </div>
                   )}
                   {pdfLinksStatus === "done" && pdfLinksCount > 0 && (
-                    <div className="mt-1.5 inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+                    <div className="mt-1.5 inline-flex items-center gap-1.5 rounded-full border border-[var(--accent,var(--primary))]/25 bg-[var(--accent,var(--primary))]/12 px-2.5 py-0.5 text-[11px] font-medium text-[var(--accent,var(--primary))]">
                       <AppIcon name="link" size={14} />
                       <span>
                         Auto-detected {pdfLinksCount} embedded PDF{" "}
@@ -2920,7 +2920,7 @@ const CreateFormPane = React.memo(function CreateFormPane({
             </div>
           )}
 
-          <div className="space-y-1.5">
+          <div className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <Label htmlFor="rb-old-text" className="text-xs font-medium">
                 Paste Resume Text
@@ -2958,13 +2958,13 @@ const CreateFormPane = React.memo(function CreateFormPane({
 
         {/* Step 2: Choose ATS Template */}
         <div
-          className={`${COMPACT_INNER_CARD_CLASS} flex flex-wrap items-center justify-between gap-3 p-3.5 sm:px-4`}
+          className={`${COMPACT_INNER_CARD_CLASS} flex flex-wrap items-center justify-between gap-4 p-5 sm:px-6`}
         >
           <div className="min-w-0">
-            <div className="text-xs font-semibold text-foreground">
+            <div className="text-sm font-semibold text-foreground">
               Step 2 · Choose ATS Template
             </div>
-            <p className="mt-0.5 truncate text-xs text-muted-foreground">
+            <p className="mt-1 truncate text-xs sm:text-[13px] text-muted-foreground">
               #{String(selectedTemplateIdx + 1).padStart(2, "0")}{" "}
               {selectedTemplate.name} · ATS {selectedTemplate.atsScore}
             </p>
@@ -2981,18 +2981,18 @@ const CreateFormPane = React.memo(function CreateFormPane({
         </div>
 
         {/* Step 3: Editable Personal Info, Profile Links & Drag-and-Drop Sections */}
-        <div className="space-y-4">
+        <div className="space-y-5">
           <div>
-            <div className="text-xs font-semibold text-foreground">
+            <div className="text-sm font-semibold text-foreground">
               Step 3 · Personal Info, Links &amp; Resume Sections
             </div>
-            <p className="mt-0.5 text-[11px] text-muted-foreground">
+            <p className="mt-1 text-xs sm:text-[13px] text-muted-foreground">
               Edit any pre-filled fields or write from scratch — drag or use arrows to reorder sections
             </p>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="space-y-1">
+          <div className="grid gap-4 sm:grid-cols-2 sm:gap-5">
+            <div className="space-y-2">
               <Label htmlFor="rb-name" className="text-xs font-medium">
                 Full Name *
               </Label>
@@ -3004,7 +3004,7 @@ const CreateFormPane = React.memo(function CreateFormPane({
                 placeholder="Your full name"
               />
             </div>
-            <div className="space-y-1">
+            <div className="space-y-2">
               <Label htmlFor="rb-email" className="text-xs font-medium">
                 Email
               </Label>
@@ -3017,7 +3017,7 @@ const CreateFormPane = React.memo(function CreateFormPane({
                 placeholder="you@example.com"
               />
             </div>
-            <div className="space-y-1">
+            <div className="space-y-2">
               <Label htmlFor="rb-phone" className="text-xs font-medium">
                 Phone
               </Label>
@@ -3029,7 +3029,7 @@ const CreateFormPane = React.memo(function CreateFormPane({
                 placeholder="+1 555-0100"
               />
             </div>
-            <div className="space-y-1">
+            <div className="space-y-2">
               <Label htmlFor="rb-location" className="text-xs font-medium">
                 Location
               </Label>
@@ -3056,12 +3056,12 @@ const CreateFormPane = React.memo(function CreateFormPane({
             onRemoveExtraLink={onRemoveExtraLink}
           />
 
-          <div className="space-y-3">
+          <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="text-xs font-semibold text-foreground">
+              <div className="text-sm font-semibold text-foreground">
                 Resume Sections (Drag or use arrows to reorder)
               </div>
-              <span className="text-[11px] text-muted-foreground">
+              <span className="text-xs text-muted-foreground">
                 Live Preview, PDF &amp; AI follow this order
               </span>
             </div>
@@ -3253,7 +3253,7 @@ const CreateFormPane = React.memo(function CreateFormPane({
           <CustomSectionsAdderCard onAddCustomSection={onAddCustomSection} />
 
           {/* Optional Tailoring Notes */}
-          <div className="space-y-1.5">
+          <div className="space-y-2">
             <Label htmlFor="rb-upgrade-notes" className="text-xs font-medium">
               Tailoring Notes (Optional)
             </Label>
@@ -3269,7 +3269,7 @@ const CreateFormPane = React.memo(function CreateFormPane({
       </div>
 
       {/* Target Role & AI Engine Card */}
-      <div className={`${COMPACT_INNER_CARD_CLASS} space-y-3.5 p-4 sm:p-5`}>
+      <div className={`${COMPACT_INNER_CARD_CLASS} space-y-5 p-5 sm:p-6`}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-semibold text-foreground">
             Target Role &amp; AI Engine
@@ -3280,7 +3280,7 @@ const CreateFormPane = React.memo(function CreateFormPane({
             onClick={onToggleIncludeCoverLetter}
             className={`inline-flex h-7 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors ${
               includeCoverLetter
-                ? "border-emerald-500/35 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300"
+                ? "border-[var(--accent,var(--primary))]/35 bg-[var(--accent,var(--primary))]/12 text-[var(--accent,var(--primary))]"
                 : "border-[var(--surface-border)] bg-[var(--surface-pill)] text-muted-foreground hover:bg-[var(--surface-pill-hover)] hover:text-foreground"
             }`}
           >
@@ -3293,8 +3293,8 @@ const CreateFormPane = React.memo(function CreateFormPane({
           </button>
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="space-y-1">
+        <div className="grid gap-4 sm:grid-cols-2 sm:gap-5">
+          <div className="space-y-2">
             <Label htmlFor="rb-role" className="text-xs font-medium">
               Target Job Title
             </Label>
@@ -3306,7 +3306,7 @@ const CreateFormPane = React.memo(function CreateFormPane({
               placeholder="e.g. Frontend Engineer"
             />
           </div>
-          <div className="space-y-1">
+          <div className="space-y-2">
             <Label htmlFor="rb-company" className="text-xs font-medium">
               Company
             </Label>
@@ -3320,8 +3320,8 @@ const CreateFormPane = React.memo(function CreateFormPane({
           </div>
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="space-y-1">
+        <div className="grid gap-4 sm:grid-cols-2 sm:gap-5">
+          <div className="space-y-2">
             <Label htmlFor="rb-provider" className="text-xs font-medium">
               AI Provider
             </Label>
@@ -3338,7 +3338,7 @@ const CreateFormPane = React.memo(function CreateFormPane({
               ))}
             </select>
           </div>
-          <div className="space-y-1">
+          <div className="space-y-2">
             <Label htmlFor="rb-model" className="text-xs font-medium">
               Model
             </Label>
@@ -3358,9 +3358,9 @@ const CreateFormPane = React.memo(function CreateFormPane({
         </div>
 
         {/* Tone Pills */}
-        <div className="space-y-1.5">
+        <div className="space-y-2">
           <Label className="text-xs font-medium">Writing Tone</Label>
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-2">
             {TONES.map((t) => {
               const active = tone === t;
               return (
@@ -3382,7 +3382,7 @@ const CreateFormPane = React.memo(function CreateFormPane({
           </div>
         </div>
 
-        <div className="space-y-1.5">
+        <div className="space-y-2">
           <div className="flex items-center justify-between gap-2">
             <Label htmlFor="rb-jd" className="text-xs font-medium">
               Target Job Description
@@ -3536,7 +3536,7 @@ const CoverLetterStudioView = React.memo(function CoverLetterStudioView({
   if (showCoverResult && result) {
     return (
       <section
-        className={`${STUDIO_PANEL_CLASS} mx-auto flex w-full max-w-5xl flex-col gap-4 p-5 sm:p-6`}
+        className={`${STUDIO_PANEL_CLASS} mx-auto flex w-full max-w-[1380px] flex-col gap-5 p-6 sm:p-8`}
       >
         <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-black/[0.07] pb-3.5 dark:border-white/[0.08]">
           <div className="flex flex-wrap items-center gap-2.5">
@@ -3587,7 +3587,7 @@ const CoverLetterStudioView = React.memo(function CoverLetterStudioView({
               onClick={onSaveToApplied}
               className={`${GLASS_PILL_BUTTON_CLASS} h-8 px-3 ${
                 savedApplied
-                  ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                  ? "border-[var(--accent,var(--primary))]/35 bg-[var(--accent,var(--primary))]/12 text-[var(--accent,var(--primary))]"
                   : ""
               }`}
             >
@@ -3619,14 +3619,14 @@ const CoverLetterStudioView = React.memo(function CoverLetterStudioView({
   return (
     <form
       onSubmit={onSubmit}
-      className={`${STUDIO_PANEL_CLASS} mx-auto w-full max-w-5xl space-y-5 p-5 sm:p-6`}
+      className={`${STUDIO_PANEL_CLASS} mx-auto w-full max-w-[1380px] space-y-6 p-6 sm:p-8`}
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-base font-semibold tracking-tight sm:text-lg">
+          <h2 className="text-lg font-semibold tracking-tight sm:text-xl">
             Create Tailored Cover Letter
           </h2>
-          <p className="text-xs text-muted-foreground">
+          <p className="mt-1 text-xs sm:text-[13px] text-muted-foreground">
             Craft a role-specific cover letter grounded in your actual experience and tone.
           </p>
         </div>
@@ -3643,8 +3643,8 @@ const CoverLetterStudioView = React.memo(function CoverLetterStudioView({
         )}
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div className="space-y-1">
+      <div className="grid gap-4 sm:grid-cols-2 sm:gap-5">
+        <div className="space-y-2">
           <Label htmlFor="cl-role" className="text-xs font-medium">
             Target Job Title
           </Label>
@@ -3656,7 +3656,7 @@ const CoverLetterStudioView = React.memo(function CoverLetterStudioView({
             placeholder="e.g. Senior Frontend Engineer"
           />
         </div>
-        <div className="space-y-1">
+        <div className="space-y-2">
           <Label htmlFor="cl-company" className="text-xs font-medium">
             Company
           </Label>
@@ -3670,7 +3670,7 @@ const CoverLetterStudioView = React.memo(function CoverLetterStudioView({
         </div>
       </div>
 
-      <div className="space-y-1.5">
+      <div className="space-y-2">
         <Label className="text-xs font-medium">Tone</Label>
         <div className="flex flex-wrap gap-2">
           {TONES.map((t) => {
@@ -3741,7 +3741,7 @@ const CoverLetterStudioView = React.memo(function CoverLetterStudioView({
         />
       </div>
 
-      <div className="space-y-1.5">
+      <div className="space-y-2">
         <div className="flex items-center justify-between gap-2">
           <Label htmlFor="cl-jd" className="text-xs font-medium">
             Target Job Description
@@ -3768,8 +3768,8 @@ const CoverLetterStudioView = React.memo(function CoverLetterStudioView({
         />
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div className="space-y-1">
+      <div className="grid gap-4 sm:grid-cols-2 sm:gap-5">
+        <div className="space-y-2">
           <Label htmlFor="cl-provider" className="text-xs font-medium">
             AI Provider
           </Label>
@@ -3786,7 +3786,7 @@ const CoverLetterStudioView = React.memo(function CoverLetterStudioView({
             ))}
           </select>
         </div>
-        <div className="space-y-1">
+        <div className="space-y-2">
           <Label htmlFor="cl-model" className="text-xs font-medium">
             Model
           </Label>
@@ -3896,7 +3896,6 @@ type LivePreviewSheetProps = {
   hasResult: boolean;
   sectionOrder: string[];
   customSections: CustomResumeSection[];
-  clickableLinksCount: number;
   copiedKey: string | null;
   savedApplied: boolean;
   onCopy: (kind: "resume" | "cover") => void;
@@ -3919,7 +3918,6 @@ const LivePreviewSheet = React.memo(function LivePreviewSheet({
   hasResult,
   sectionOrder,
   customSections,
-  clickableLinksCount,
   copiedKey,
   savedApplied,
   onCopy,
@@ -4082,16 +4080,16 @@ const LivePreviewSheet = React.memo(function LivePreviewSheet({
             </span>
 
             {isTyping && (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--accent,var(--primary))]/25 bg-[var(--accent,var(--primary))]/12 px-2.5 py-0.5 text-[11px] font-medium text-[var(--accent,var(--primary))]">
                 <span
                   aria-hidden="true"
-                  className="size-1.5 animate-pulse rounded-full bg-emerald-500 motion-reduce:animate-none"
+                  className="size-1.5 animate-pulse rounded-full bg-[var(--accent,var(--primary))] motion-reduce:animate-none"
                 />
                 <span>Writing preview...</span>
                 <button
                   type="button"
                   onClick={handleSkipTypewriter}
-                  className="ml-0.5 rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800 transition-colors hover:bg-emerald-500/25 dark:text-emerald-200 dark:hover:bg-emerald-500/30"
+                  className="ml-0.5 rounded-full bg-[var(--accent,var(--primary))]/15 px-1.5 py-0.5 text-[10px] font-semibold text-[var(--accent,var(--primary))] transition-colors hover:bg-[var(--accent,var(--primary))]/25"
                 >
                   Skip
                 </button>
@@ -4129,7 +4127,7 @@ const LivePreviewSheet = React.memo(function LivePreviewSheet({
               onClick={onSaveToApplied}
               className={`${GLASS_PILL_BUTTON_CLASS} h-8 px-3 disabled:opacity-45 ${
                 savedApplied
-                  ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                  ? "border-[var(--accent,var(--primary))]/35 bg-[var(--accent,var(--primary))]/12 text-[var(--accent,var(--primary))]"
                   : ""
               }`}
             >
@@ -4178,11 +4176,6 @@ const LivePreviewSheet = React.memo(function LivePreviewSheet({
               })
               .map((key) => getShortSectionLabel(key, customSections))
               .join(" → ")}
-          </span>
-          <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2 py-0.5 font-medium text-emerald-700 dark:text-emerald-300">
-            <AppIcon name="link" size={14} />
-            {clickableLinksCount} clickable{" "}
-            {clickableLinksCount === 1 ? "link" : "links"}
           </span>
           <span className="inline-flex items-center gap-1 rounded-full border border-[var(--surface-border)] bg-[var(--surface-pill)] px-2 py-0.5 font-medium text-foreground/80">
             {
@@ -4289,7 +4282,7 @@ const TemplateGalleryModal = React.memo(function TemplateGalleryModal({
               <h2 className="truncate text-sm font-semibold text-foreground sm:text-base">
                 {activeTemplate.name}
               </h2>
-              <span className="inline-flex items-center rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2 py-0.5 font-mono text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+              <span className="inline-flex items-center rounded-full border border-[var(--accent,var(--primary))]/25 bg-[var(--accent,var(--primary))]/12 px-2 py-0.5 font-mono text-[11px] font-semibold text-[var(--accent,var(--primary))]">
                 ATS {activeTemplate.atsScore}
               </span>
             </div>
@@ -4400,7 +4393,7 @@ const TemplateGalleryModal = React.memo(function TemplateGalleryModal({
                       <span className="font-mono text-[10px] font-semibold text-muted-foreground">
                         #{String(idx + 1).padStart(2, "0")}
                       </span>
-                      <span className="inline-flex items-center rounded-full border border-emerald-500/25 bg-emerald-500/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
+                      <span className="inline-flex items-center rounded-full border border-[var(--accent,var(--primary))]/25 bg-[var(--accent,var(--primary))]/12 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--accent,var(--primary))]">
                         {tpl.atsScore}
                       </span>
                     </div>
@@ -4498,7 +4491,7 @@ const CreateResultsPane = React.memo(function CreateResultsPane({
 
   return (
     <section
-      className={`${STUDIO_PANEL_CLASS} mx-auto flex w-full max-w-5xl min-w-0 flex-col gap-3.5 p-5 sm:p-6`}
+      className={`${STUDIO_PANEL_CLASS} mx-auto flex w-full max-w-[1380px] min-w-0 flex-col gap-5 p-6 sm:p-8`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/[0.07] pb-3 dark:border-white/[0.08]">
         <Button
@@ -4545,7 +4538,7 @@ const CreateResultsPane = React.memo(function CreateResultsPane({
             onClick={onSaveToApplied}
             className={`${GLASS_PILL_BUTTON_CLASS} h-8 px-3 disabled:opacity-45 ${
               savedApplied
-                ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                ? "border-[var(--accent,var(--primary))]/35 bg-[var(--accent,var(--primary))]/12 text-[var(--accent,var(--primary))]"
                 : ""
             }`}
           >
@@ -4791,7 +4784,7 @@ const CreateResultsPane = React.memo(function CreateResultsPane({
           ) : (
             <div className="grid max-h-[680px] gap-3 overflow-y-auto md:grid-cols-2">
               <div className={`${COMPACT_INNER_CARD_CLASS} space-y-2.5 p-4`}>
-                <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                <div className="flex items-center gap-1.5 text-sm font-semibold text-[var(--accent,var(--primary))]">
                   <AppIcon name="tag" size={14} />
                   Matched Skills ({result.matched_skills.length})
                 </div>
@@ -4804,7 +4797,7 @@ const CreateResultsPane = React.memo(function CreateResultsPane({
                     {result.matched_skills.map((skill) => (
                       <span
                         key={skill}
-                        className="inline-flex items-center gap-1 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-800 dark:border-emerald-400/25 dark:bg-emerald-500/12 dark:text-emerald-200"
+                        className="inline-flex items-center gap-1 rounded-full border border-[var(--accent,var(--primary))]/25 bg-[var(--accent,var(--primary))]/12 px-2.5 py-0.5 text-[11px] font-medium text-[var(--accent,var(--primary))]"
                       >
                         <AppIcon name="check" size={14} />
                         {skill}
@@ -4874,12 +4867,12 @@ const CreateResultsPane = React.memo(function CreateResultsPane({
                 {/* Matched Keywords & Skills Emphasized */}
                 <div className={`${COMPACT_INNER_CARD_CLASS} space-y-2.5 p-4`}>
                   <div className="flex items-center justify-between gap-2">
-                    <div className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                    <div className="text-sm font-semibold text-[var(--accent,var(--primary))]">
                       Matched Keywords &amp; Skills Emphasized ({result.matched_skills.length})
                     </div>
                     <Badge
                       variant="outline"
-                      className="rounded-full border-emerald-500/25 bg-emerald-500/10 px-2 py-0 text-[10px] text-emerald-700 dark:text-emerald-300"
+                      className="rounded-full border-[var(--surface-border)] bg-[var(--surface-pill)] px-2 py-0 text-[10px] text-foreground"
                     >
                       {selectedTemplate.name}
                     </Badge>
@@ -4893,7 +4886,7 @@ const CreateResultsPane = React.memo(function CreateResultsPane({
                       {result.matched_skills.map((skill) => (
                         <span
                           key={skill}
-                          className="inline-flex items-center gap-1 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-800 dark:border-emerald-400/25 dark:bg-emerald-500/12 dark:text-emerald-200"
+                          className="inline-flex items-center gap-1 rounded-full border border-[var(--accent,var(--primary))]/25 bg-[var(--accent,var(--primary))]/12 px-2.5 py-0.5 text-[11px] font-medium text-[var(--accent,var(--primary))]"
                         >
                           <AppIcon name="check" size={14} />
                           {skill}
@@ -4941,7 +4934,7 @@ const CreateResultsPane = React.memo(function CreateResultsPane({
                     Original vs Tailored Diff
                   </div>
                   <div className="flex flex-wrap items-center gap-2 text-[11px] font-medium tabular-nums">
-                    <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2 py-0.5 text-emerald-700 dark:text-emerald-300">
+                    <span className="inline-flex items-center gap-1 rounded-full border border-[var(--accent,var(--primary))]/25 bg-[var(--accent,var(--primary))]/12 px-2 py-0.5 text-[var(--accent,var(--primary))]">
                       +{diffSummary.addedCount} added / rewritten
                     </span>
                     <span className="inline-flex items-center gap-1 rounded-full border border-rose-500/25 bg-rose-500/10 px-2 py-0.5 text-rose-700 dark:text-rose-300">
@@ -4963,9 +4956,9 @@ const CreateResultsPane = React.memo(function CreateResultsPane({
                       return (
                         <div
                           key={idx}
-                          className="flex gap-2.5 border-l-2 border-emerald-500 bg-emerald-500/10 px-3 py-1 text-emerald-950 dark:bg-emerald-500/15 dark:text-emerald-200"
+                          className="flex gap-2.5 border-l-2 border-[var(--accent,var(--primary))] bg-[var(--accent,var(--primary))]/10 px-3 py-1 text-foreground"
                         >
-                          <span className="w-3 shrink-0 select-none font-bold text-emerald-600 dark:text-emerald-400">
+                          <span className="w-3 shrink-0 select-none font-bold text-[var(--accent,var(--primary))]">
                             +
                           </span>
                           <span className="min-w-0 whitespace-pre-wrap break-words">
@@ -5033,7 +5026,7 @@ const CreateResultsPane = React.memo(function CreateResultsPane({
           {savedApplied && (
             <Link
               href="/applied"
-              className="text-xs font-semibold text-emerald-600 hover:underline dark:text-emerald-400"
+              className="text-xs font-semibold text-[var(--accent,var(--primary))] hover:underline"
             >
               View in Applied To →
             </Link>
@@ -6842,7 +6835,7 @@ function ResumeBuilderWorkspace() {
       {/* Clean Single-Row Top Studio Bar */}
       <section
         aria-label="Resume Builder studio toolbar"
-        className={`${STATIC_GLASS_TOOLBAR_CLASS} flex flex-wrap items-center justify-between gap-2.5 px-4 py-2.5 sm:px-5 lg:flex-nowrap`}
+        className={`${STATIC_GLASS_TOOLBAR_CLASS} mx-auto flex w-full max-w-[1380px] flex-wrap items-center justify-between gap-2.5 px-4 py-2.5 sm:px-5 lg:flex-nowrap`}
       >
         <div className="flex flex-wrap items-center gap-1.5">
           <button
@@ -7107,7 +7100,6 @@ function ResumeBuilderWorkspace() {
         hasResult={Boolean(result)}
         sectionOrder={sectionOrder}
         customSections={customSections}
-        clickableLinksCount={clickableLinks.length}
         copiedKey={copiedKey}
         savedApplied={savedApplied}
         onCopy={handleCopyForKind}
