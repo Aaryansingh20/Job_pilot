@@ -3,17 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  Check,
-  Copy,
-  FileText,
-  FolderOpen,
-  History as HistoryIcon,
-  Search,
-  Sparkles,
-  Trash2,
-  X,
-} from "lucide-react";
+import { AppIcon } from "@/components/app-icon";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -44,19 +34,19 @@ const FIT_FILTERS: Array<"All" | FitVerdict> = [
 ];
 
 const GLASS_SURFACE_CLASS =
-  "rounded-2xl border border-black/[0.09] bg-white/65 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_18px_42px_-20px_rgba(11,14,13,0.10)] dark:border-white/[0.08] dark:bg-[#111216] dark:shadow-[0_18px_42px_-20px_rgba(0,0,0,0.65)]";
+  "rounded-2xl border border-black/[0.09] bg-white/65 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_18px_42px_-20px_rgba(11,14,13,0.10)] dark:border-white/[0.08] dark:bg-[#12141c] dark:shadow-[0_18px_42px_-20px_rgba(0,0,0,0.65)]";
 
 const GLASS_CARD_STATIC_CLASS =
-  "rounded-2xl border border-black/[0.09] bg-white/65 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_12px_30px_-18px_rgba(11,14,13,0.10)] transition-all duration-200 dark:border-white/[0.08] dark:bg-[#111216] dark:shadow-[0_18px_42px_-20px_rgba(0,0,0,0.65)]";
+  "rounded-2xl border border-black/[0.09] bg-white/65 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_12px_30px_-18px_rgba(11,14,13,0.10)] transition-all duration-200 dark:border-white/[0.08] dark:bg-[#12141c] dark:shadow-[0_18px_42px_-20px_rgba(0,0,0,0.65)]";
 
 const GLASS_PILL_BUTTON_CLASS =
-  "rounded-full border border-black/[0.09] bg-white/60 text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] transition-all duration-200 hover:-translate-y-0.5 hover:border-black/[0.18] hover:bg-white/80 dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b]";
+  "rounded-full border border-black/[0.09] bg-white/60 text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] transition-all duration-200 hover:-translate-y-0.5 hover:border-black/[0.18] hover:bg-white/80 dark:border-white/[0.10] dark:bg-[#161922] dark:shadow-none dark:hover:border-white/[0.18] dark:hover:bg-[#1d212e]";
 
 const PRIMARY_PILL_CLASS =
   "group relative overflow-hidden rounded-full bg-[var(--accent,var(--primary))] text-[var(--accent-ink,var(--primary-foreground))] shadow-[0_0_24px_-6px_color-mix(in_srgb,var(--accent,var(--primary))_60%,transparent)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[var(--accent,var(--primary))] hover:shadow-[0_0_32px_-4px_color-mix(in_srgb,var(--accent,var(--primary))_80%,transparent)]";
 
 const GLASS_INNER_PANEL_CLASS =
-  "rounded-2xl border border-black/[0.08] bg-black/[0.025] dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none";
+  "rounded-2xl border border-black/[0.08] bg-black/[0.025] dark:border-white/[0.08] dark:bg-[#161922] dark:shadow-none";
 
 export default function HistoryPage() {
   const router = useRouter();
@@ -185,7 +175,7 @@ export default function HistoryPage() {
           nativeButton={false}
           render={<Link href="/jobs" />}
         >
-          <Sparkles className="size-4" />
+          <AppIcon name="sparkles" size={18} />
           New Run in Find Jobs
         </Button>
       </div>
@@ -195,40 +185,46 @@ export default function HistoryPage() {
           value={tab}
           onValueChange={(v) => setTab(v as "runs" | "documents")}
         >
-          <TabsList className="h-auto rounded-full border border-black/[0.09] bg-white/60 p-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none">
+          <TabsList className="h-auto rounded-full border border-black/[0.09] bg-white/60 p-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] dark:border-white/[0.10] dark:bg-[#161922] dark:shadow-none">
             <TabsTrigger
               value="runs"
               className="rounded-full px-4 py-1.5 text-xs sm:text-sm"
             >
-              <HistoryIcon className="size-4" />
+              <AppIcon name="history" size={18} />
               Past Runs ({history.length})
             </TabsTrigger>
             <TabsTrigger
               value="documents"
               className="rounded-full px-4 py-1.5 text-xs sm:text-sm"
             >
-              <FileText className="size-4" />
+              <AppIcon name="resume" size={18} />
               Ingested Documents ({documents.length})
             </TabsTrigger>
           </TabsList>
         </Tabs>
 
         <div className="relative w-full md:w-80">
-          <Search className="pointer-events-none absolute top-3 left-3.5 size-4 text-muted-foreground" />
+          <AppIcon
+            name="search"
+            size={17}
+            className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2"
+          />
           <Input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search runs or filenames..."
-            className="h-10 rounded-full border-black/[0.09] bg-white/60 pl-10 pr-9 text-sm shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none"
+            className="h-10 rounded-full border-black/[0.09] bg-white/60 pl-10 pr-9 text-sm shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] dark:border-white/[0.10] dark:bg-[#0b0d14] dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)] dark:hover:border-white/[0.18] dark:focus-visible:border-[var(--accent,var(--primary))] dark:focus-visible:bg-[#0e121d] dark:focus-visible:ring-2 dark:focus-visible:ring-[var(--accent,var(--primary))]/25"
           />
           {query && (
             <button
               type="button"
               aria-label="Clear search"
               onClick={() => setQuery("")}
-              className="absolute top-2.5 right-3 rounded-full p-0.5 text-muted-foreground hover:text-foreground"
+              className="absolute top-1/2 right-3 -translate-y-1/2 rounded-full p-0.5 text-muted-foreground hover:text-foreground"
             >
-              <X className="size-4" />
+              <span aria-hidden="true" className="text-base leading-none">
+                ×
+              </span>
             </button>
           )}
         </div>
@@ -263,6 +259,10 @@ export default function HistoryPage() {
               className={`border-dashed [--card-spacing:--spacing(6)] ${GLASS_SURFACE_CLASS}`}
             >
               <CardContent className="flex flex-col items-center justify-center gap-4 py-14 text-center">
+                <AppIcon
+                  name={history.length === 0 ? "folder-open" : "mag"}
+                  size={48}
+                />
                 <p className="text-base font-medium text-muted-foreground">
                   {history.length === 0
                     ? "No fit/chat runs found yet."
@@ -383,7 +383,7 @@ export default function HistoryPage() {
                         aria-label="Delete run"
                         onClick={() => handleDeleteRun(selectedRun.id)}
                       >
-                        <Trash2 className="size-4" />
+                        <AppIcon name="trash" size={17} />
                         {confirmDeleteId === selectedRun.id
                           ? "Confirm Delete"
                           : ""}
@@ -421,9 +421,9 @@ export default function HistoryPage() {
                           }
                         >
                           {copiedId === selectedRun.id ? (
-                            <Check className="size-3.5" />
+                            <AppIcon name="check" size={16} />
                           ) : (
-                            <Copy className="size-3.5" />
+                            <AppIcon name="copy" size={16} />
                           )}
                           {copiedId === selectedRun.id ? "Copied" : "Copy"}
                         </Button>
@@ -446,14 +446,14 @@ export default function HistoryPage() {
                         className={`h-9 px-4 ${GLASS_PILL_BUTTON_CLASS}`}
                         onClick={() => handleRestoreInBuilder(selectedRun)}
                       >
-                        <FileText className="size-4" />
+                        <AppIcon name="resume" size={18} />
                         Restore in Builder
                       </Button>
                       <Button
                         className={`h-9 px-4 ${PRIMARY_PILL_CLASS}`}
                         onClick={() => handleOpenInMain(selectedRun)}
                       >
-                        <FolderOpen className="size-4" />
+                        <AppIcon name="folder-open" size={18} />
                         Open in Find Jobs
                       </Button>
                     </div>
@@ -470,6 +470,7 @@ export default function HistoryPage() {
               className={`border-dashed [--card-spacing:--spacing(6)] ${GLASS_SURFACE_CLASS}`}
             >
               <CardContent className="flex flex-col items-center gap-3 py-14 text-center text-base text-muted-foreground">
+                <AppIcon name="folder-open" size={48} />
                 <span>No ingested documents match your search.</span>
                 {query && (
                   <Button
@@ -548,9 +549,9 @@ export default function HistoryPage() {
                         }
                       >
                         {copiedId === selectedDoc.id ? (
-                          <Check className="size-4" />
+                          <AppIcon name="check" size={17} />
                         ) : (
-                          <Copy className="size-4" />
+                          <AppIcon name="copy" size={17} />
                         )}
                         {copiedId === selectedDoc.id ? "Copied" : "Copy Text"}
                       </Button>
@@ -569,14 +570,14 @@ export default function HistoryPage() {
                       className={`h-9 px-4 ${GLASS_PILL_BUTTON_CLASS}`}
                       onClick={() => handleUseDocInBuilder(selectedDoc)}
                     >
-                      <FileText className="size-4" />
+                      <AppIcon name="resume" size={18} />
                       Open in Builder
                     </Button>
                     <Button
                       className={`h-9 px-4 ${PRIMARY_PILL_CLASS}`}
                       onClick={() => handleUseDocInMain(selectedDoc)}
                     >
-                      <Sparkles className="size-4" />
+                      <AppIcon name="sparkles" size={18} />
                       Load Resume in Find Jobs
                     </Button>
                   </CardFooter>

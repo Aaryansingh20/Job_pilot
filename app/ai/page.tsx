@@ -3,37 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  AlertCircle,
-  ArrowRight,
-  ArrowUpRight,
-  Bookmark,
-  BookmarkCheck,
-  BriefcaseBusiness,
-  Check,
-  CheckCircle2,
-  ChevronDown,
-  ChevronUp,
-  Clock,
-  Compass,
-  Copy,
-  CornerDownRight,
-  FileText,
-  FileUp,
-  Gauge,
-  Globe,
-  Loader2,
-  MapPin,
-  Mic,
-  Paperclip,
-  RotateCcw,
-  ScanSearch,
-  Search,
-  Sparkles,
-  UserCheck,
-  UserRound,
-  X,
-} from "lucide-react";
+import { AppIcon, type AppIconName } from "@/components/app-icon";
 
 import {
   AI_PROVIDERS,
@@ -253,7 +223,7 @@ type QuickPillId = "find-job" | "fill-profile" | "interview-prep" | "tailor-resu
 type QuickPillConfig = {
   id: QuickPillId;
   label: string;
-  icon: React.ComponentType<{ className?: string }>;
+  icon: AppIconName;
   triggersUploadHint?: boolean;
   showInDocked?: boolean;
 };
@@ -262,20 +232,20 @@ const QUICK_PILLS: QuickPillConfig[] = [
   {
     id: "find-job",
     label: "Find Jobs",
-    icon: Search,
+    icon: "search",
     showInDocked: true,
   },
   {
     id: "fill-profile",
     label: "Fill Profile",
-    icon: UserRound,
+    icon: "user",
     triggersUploadHint: true,
     showInDocked: true,
   },
   {
     id: "tailor-resume",
     label: "ATS Resume",
-    icon: FileText,
+    icon: "resume",
     showInDocked: true,
   },
 ];
@@ -428,28 +398,33 @@ function countSuggestionFields(suggestions: ProfileSuggestions): number {
 
 function ActionIcon({
   icon,
+  size = 22,
   className,
 }: {
   icon: AssistantActionIcon;
+  size?: number;
   className?: string;
 }) {
-  switch (icon) {
-    case "search":
-      return <Search className={className} />;
-    case "user":
-      return <UserRound className={className} />;
-    case "mic":
-      return <Mic className={className} />;
-    case "file":
-      return <FileText className={className} />;
-    case "scan":
-      return <ScanSearch className={className} />;
-    case "briefcase":
-      return <BriefcaseBusiness className={className} />;
-    case "sparkles":
-    default:
-      return <Sparkles className={className} />;
-  }
+  const iconName: AppIconName = (() => {
+    switch (icon) {
+      case "search":
+        return "search";
+      case "user":
+        return "user";
+      case "mic":
+        return "interview";
+      case "file":
+        return "resume";
+      case "scan":
+        return "scanner";
+      case "briefcase":
+        return "briefcase";
+      case "sparkles":
+      default:
+        return "sparkles";
+    }
+  })();
+  return <AppIcon name={iconName} size={size} className={className} />;
 }
 
 function renderInlineFormatted(text: string): React.ReactNode {
@@ -590,7 +565,7 @@ function InlineJobDetailCard({
   };
 
   return (
-    <div className="mt-4 rounded-xl border border-black/[0.09] bg-white p-4 shadow-2xs dark:border-white/[0.10] dark:bg-[#111216]">
+    <div className="mt-4 rounded-xl border border-black/[0.09] bg-white p-4 shadow-2xs dark:border-white/[0.10] dark:bg-[#12141c]">
       {/* Header Row */}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
@@ -605,7 +580,7 @@ function InlineJobDetailCard({
               <>
                 <span aria-hidden="true">·</span>
                 <span className="inline-flex items-center gap-1">
-                  <MapPin className="size-3 opacity-70" />
+                  <AppIcon name="location" size={15} />
                   {jobDetail.location}
                 </span>
               </>
@@ -627,7 +602,9 @@ function InlineJobDetailCard({
             className="inline-flex shrink-0 items-center gap-1 rounded-full border border-black/[0.10] bg-black/[0.03] px-3 py-1.5 text-xs font-medium text-[#0f172a] transition-colors hover:border-black/[0.22] hover:bg-black/[0.06] dark:border-white/[0.12] dark:bg-white/[0.06] dark:text-white/90 dark:hover:border-white/[0.24] dark:hover:bg-white/[0.12]"
           >
             <span>Verify Posting</span>
-            <ArrowUpRight className="size-3.5" />
+            <span aria-hidden="true" className="text-xs leading-none">
+              ↗
+            </span>
           </a>
         )}
       </div>
@@ -656,7 +633,7 @@ function InlineJobDetailCard({
       {/* Auto-Translation Attribution Banner */}
       {jobDetail.translatedFrom && jobDetail.translatedFrom.trim() && (
         <div className="mt-3 flex items-start gap-2 rounded-lg border border-sky-500/25 bg-sky-500/[0.07] px-3 py-2 text-xs text-sky-900 dark:border-sky-400/25 dark:bg-sky-400/[0.09] dark:text-sky-200">
-          <Globe className="mt-0.5 size-3.5 shrink-0 opacity-85" />
+          <AppIcon name="globe" size={16} className="mt-0.5 shrink-0" />
           <span>
             Translated from <strong>{jobDetail.translatedFrom}</strong> to
             English — click Verify Posting to view the original listing.
@@ -731,12 +708,16 @@ function InlineJobDetailCard({
             >
               {showFullDescription ? (
                 <>
-                  <ChevronUp className="size-3.5" />
+                  <span aria-hidden="true" className="text-xs leading-none">
+                    ↑
+                  </span>
                   <span>Hide Full Description</span>
                 </>
               ) : (
                 <>
-                  <ChevronDown className="size-3.5" />
+                  <span aria-hidden="true" className="text-xs leading-none">
+                    ↓
+                  </span>
                   <span>Show Full Description</span>
                 </>
               )}
@@ -759,7 +740,7 @@ function InlineJobDetailCard({
           onClick={onBuildTailored}
           className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[var(--accent,var(--primary))] px-4 py-2 text-xs font-semibold text-[var(--accent-ink,var(--primary-foreground))] shadow-xs transition-all hover:brightness-105 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
         >
-          <Sparkles className="size-3.5" />
+          <AppIcon name="sparkles" size={16} />
           <span>Build Tailored Resume &amp; Cover Letter</span>
         </button>
 
@@ -775,12 +756,12 @@ function InlineJobDetailCard({
         >
           {isSaved ? (
             <>
-              <BookmarkCheck className="size-3.5" />
+              <AppIcon name="check" size={16} />
               <span>Saved ✓</span>
             </>
           ) : (
             <>
-              <Bookmark className="size-3.5" />
+              <AppIcon name="bookmark" size={16} />
               <span>Save to Applied To</span>
             </>
           )}
@@ -847,11 +828,11 @@ function InlineGeneratedResumeCard({
   };
 
   return (
-    <div className="mt-4 rounded-xl border border-black/[0.09] bg-white p-4 shadow-2xs dark:border-white/[0.10] dark:bg-[#111216]">
+    <div className="mt-4 rounded-xl border border-black/[0.09] bg-white p-4 shadow-2xs dark:border-white/[0.10] dark:bg-[#12141c]">
       {/* Header: Best Template Pill + Reason */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--accent,var(--primary))]/35 bg-[var(--accent,var(--primary))]/15 px-3 py-1 text-xs font-semibold text-foreground">
-          <Sparkles className="size-3.5 text-[var(--accent,var(--primary))]" />
+          <AppIcon name="sparkles" size={16} />
           <span>Best Template: {generatedResume.templateName}</span>
         </span>
 
@@ -912,12 +893,12 @@ function InlineGeneratedResumeCard({
         >
           {copied ? (
             <>
-              <Check className="size-3.5 text-emerald-600 dark:text-emerald-400" />
+              <AppIcon name="check" size={16} />
               <span>Copied ✓</span>
             </>
           ) : (
             <>
-              <Copy className="size-3.5 opacity-75" />
+              <AppIcon name="copy" size={16} />
               <span>Copy</span>
             </>
           )}
@@ -937,7 +918,9 @@ function InlineGeneratedResumeCard({
           className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[var(--accent,var(--primary))] px-4 py-2 text-xs font-semibold text-[var(--accent-ink,var(--primary-foreground))] shadow-xs transition-all hover:brightness-105 active:scale-[0.98]"
         >
           <span>Open in Resume Builder</span>
-          <ArrowRight className="size-3.5" />
+          <span aria-hidden="true" className="text-sm leading-none">
+            ›
+          </span>
         </button>
 
         <button
@@ -952,12 +935,12 @@ function InlineGeneratedResumeCard({
         >
           {isSaved ? (
             <>
-              <BookmarkCheck className="size-3.5" />
+              <AppIcon name="check" size={16} />
               <span>Saved ✓</span>
             </>
           ) : (
             <>
-              <Bookmark className="size-3.5" />
+              <AppIcon name="bookmark" size={16} />
               <span>Save to Applied To</span>
             </>
           )}
@@ -1789,14 +1772,12 @@ function HorizonBackdrop({
 }
 
 function AiOrbEmblem({ size = "md" }: { size?: "md" | "sm" }) {
-  const box = size === "sm" ? "size-6 rounded-md" : "size-7 rounded-lg";
-  const icon = size === "sm" ? "size-3.5" : "size-4";
   return (
     <span
       aria-hidden="true"
-      className={`inline-flex shrink-0 items-center justify-center bg-[var(--accent,var(--primary))] text-[var(--accent-ink,var(--primary-foreground))] shadow-sm ${box}`}
+      className="inline-flex shrink-0 items-center justify-center"
     >
-      <Compass className={icon} />
+      <AppIcon name="compass" size={size === "sm" ? 20 : 24} />
     </span>
   );
 }
@@ -2814,7 +2795,7 @@ export default function AiCopilotPage() {
                 activeModelOption?.description ||
                 getProviderModelTooltip(provider, model)
               }
-              className="h-7 max-w-[164px] cursor-pointer appearance-none rounded-full border border-black/[0.08] bg-white/80 py-0 pr-6.5 pl-2.5 text-[11px] font-medium text-[#111420] outline-none transition-colors hover:border-black/[0.16] focus-visible:border-black/30 disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/[0.10] dark:bg-white/[0.06] dark:text-white/90 dark:hover:border-white/[0.20] dark:focus-visible:border-white/35 dark:[color-scheme:dark]"
+              className="h-7 max-w-[164px] cursor-pointer appearance-none rounded-full border border-black/[0.08] bg-white/80 py-0 pr-6.5 pl-2.5 text-[11px] font-medium text-[#111420] outline-none transition-colors hover:border-black/[0.16] focus-visible:border-black/30 disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/[0.10] dark:bg-[#0b0d14] dark:text-zinc-100 dark:shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)] dark:hover:border-white/[0.18] dark:focus-visible:border-[var(--accent,var(--primary))] dark:focus-visible:bg-[#0e121d] dark:focus-visible:ring-2 dark:focus-visible:ring-[var(--accent,var(--primary))]/25 dark:[color-scheme:dark]"
             >
               {activeProviderConfig.models.map((opt) => (
                 <option
@@ -2826,10 +2807,12 @@ export default function AiCopilotPage() {
                 </option>
               ))}
             </select>
-            <ChevronDown
+            <span
               aria-hidden="true"
-              className="pointer-events-none absolute right-2 size-3 text-slate-500 dark:text-white/60"
-            />
+              className="pointer-events-none absolute right-2 text-[10px] leading-none text-slate-500 dark:text-white/60"
+            >
+              ↓
+            </span>
           </div>
 
           {remainingDay !== null && (
@@ -2840,7 +2823,7 @@ export default function AiCopilotPage() {
                   : "border-black/[0.08] bg-white/75 text-slate-600 dark:border-white/[0.10] dark:bg-white/[0.06] dark:text-white/65"
               }`}
             >
-              <Gauge className="size-3" />
+              <AppIcon name="lightning" size={15} />
               <span>
                 {remainingDay} {remainingDay === 1 ? "call" : "calls"} left
               </span>
@@ -2857,7 +2840,7 @@ export default function AiCopilotPage() {
               disabled={isBusy}
               className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-full border border-black/[0.08] bg-white/80 px-3 text-[11px] font-medium text-[#111420] transition-colors hover:border-black/[0.18] hover:bg-white disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/[0.10] dark:bg-white/[0.06] dark:text-white/85 dark:hover:border-white/[0.22] dark:hover:bg-white/[0.11]"
             >
-              <RotateCcw className="size-3 opacity-75" />
+              <AppIcon name="refresh" size={15} />
               <span>New Chat</span>
             </button>
           )}
@@ -2881,7 +2864,7 @@ export default function AiCopilotPage() {
             </p>
 
             {/* Theme-Harmonized Floating Prompt Card */}
-            <div className="mt-8 w-full max-w-[820px] rounded-[28px] border border-black/[0.09] bg-white p-4 text-left text-[#0f172a] shadow-[0_24px_64px_-18px_rgba(15,23,42,0.16)] transition-[border-color,box-shadow] duration-200 focus-within:border-black/20 sm:p-5 dark:border-[color-mix(in_srgb,var(--glow-1)_30%,rgba(255,255,255,0.14))] dark:bg-[#11131a]/[0.96] dark:text-[#f4f6fb] dark:shadow-[0_28px_80px_-18px_rgba(0,0,0,0.82),0_0_36px_-14px_color-mix(in_srgb,var(--glow-1)_32%,transparent)] dark:focus-within:border-[color-mix(in_srgb,var(--glow-1)_52%,rgba(255,255,255,0.28))]">
+            <div className="mt-8 w-full max-w-[820px] rounded-[28px] border border-black/[0.09] bg-white p-4 text-left text-[#0f172a] shadow-[0_24px_64px_-18px_rgba(15,23,42,0.16)] transition-[border-color,box-shadow,background-color] duration-200 focus-within:border-black/20 sm:p-5 dark:border-white/[0.10] dark:bg-[#0b0d14] dark:text-zinc-100 dark:shadow-[inset_0_1px_2px_rgba(0,0,0,0.45),0_28px_80px_-18px_rgba(0,0,0,0.82),0_0_36px_-14px_color-mix(in_srgb,var(--glow-1)_32%,transparent)] dark:hover:border-white/[0.18] dark:focus-within:border-[var(--accent,var(--primary))] dark:focus-within:bg-[#0e121d] dark:focus-within:ring-2 dark:focus-within:ring-[var(--accent,var(--primary))]/25">
               <textarea
                 ref={textareaRef}
                 rows={3}
@@ -2891,27 +2874,24 @@ export default function AiCopilotPage() {
                 disabled={isBusy}
                 placeholder="Type something to ask — find jobs, fill my profile, tailor a resume, or anything else..."
                 aria-label="Ask Job Pilot AI"
-                className="min-h-[96px] max-h-[180px] w-full resize-none bg-transparent px-1 py-0.5 text-[15px] leading-relaxed text-[#0f172a] outline-none placeholder:text-slate-400 disabled:opacity-60 dark:text-white dark:placeholder:text-white/40"
+                className="min-h-[96px] max-h-[180px] w-full resize-none bg-transparent px-1 py-0.5 text-[15px] leading-relaxed text-[#0f172a] outline-none placeholder:text-slate-400 disabled:opacity-60 dark:text-zinc-100 dark:placeholder:text-zinc-500"
               />
 
               <div className="mt-3 flex flex-wrap items-center justify-between gap-2 sm:flex-nowrap">
                 {/* Left suggestion pills + Upload Resume */}
                 <div className="flex min-w-0 flex-wrap items-center gap-1.5 sm:flex-nowrap sm:overflow-x-auto sm:[scrollbar-width:none] sm:[&::-webkit-scrollbar]:hidden">
-                  {QUICK_PILLS.map((pill) => {
-                    const Icon = pill.icon;
-                    return (
-                      <button
-                        key={pill.id}
-                        type="button"
-                        disabled={isBusy}
-                        onClick={() => handleQuickPillClick(pill)}
-                        className={PROMPT_PILL_CLASS}
-                      >
-                        <Icon className="size-3.5 text-slate-500 dark:text-white/65" />
-                        <span>{pill.label}</span>
-                      </button>
-                    );
-                  })}
+                  {QUICK_PILLS.map((pill) => (
+                    <button
+                      key={pill.id}
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => handleQuickPillClick(pill)}
+                      className={PROMPT_PILL_CLASS}
+                    >
+                      <AppIcon name={pill.icon} size={16} />
+                      <span>{pill.label}</span>
+                    </button>
+                  ))}
 
                   <button
                     type="button"
@@ -2921,9 +2901,9 @@ export default function AiCopilotPage() {
                     className={PROMPT_PILL_CLASS}
                   >
                     {isUploadingResume ? (
-                      <Loader2 className="size-3.5 animate-spin text-slate-500 dark:text-white/65" />
+                      <span className="inline-block size-3.5 animate-spin rounded-full border-2 border-current border-r-transparent" />
                     ) : (
-                      <Paperclip className="size-3.5 text-slate-500 dark:text-white/65" />
+                      <AppIcon name="upload" size={16} />
                     )}
                     <span>
                       {isUploadingResume ? "Extracting..." : "Upload Resume"}
@@ -2939,9 +2919,9 @@ export default function AiCopilotPage() {
                   className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--accent,var(--primary))] px-5 text-sm font-semibold text-[var(--accent-ink,var(--primary-foreground))] shadow-[0_0_24px_-6px_color-mix(in_srgb,var(--accent,var(--primary))_65%,transparent)] transition-all hover:brightness-105 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-75"
                 >
                   {isSending ? (
-                    <Loader2 className="size-4 animate-spin" />
+                    <span className="inline-block size-4 animate-spin rounded-full border-2 border-current border-r-transparent" />
                   ) : (
-                    <Sparkles className="size-4" />
+                    <AppIcon name="sparkles" size={18} />
                   )}
                   <span>Ask AI</span>
                 </button>
@@ -2960,9 +2940,9 @@ export default function AiCopilotPage() {
               >
                 <div className="flex min-w-0 items-center gap-2">
                   {errorState.isRateLimit ? (
-                    <Clock className="size-4 shrink-0" />
+                    <AppIcon name="clock" size={18} />
                   ) : (
-                    <AlertCircle className="size-4 shrink-0" />
+                    <AppIcon name="warning" size={18} />
                   )}
                   <p className="leading-snug">
                     {errorState.message}
@@ -2977,7 +2957,9 @@ export default function AiCopilotPage() {
                   aria-label="Dismiss error"
                   className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full opacity-75 transition-opacity hover:opacity-100"
                 >
-                  <X className="size-3.5" />
+                  <span aria-hidden="true" className="text-base leading-none">
+                    ×
+                  </span>
                 </button>
               </div>
             )}
@@ -3014,7 +2996,7 @@ export default function AiCopilotPage() {
                       <div className="max-w-[88%] rounded-2xl rounded-br-md border border-black/[0.06] bg-[var(--accent,var(--primary))] px-4 py-2.5 text-[15px] leading-relaxed text-[var(--accent-ink,var(--primary-foreground))] shadow-sm sm:max-w-[76%] dark:border-white/[0.12]">
                         {msg.uploadedFileName && (
                           <div className="mb-2 inline-flex items-center gap-2 rounded-lg bg-black/15 px-2.5 py-1 text-xs font-medium dark:bg-black/20">
-                            <FileUp className="size-3.5 shrink-0" />
+                            <AppIcon name="upload" size={16} />
                             <span className="max-w-[220px] truncate">
                               {msg.uploadedFileName}
                             </span>
@@ -3179,7 +3161,7 @@ export default function AiCopilotPage() {
                                         )}
                                         {job.location && (
                                           <span className="inline-flex min-w-0 items-center gap-1 truncate">
-                                            <MapPin className="size-3 shrink-0 opacity-60" />
+                                            <AppIcon name="location" size={15} />
                                             <span className="truncate">
                                               {job.location}
                                             </span>
@@ -3215,7 +3197,12 @@ export default function AiCopilotPage() {
                                         className="inline-flex cursor-pointer items-center gap-1 text-xs font-semibold text-slate-700 transition-colors hover:text-[var(--accent,var(--primary))] group-hover/job:text-[var(--accent,var(--primary))] disabled:cursor-not-allowed disabled:opacity-50 dark:text-white/80"
                                       >
                                         <span>More Details</span>
-                                        <ArrowRight className="size-3.5 transition-transform duration-150 group-hover/job:translate-x-0.5" />
+                                        <span
+                                          aria-hidden="true"
+                                          className="text-sm leading-none transition-transform duration-150 group-hover/job:translate-x-0.5"
+                                        >
+                                          ›
+                                        </span>
                                       </button>
 
                                       {safeUrl && (
@@ -3226,7 +3213,12 @@ export default function AiCopilotPage() {
                                           className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 transition-colors hover:text-[#0f172a] dark:text-white/50 dark:hover:text-white"
                                         >
                                           <span>View Posting</span>
-                                          <ArrowUpRight className="size-3.5" />
+                                          <span
+                                            aria-hidden="true"
+                                            className="text-xs leading-none"
+                                          >
+                                            ↗
+                                          </span>
                                         </a>
                                       )}
                                     </div>
@@ -3245,7 +3237,12 @@ export default function AiCopilotPage() {
                                   {msg.totalJobsFound || inlineJobs.length}{" "}
                                   matches in Find Jobs
                                 </span>
-                                <ArrowRight className="size-3.5 transition-transform duration-150 group-hover:translate-x-0.5" />
+                                <span
+                                  aria-hidden="true"
+                                  className="text-sm leading-none transition-transform duration-150 group-hover:translate-x-0.5"
+                                >
+                                  ›
+                                </span>
                               </Link>
                             </div>
                           </div>
@@ -3308,9 +3305,9 @@ export default function AiCopilotPage() {
                               className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[var(--accent,var(--primary))] px-4 py-2 text-xs font-semibold text-[var(--accent-ink,var(--primary-foreground))] shadow-xs transition-all hover:brightness-105 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
                             >
                               {isUploadingResume ? (
-                                <Loader2 className="size-3.5 animate-spin" />
+                                <span className="inline-block size-3.5 animate-spin rounded-full border-2 border-current border-r-transparent" />
                               ) : (
-                                <Paperclip className="size-3.5" />
+                                <AppIcon name="upload" size={16} />
                               )}
                               <span>
                                 {isUploadingResume
@@ -3324,19 +3321,22 @@ export default function AiCopilotPage() {
                               className="group inline-flex items-center gap-1 text-xs font-medium text-slate-600 transition-colors hover:text-[#0f172a] dark:text-white/70 dark:hover:text-white"
                             >
                               <span>Fill Form Manually</span>
-                              <ArrowRight className="size-3.5 transition-transform duration-150 group-hover:translate-x-0.5" />
+                              <span
+                                aria-hidden="true"
+                                className="text-sm leading-none transition-transform duration-150 group-hover:translate-x-0.5"
+                              >
+                                ›
+                              </span>
                             </Link>
                           </div>
                         )}
 
                       {/* Resume Extraction Confirmation Summary Card */}
                       {!isStreamingThisMsg && msg.extractedSummary && (
-                        <div className="mt-4 rounded-xl border border-emerald-500/25 bg-emerald-500/[0.04] p-3.5 dark:border-emerald-400/25 dark:bg-[#171920]">
+                        <div className="mt-4 rounded-xl border border-emerald-500/25 bg-emerald-500/[0.04] p-3.5 dark:border-emerald-400/25 dark:bg-[#12141c]">
                           <div className="flex flex-wrap items-center justify-between gap-2">
-                            <div className="flex items-center gap-2">
-                              <span className="flex size-7 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-300">
-                                <CheckCircle2 className="size-4" />
-                              </span>
+                            <div className="flex items-center gap-2.5">
+                              <AppIcon name="party" size={24} />
                               <div>
                                 <p className="text-xs font-semibold text-foreground">
                                   Profile Auto-Filled from{" "}
@@ -3348,7 +3348,7 @@ export default function AiCopilotPage() {
                               </div>
                             </div>
                             <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/12 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
-                              <Check className="size-3" />
+                              <span aria-hidden="true">✓</span>
                               Synced
                             </span>
                           </div>
@@ -3439,7 +3439,7 @@ export default function AiCopilotPage() {
                                 }
                                 className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[var(--accent,var(--primary))] px-3.5 py-1.5 text-xs font-semibold text-[var(--accent-ink,var(--primary-foreground))] shadow-xs transition-all hover:brightness-105 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
                               >
-                                <Sparkles className="size-3.5" />
+                                <AppIcon name="sparkles" size={16} />
                                 <span>
                                   Now build a tailored resume &amp; cover letter
                                   for{" "}
@@ -3458,12 +3458,10 @@ export default function AiCopilotPage() {
 
                       {/* 1-Click Apply Suggested Profile Updates Card */}
                       {showProfileCard && msg.profileSuggestions && (
-                        <div className="mt-4 rounded-xl border border-black/[0.09] bg-black/[0.02] p-3.5 dark:border-white/[0.10] dark:bg-[#171920]">
+                        <div className="mt-4 rounded-xl border border-black/[0.09] bg-black/[0.02] p-3.5 dark:border-white/[0.10] dark:bg-[#12141c]">
                           <div className="flex flex-wrap items-center justify-between gap-2">
-                            <div className="flex items-center gap-2">
-                              <span className="flex size-7 items-center justify-center rounded-lg bg-[var(--accent,var(--primary))]/15 text-foreground">
-                                <UserCheck className="size-4" />
-                              </span>
+                            <div className="flex items-center gap-2.5">
+                              <AppIcon name="user" size={24} />
                               <div>
                                 <h3 className="text-xs font-semibold text-foreground">
                                   Suggested Profile Updates
@@ -3486,15 +3484,17 @@ export default function AiCopilotPage() {
                             {msg.profileApplied ? (
                               <div className="flex items-center gap-2">
                                 <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/12 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-300">
-                                  <Check className="size-3.5" />
+                                  <span aria-hidden="true">✓</span>
                                   Applied to Profile
                                 </span>
                                 <Link
                                   href="/profile"
-                                  className="inline-flex items-center gap-1 rounded-full border border-black/[0.09] bg-white px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:border-black/[0.18] dark:border-white/[0.10] dark:bg-[#111216] dark:hover:border-white/[0.22]"
+                                  className="inline-flex items-center gap-1 rounded-full border border-black/[0.09] bg-white px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:border-black/[0.18] dark:border-white/[0.10] dark:bg-[#161922] dark:hover:border-white/[0.22]"
                                 >
                                   <span>View Profile</span>
-                                  <ArrowRight className="size-3" />
+                                  <span aria-hidden="true" className="text-xs leading-none">
+                                    ›
+                                  </span>
                                 </Link>
                               </div>
                             ) : (
@@ -3508,7 +3508,7 @@ export default function AiCopilotPage() {
                                 }
                                 className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[var(--accent,var(--primary))] px-3.5 py-1.5 text-xs font-semibold text-[var(--accent-ink,var(--primary-foreground))] shadow-xs transition-transform duration-150 hover:-translate-y-0.5"
                               >
-                                <Check className="size-3.5" />
+                                <span aria-hidden="true">✓</span>
                                 <span>Apply to User Profile</span>
                               </button>
                             )}
@@ -3664,17 +3664,8 @@ export default function AiCopilotPage() {
                                       : "border-black/[0.08] bg-black/[0.015] hover:border-black/[0.18] dark:border-white/[0.08] dark:bg-[#171920] dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b]"
                                   }`}
                                 >
-                                  <span
-                                    className={`flex size-9 shrink-0 items-center justify-center rounded-lg ${
-                                      isPrimary
-                                        ? "bg-[var(--accent,var(--primary))] text-[var(--accent-ink,var(--primary-foreground))]"
-                                        : "border border-black/[0.08] bg-white text-foreground dark:border-white/[0.08] dark:bg-[#111216]"
-                                    }`}
-                                  >
-                                    <ActionIcon
-                                      icon={action.icon}
-                                      className="size-4"
-                                    />
+                                  <span className="flex size-9 shrink-0 items-center justify-center">
+                                    <ActionIcon icon={action.icon} size={26} />
                                   </span>
 
                                   <div className="min-w-0 flex-1">
@@ -3694,9 +3685,19 @@ export default function AiCopilotPage() {
                                   </div>
 
                                   {isPrimary ? (
-                                    <ArrowRight className="size-4 shrink-0 text-foreground transition-transform duration-150 group-hover:translate-x-0.5" />
+                                    <span
+                                      aria-hidden="true"
+                                      className="shrink-0 text-base leading-none text-foreground transition-transform duration-150 group-hover:translate-x-0.5"
+                                    >
+                                      ›
+                                    </span>
                                   ) : (
-                                    <ArrowUpRight className="size-4 shrink-0 text-muted-foreground transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-foreground" />
+                                    <span
+                                      aria-hidden="true"
+                                      className="shrink-0 text-sm leading-none text-muted-foreground transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-foreground"
+                                    >
+                                      ↗
+                                    </span>
                                   )}
                                 </Link>
                               );
@@ -3717,9 +3718,14 @@ export default function AiCopilotPage() {
                                 key={promptText}
                                 type="button"
                                 onClick={() => void sendMessage(promptText)}
-                                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-black/[0.09] bg-white/90 px-3 py-1.5 text-left text-xs font-medium text-[#2c3242] shadow-2xs transition-colors hover:border-black/[0.18] hover:bg-white hover:text-[#0b0e14] dark:border-white/[0.12] dark:bg-[#111216]/90 dark:text-white/80 dark:hover:border-white/[0.24] dark:hover:bg-[#171920] dark:hover:text-white"
+                                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-black/[0.09] bg-white/90 px-3 py-1.5 text-left text-xs font-medium text-[#2c3242] shadow-2xs transition-colors hover:border-black/[0.18] hover:bg-white hover:text-[#0b0e14] dark:border-white/[0.12] dark:bg-[#12141c]/90 dark:text-white/80 dark:hover:border-white/[0.24] dark:hover:bg-[#171920] dark:hover:text-white"
                               >
-                                <CornerDownRight className="size-3 shrink-0 opacity-70" />
+                                <span
+                                  aria-hidden="true"
+                                  className="shrink-0 text-xs leading-none opacity-70"
+                                >
+                                  ›
+                                </span>
                                 <span>{promptText}</span>
                               </button>
                             ))}
@@ -3755,9 +3761,9 @@ export default function AiCopilotPage() {
               >
                 <div className="flex min-w-0 items-center gap-2">
                   {errorState.isRateLimit ? (
-                    <Clock className="size-4 shrink-0" />
+                    <AppIcon name="clock" size={18} />
                   ) : (
-                    <AlertCircle className="size-4 shrink-0" />
+                    <AppIcon name="warning" size={18} />
                   )}
                   <p className="leading-snug">
                     {errorState.message}
@@ -3772,7 +3778,9 @@ export default function AiCopilotPage() {
                   aria-label="Dismiss error"
                   className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full opacity-75 transition-opacity hover:opacity-100"
                 >
-                  <X className="size-3.5" />
+                  <span aria-hidden="true" className="text-base leading-none">
+                    ×
+                  </span>
                 </button>
               </div>
             </div>
@@ -3783,10 +3791,10 @@ export default function AiCopilotPage() {
             {highlightUpload && (
               <div className="mx-auto mb-1.5 flex max-w-[980px] items-center justify-between gap-2 rounded-xl border border-sky-500/35 bg-sky-50 px-3 py-1.5 text-xs text-sky-900 shadow-xs dark:border-sky-400/35 dark:bg-[#0d1826]/95 dark:text-sky-200">
                 <div className="flex items-center gap-2">
-                  <FileUp className="size-3.5 shrink-0" />
+                  <AppIcon name="upload" size={16} />
                   <span>
-                    Have a resume handy? Click the <strong>paperclip</strong>{" "}
-                    icon below to auto-fill your entire User Profile in one step.
+                    Have a resume handy? Click the <strong>upload</strong>{" "}
+                    button below to auto-fill your entire User Profile in one step.
                   </span>
                 </div>
                 <button
@@ -3795,12 +3803,14 @@ export default function AiCopilotPage() {
                   aria-label="Dismiss upload tip"
                   className="cursor-pointer opacity-75 hover:opacity-100"
                 >
-                  <X className="size-3.5" />
+                  <span aria-hidden="true" className="text-base leading-none">
+                    ×
+                  </span>
                 </button>
               </div>
             )}
 
-            <div className="mx-auto w-full max-w-[980px] rounded-2xl border border-black/[0.09] bg-white px-3 py-2 text-[#0f172a] shadow-[0_18px_48px_-16px_rgba(15,23,42,0.16)] transition-[border-color,box-shadow] duration-200 focus-within:border-black/20 sm:px-3.5 sm:py-2.5 dark:border-[color-mix(in_srgb,var(--glow-1)_28%,rgba(255,255,255,0.14))] dark:bg-[#11131a]/[0.96] dark:text-[#f4f6fb] dark:shadow-[0_22px_64px_-16px_rgba(0,0,0,0.82),0_0_28px_-14px_color-mix(in_srgb,var(--glow-1)_30%,transparent)] dark:focus-within:border-[color-mix(in_srgb,var(--glow-1)_50%,rgba(255,255,255,0.28))]">
+            <div className="mx-auto w-full max-w-[980px] rounded-2xl border border-black/[0.09] bg-white px-3 py-2 text-[#0f172a] shadow-[0_18px_48px_-16px_rgba(15,23,42,0.16)] transition-[border-color,box-shadow,background-color] duration-200 focus-within:border-black/20 sm:px-3.5 sm:py-2.5 dark:border-white/[0.10] dark:bg-[#0b0d14] dark:text-zinc-100 dark:shadow-[inset_0_1px_2px_rgba(0,0,0,0.45),0_22px_64px_-16px_rgba(0,0,0,0.82),0_0_28px_-14px_color-mix(in_srgb,var(--glow-1)_30%,transparent)] dark:hover:border-white/[0.18] dark:focus-within:border-[var(--accent,var(--primary))] dark:focus-within:bg-[#0e121d] dark:focus-within:ring-2 dark:focus-within:ring-[var(--accent,var(--primary))]/25">
               <textarea
                 ref={textareaRef}
                 rows={1}
@@ -3810,7 +3820,7 @@ export default function AiCopilotPage() {
                 disabled={isBusy}
                 placeholder="Ask a follow-up, search live jobs, or paste details to update your profile..."
                 aria-label="Reply to Job Pilot AI"
-                className="min-h-[42px] max-h-[132px] w-full resize-none bg-transparent px-1 py-1 text-sm leading-relaxed text-[#0f172a] outline-none placeholder:text-slate-400 disabled:opacity-60 dark:text-white dark:placeholder:text-white/40"
+                className="min-h-[42px] max-h-[132px] w-full resize-none bg-transparent px-1 py-1 text-sm leading-relaxed text-[#0f172a] outline-none placeholder:text-slate-400 disabled:opacity-60 dark:text-zinc-100 dark:placeholder:text-zinc-500"
               />
 
               <div className="mt-1.5 flex items-center justify-between gap-2">
@@ -3828,27 +3838,24 @@ export default function AiCopilotPage() {
                     }`}
                   >
                     {isUploadingResume ? (
-                      <Loader2 className="size-3.5 animate-spin" />
+                      <span className="inline-block size-3.5 animate-spin rounded-full border-2 border-current border-r-transparent" />
                     ) : (
-                      <Paperclip className="size-3.5" />
+                      <AppIcon name="upload" size={16} />
                     )}
                   </button>
 
-                  {dockedPills.map((pill) => {
-                    const Icon = pill.icon;
-                    return (
-                      <button
-                        key={pill.id}
-                        type="button"
-                        disabled={isBusy}
-                        onClick={() => handleQuickPillClick(pill)}
-                        className={PROMPT_PILL_COMPACT_CLASS}
-                      >
-                        <Icon className="size-3 text-slate-500 dark:text-white/65" />
-                        <span>{pill.label}</span>
-                      </button>
-                    );
-                  })}
+                  {dockedPills.map((pill) => (
+                    <button
+                      key={pill.id}
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => handleQuickPillClick(pill)}
+                      className={PROMPT_PILL_COMPACT_CLASS}
+                    >
+                      <AppIcon name={pill.icon} size={15} />
+                      <span>{pill.label}</span>
+                    </button>
+                  ))}
                 </div>
 
                 <button
@@ -3858,9 +3865,9 @@ export default function AiCopilotPage() {
                   className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--accent,var(--primary))] px-4 text-xs font-semibold text-[var(--accent-ink,var(--primary-foreground))] shadow-[0_0_20px_-6px_color-mix(in_srgb,var(--accent,var(--primary))_65%,transparent)] transition-all hover:brightness-105 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70"
                 >
                   {isSending ? (
-                    <Loader2 className="size-3.5 animate-spin" />
+                    <span className="inline-block size-3.5 animate-spin rounded-full border-2 border-current border-r-transparent" />
                   ) : (
-                    <Sparkles className="size-3.5" />
+                    <AppIcon name="sparkles" size={16} />
                   )}
                   <span>Ask AI</span>
                 </button>
