@@ -1,11 +1,103 @@
-/* eslint-disable @next/next/no-img-element */
 import * as React from "react";
+import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
+import {
+  Alert02Icon,
+  AnalyticsUpIcon,
+  Award01Icon,
+  Award02Icon,
+  Bookmark02Icon,
+  BookOpen01Icon,
+  BrainIcon,
+  Briefcase01Icon,
+  Building03Icon,
+  Calendar03Icon,
+  Call02Icon,
+  Cancel01Icon,
+  ChartBarLineIcon,
+  ChartIncreaseIcon,
+  CheckmarkCircle02Icon,
+  ClipboardIcon,
+  Clock01Icon,
+  Clock04Icon,
+  CloudUploadIcon,
+  Compass01Icon,
+  Copy01Icon,
+  Delete02Icon,
+  Diamond02Icon,
+  DnaIcon,
+  DocumentValidationIcon,
+  DollarCircleIcon,
+  Download04Icon,
+  FavouriteIcon,
+  File01Icon,
+  File02Icon,
+  FilterHorizontalIcon,
+  FireIcon,
+  Flag02Icon,
+  FlashIcon,
+  FloppyDiskIcon,
+  Folder02Icon,
+  FolderOpenIcon,
+  Globe02Icon,
+  HelpCircleIcon,
+  Home01Icon,
+  Idea01Icon,
+  InboxIcon,
+  InformationCircleIcon,
+  Key01Icon,
+  KeyboardIcon,
+  LaptopIcon,
+  Link01Icon,
+  Location01Icon,
+  Logout01Icon,
+  MagicWand01Icon,
+  MagicWand02Icon,
+  Mail01Icon,
+  MapsIcon,
+  Megaphone01Icon,
+  Message01Icon,
+  Mic01Icon,
+  MoneyBag02Icon,
+  Moon02Icon,
+  Mortarboard02Icon,
+  NoteIcon,
+  NotebookIcon,
+  Notification01Icon,
+  PaintBoardIcon,
+  PartyIcon,
+  PencilEdit02Icon,
+  PinIcon,
+  Plant02Icon,
+  PlusSignIcon,
+  PuzzleIcon,
+  RefreshIcon,
+  RoboticIcon,
+  Rocket01Icon,
+  SatelliteIcon,
+  SchoolIcon,
+  Search01Icon,
+  SentIcon,
+  Settings02Icon,
+  Shield01Icon,
+  SourceCodeIcon,
+  SparklesIcon,
+  SquareLock02Icon,
+  StarIcon,
+  Sun03Icon,
+  Tag01Icon,
+  Target02Icon,
+  TranslateIcon,
+  UserGroupIcon,
+  UserIcon,
+  ViewIcon,
+} from "@hugeicons/core-free-icons";
 
 import { cn } from "@/lib/utils";
 
 /**
- * Windows 11 Fluent Color icons served from /public/icons/fluent.
- * Consistent across navigation, search, cards, forms, and toolbars.
+ * Monochrome rounded-outline UI icons (HugeIcons Stroke Rounded) inheriting
+ * currentColor cleanly across light and dark modes.
+ * OG brand logos (LinkedIn, GitHub, Gmail, Gemini, Grok, etc.) stay color images.
  */
 export const APP_ICON_NAMES = [
   "robot", "sparkles", "briefcase", "resume", "user", "users", "applied",
@@ -24,6 +116,99 @@ export const APP_ICON_NAMES = [
 
 export type AppIconName = (typeof APP_ICON_NAMES)[number];
 
+const ICON_MAP: Record<AppIconName, IconSvgElement> = {
+  robot: RoboticIcon,
+  sparkles: SparklesIcon,
+  briefcase: Briefcase01Icon,
+  resume: File02Icon,
+  user: UserIcon,
+  users: UserGroupIcon,
+  applied: InboxIcon,
+  history: Clock04Icon,
+  settings: Settings02Icon,
+  scanner: DocumentValidationIcon,
+  search: Search01Icon,
+  salary: MoneyBag02Icon,
+  interview: Mic01Icon,
+  theme: PaintBoardIcon,
+  location: Location01Icon,
+  email: Mail01Icon,
+  phone: Call02Icon,
+  globe: Globe02Icon,
+  star: StarIcon,
+  rocket: Rocket01Icon,
+  target: Target02Icon,
+  education: Mortarboard02Icon,
+  skills: SourceCodeIcon,
+  languages: TranslateIcon,
+  certificate: Award01Icon,
+  projects: Folder02Icon,
+  link: Link01Icon,
+  upload: CloudUploadIcon,
+  calendar: Calendar03Icon,
+  chart: ChartBarLineIcon,
+  check: CheckmarkCircle02Icon,
+  warning: Alert02Icon,
+  idea: Idea01Icon,
+  trophy: Award02Icon,
+  lock: SquareLock02Icon,
+  key: Key01Icon,
+  bell: Notification01Icon,
+  trash: Delete02Icon,
+  edit: PencilEdit02Icon,
+  copy: Copy01Icon,
+  save: FloppyDiskIcon,
+  refresh: RefreshIcon,
+  home: Home01Icon,
+  company: Building03Icon,
+  money: DollarCircleIcon,
+  clock: Clock01Icon,
+  fire: FireIcon,
+  heart: FavouriteIcon,
+  chat: Message01Icon,
+  brain: BrainIcon,
+  laptop: LaptopIcon,
+  books: BookOpen01Icon,
+  memo: NoteIcon,
+  pin: PinIcon,
+  party: PartyIcon,
+  logout: Logout01Icon,
+  moon: Moon02Icon,
+  sun: Sun03Icon,
+  eye: ViewIcon,
+  plus: PlusSignIcon,
+  close: Cancel01Icon,
+  filter: FilterHorizontalIcon,
+  shield: Shield01Icon,
+  tag: Tag01Icon,
+  send: SentIcon,
+  map: MapsIcon,
+  lightning: FlashIcon,
+  puzzle: PuzzleIcon,
+  crystal: MagicWand01Icon,
+  gem: Diamond02Icon,
+  clipboard: ClipboardIcon,
+  "chart-up": AnalyticsUpIcon,
+  page: File01Icon,
+  bookmark: Bookmark02Icon,
+  notebook: NotebookIcon,
+  wand: MagicWand02Icon,
+  compass: Compass01Icon,
+  info: InformationCircleIcon,
+  question: HelpCircleIcon,
+  mag: Search01Icon,
+  package: Download04Icon,
+  keyboard: KeyboardIcon,
+  seedling: Plant02Icon,
+  flag: Flag02Icon,
+  school: SchoolIcon,
+  megaphone: Megaphone01Icon,
+  dna: DnaIcon,
+  satellite: SatelliteIcon,
+  trend: ChartIncreaseIcon,
+  "folder-open": FolderOpenIcon,
+};
+
 export type AppIconProps = {
   name: AppIconName;
   /** Pixel size (square). Defaults to 18. */
@@ -35,20 +220,15 @@ export type AppIconProps = {
 
 export function AppIcon({ name, size = 18, className, label }: AppIconProps) {
   return (
-    <img
-      src={`/icons/fluent/${name}.png`}
-      width={size}
-      height={size}
-      alt={label ?? ""}
+    <HugeiconsIcon
+      icon={ICON_MAP[name]}
+      size={size}
+      strokeWidth={1.75}
+      color="currentColor"
+      role={label ? "img" : undefined}
+      aria-label={label}
       aria-hidden={label ? undefined : true}
-      draggable={false}
-      loading="lazy"
-      decoding="async"
-      className={cn(
-        "inline-block shrink-0 select-none object-contain",
-        className
-      )}
-      style={{ width: size, height: size }}
+      className={cn("inline-block shrink-0", className)}
     />
   );
 }

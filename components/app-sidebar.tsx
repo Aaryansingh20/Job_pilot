@@ -24,7 +24,7 @@ import { useJobPilot } from "@/lib/job-pilot-store";
 import { NAV_ITEMS, type NavItem } from "@/lib/navigation";
 
 function NavIcon({ iconName }: { iconName: NavItem["iconName"] }) {
-  return <AppIcon name={iconName} size={20} />;
+  return <AppIcon name={iconName} size={18} />;
 }
 
 function getInitials(name: string) {
@@ -73,8 +73,8 @@ export function AppSidebar() {
               tooltip="Job Pilot — Landing Page"
               render={<Link href="/" />}
             >
-              <div className="flex aspect-square size-8 shrink-0 items-center justify-center">
-                <AppIcon name="compass" size={26} />
+              <div className="flex aspect-square size-8 shrink-0 items-center justify-center rounded-lg bg-[var(--accent,var(--primary))] text-white shadow-xs">
+                <AppIcon name="compass" size={18} />
               </div>
               <div className="grid flex-1 text-left text-sm leading-tight">
                 <span className="truncate font-semibold tracking-tight">
