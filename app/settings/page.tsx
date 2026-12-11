@@ -2,22 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import {
-  Check,
-  ChevronDown,
-  Loader2,
-  LogIn,
-  LogOut,
-  Monitor,
-  Moon,
-  Palette,
-  RefreshCw,
-  RotateCcw,
-  Save,
-  ShieldCheck,
-  Sun,
-  Trash2,
-} from "lucide-react";
+import { AppIcon, type AppIconName } from "@/components/app-icon";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -59,7 +44,7 @@ import {
 import type { ProviderId } from "@/types/job-pilot";
 
 const GLASS_SURFACE_CLASS =
-  "rounded-2xl border border-black/[0.09] bg-white/65 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_18px_42px_-20px_rgba(11,14,13,0.10)] dark:border-white/[0.08] dark:bg-[#111216] dark:shadow-[0_18px_42px_-20px_rgba(0,0,0,0.65)]";
+  "rounded-2xl border border-black/[0.09] bg-white/65 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_18px_42px_-20px_rgba(11,14,13,0.10)] dark:border-white/[0.08] dark:bg-[#12141c] dark:shadow-[0_18px_42px_-20px_rgba(0,0,0,0.65)]";
 
 const GLASS_PILL_BUTTON_CLASS =
   "rounded-full border border-black/[0.09] bg-white/60 text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] transition-all duration-200 hover:-translate-y-0.5 hover:border-black/[0.18] hover:bg-white/80 dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b]";
@@ -68,10 +53,13 @@ const PRIMARY_PILL_CLASS =
   "group relative overflow-hidden rounded-full bg-[var(--accent,var(--primary))] text-[var(--accent-ink,var(--primary-foreground))] shadow-[0_0_24px_-6px_color-mix(in_srgb,var(--accent,var(--primary))_60%,transparent)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[var(--accent,var(--primary))] hover:shadow-[0_0_32px_-4px_color-mix(in_srgb,var(--accent,var(--primary))_80%,transparent)]";
 
 const GLASS_INNER_PANEL_CLASS =
-  "rounded-2xl border border-black/[0.08] bg-black/[0.025] dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none";
+  "rounded-2xl border border-black/[0.08] bg-black/[0.025] dark:border-white/[0.08] dark:bg-[#0d1018] dark:shadow-none";
 
 const SELECT_BASE_CLASS =
-  "h-9 w-full appearance-none rounded-full border border-black/[0.09] bg-white/60 pl-4 pr-9 text-sm font-medium text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] outline-none transition-all hover:border-black/[0.18] focus:border-[var(--accent,var(--primary))]/60 focus:ring-2 focus:ring-[var(--accent,var(--primary))]/25 dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b] dark:[color-scheme:dark]";
+  "h-9 w-full appearance-none rounded-full border border-black/[0.09] bg-white/60 pl-4 pr-9 text-sm font-medium text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] outline-none transition-all hover:border-black/[0.18] focus:border-[var(--accent,var(--primary))]/60 focus:ring-2 focus:ring-[var(--accent,var(--primary))]/25 dark:border-white/[0.10] dark:bg-[#0b0d14] dark:text-zinc-100 dark:shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)] dark:hover:border-white/[0.18] dark:focus:border-[var(--accent,var(--primary))] dark:focus:bg-[#0e121d] dark:focus:ring-2 dark:focus:ring-[var(--accent,var(--primary))]/25 dark:[color-scheme:dark]";
+
+const SETTINGS_INPUT_CLASS =
+  "h-10 rounded-full border-black/[0.09] bg-white/60 px-4 dark:rounded-xl dark:border-white/[0.10] dark:bg-[#0b0d14] dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)] dark:hover:border-white/[0.18] dark:focus-visible:border-[var(--accent,var(--primary))] dark:focus-visible:bg-[#0e121d] dark:focus-visible:ring-2 dark:focus-visible:ring-[var(--accent,var(--primary))]/25";
 
 type ColorHexRowProps = {
   id: string;
@@ -133,7 +121,7 @@ function ColorHexRow({
             }
           }}
           onBlur={() => setEditingText(null)}
-          className="h-9 w-28 rounded-full border-black/[0.09] bg-white/60 text-center font-mono text-sm uppercase tracking-wide dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b]"
+          className="h-9 w-28 rounded-full border-black/[0.09] bg-white/60 text-center font-mono text-sm uppercase tracking-wide dark:border-white/[0.10] dark:bg-[#0b0d14] dark:text-zinc-100 dark:shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)] dark:hover:border-white/[0.18] dark:focus-visible:border-[var(--accent,var(--primary))] dark:focus-visible:bg-[#0e121d] dark:focus-visible:ring-2 dark:focus-visible:ring-[var(--accent,var(--primary))]/25"
         />
       </div>
 
@@ -172,7 +160,7 @@ function ColorHexRow({
             ).map((ch) => (
               <label
                 key={ch.key}
-                className="flex items-center gap-1 rounded-full border border-black/[0.08] bg-white/60 px-2.5 py-1 dark:border-white/[0.08] dark:bg-[#171920]"
+                className="flex items-center gap-1 rounded-full border border-black/[0.08] bg-white/60 px-2.5 py-1 dark:border-white/[0.10] dark:bg-[#0b0d14] dark:shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)] dark:focus-within:border-[var(--accent,var(--primary))] dark:focus-within:bg-[#0e121d]"
               >
                 <span className="text-[11px] font-semibold text-muted-foreground">
                   {ch.label}
@@ -370,7 +358,8 @@ export default function SettingsPage() {
         className={`${GLASS_SURFACE_CLASS} flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center sm:p-6`}
       >
         <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">
+          <h1 className="flex items-center gap-2.5 text-2xl font-semibold tracking-tight md:text-3xl">
+            <AppIcon name="settings" size={26} />
             Settings
           </h1>
           <p className="text-sm text-muted-foreground">
@@ -390,7 +379,8 @@ export default function SettingsPage() {
       {/* Account & Session Card */}
       <Card className={`overflow-hidden py-0 ${GLASS_SURFACE_CLASS}`}>
         <CardHeader className="border-b border-black/[0.08] px-6 py-5 dark:border-white/[0.08]">
-          <CardTitle className="text-base font-semibold">
+          <CardTitle className="flex items-center gap-2 text-base font-semibold">
+            <AppIcon name="user" size={20} />
             Account &amp; Session
           </CardTitle>
           <CardDescription className="text-[13px]">
@@ -420,7 +410,7 @@ export default function SettingsPage() {
                 onClick={() => void logout()}
                 className="h-10 shrink-0 gap-2 rounded-full border-destructive/30 bg-destructive/5 px-5 text-destructive transition-all hover:border-destructive/50 hover:bg-destructive/10 hover:text-destructive"
               >
-                <LogOut className="size-4" />
+                <AppIcon name="logout" size={18} />
                 Sign Out
               </Button>
             </div>
@@ -439,7 +429,7 @@ export default function SettingsPage() {
                 nativeButton={false}
                 render={<Link href="/login" />}
               >
-                <LogIn className="size-4" />
+                <AppIcon name="key" size={18} />
                 Sign In / Create Account
               </Button>
             </div>
@@ -450,7 +440,10 @@ export default function SettingsPage() {
       {/* Appearance Settings Card */}
       <Card className={`overflow-hidden py-0 ${GLASS_SURFACE_CLASS}`}>
         <CardHeader className="border-b border-black/[0.08] px-6 py-5 dark:border-white/[0.08]">
-          <CardTitle className="text-base font-semibold">Appearance</CardTitle>
+          <CardTitle className="flex items-center gap-2 text-base font-semibold">
+            <AppIcon name="theme" size={20} />
+            Appearance
+          </CardTitle>
           <CardDescription className="text-[13px]">
             Control theme mode, visual contrast, font family, and base text scale across the app.
           </CardDescription>
@@ -467,15 +460,14 @@ export default function SettingsPage() {
                 Match your system preference or lock Light or Dark mode.
               </p>
             </div>
-            <div className="inline-grid grid-cols-3 gap-1 rounded-full border border-black/[0.09] bg-black/[0.04] p-1 sm:min-w-[260px] dark:border-white/[0.08] dark:bg-[#171920]">
+            <div className="inline-grid grid-cols-3 gap-1 rounded-full border border-black/[0.09] bg-black/[0.04] p-1 sm:min-w-[260px] dark:border-white/[0.08] dark:bg-[#0b0d14]">
               {(
                 [
-                  { id: "system", label: "System", icon: Monitor },
-                  { id: "light", label: "Light", icon: Sun },
-                  { id: "dark", label: "Dark", icon: Moon },
-                ] as { id: ThemeMode; label: string; icon: typeof Sun }[]
+                  { id: "system", label: "System", icon: "laptop" },
+                  { id: "light", label: "Light", icon: "sun" },
+                  { id: "dark", label: "Dark", icon: "moon" },
+                ] as { id: ThemeMode; label: string; icon: AppIconName }[]
               ).map((mode) => {
-                const Icon = mode.icon;
                 const active = currentThemeMode === mode.id;
                 return (
                   <button
@@ -493,7 +485,7 @@ export default function SettingsPage() {
                         : "text-muted-foreground hover:text-foreground"
                     }`}
                   >
-                    <Icon className="size-3.5" />
+                    <AppIcon name={mode.icon} size={16} />
                     {mode.label}
                   </button>
                 );
@@ -511,7 +503,7 @@ export default function SettingsPage() {
                 Boost border visibility and secondary text contrast.
               </p>
             </div>
-            <div className="inline-grid grid-cols-2 gap-1 rounded-full border border-black/[0.09] bg-black/[0.04] p-1 sm:min-w-[200px] dark:border-white/[0.08] dark:bg-[#171920]">
+            <div className="inline-grid grid-cols-2 gap-1 rounded-full border border-black/[0.09] bg-black/[0.04] p-1 sm:min-w-[200px] dark:border-white/[0.08] dark:bg-[#0b0d14]">
               {(
                 [
                   { id: "default", label: "Default" },
@@ -565,7 +557,12 @@ export default function SettingsPage() {
                   </option>
                 ))}
               </select>
-              <ChevronDown className="pointer-events-none absolute right-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-xs text-muted-foreground"
+              >
+                ▾
+              </span>
             </div>
           </div>
 
@@ -599,7 +596,12 @@ export default function SettingsPage() {
                   </option>
                 ))}
               </select>
-              <ChevronDown className="pointer-events-none absolute right-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-xs text-muted-foreground"
+              >
+                ▾
+              </span>
             </div>
           </div>
         </CardContent>
@@ -614,7 +616,7 @@ export default function SettingsPage() {
                 Theme Colors
               </CardTitle>
               <Badge variant="secondary" className="gap-1.5 rounded-full font-medium">
-                <Palette className="size-3" />
+                <AppIcon name="theme" size={14} />
                 Dark Theme
               </Badge>
             </div>
@@ -630,7 +632,7 @@ export default function SettingsPage() {
               onClick={handleResetAppearanceColors}
               className={`h-9 shrink-0 gap-1.5 px-4 ${GLASS_PILL_BUTTON_CLASS}`}
             >
-              <RotateCcw className="size-3.5" />
+              <AppIcon name="refresh" size={15} />
               Reset Colors
             </Button>
           )}
@@ -673,7 +675,12 @@ export default function SettingsPage() {
                   </option>
                 ))}
               </select>
-              <ChevronDown className="pointer-events-none absolute right-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-xs text-muted-foreground"
+              >
+                ▾
+              </span>
             </div>
           </div>
 
@@ -737,7 +744,10 @@ export default function SettingsPage() {
         <Card className={`[--card-spacing:--spacing(6)] lg:col-span-2 ${GLASS_SURFACE_CLASS}`}>
           <form onSubmit={handleSave}>
             <CardHeader>
-              <CardTitle>AI Models &amp; Profile</CardTitle>
+              <CardTitle className="flex items-center gap-2">
+                <AppIcon name="robot" size={20} />
+                AI Models &amp; Profile
+              </CardTitle>
               <CardDescription>
                 Select your default free-tier AI provider and model. Protected by built-in rate &amp; token caps.
               </CardDescription>
@@ -752,7 +762,7 @@ export default function SettingsPage() {
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="Your full name"
-                    className="h-10 rounded-full border-black/[0.09] bg-white/60 px-4 dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b]"
+                    className={SETTINGS_INPUT_CLASS}
                   />
                 </div>
                 <div className="space-y-1.5">
@@ -763,7 +773,7 @@ export default function SettingsPage() {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="you@example.com"
-                    className="h-10 rounded-full border-black/[0.09] bg-white/60 px-4 dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b]"
+                    className={SETTINGS_INPUT_CLASS}
                   />
                 </div>
               </div>
@@ -776,7 +786,7 @@ export default function SettingsPage() {
                     value={targetRole}
                     onChange={(e) => setTargetRole(e.target.value)}
                     placeholder="e.g. Frontend Engineer"
-                    className="h-10 rounded-full border-black/[0.09] bg-white/60 px-4 dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b]"
+                    className={SETTINGS_INPUT_CLASS}
                   />
                 </div>
                 <div className="space-y-1.5">
@@ -786,7 +796,7 @@ export default function SettingsPage() {
                     value={apiBaseUrl}
                     onChange={(e) => setApiBaseUrl(e.target.value)}
                     placeholder="http://127.0.0.1:8080"
-                    className="h-10 rounded-full border-black/[0.09] bg-white/60 px-4 dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b]"
+                    className={SETTINGS_INPUT_CLASS}
                   />
                 </div>
               </div>
@@ -853,7 +863,7 @@ export default function SettingsPage() {
               <div
                 className={`flex items-start gap-2.5 p-3.5 text-xs text-muted-foreground ${GLASS_INNER_PANEL_CLASS}`}
               >
-                <ShieldCheck className="mt-0.5 size-4 shrink-0 text-emerald-500" />
+                <AppIcon name="shield" size={20} className="mt-0.5" />
                 <div>
                   <span className="font-semibold text-foreground">
                     Free-Tier Usage Limits Active:
@@ -867,7 +877,7 @@ export default function SettingsPage() {
                 <Textarea
                   id="set-resume"
                   rows={6}
-                  className="rounded-2xl border-black/[0.09] bg-white/60 p-4 font-mono text-xs leading-relaxed dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b]"
+                  className="rounded-2xl border-black/[0.09] bg-white/60 p-4 font-mono text-xs leading-relaxed dark:rounded-xl dark:border-white/[0.10] dark:bg-[#0b0d14] dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)] dark:hover:border-white/[0.18] dark:focus-visible:border-[var(--accent,var(--primary))] dark:focus-visible:bg-[#0e121d] dark:focus-visible:ring-2 dark:focus-visible:ring-[var(--accent,var(--primary))]/25"
                   value={defaultResumeText}
                   onChange={(e) => setDefaultResumeText(e.target.value)}
                   placeholder="Paste your default resume text here to pre-fill Find Jobs..."
@@ -883,7 +893,11 @@ export default function SettingsPage() {
                 type="submit"
                 className={`h-10 px-5 ${PRIMARY_PILL_CLASS}`}
               >
-                {saved ? <Check className="size-4" /> : <Save className="size-4" />}
+                {saved ? (
+                  <AppIcon name="check" size={18} />
+                ) : (
+                  <AppIcon name="save" size={18} />
+                )}
                 {saved ? "Saved!" : "Save Settings"}
               </Button>
             </CardFooter>
@@ -892,7 +906,10 @@ export default function SettingsPage() {
 
         <Card className={`[--card-spacing:--spacing(6)] ${GLASS_SURFACE_CLASS}`}>
           <CardHeader>
-            <CardTitle>System Status</CardTitle>
+            <CardTitle className="flex items-center gap-2">
+              <AppIcon name="satellite" size={20} />
+              System Status
+            </CardTitle>
             <CardDescription>
               Active AI configuration, connectivity &amp; workspace resets
             </CardDescription>
@@ -935,9 +952,12 @@ export default function SettingsPage() {
               onClick={() => void handleRefreshHealth()}
             >
               {checkingHealth ? (
-                <Loader2 className="size-4 animate-spin" />
+                <span
+                  className="inline-block size-4 animate-spin rounded-full border-2 border-current border-r-transparent"
+                  aria-hidden="true"
+                />
               ) : (
-                <RefreshCw className="size-4" />
+                <AppIcon name="refresh" size={16} />
               )}
               {checkingHealth ? "Checking..." : "Check Backend /health"}
             </Button>
@@ -990,9 +1010,9 @@ export default function SettingsPage() {
                 onClick={handleResetAllSettings}
               >
                 {resetFeedback ? (
-                  <Check className="size-4" />
+                  <AppIcon name="check" size={16} />
                 ) : (
-                  <RotateCcw className="size-4" />
+                  <AppIcon name="refresh" size={16} />
                 )}
                 {resetFeedback
                   ? "Preferences Reset!"
@@ -1010,9 +1030,9 @@ export default function SettingsPage() {
                 onClick={handleClearWorkspaceData}
               >
                 {clearFeedback ? (
-                  <Check className="size-4" />
+                  <AppIcon name="check" size={16} />
                 ) : (
-                  <Trash2 className="size-4" />
+                  <AppIcon name="trash" size={16} />
                 )}
                 {clearFeedback
                   ? "Workspace Cleared!"

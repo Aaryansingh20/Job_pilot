@@ -2,20 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import {
-  AlertCircle,
-  Check,
-  CheckCircle2,
-  Copy,
-  Download,
-  FileCheck2,
-  FileText,
-  Loader2,
-  ScanSearch,
-  Sparkles,
-  Upload,
-  XCircle,
-} from "lucide-react";
+import { AppIcon } from "@/components/app-icon";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -49,22 +36,22 @@ const COMMON_SKILLS = [
 
 // Calm translucent glass tokens matching `/` and `/jobs`
 const GLASS_SURFACE_CLASS =
-  "rounded-2xl border border-black/[0.09] bg-white/65 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_18px_42px_-20px_rgba(11,14,13,0.10)] dark:border-white/[0.08] dark:bg-[#111216] dark:shadow-[0_18px_42px_-20px_rgba(0,0,0,0.65)]";
+  "rounded-2xl border border-black/[0.09] bg-white/65 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_18px_42px_-20px_rgba(11,14,13,0.10)] dark:border-white/[0.08] dark:bg-[#12141c] dark:shadow-[0_18px_42px_-20px_rgba(0,0,0,0.65)]";
 
 const GLASS_INNER_CARD_CLASS =
-  "rounded-xl border border-black/[0.08] bg-white/50 shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none";
+  "rounded-xl border border-black/[0.08] bg-white/50 shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] dark:border-white/[0.08] dark:bg-[#0d1018] dark:shadow-none";
 
 const GLASS_PILL_BUTTON_CLASS =
   "h-9 rounded-full border border-black/[0.09] bg-white/60 px-4 text-xs font-medium text-muted-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] transition-[border-color,background-color,color,transform] duration-200 hover:-translate-y-0.5 hover:border-black/[0.18] hover:bg-white/85 hover:text-foreground sm:text-sm dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b] dark:hover:text-foreground";
 
 const GLASS_SELECT_CLASS =
-  "flex h-10 w-full min-w-0 cursor-pointer rounded-full border border-black/[0.09] bg-white/60 px-4 text-sm font-medium text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] outline-none transition-[border-color,background-color] duration-150 hover:border-black/[0.18] focus-visible:border-[var(--accent,var(--primary))]/60 focus-visible:ring-2 focus-visible:ring-[var(--accent,var(--primary))]/20 dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b] dark:[color-scheme:dark]";
+  "flex h-10 w-full min-w-0 cursor-pointer rounded-full border border-black/[0.09] bg-white/60 px-4 text-sm font-medium text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] outline-none transition-[border-color,background-color] duration-150 hover:border-black/[0.18] focus-visible:border-[var(--accent,var(--primary))]/60 focus-visible:ring-2 focus-visible:ring-[var(--accent,var(--primary))]/20 dark:border-white/[0.10] dark:bg-[#0b0d14] dark:text-zinc-100 dark:shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)] dark:hover:border-white/[0.18] dark:focus-visible:border-[var(--accent,var(--primary))] dark:focus-visible:bg-[#0e121d] dark:focus-visible:ring-2 dark:focus-visible:ring-[var(--accent,var(--primary))]/25 dark:[color-scheme:dark]";
 
 const GLASS_INPUT_CLASS =
-  "h-10 rounded-xl border border-black/[0.09] bg-white/60 text-sm shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] transition-[border-color,background-color] duration-150 focus-visible:border-[var(--accent,var(--primary))]/60 dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none";
+  "h-10 rounded-xl border border-black/[0.09] bg-white/60 text-sm shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] transition-[border-color,background-color] duration-150 focus-visible:border-[var(--accent,var(--primary))]/60 dark:border-white/[0.10] dark:bg-[#0b0d14] dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)] dark:hover:border-white/[0.18] dark:focus-visible:border-[var(--accent,var(--primary))] dark:focus-visible:bg-[#0e121d] dark:focus-visible:ring-2 dark:focus-visible:ring-[var(--accent,var(--primary))]/25";
 
 const GLASS_TEXTAREA_CLASS =
-  "rounded-xl border border-black/[0.09] bg-white/60 text-sm leading-relaxed shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] transition-[border-color,background-color] duration-150 focus-visible:border-[var(--accent,var(--primary))]/60 dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none";
+  "rounded-xl border border-black/[0.09] bg-white/60 text-sm leading-relaxed shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] transition-[border-color,background-color] duration-150 focus-visible:border-[var(--accent,var(--primary))]/60 dark:border-white/[0.10] dark:bg-[#0b0d14] dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)] dark:hover:border-white/[0.18] dark:focus-visible:border-[var(--accent,var(--primary))] dark:focus-visible:bg-[#0e121d] dark:focus-visible:ring-2 dark:focus-visible:ring-[var(--accent,var(--primary))]/25";
 
 const PRIMARY_PILL_CTA_CLASS =
   "group relative h-10 overflow-hidden rounded-full border border-transparent bg-[var(--accent,var(--primary))] px-5 text-sm font-medium text-[var(--accent-ink,var(--primary-foreground))] shadow-[0_0_24px_-6px_color-mix(in_srgb,var(--accent,var(--primary))_60%,transparent)] transition-[transform,box-shadow,opacity] duration-200 hover:-translate-y-0.5 hover:bg-[var(--accent,var(--primary))] hover:shadow-[0_0_32px_-4px_color-mix(in_srgb,var(--accent,var(--primary))_80%,transparent)]";
@@ -388,8 +375,8 @@ export default function AtsScannerPage() {
         className={`${GLASS_SURFACE_CLASS} flex flex-col justify-between gap-5 p-6 md:p-7 sm:flex-row sm:items-center`}
       >
         <div className="space-y-2">
-          <div className="inline-flex items-center gap-1.5 rounded-full border border-black/[0.08] bg-black/[0.04] px-3 py-1 text-xs font-medium text-foreground/85 dark:border-white/[0.08] dark:bg-[#171920]">
-            <ScanSearch className="size-3.5" />
+          <div className="inline-flex items-center gap-1.5 rounded-full border border-black/[0.08] bg-black/[0.04] px-3 py-1 text-xs font-medium text-foreground/85 dark:border-white/[0.08] dark:bg-[#0d1018]">
+            <AppIcon name="scanner" size={16} />
             ATS Keyword &amp; AI Match Scanner
           </div>
           <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">
@@ -415,7 +402,7 @@ export default function AtsScannerPage() {
           }}
           className={`${PRIMARY_PILL_CTA_CLASS} shrink-0`}
         >
-          <FileText className="size-4" />
+          <AppIcon name="resume" size={18} />
           Tailor in Resume Builder
         </Button>
       </section>
@@ -426,7 +413,7 @@ export default function AtsScannerPage() {
           className="flex items-center justify-between gap-3 rounded-2xl border border-destructive/35 bg-destructive/10 px-5 py-3.5 text-sm text-destructive"
         >
           <span className="flex items-center gap-2.5">
-            <AlertCircle className="size-4 shrink-0" />
+            <AppIcon name="warning" size={18} />
             {errorMsg}
           </span>
           <Button
@@ -549,11 +536,11 @@ export default function AtsScannerPage() {
                 setSaved(false);
               }
             }}
-            className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-black/[0.16] bg-white/40 px-5 py-6 text-center transition-colors duration-150 hover:border-black/[0.3] hover:bg-white/65 dark:border-white/[0.14] dark:bg-[#171920] dark:hover:border-white/[0.25] dark:hover:bg-[#1e212b]"
+            className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-black/[0.16] bg-white/40 px-5 py-6 text-center transition-colors duration-150 hover:border-black/[0.3] hover:bg-white/65 dark:border-white/[0.14] dark:bg-[#0b0d14] dark:shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)] dark:hover:border-[var(--accent,var(--primary))]/45 dark:hover:bg-[#0e121d]"
           >
             {resumeFile ? (
               <>
-                <FileCheck2 className="size-7 text-emerald-500" />
+                <AppIcon name="check" size={44} />
                 <div className="text-sm font-medium">{resumeFile.name}</div>
                 <p className="text-xs text-muted-foreground">
                   {(resumeFile.size / 1024).toFixed(1)} KB · Click or drop another file to replace
@@ -561,7 +548,7 @@ export default function AtsScannerPage() {
               </>
             ) : (
               <>
-                <Upload className="size-7 text-muted-foreground" />
+                <AppIcon name="upload" size={48} />
                 <div className="text-sm font-medium">
                   Upload Resume PDF (or TXT / MD / Image)
                 </div>
@@ -590,7 +577,7 @@ export default function AtsScannerPage() {
                     }}
                     className={`${GLASS_PILL_BUTTON_CLASS} h-9 px-3.5 text-xs`}
                   >
-                    <FileText className="size-3.5" />
+                    <AppIcon name="page" size={16} />
                     {doc.filename}
                   </Button>
                 ))}
@@ -640,7 +627,7 @@ export default function AtsScannerPage() {
               disabled={!resumeText.trim() || !jdText.trim() || isAnalyzing}
               className={`${GLASS_PILL_BUTTON_CLASS} h-10 px-5`}
             >
-              <ScanSearch className="size-4" />
+              <AppIcon name="scanner" size={18} />
               {saved && result?.source === "instant"
                 ? "Saved to History!"
                 : "Instant Keyword Scan"}
@@ -652,9 +639,12 @@ export default function AtsScannerPage() {
               className={PRIMARY_PILL_CTA_CLASS}
             >
               {isAnalyzing ? (
-                <Loader2 className="size-4 animate-spin" />
+                <span
+                  className="inline-block size-4 animate-spin rounded-full border-2 border-current border-r-transparent"
+                  aria-hidden="true"
+                />
               ) : (
-                <Sparkles className="size-4" />
+                <AppIcon name="sparkles" size={18} />
               )}
               {isAnalyzing ? "Running AI Deep Scan..." : "Run AI Deep Scan"}
             </Button>
@@ -665,7 +655,8 @@ export default function AtsScannerPage() {
         <section className={`${GLASS_SURFACE_CLASS} flex flex-col gap-5 p-6`}>
           <div className="flex items-start justify-between gap-2">
             <div className="space-y-1">
-              <h2 className="text-lg font-semibold tracking-tight">
+              <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight">
+                <AppIcon name="target" size={20} />
                 Alignment Score
               </h2>
               <p className="text-sm text-muted-foreground">
@@ -683,9 +674,9 @@ export default function AtsScannerPage() {
                   className={`${GLASS_PILL_BUTTON_CLASS} h-8 px-3 text-xs`}
                 >
                   {copiedSummary ? (
-                    <Check className="size-3.5" />
+                    <AppIcon name="check" size={15} />
                   ) : (
-                    <Copy className="size-3.5" />
+                    <AppIcon name="copy" size={15} />
                   )}
                   {copiedSummary ? "Copied" : "Copy"}
                 </Button>
@@ -695,7 +686,7 @@ export default function AtsScannerPage() {
                   onClick={handleDownloadReport}
                   className={`${GLASS_PILL_BUTTON_CLASS} h-8 px-3 text-xs`}
                 >
-                  <Download className="size-3.5" />
+                  <AppIcon name="save" size={15} />
                   .txt
                 </Button>
               </div>
@@ -706,7 +697,10 @@ export default function AtsScannerPage() {
             <div
               className={`${GLASS_INNER_CARD_CLASS} flex flex-1 flex-col items-center justify-center gap-3 py-16 text-center`}
             >
-              <Loader2 className="size-7 animate-spin text-foreground/75" />
+              <span
+                className="inline-block size-7 animate-spin rounded-full border-2 border-current border-r-transparent text-foreground/75"
+                aria-hidden="true"
+              />
               <p className="px-4 text-sm text-muted-foreground">
                 Analyzing resume &amp; job description with {activeProviderConfig.name}...
               </p>
@@ -758,7 +752,8 @@ export default function AtsScannerPage() {
               </div>
 
               <div className="space-y-2.5">
-                <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  <AppIcon name="tag" size={15} />
                   Matched Keywords ({result.matched.length})
                 </div>
                 {result.matched.length === 0 ? (
@@ -770,9 +765,9 @@ export default function AtsScannerPage() {
                     {result.matched.map((kw) => (
                       <span
                         key={kw}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-0.5 text-xs font-medium text-emerald-800 dark:text-emerald-300"
+                        className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-0.5 text-xs font-medium text-emerald-800 dark:border-emerald-400/25 dark:bg-emerald-500/12 dark:text-emerald-200"
                       >
-                        <CheckCircle2 className="size-3 text-emerald-600 dark:text-emerald-400" />
+                        <AppIcon name="check" size={14} />
                         {kw}
                       </span>
                     ))}
@@ -781,7 +776,8 @@ export default function AtsScannerPage() {
               </div>
 
               <div className="space-y-2.5">
-                <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  <AppIcon name="tag" size={15} />
                   Missing Keywords ({result.missing.length})
                 </div>
                 {result.missing.length === 0 ? (
@@ -793,9 +789,9 @@ export default function AtsScannerPage() {
                     {result.missing.map((kw) => (
                       <span
                         key={kw}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-rose-500/20 bg-rose-500/10 px-2.5 py-0.5 text-xs font-medium text-rose-700 dark:text-rose-300"
+                        className="inline-flex items-center gap-1.5 rounded-full border border-rose-500/20 bg-rose-500/10 px-2.5 py-0.5 text-xs font-medium text-rose-700 dark:border-rose-400/25 dark:bg-rose-500/12 dark:text-rose-200"
                       >
-                        <XCircle className="size-3 text-rose-500" />
+                        <AppIcon name="warning" size={14} />
                         {kw}
                       </span>
                     ))}
@@ -805,7 +801,8 @@ export default function AtsScannerPage() {
 
               {result.feedback && result.feedback.length > 0 && (
                 <div className={`${GLASS_INNER_CARD_CLASS} space-y-2 p-4 text-xs leading-relaxed text-muted-foreground`}>
-                  <div className="font-semibold uppercase tracking-wider text-foreground">
+                  <div className="flex items-center gap-1.5 font-semibold uppercase tracking-wider text-foreground">
+                    <AppIcon name="idea" size={16} />
                     AI Resume Feedback
                   </div>
                   <ul className="space-y-1.5">

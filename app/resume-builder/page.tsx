@@ -3,38 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import {
-  AlertCircle,
-  ArrowDown,
-  ArrowLeft,
-  ArrowUp,
-  BookmarkCheck,
-  Check,
-  CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
-  Copy,
-  Download,
-  Eye,
-  FileCheck2,
-  FileText,
-  GripVertical,
-  LayoutTemplate,
-  Link2,
-  Loader2,
-  Plus,
-  Printer,
-  RotateCcw,
-  ScanSearch,
-  ShieldCheck,
-  Sparkles,
-  Trash2,
-  Upload,
-  X,
-  XCircle,
-  ZoomIn,
-  ZoomOut,
-} from "lucide-react";
+import { AppIcon, type AppIconName } from "@/components/app-icon";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -352,25 +321,50 @@ type ProfileLinks = {
 
 // Crisp subtle card tokens for airy light mode & clean dark mode
 const STATIC_GLASS_TOOLBAR_CLASS =
-  "rounded-2xl border border-black/[0.08] bg-white/80 shadow-sm dark:border-white/[0.08] dark:bg-[#111216]";
+  "rounded-2xl border border-black/[0.08] bg-white/80 shadow-sm dark:border-white/[0.08] dark:bg-[#12141c]";
 
 const STUDIO_PANEL_CLASS =
-  "rounded-2xl border border-black/[0.08] bg-white/80 shadow-sm dark:border-white/[0.08] dark:bg-[#111216]";
+  "rounded-2xl border border-black/[0.08] bg-white/80 shadow-sm dark:border-white/[0.08] dark:bg-[#12141c]";
 
 const COMPACT_INNER_CARD_CLASS =
-  "rounded-xl border border-black/[0.08] bg-white/80 shadow-sm dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none";
+  "rounded-xl border border-black/[0.08] bg-white/80 shadow-sm dark:border-white/[0.08] dark:bg-[#0d1018] dark:shadow-none";
 
 const GLASS_PILL_BUTTON_CLASS =
   "h-8 rounded-full border border-black/[0.09] bg-white/75 px-3.5 text-xs font-medium text-muted-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] transition-[border-color,background-color,color,transform] duration-150 hover:-translate-y-0.5 hover:border-black/[0.18] hover:bg-white/95 hover:text-foreground dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b] dark:hover:text-foreground";
 
 const GLASS_SELECT_CLASS =
-  "flex h-9 w-full min-w-0 cursor-pointer rounded-full border border-black/[0.09] bg-white/75 px-3.5 text-xs font-medium text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] outline-none transition-[border-color,background-color] duration-150 hover:border-black/[0.18] focus-visible:border-[var(--accent,var(--primary))]/60 focus-visible:ring-2 focus-visible:ring-[var(--accent,var(--primary))]/20 sm:text-sm dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none dark:hover:border-white/[0.18] dark:[color-scheme:dark]";
+  "flex h-9 w-full min-w-0 cursor-pointer rounded-full border border-black/[0.09] bg-white/75 px-3.5 text-xs font-medium text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] outline-none transition-[border-color,background-color] duration-150 hover:border-black/[0.18] focus-visible:border-[var(--accent,var(--primary))]/60 focus-visible:ring-2 focus-visible:ring-[var(--accent,var(--primary))]/20 sm:text-sm dark:rounded-xl dark:border-white/[0.10] dark:bg-[#0b0d14] dark:text-zinc-100 dark:shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)] dark:hover:border-white/[0.18] dark:focus-visible:border-[var(--accent,var(--primary))] dark:focus-visible:bg-[#0e121d] dark:focus-visible:ring-2 dark:focus-visible:ring-[var(--accent,var(--primary))]/25 dark:[color-scheme:dark]";
 
 const GLASS_INPUT_CLASS =
-  "h-9 rounded-xl border border-black/[0.09] bg-white/75 text-sm shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] transition-[border-color,background-color] duration-150 focus-visible:border-[var(--accent,var(--primary))]/60 dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none";
+  "h-9 rounded-xl border border-black/[0.09] bg-white/75 text-sm shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] transition-[border-color,background-color] duration-150 focus-visible:border-[var(--accent,var(--primary))]/60 dark:border-white/[0.10] dark:bg-[#0b0d14] dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)] dark:hover:border-white/[0.18] dark:focus-visible:border-[var(--accent,var(--primary))] dark:focus-visible:bg-[#0e121d] dark:focus-visible:ring-2 dark:focus-visible:ring-[var(--accent,var(--primary))]/25";
 
 const GLASS_TEXTAREA_CLASS =
-  "rounded-xl border border-black/[0.09] bg-white/75 text-sm leading-relaxed shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] transition-[border-color,background-color] duration-150 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden focus-visible:border-[var(--accent,var(--primary))]/60 dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none";
+  "rounded-xl border border-black/[0.09] bg-white/75 text-sm leading-relaxed shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] transition-[border-color,background-color] duration-150 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden focus-visible:border-[var(--accent,var(--primary))]/60 dark:border-white/[0.10] dark:bg-[#0b0d14] dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)] dark:hover:border-white/[0.18] dark:focus-visible:border-[var(--accent,var(--primary))] dark:focus-visible:bg-[#0e121d] dark:focus-visible:ring-2 dark:focus-visible:ring-[var(--accent,var(--primary))]/25";
+
+const DARK_CHIP_PALETTES = [
+  "dark:border-sky-400/25 dark:bg-sky-500/12 dark:text-sky-200 dark:hover:border-sky-400/45 dark:hover:bg-sky-500/20",
+  "dark:border-violet-400/25 dark:bg-violet-500/12 dark:text-violet-200 dark:hover:border-violet-400/45 dark:hover:bg-violet-500/20",
+  "dark:border-emerald-400/25 dark:bg-emerald-500/12 dark:text-emerald-200 dark:hover:border-emerald-400/45 dark:hover:bg-emerald-500/20",
+  "dark:border-amber-400/25 dark:bg-amber-500/12 dark:text-amber-200 dark:hover:border-amber-400/45 dark:hover:bg-amber-500/20",
+  "dark:border-rose-400/25 dark:bg-rose-500/12 dark:text-rose-200 dark:hover:border-rose-400/45 dark:hover:bg-rose-500/20",
+] as const;
+
+function getSectionIconName(sectionKey: string): AppIconName {
+  switch (sectionKey) {
+    case "experience":
+      return "briefcase";
+    case "projects":
+      return "projects";
+    case "education":
+      return "education";
+    case "skills":
+      return "skills";
+    case "summary":
+      return "memo";
+    default:
+      return "page";
+  }
+}
 
 const PRIMARY_PILL_CTA_CLASS =
   "group relative h-9 overflow-hidden rounded-full border border-transparent bg-[var(--accent,var(--primary))] px-4 text-xs font-semibold text-[var(--accent-ink,var(--primary-foreground))] shadow-[0_0_24px_-6px_color-mix(in_srgb,var(--accent,var(--primary))_60%,transparent)] transition-[transform,box-shadow,opacity] duration-150 hover:-translate-y-0.5 hover:bg-[var(--accent,var(--primary))] hover:shadow-[0_0_32px_-4px_color-mix(in_srgb,var(--accent,var(--primary))_80%,transparent)] sm:text-sm";
@@ -389,7 +383,9 @@ function ClearTextButton({
       onClick={onClear}
       className="inline-flex h-6 items-center gap-1 rounded-full border border-black/[0.09] bg-white/75 px-2.5 text-[11px] font-medium text-muted-foreground transition-colors hover:border-black/20 hover:bg-white hover:text-foreground dark:border-white/[0.08] dark:bg-[#171920] dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b] dark:hover:text-foreground"
     >
-      <X className="size-3" />
+      <span aria-hidden="true" className="text-xs leading-none">
+        ×
+      </span>
       <span>Clear</span>
     </button>
   );
@@ -1856,7 +1852,7 @@ const TemplateShowcaseView = React.memo(function TemplateShowcaseView({
               {selectedTemplate.name}
             </h1>
             <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
-              <ShieldCheck className="size-3" />
+              <AppIcon name="shield" size={14} />
               ATS {selectedTemplate.atsScore}
             </span>
             <span className="inline-flex items-center rounded-full border border-black/[0.08] bg-white/70 px-2.5 py-0.5 font-mono text-[11px] font-medium text-muted-foreground tabular-nums dark:border-white/[0.08] dark:bg-[#171920]">
@@ -1874,7 +1870,7 @@ const TemplateShowcaseView = React.memo(function TemplateShowcaseView({
               onClick={onPrintPdf}
               className={`${GLASS_PILL_BUTTON_CLASS} h-9 px-3.5`}
             >
-              <Printer className="size-3.5" />
+              <AppIcon name="package" size={16} />
               <span>Print / Save PDF</span>
             </Button>
             <Button
@@ -1882,7 +1878,7 @@ const TemplateShowcaseView = React.memo(function TemplateShowcaseView({
               onClick={onUseTemplate}
               className={PRIMARY_PILL_CTA_CLASS}
             >
-              <Check className="size-3.5" />
+              <AppIcon name="check" size={16} />
               Use This Template
             </Button>
           </div>
@@ -1944,7 +1940,9 @@ const TemplateShowcaseView = React.memo(function TemplateShowcaseView({
             onClick={() => onStepTemplate(-1)}
             className="hidden h-10 shrink-0 self-start rounded-full border border-black/[0.10] bg-white/90 px-3 text-xs font-medium text-zinc-800 shadow-sm transition-[transform,background-color] duration-150 hover:-translate-x-0.5 hover:bg-white disabled:opacity-35 lg:sticky lg:top-[42vh] lg:inline-flex dark:border-white/[0.08] dark:bg-[#171920] dark:text-zinc-100 dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b]"
           >
-            <ChevronLeft className="size-4" />
+            <span aria-hidden="true" className="text-base leading-none">
+              ‹
+            </span>
             <span>Prev</span>
           </Button>
 
@@ -1969,7 +1967,9 @@ const TemplateShowcaseView = React.memo(function TemplateShowcaseView({
             className="hidden h-10 shrink-0 self-start rounded-full border border-black/[0.10] bg-white/90 px-3 text-xs font-medium text-zinc-800 shadow-sm transition-[transform,background-color] duration-150 hover:translate-x-0.5 hover:bg-white disabled:opacity-35 lg:sticky lg:top-[42vh] lg:inline-flex dark:border-white/[0.08] dark:bg-[#171920] dark:text-zinc-100 dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b]"
           >
             <span>Next</span>
-            <ChevronRight className="size-4" />
+            <span aria-hidden="true" className="text-base leading-none">
+              ›
+            </span>
           </Button>
         </div>
 
@@ -1984,7 +1984,9 @@ const TemplateShowcaseView = React.memo(function TemplateShowcaseView({
             onClick={() => onStepTemplate(-1)}
             className={`${GLASS_PILL_BUTTON_CLASS} h-8 px-3 text-xs disabled:opacity-40`}
           >
-            <ChevronLeft className="size-3.5" />
+            <span aria-hidden="true" className="text-sm leading-none">
+              ‹
+            </span>
             Prev
           </Button>
 
@@ -2025,7 +2027,9 @@ const TemplateShowcaseView = React.memo(function TemplateShowcaseView({
             className={`${GLASS_PILL_BUTTON_CLASS} h-8 px-3 text-xs disabled:opacity-40`}
           >
             Next
-            <ChevronRight className="size-3.5" />
+            <span aria-hidden="true" className="text-sm leading-none">
+              ›
+            </span>
           </Button>
         </div>
       </section>
@@ -2164,7 +2168,7 @@ function ProfileLinksFields({
     <div className={`${COMPACT_INNER_CARD_CLASS} space-y-3 p-3.5 sm:p-4`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
-          <Link2 className="size-3.5 text-muted-foreground" />
+          <AppIcon name="link" size={16} />
           <span>Profile Links</span>
           <span className="hidden text-[11px] font-normal text-muted-foreground sm:inline">
             · Auto-extracted &amp; saved locally
@@ -2177,12 +2181,12 @@ function ProfileLinksFields({
           onClick={onAddExtraLink}
           className="h-7 rounded-full border border-black/[0.08] bg-white/80 px-2.5 text-[11px] font-medium text-foreground shadow-sm hover:bg-white dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b]"
         >
-          <Plus className="mr-1 size-3" />
+          <AppIcon name="plus" size={14} className="mr-1" />
           Add Link
         </Button>
       </div>
       <div className="flex items-start gap-2 rounded-xl border border-sky-500/20 bg-sky-500/[0.06] px-3 py-2 text-[11px] leading-relaxed text-muted-foreground dark:border-sky-400/20 dark:bg-sky-400/[0.06]">
-        <Link2 className="mt-0.5 size-3.5 shrink-0 text-sky-600 dark:text-sky-400" />
+        <AppIcon name="info" size={16} className="mt-0.5" />
         <p>
           PDFs often hide URLs behind words like &ldquo;LinkedIn&rdquo; or &ldquo;GitHub&rdquo;. We auto-extract embedded PDF links when present, and adding your links here ensures every exported resume &amp; PDF keeps them clickable.
         </p>
@@ -2275,7 +2279,7 @@ function ProfileLinksFields({
                 onClick={() => onRemoveExtraLink(link.id)}
                 className="h-9 w-9 shrink-0 rounded-xl border border-black/[0.08] bg-white/70 text-muted-foreground hover:border-rose-500/30 hover:bg-rose-500/10 hover:text-rose-600 dark:border-white/[0.08] dark:bg-[#171920] dark:hover:border-rose-500/30 dark:hover:bg-[#1e212b] dark:hover:text-rose-400"
               >
-                <Trash2 className="size-3.5" />
+                <AppIcon name="trash" size={16} />
               </Button>
             </div>
           ))}
@@ -2359,7 +2363,7 @@ function EntryLinksList({
             onClick={() => onRemove(link.id)}
             className="h-9 w-9 shrink-0 rounded-xl border border-black/[0.08] bg-white/70 text-muted-foreground hover:border-rose-500/30 hover:bg-rose-500/10 hover:text-rose-600 dark:border-white/[0.08] dark:bg-[#171920] dark:hover:border-rose-500/30 dark:hover:bg-[#1e212b] dark:hover:text-rose-400"
           >
-            <Trash2 className="size-3.5" />
+            <AppIcon name="trash" size={16} />
           </Button>
         </div>
       ))}
@@ -2438,18 +2442,18 @@ function CustomSectionsAdderCard({
           onClick={() => onAddCustomSection()}
           className="h-7 rounded-full border border-black/[0.08] bg-white/80 px-2.5 text-[11px] font-medium text-foreground shadow-sm hover:bg-white dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b]"
         >
-          <Plus className="mr-1 size-3" />
+          <AppIcon name="plus" size={14} className="mr-1" />
           Add Section
         </Button>
       </div>
 
       <div className="flex flex-wrap items-center gap-1.5">
-        {CUSTOM_SECTION_PRESETS.map((preset) => (
+        {CUSTOM_SECTION_PRESETS.map((preset, idx) => (
           <button
             key={preset}
             type="button"
             onClick={() => onAddCustomSection(preset)}
-            className="inline-flex h-7 items-center rounded-full border border-black/[0.08] bg-white/80 px-2.5 text-[11px] font-medium text-muted-foreground shadow-sm transition-colors hover:border-black/[0.18] hover:bg-white hover:text-foreground dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b] dark:hover:text-foreground"
+            className={`inline-flex h-7 items-center rounded-full border border-black/[0.08] bg-white/80 px-2.5 text-[11px] font-medium text-muted-foreground shadow-sm transition-colors hover:border-black/[0.18] hover:bg-white hover:text-foreground dark:shadow-none ${DARK_CHIP_PALETTES[idx % DARK_CHIP_PALETTES.length]}`}
           >
             + {preset}
           </button>
@@ -2508,7 +2512,7 @@ function ReorderableSectionCard({
       onDragLeave={() => onDragLeave(sectionKey)}
       onDrop={(e) => onDrop(e, sectionKey)}
       onDragEnd={onDragEnd}
-      className={`rounded-2xl border bg-white/80 shadow-sm transition-colors dark:bg-[#171920] dark:shadow-none ${
+      className={`rounded-2xl border bg-white/80 shadow-sm transition-colors dark:bg-[#0d1018] dark:shadow-none ${
         compact ? "space-y-1.5 px-3 py-2" : "space-y-2.5 p-3.5"
       } ${
         isDropTarget
@@ -2518,10 +2522,13 @@ function ReorderableSectionCard({
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
-          <GripVertical
-            className="size-4 shrink-0 cursor-grab text-muted-foreground active:cursor-grabbing"
+          <span
+            className="shrink-0 cursor-grab select-none text-xs leading-none tracking-tighter text-muted-foreground active:cursor-grabbing"
             aria-hidden="true"
-          />
+          >
+            ⋮⋮
+          </span>
+          <AppIcon name={getSectionIconName(sectionKey)} size={17} />
           {labelHtmlFor ? (
             <Label
               htmlFor={labelHtmlFor}
@@ -2546,7 +2553,9 @@ function ReorderableSectionCard({
             onClick={() => onMoveOffset(index, -1)}
             className="h-7 w-7 rounded-lg border border-black/[0.08] bg-white/70 text-muted-foreground hover:text-foreground disabled:opacity-40 dark:border-white/[0.08] dark:bg-[#171920] dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b]"
           >
-            <ArrowUp className="size-3.5" />
+            <span aria-hidden="true" className="text-xs leading-none">
+              ↑
+            </span>
           </Button>
           <Button
             type="button"
@@ -2557,7 +2566,9 @@ function ReorderableSectionCard({
             onClick={() => onMoveOffset(index, 1)}
             className="h-7 w-7 rounded-lg border border-black/[0.08] bg-white/70 text-muted-foreground hover:text-foreground disabled:opacity-40 dark:border-white/[0.08] dark:bg-[#171920] dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b]"
           >
-            <ArrowDown className="size-3.5" />
+            <span aria-hidden="true" className="text-xs leading-none">
+              ↓
+            </span>
           </Button>
           {canRemove && onRemove && (
             <Button
@@ -2568,7 +2579,7 @@ function ReorderableSectionCard({
               onClick={onRemove}
               className="h-7 w-7 rounded-lg border border-black/[0.08] bg-white/70 text-muted-foreground hover:border-rose-500/30 hover:bg-rose-500/10 hover:text-rose-600 dark:border-white/[0.08] dark:bg-[#171920] dark:hover:border-rose-500/30 dark:hover:bg-[#1e212b] dark:hover:text-rose-400"
             >
-              <Trash2 className="size-3.5" />
+              <AppIcon name="trash" size={15} />
             </Button>
           )}
         </div>
@@ -2804,11 +2815,11 @@ const CreateFormPane = React.memo(function CreateFormPane({
               const dropped = e.dataTransfer.files?.[0] ?? null;
               if (dropped) onOldResumeFileChange(dropped);
             }}
-            className="flex cursor-pointer items-center gap-4 rounded-2xl border border-dashed border-black/[0.16] bg-white/80 px-5 py-4 shadow-sm transition-colors duration-150 hover:border-black/[0.30] hover:bg-white dark:border-white/[0.15] dark:bg-[#171920] dark:shadow-none dark:hover:border-white/[0.25] dark:hover:bg-[#1e212b]"
+            className="flex cursor-pointer items-center gap-4 rounded-2xl border border-dashed border-black/[0.16] bg-white/80 px-5 py-4 shadow-sm transition-colors duration-150 hover:border-black/[0.30] hover:bg-white dark:border-white/[0.14] dark:bg-[#0b0d14] dark:shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)] dark:hover:border-[var(--accent,var(--primary))]/45 dark:hover:bg-[#0e121d]"
           >
             {oldResumeFile ? (
               <>
-                <FileCheck2 className="size-7 shrink-0 text-emerald-500" />
+                <AppIcon name="check" size={40} />
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-sm font-medium">
                     {oldResumeFile.name}
@@ -2818,14 +2829,17 @@ const CreateFormPane = React.memo(function CreateFormPane({
                     replace
                   </p>
                   {pdfLinksStatus === "loading" && (
-                    <div className="mt-1.5 inline-flex items-center gap-1.5 rounded-full border border-black/[0.08] bg-black/[0.04] px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground dark:border-white/[0.08] dark:bg-[#111216]">
-                      <Loader2 className="size-3 animate-spin" />
+                    <div className="mt-1.5 inline-flex items-center gap-1.5 rounded-full border border-black/[0.08] bg-black/[0.04] px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground dark:border-white/[0.08] dark:bg-[#12141c]">
+                      <span
+                        className="inline-block size-3 animate-spin rounded-full border-2 border-current border-r-transparent"
+                        aria-hidden="true"
+                      />
                       <span>Scanning PDF for text &amp; embedded links...</span>
                     </div>
                   )}
                   {pdfLinksStatus === "done" && pdfLinksCount > 0 && (
                     <div className="mt-1.5 inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
-                      <Link2 className="size-3" />
+                      <AppIcon name="link" size={14} />
                       <span>
                         Auto-detected {pdfLinksCount} embedded PDF{" "}
                         {pdfLinksCount === 1 ? "link" : "links"}
@@ -2834,7 +2848,7 @@ const CreateFormPane = React.memo(function CreateFormPane({
                   )}
                   {pdfLinksStatus === "done" && pdfLinksCount === 0 && (
                     <div className="mt-1.5 inline-flex items-center gap-1.5 rounded-full border border-amber-500/25 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-300">
-                      <AlertCircle className="size-3" />
+                      <AppIcon name="warning" size={14} />
                       <span>
                         No embedded links found in PDF — add your URLs below
                       </span>
@@ -2850,12 +2864,14 @@ const CreateFormPane = React.memo(function CreateFormPane({
                   }}
                   className="rounded-full p-1.5 text-muted-foreground hover:bg-black/10 hover:text-foreground dark:hover:bg-white/10"
                 >
-                  <X className="size-4" />
+                  <span aria-hidden="true" className="text-base leading-none">
+                    ×
+                  </span>
                 </button>
               </>
             ) : (
               <>
-                <Upload className="size-6 shrink-0 text-muted-foreground" />
+                <AppIcon name="upload" size={44} />
                 <div className="min-w-0">
                   <div className="text-sm font-medium">
                     Drop or upload resume (PDF, TXT, MD, PNG/JPEG)
@@ -2883,7 +2899,7 @@ const CreateFormPane = React.memo(function CreateFormPane({
                     onClick={() => onSelectSavedDocument(doc)}
                     className="inline-flex min-w-0 items-center gap-1.5"
                   >
-                    <FileText className="size-3.5 shrink-0 text-muted-foreground" />
+                    <AppIcon name="page" size={15} />
                     <span className="max-w-[160px] truncate">{doc.filename}</span>
                   </button>
                   <button
@@ -2895,7 +2911,9 @@ const CreateFormPane = React.memo(function CreateFormPane({
                     }}
                     className="rounded-full p-0.5 text-muted-foreground transition-colors hover:bg-black/10 hover:text-foreground dark:hover:bg-white/10"
                   >
-                    <X className="size-3" />
+                    <span aria-hidden="true" className="text-xs leading-none">
+                      ×
+                    </span>
                   </button>
                 </div>
               ))}
@@ -2917,7 +2935,7 @@ const CreateFormPane = React.memo(function CreateFormPane({
                     onClick={() => onAutoFillFromText(oldResumeText)}
                     className="inline-flex h-6 items-center gap-1 rounded-full border border-[var(--accent,var(--primary))]/35 bg-[var(--accent,var(--primary))]/10 px-2.5 text-[11px] font-medium text-[var(--accent,var(--primary))] transition-colors hover:bg-[var(--accent,var(--primary))]/20"
                   >
-                    <Sparkles className="size-3" />
+                    <AppIcon name="wand" size={14} />
                     <span>Auto-Fill Form Fields</span>
                   </button>
                   <ClearTextButton
@@ -2957,7 +2975,7 @@ const CreateFormPane = React.memo(function CreateFormPane({
             onClick={onOpenTemplates}
             className={`${GLASS_PILL_BUTTON_CLASS} h-8 px-3.5 text-xs`}
           >
-            <LayoutTemplate className="size-3.5" />
+            <AppIcon name="resume" size={16} />
             <span>Choose from 10 Templates</span>
           </Button>
         </div>
@@ -3095,7 +3113,7 @@ const CreateFormPane = React.memo(function CreateFormPane({
                     onClick={onAddExperienceLink}
                     className="mr-1 h-7 rounded-full border border-black/[0.08] bg-white/80 px-2.5 text-[11px] font-medium text-foreground shadow-sm hover:bg-white dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b]"
                   >
-                    <Plus className="mr-1 size-3" />
+                    <AppIcon name="plus" size={14} className="mr-1" />
                     Add Company / Org Link
                   </Button>
                 ) : sectionKey === "projects" ? (
@@ -3106,7 +3124,7 @@ const CreateFormPane = React.memo(function CreateFormPane({
                     onClick={onAddProjectLink}
                     className="mr-1 h-7 rounded-full border border-black/[0.08] bg-white/80 px-2.5 text-[11px] font-medium text-foreground shadow-sm hover:bg-white dark:border-white/[0.08] dark:bg-[#171920] dark:shadow-none dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b]"
                   >
-                    <Plus className="mr-1 size-3" />
+                    <AppIcon name="plus" size={14} className="mr-1" />
                     Add Project Link (GitHub / Live)
                   </Button>
                 ) : undefined;
@@ -3266,7 +3284,11 @@ const CreateFormPane = React.memo(function CreateFormPane({
                 : "border-black/[0.09] bg-white/60 text-muted-foreground hover:text-foreground dark:border-white/[0.08] dark:bg-[#171920] dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b]"
             }`}
           >
-            {includeCoverLetter && <Check className="size-3.5" />}
+            {includeCoverLetter ? (
+              <AppIcon name="check" size={14} />
+            ) : (
+              <AppIcon name="memo" size={14} />
+            )}
             {includeCoverLetter ? "Cover Letter Included" : "Resume Focus Only"}
           </button>
         </div>
@@ -3394,7 +3416,7 @@ const CreateFormPane = React.memo(function CreateFormPane({
           className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-destructive/35 bg-destructive/10 px-3.5 py-2.5 text-xs text-destructive"
         >
           <span className="flex items-center gap-1.5">
-            <AlertCircle className="size-3.5 shrink-0" />
+            <AppIcon name="warning" size={16} />
             {errorMsg}
           </span>
           <button
@@ -3414,9 +3436,12 @@ const CreateFormPane = React.memo(function CreateFormPane({
           className={`${PRIMARY_PILL_CTA_CLASS} h-10 flex-1 px-6 text-sm`}
         >
           {isBuilding ? (
-            <Loader2 className="size-4 animate-spin" />
+            <span
+              className="inline-block size-4 animate-spin rounded-full border-2 border-current border-r-transparent"
+              aria-hidden="true"
+            />
           ) : (
-            <Sparkles className="size-4" />
+            <AppIcon name="sparkles" size={18} />
           )}
           {isBuilding
             ? "Generating Tailored Resume..."
@@ -3429,7 +3454,7 @@ const CreateFormPane = React.memo(function CreateFormPane({
           onClick={onOpenPreview}
           className={`${GLASS_PILL_BUTTON_CLASS} h-10 px-5 text-xs sm:text-sm`}
         >
-          <Eye className="size-4" />
+          <AppIcon name="eye" size={17} />
           <span>Live Preview</span>
         </Button>
       </div>
@@ -3521,7 +3546,9 @@ const CoverLetterStudioView = React.memo(function CoverLetterStudioView({
               onClick={onBackToCoverForm}
               className={GLASS_PILL_BUTTON_CLASS}
             >
-              <ArrowLeft className="size-3.5" />
+              <span aria-hidden="true" className="text-sm leading-none">
+                ‹
+              </span>
               <span>Back to Edit Form</span>
             </Button>
             <div className="text-sm font-semibold text-foreground">
@@ -3539,9 +3566,9 @@ const CoverLetterStudioView = React.memo(function CoverLetterStudioView({
               className={`${GLASS_PILL_BUTTON_CLASS} h-8 px-3`}
             >
               {copiedKey === "cover" ? (
-                <Check className="size-3.5" />
+                <AppIcon name="check" size={15} />
               ) : (
-                <Copy className="size-3.5" />
+                <AppIcon name="copy" size={15} />
               )}
               {copiedKey === "cover" ? "Copied" : "Copy"}
             </Button>
@@ -3551,7 +3578,7 @@ const CoverLetterStudioView = React.memo(function CoverLetterStudioView({
               onClick={onDownloadCover}
               className={`${GLASS_PILL_BUTTON_CLASS} h-8 px-3`}
             >
-              <Download className="size-3.5" />
+              <AppIcon name="save" size={15} />
               Download .txt
             </Button>
             <Button
@@ -3564,7 +3591,7 @@ const CoverLetterStudioView = React.memo(function CoverLetterStudioView({
                   : ""
               }`}
             >
-              <BookmarkCheck className="size-3.5" />
+              <AppIcon name="bookmark" size={15} />
               {savedApplied ? "Saved to Applied To!" : "Save to Applied To"}
             </Button>
             <Button
@@ -3572,7 +3599,7 @@ const CoverLetterStudioView = React.memo(function CoverLetterStudioView({
               onClick={onPrintCoverPdf}
               className={`${PRIMARY_PILL_CTA_CLASS} h-8 px-3.5 text-xs`}
             >
-              <Printer className="size-3.5" />
+              <AppIcon name="package" size={16} />
               <span>Print / Save PDF</span>
             </Button>
           </div>
@@ -3697,7 +3724,7 @@ const CoverLetterStudioView = React.memo(function CoverLetterStudioView({
                 onClick={() => onBackgroundTextChange(doc.extracted_text)}
                 className="inline-flex h-7 items-center gap-1.5 rounded-full border border-black/[0.09] bg-white/70 px-3 text-xs font-medium text-foreground/85 transition-colors hover:border-black/25 hover:bg-white dark:border-white/[0.08] dark:bg-[#171920] dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b]"
               >
-                <FileText className="size-3.5 text-muted-foreground" />
+                <AppIcon name="page" size={15} />
                 <span className="max-w-[160px] truncate">{doc.filename}</span>
               </button>
             ))}
@@ -3784,7 +3811,7 @@ const CoverLetterStudioView = React.memo(function CoverLetterStudioView({
           className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-destructive/35 bg-destructive/10 px-3.5 py-2.5 text-xs text-destructive"
         >
           <span className="flex items-center gap-1.5">
-            <AlertCircle className="size-3.5 shrink-0" />
+            <AppIcon name="warning" size={16} />
             {errorMsg}
           </span>
           <button
@@ -3804,9 +3831,12 @@ const CoverLetterStudioView = React.memo(function CoverLetterStudioView({
           className={`${PRIMARY_PILL_CTA_CLASS} h-10 flex-1 px-6 text-sm`}
         >
           {isBuilding ? (
-            <Loader2 className="size-4 animate-spin" />
+            <span
+              className="inline-block size-4 animate-spin rounded-full border-2 border-current border-r-transparent"
+              aria-hidden="true"
+            />
           ) : (
-            <Sparkles className="size-4" />
+            <AppIcon name="sparkles" size={18} />
           )}
           {isBuilding ? "Generating Cover Letter..." : "Generate Cover Letter"}
         </Button>
@@ -3817,7 +3847,7 @@ const CoverLetterStudioView = React.memo(function CoverLetterStudioView({
           onClick={onPreviewDraft}
           className={`${GLASS_PILL_BUTTON_CLASS} h-10 px-5 text-xs sm:text-sm`}
         >
-          <Eye className="size-4" />
+          <AppIcon name="eye" size={17} />
           <span>Preview Draft</span>
         </Button>
       </div>
@@ -4077,9 +4107,9 @@ const LivePreviewSheet = React.memo(function LivePreviewSheet({
               className={`${GLASS_PILL_BUTTON_CLASS} h-8 px-3`}
             >
               {copyMatch ? (
-                <Check className="size-3.5" />
+                <AppIcon name="check" size={15} />
               ) : (
-                <Copy className="size-3.5" />
+                <AppIcon name="copy" size={15} />
               )}
               {copyMatch ? "Copied" : "Copy"}
             </Button>
@@ -4089,7 +4119,7 @@ const LivePreviewSheet = React.memo(function LivePreviewSheet({
               onClick={() => onDownload(previewKind)}
               className={`${GLASS_PILL_BUTTON_CLASS} h-8 px-3`}
             >
-              <Download className="size-3.5" />
+              <AppIcon name="save" size={15} />
               Download .txt
             </Button>
             <Button
@@ -4103,7 +4133,7 @@ const LivePreviewSheet = React.memo(function LivePreviewSheet({
                   : ""
               }`}
             >
-              <BookmarkCheck className="size-3.5" />
+              <AppIcon name="bookmark" size={15} />
               {savedApplied ? "Saved" : "Save to Applied To"}
             </Button>
             <Button
@@ -4111,7 +4141,7 @@ const LivePreviewSheet = React.memo(function LivePreviewSheet({
               onClick={() => onPrintPdf(previewKind)}
               className={`${PRIMARY_PILL_CTA_CLASS} h-8 px-3.5 text-xs`}
             >
-              <Printer className="size-3.5" />
+              <AppIcon name="package" size={16} />
               <span>Print / Save PDF</span>
             </Button>
             <Button
@@ -4121,15 +4151,17 @@ const LivePreviewSheet = React.memo(function LivePreviewSheet({
               onClick={onClose}
               className="h-8 w-8 rounded-full border border-black/[0.09] bg-white/75 p-0 text-muted-foreground hover:bg-white hover:text-foreground dark:border-white/[0.08] dark:bg-[#171920] dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b]"
             >
-              <X className="size-4" />
+              <span aria-hidden="true" className="text-base leading-none">
+                ×
+              </span>
             </Button>
           </div>
         </div>
 
         {/* Live Changes Summary Bar */}
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-black/[0.06] bg-white px-4 py-2 text-[11px] text-muted-foreground sm:px-5 dark:border-white/[0.08] dark:bg-[#111216]">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-black/[0.06] bg-white px-4 py-2 text-[11px] text-muted-foreground sm:px-5 dark:border-white/[0.08] dark:bg-[#12141c]">
           <span className="inline-flex items-center gap-1 font-semibold text-foreground">
-            <Sparkles className="size-3 text-[var(--accent,var(--primary))]" />
+            <AppIcon name="sparkles" size={15} />
             <span>Live Changes</span>
           </span>
           <span className="inline-flex items-center gap-1 rounded-full border border-black/[0.08] bg-white/80 px-2 py-0.5 font-medium text-foreground dark:border-white/[0.08] dark:bg-[#171920]">
@@ -4148,7 +4180,7 @@ const LivePreviewSheet = React.memo(function LivePreviewSheet({
               .join(" → ")}
           </span>
           <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2 py-0.5 font-medium text-emerald-700 dark:text-emerald-300">
-            <Link2 className="size-3" />
+            <AppIcon name="link" size={14} />
             {clickableLinksCount} clickable{" "}
             {clickableLinksCount === 1 ? "link" : "links"}
           </span>
@@ -4240,7 +4272,7 @@ const TemplateGalleryModal = React.memo(function TemplateGalleryModal({
       role="dialog"
       aria-modal="true"
       aria-label="ATS Template Gallery"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-3 backdrop-blur-sm animate-in fade-in duration-200 motion-reduce:animate-none sm:p-5 dark:backdrop-blur-none"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-3 animate-in fade-in duration-200 motion-reduce:animate-none sm:p-5"
       onClick={onClose}
     >
       <div
@@ -4278,7 +4310,9 @@ const TemplateGalleryModal = React.memo(function TemplateGalleryModal({
                 onClick={() => adjustZoom(-0.1)}
                 className="h-6 w-6 rounded-full text-muted-foreground hover:text-foreground disabled:opacity-40"
               >
-                <ZoomOut className="size-3.5" />
+                <span aria-hidden="true" className="text-sm font-semibold leading-none">
+                  −
+                </span>
               </Button>
               <span className="min-w-[42px] text-center font-mono text-[11px] font-semibold tabular-nums text-foreground">
                 {Math.round(zoom * 100)}%
@@ -4292,7 +4326,9 @@ const TemplateGalleryModal = React.memo(function TemplateGalleryModal({
                 onClick={() => adjustZoom(0.1)}
                 className="h-6 w-6 rounded-full text-muted-foreground hover:text-foreground disabled:opacity-40"
               >
-                <ZoomIn className="size-3.5" />
+                <span aria-hidden="true" className="text-sm font-semibold leading-none">
+                  +
+                </span>
               </Button>
               <Button
                 type="button"
@@ -4302,7 +4338,7 @@ const TemplateGalleryModal = React.memo(function TemplateGalleryModal({
                 onClick={() => setZoom(1)}
                 className="h-6 rounded-full px-2 text-[11px] font-medium text-muted-foreground hover:text-foreground disabled:opacity-40"
               >
-                <RotateCcw className="mr-1 size-3" />
+                <AppIcon name="refresh" size={14} className="mr-1" />
                 Reset
               </Button>
             </div>
@@ -4313,7 +4349,7 @@ const TemplateGalleryModal = React.memo(function TemplateGalleryModal({
               onClick={() => onPrintTemplate(activeTemplate)}
               className={`${GLASS_PILL_BUTTON_CLASS} h-8 px-3`}
             >
-              <Printer className="size-3.5" />
+              <AppIcon name="package" size={16} />
               <span>Print / Save PDF</span>
             </Button>
             <Button
@@ -4324,7 +4360,7 @@ const TemplateGalleryModal = React.memo(function TemplateGalleryModal({
               }}
               className={`${PRIMARY_PILL_CTA_CLASS} h-8 px-3.5 text-xs`}
             >
-              <Check className="size-3.5" />
+              <AppIcon name="check" size={16} />
               <span>Use This Template</span>
             </Button>
             <Button
@@ -4334,7 +4370,9 @@ const TemplateGalleryModal = React.memo(function TemplateGalleryModal({
               onClick={onClose}
               className="h-8 w-8 rounded-full border border-black/[0.09] bg-white/75 p-0 text-muted-foreground hover:bg-white hover:text-foreground dark:border-white/[0.08] dark:bg-[#171920] dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b]"
             >
-              <X className="size-4" />
+              <span aria-hidden="true" className="text-base leading-none">
+                ×
+              </span>
             </Button>
           </div>
         </div>
@@ -4469,7 +4507,9 @@ const CreateResultsPane = React.memo(function CreateResultsPane({
           onClick={onBackToForm}
           className={GLASS_PILL_BUTTON_CLASS}
         >
-          <ArrowLeft className="size-3.5" />
+          <span aria-hidden="true" className="text-sm leading-none">
+            ‹
+          </span>
           <span>Back to Edit Form</span>
         </Button>
 
@@ -4482,9 +4522,9 @@ const CreateResultsPane = React.memo(function CreateResultsPane({
             className={`${GLASS_PILL_BUTTON_CLASS} h-8 px-3 disabled:opacity-45`}
           >
             {copiedKey === activeExportLabel ? (
-              <Check className="size-3.5" />
+              <AppIcon name="check" size={15} />
             ) : (
-              <Copy className="size-3.5" />
+              <AppIcon name="copy" size={15} />
             )}
             {copiedKey === activeExportLabel ? "Copied" : "Copy"}
           </Button>
@@ -4495,7 +4535,7 @@ const CreateResultsPane = React.memo(function CreateResultsPane({
             onClick={onDownload}
             className={`${GLASS_PILL_BUTTON_CLASS} h-8 px-3 disabled:opacity-45`}
           >
-            <Download className="size-3.5" />
+            <AppIcon name="save" size={15} />
             Download .txt
           </Button>
           <Button
@@ -4509,7 +4549,7 @@ const CreateResultsPane = React.memo(function CreateResultsPane({
                 : ""
             }`}
           >
-            <BookmarkCheck className="size-3.5" />
+            <AppIcon name="bookmark" size={15} />
             {savedApplied ? "Saved to Applied To!" : "Save to Applied To"}
           </Button>
           <Button
@@ -4517,7 +4557,7 @@ const CreateResultsPane = React.memo(function CreateResultsPane({
             onClick={onPrintPdf}
             className={`${PRIMARY_PILL_CTA_CLASS} h-8 px-3.5 text-xs`}
           >
-            <Printer className="size-3.5" />
+            <AppIcon name="package" size={16} />
             <span>Print / Save PDF</span>
           </Button>
         </div>
@@ -4630,7 +4670,10 @@ const CreateResultsPane = React.memo(function CreateResultsPane({
             <div
               className={`${COMPACT_INNER_CARD_CLASS} flex flex-col items-center justify-center gap-3 py-20 text-center`}
             >
-              <Loader2 className="size-8 animate-spin text-foreground/80" />
+              <span
+                className="inline-block size-8 animate-spin rounded-full border-2 border-current border-r-transparent text-foreground/80"
+                aria-hidden="true"
+              />
               <div className="space-y-1 px-6">
                 <p className="text-sm font-medium sm:text-base">
                   Tailoring your {selectedTemplate.name} resume &amp; cover
@@ -4673,7 +4716,10 @@ const CreateResultsPane = React.memo(function CreateResultsPane({
             <div
               className={`${COMPACT_INNER_CARD_CLASS} flex flex-col items-center justify-center gap-3 py-20 text-center`}
             >
-              <Loader2 className="size-8 animate-spin text-foreground/80" />
+              <span
+                className="inline-block size-8 animate-spin rounded-full border-2 border-current border-r-transparent text-foreground/80"
+                aria-hidden="true"
+              />
               <p className="text-sm font-medium">
                 Drafting {tone.toLowerCase()} cover letter...
               </p>
@@ -4723,10 +4769,10 @@ const CreateResultsPane = React.memo(function CreateResultsPane({
                   Template Section Order
                 </div>
                 <div className="flex flex-wrap gap-1.5">
-                  {selectedTemplate.sectionOrder.map((sec) => (
+                  {selectedTemplate.sectionOrder.map((sec, idx) => (
                     <span
                       key={sec}
-                      className="rounded-full border border-black/[0.08] bg-white/70 px-2.5 py-0.5 text-[11px] font-medium text-foreground dark:border-white/[0.08] dark:bg-[#111216]"
+                      className={`rounded-full border border-black/[0.08] bg-white/70 px-2.5 py-0.5 text-[11px] font-medium text-foreground ${DARK_CHIP_PALETTES[idx % DARK_CHIP_PALETTES.length]}`}
                     >
                       {sec}
                     </span>
@@ -4745,7 +4791,8 @@ const CreateResultsPane = React.memo(function CreateResultsPane({
           ) : (
             <div className="grid max-h-[680px] gap-3 overflow-y-auto md:grid-cols-2">
               <div className={`${COMPACT_INNER_CARD_CLASS} space-y-2.5 p-4`}>
-                <div className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                  <AppIcon name="tag" size={14} />
                   Matched Skills ({result.matched_skills.length})
                 </div>
                 {result.matched_skills.length === 0 ? (
@@ -4757,16 +4804,17 @@ const CreateResultsPane = React.memo(function CreateResultsPane({
                     {result.matched_skills.map((skill) => (
                       <span
                         key={skill}
-                        className="inline-flex items-center gap-1 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-800 dark:text-emerald-300"
+                        className="inline-flex items-center gap-1 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-800 dark:border-emerald-400/25 dark:bg-emerald-500/12 dark:text-emerald-200"
                       >
-                        <CheckCircle2 className="size-3 text-emerald-600 dark:text-emerald-400" />
+                        <AppIcon name="check" size={14} />
                         {skill}
                       </span>
                     ))}
                   </div>
                 )}
 
-                <div className="pt-2 text-xs font-semibold text-amber-700 dark:text-amber-400">
+                <div className="flex items-center gap-1.5 pt-2 text-xs font-semibold text-amber-700 dark:text-amber-400">
+                  <AppIcon name="tag" size={14} />
                   Missing Skills ({result.missing_skills.length})
                 </div>
                 {result.missing_skills.length === 0 ? (
@@ -4778,9 +4826,9 @@ const CreateResultsPane = React.memo(function CreateResultsPane({
                     {result.missing_skills.map((skill) => (
                       <span
                         key={skill}
-                        className="inline-flex items-center gap-1 rounded-full border border-rose-500/20 bg-rose-500/10 px-2.5 py-0.5 text-[11px] font-medium text-rose-700 dark:text-rose-300"
+                        className="inline-flex items-center gap-1 rounded-full border border-rose-500/20 bg-rose-500/10 px-2.5 py-0.5 text-[11px] font-medium text-rose-700 dark:border-rose-400/25 dark:bg-rose-500/12 dark:text-rose-200"
                       >
-                        <XCircle className="size-3 text-rose-500" />
+                        <AppIcon name="warning" size={14} />
                         {skill}
                       </span>
                     ))}
@@ -4789,7 +4837,8 @@ const CreateResultsPane = React.memo(function CreateResultsPane({
               </div>
 
               <div className={`${COMPACT_INNER_CARD_CLASS} space-y-2 p-4`}>
-                <div className="text-xs font-semibold uppercase tracking-wider text-foreground">
+                <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-foreground">
+                  <AppIcon name="idea" size={16} />
                   ATS &amp; Tailoring Suggestions
                 </div>
                 {result.improvement_tips.length === 0 ? (
@@ -4844,9 +4893,9 @@ const CreateResultsPane = React.memo(function CreateResultsPane({
                       {result.matched_skills.map((skill) => (
                         <span
                           key={skill}
-                          className="inline-flex items-center gap-1 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-800 dark:text-emerald-300"
+                          className="inline-flex items-center gap-1 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-800 dark:border-emerald-400/25 dark:bg-emerald-500/12 dark:text-emerald-200"
                         >
-                          <CheckCircle2 className="size-3 text-emerald-600 dark:text-emerald-400" />
+                          <AppIcon name="check" size={14} />
                           {skill}
                         </span>
                       ))}
@@ -4873,7 +4922,7 @@ const CreateResultsPane = React.memo(function CreateResultsPane({
                           rel="noopener noreferrer"
                           className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-sky-500/25 bg-sky-500/10 px-2.5 py-0.5 text-[11px] font-medium text-sky-700 transition-colors hover:bg-sky-500/20 dark:text-sky-300"
                         >
-                          <Link2 className="size-3 shrink-0" />
+                          <AppIcon name="link" size={14} />
                           <span className="truncate">
                             {item.label}:{" "}
                             {item.url.replace(/^https?:\/\/(?:www\.)?/i, "")}
@@ -6806,7 +6855,7 @@ function ResumeBuilderWorkspace() {
                 : "border-black/[0.09] bg-white/65 text-muted-foreground hover:border-black/[0.18] hover:bg-white/90 hover:text-foreground dark:border-white/[0.08] dark:bg-[#171920] dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b] dark:hover:text-foreground"
             }`}
           >
-            <Sparkles className="size-3.5" />
+            <AppIcon name="wand" size={16} />
             <span>Build Resume</span>
           </button>
 
@@ -6820,7 +6869,7 @@ function ResumeBuilderWorkspace() {
                 : "border-black/[0.09] bg-white/65 text-muted-foreground hover:border-black/[0.18] hover:bg-white/90 hover:text-foreground dark:border-white/[0.08] dark:bg-[#171920] dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b] dark:hover:text-foreground"
             }`}
           >
-            <FileText className="size-3.5" />
+            <AppIcon name="email" size={16} />
             <span>Create Cover Letter</span>
           </button>
 
@@ -6834,7 +6883,7 @@ function ResumeBuilderWorkspace() {
                 : "border-black/[0.09] bg-white/65 text-muted-foreground hover:border-black/[0.18] hover:bg-white/90 hover:text-foreground dark:border-white/[0.08] dark:bg-[#171920] dark:hover:border-white/[0.18] dark:hover:bg-[#1e212b] dark:hover:text-foreground"
             }`}
           >
-            <LayoutTemplate className="size-3.5" />
+            <AppIcon name="resume" size={16} />
             <span>ATS Templates ({RESUME_TEMPLATES.length})</span>
           </button>
 
@@ -6854,7 +6903,7 @@ function ResumeBuilderWorkspace() {
               onClick={() => handleOpenPreview()}
               className={`${GLASS_PILL_BUTTON_CLASS} whitespace-nowrap`}
             >
-              <Eye className="size-3.5" />
+              <AppIcon name="eye" size={16} />
               <span>Live Preview</span>
             </Button>
           )}
@@ -6866,7 +6915,7 @@ function ResumeBuilderWorkspace() {
             render={<Link href="/ats-scanner" />}
             className={`${GLASS_PILL_BUTTON_CLASS} whitespace-nowrap`}
           >
-            <ScanSearch className="size-3.5" />
+            <AppIcon name="scanner" size={16} />
             <span>ATS Scanner</span>
           </Button>
 
@@ -6877,7 +6926,9 @@ function ResumeBuilderWorkspace() {
             render={<Link href="/jobs" />}
             className={`${GLASS_PILL_BUTTON_CLASS} whitespace-nowrap`}
           >
-            <ArrowLeft className="size-3.5" />
+            <span aria-hidden="true" className="text-sm leading-none">
+              ‹
+            </span>
             <span>Back to Jobs</span>
           </Button>
         </div>
