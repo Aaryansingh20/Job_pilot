@@ -2,21 +2,27 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   ArrowRight,
   ArrowUpRight,
+  Bookmark,
+  BookmarkCheck,
   BriefcaseBusiness,
   Check,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
+  ChevronUp,
   Clock,
   Compass,
+  Copy,
   CornerDownRight,
   FileText,
   FileUp,
   Gauge,
+  Globe,
   Loader2,
   MapPin,
   Mic,
@@ -58,12 +64,15 @@ const CHAT_SESSION_KEY = "job_pilot_ai_copilot_chat_v1";
 
 type AssistantIntent =
   | "find_jobs"
+  | "job_detail"
+  | "tailor_resume"
   | "fill_profile"
   | "interview_prep"
   | "resume_builder"
   | "ats_scan"
   | "career_advice"
-  | "general";
+  | "general"
+  | "general_chat";
 
 type AssistantActionIcon =
   | "search"
@@ -108,6 +117,10 @@ type ExtractedProfileSummary = {
   experiencesCount: number;
   projectsCount: number;
   educationCount: number;
+  activeJobFollowUp?: {
+    title: string;
+    company: string;
+  };
 };
 
 type InlineJobCardItem = {
@@ -121,6 +134,34 @@ type InlineJobCardItem = {
   source: string;
   sourceUrl?: string;
   tags: string[];
+  summary?: string;
+};
+
+type InlineJobDetail = {
+  id?: string;
+  title: string;
+  company: string;
+  location?: string;
+  workMode?: string;
+  salaryRange?: string;
+  postedAgo?: string;
+  source?: string;
+  sourceUrl?: string;
+  tags?: string[];
+  fullDescription?: string;
+  responsibilities?: string[];
+  requirements?: string[];
+  benefits?: string[];
+  translatedFrom?: string;
+};
+
+type GeneratedResumePayload = {
+  templateName: string;
+  templateReason: string;
+  tailoredResume: string;
+  coverLetter: string;
+  targetRole: string;
+  targetCompany: string;
 };
 
 type CopilotMessage = {
@@ -142,6 +183,9 @@ type CopilotMessage = {
   totalJobsFound?: number;
   jobSearchQuery?: string;
   showUploadResumeCta?: boolean;
+  jobDetail?: InlineJobDetail | null;
+  generatedResume?: GeneratedResumePayload | null;
+  needsResumeInfo?: boolean;
 };
 
 type PersistedCopilotSession = {
@@ -161,6 +205,9 @@ type AssistantApiResponse = {
   totalJobsFound?: number;
   jobSearchQuery?: string;
   showUploadResumeCta?: boolean;
+  jobDetail?: InlineJobDetail | null;
+  generatedResume?: GeneratedResumePayload | null;
+  needsResumeInfo?: boolean;
   rateLimit?: { remainingDay: number };
   error?: string;
   retryAfterSeconds?: number;
@@ -446,6 +493,485 @@ function sanitizeExternalJobUrl(url?: string): string | null {
   } catch {
     return null;
   }
+}
+
+function isValidJobDetail(value: unknown): value is InlineJobDetail {
+  if (!value || typeof value !== "object") return false;
+  const obj = value as Record<string, unknown>;
+  return (
+    typeof obj.title === "string" &&
+    obj.title.trim().length > 0 &&
+    typeof obj.company === "string" &&
+    obj.company.trim().length > 0
+  );
+}
+
+function isValidGeneratedResume(
+  value: unknown
+): value is GeneratedResumePayload {
+  if (!value || typeof value !== "object") return false;
+  const obj = value as Record<string, unknown>;
+  return (
+    typeof obj.templateName === "string" &&
+    obj.templateName.trim().length > 0 &&
+    typeof obj.tailoredResume === "string" &&
+    obj.tailoredResume.trim().length > 0
+  );
+}
+
+function buildJobDescriptionText(
+  job: InlineJobDetail | null | undefined
+): string {
+  if (!job) return "";
+  if (job.fullDescription && job.fullDescription.trim()) {
+    return job.fullDescription.trim();
+  }
+  const sections: string[] = [];
+  const header = [job.title, job.company, job.location, job.workMode]
+    .filter(Boolean)
+    .join(" · ");
+  if (header) sections.push(header);
+  if (job.responsibilities && job.responsibilities.length > 0) {
+    sections.push(
+      `KEY RESPONSIBILITIES\n${job.responsibilities.map((r) => `- ${r}`).join("\n")}`
+    );
+  }
+  if (job.requirements && job.requirements.length > 0) {
+    sections.push(
+      `REQUIREMENTS\n${job.requirements.map((r) => `- ${r}`).join("\n")}`
+    );
+  }
+  if (job.benefits && job.benefits.length > 0) {
+    sections.push(`BENEFITS\n${job.benefits.map((b) => `- ${b}`).join("\n")}`);
+  }
+  return sections.join("\n\n");
+}
+
+function InlineJobDetailCard({
+  jobDetail,
+  isBusy,
+  isAlreadySaved,
+  onBuildTailored,
+  onSaveApplied,
+}: {
+  jobDetail: InlineJobDetail;
+  isBusy: boolean;
+  isAlreadySaved: boolean;
+  onBuildTailored: () => void;
+  onSaveApplied: () => void;
+}) {
+  const responsibilities = Array.isArray(jobDetail.responsibilities)
+    ? jobDetail.responsibilities.filter((item) => Boolean(item?.trim()))
+    : [];
+  const requirements = Array.isArray(jobDetail.requirements)
+    ? jobDetail.requirements.filter((item) => Boolean(item?.trim()))
+    : [];
+  const benefits = Array.isArray(jobDetail.benefits)
+    ? jobDetail.benefits.filter((item) => Boolean(item?.trim()))
+    : [];
+  const hasFullDescription = Boolean(jobDetail.fullDescription?.trim());
+  const isSparse = responsibilities.length === 0 && requirements.length === 0;
+
+  const [showFullDescription, setShowFullDescription] =
+    React.useState<boolean>(isSparse);
+  const [justSaved, setJustSaved] = React.useState(false);
+
+  const safeUrl = sanitizeExternalJobUrl(jobDetail.sourceUrl);
+  const showSalary =
+    Boolean(jobDetail.salaryRange?.trim()) &&
+    jobDetail.salaryRange!.trim().toLowerCase() !== "salary not provided";
+  const workModeLower = (jobDetail.workMode || "").toLowerCase();
+  const workModeBadgeClass =
+    workModeLower === "remote"
+      ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:border-emerald-400/25 dark:bg-emerald-400/10 dark:text-emerald-300"
+      : workModeLower === "hybrid"
+        ? "border-sky-500/25 bg-sky-500/10 text-sky-700 dark:border-sky-400/25 dark:bg-sky-400/10 dark:text-sky-300"
+        : "border-black/[0.08] bg-black/[0.04] text-slate-700 dark:border-white/[0.10] dark:bg-white/[0.06] dark:text-white/75";
+
+  const isSaved = isAlreadySaved || justSaved;
+
+  const handleSave = () => {
+    if (isSaved) return;
+    onSaveApplied();
+    setJustSaved(true);
+  };
+
+  return (
+    <div className="mt-4 rounded-xl border border-black/[0.09] bg-white p-4 shadow-2xs dark:border-white/[0.10] dark:bg-[#111216]">
+      {/* Header Row */}
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <h3 className="text-base font-semibold leading-snug text-[#0f172a] dark:text-[#eef1f8]">
+            {jobDetail.title}
+          </h3>
+          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-600 dark:text-white/65">
+            <span className="font-semibold text-[#1e293b] dark:text-white/90">
+              {jobDetail.company}
+            </span>
+            {jobDetail.location && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="inline-flex items-center gap-1">
+                  <MapPin className="size-3 opacity-70" />
+                  {jobDetail.location}
+                </span>
+              </>
+            )}
+            {jobDetail.postedAgo && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span>{jobDetail.postedAgo}</span>
+              </>
+            )}
+          </div>
+        </div>
+
+        {safeUrl && (
+          <a
+            href={safeUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex shrink-0 items-center gap-1 rounded-full border border-black/[0.10] bg-black/[0.03] px-3 py-1.5 text-xs font-medium text-[#0f172a] transition-colors hover:border-black/[0.22] hover:bg-black/[0.06] dark:border-white/[0.12] dark:bg-white/[0.06] dark:text-white/90 dark:hover:border-white/[0.24] dark:hover:bg-white/[0.12]"
+          >
+            <span>Verify Posting</span>
+            <ArrowUpRight className="size-3.5" />
+          </a>
+        )}
+      </div>
+
+      {/* Metadata Badges */}
+      <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+        {jobDetail.workMode && (
+          <span
+            className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${workModeBadgeClass}`}
+          >
+            {jobDetail.workMode}
+          </span>
+        )}
+        {showSalary && (
+          <span className="inline-flex items-center rounded-full border border-amber-500/25 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-medium text-amber-800 dark:border-amber-400/25 dark:bg-amber-400/10 dark:text-amber-200">
+            {jobDetail.salaryRange}
+          </span>
+        )}
+        {jobDetail.source && (
+          <span className="inline-flex items-center rounded-full border border-black/[0.08] bg-black/[0.025] px-2.5 py-0.5 text-[11px] font-medium text-slate-600 dark:border-white/[0.09] dark:bg-white/[0.04] dark:text-white/70">
+            Source: {jobDetail.source}
+          </span>
+        )}
+      </div>
+
+      {/* Auto-Translation Attribution Banner */}
+      {jobDetail.translatedFrom && jobDetail.translatedFrom.trim() && (
+        <div className="mt-3 flex items-start gap-2 rounded-lg border border-sky-500/25 bg-sky-500/[0.07] px-3 py-2 text-xs text-sky-900 dark:border-sky-400/25 dark:bg-sky-400/[0.09] dark:text-sky-200">
+          <Globe className="mt-0.5 size-3.5 shrink-0 opacity-85" />
+          <span>
+            Translated from <strong>{jobDetail.translatedFrom}</strong> to
+            English — click Verify Posting to view the original listing.
+          </span>
+        </div>
+      )}
+
+      {/* Structured Sections */}
+      <div className="mt-4 space-y-3.5">
+        {responsibilities.length > 0 && (
+          <div>
+            <h4 className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-white/55">
+              Key Responsibilities
+            </h4>
+            <ul className="mt-1.5 space-y-1.5 text-[13px] leading-relaxed text-[#1e293b] dark:text-white/85">
+              {responsibilities.map((item, idx) => (
+                <li key={idx} className="flex items-start gap-2">
+                  <span
+                    aria-hidden="true"
+                    className="mt-2 size-1.5 shrink-0 rounded-full bg-[var(--accent,var(--primary))]"
+                  />
+                  <span className="min-w-0 flex-1">{item}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {requirements.length > 0 && (
+          <div>
+            <h4 className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-white/55">
+              Requirements
+            </h4>
+            <ul className="mt-1.5 space-y-1.5 text-[13px] leading-relaxed text-[#1e293b] dark:text-white/85">
+              {requirements.map((item, idx) => (
+                <li key={idx} className="flex items-start gap-2">
+                  <span
+                    aria-hidden="true"
+                    className="mt-2 size-1.5 shrink-0 rounded-full bg-[var(--accent,var(--primary))]"
+                  />
+                  <span className="min-w-0 flex-1">{item}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {benefits.length > 0 && (
+          <div>
+            <h4 className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-white/55">
+              Benefits
+            </h4>
+            <div className="mt-1.5 flex flex-wrap gap-1.5">
+              {benefits.map((benefit, idx) => (
+                <span
+                  key={idx}
+                  className="inline-flex items-center rounded-full border border-black/[0.08] bg-black/[0.025] px-2.5 py-0.5 text-[11px] font-medium text-slate-700 dark:border-white/[0.09] dark:bg-[#171920] dark:text-white/80"
+                >
+                  {benefit}
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {hasFullDescription && (
+          <div>
+            <button
+              type="button"
+              onClick={() => setShowFullDescription((prev) => !prev)}
+              className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-slate-600 transition-colors hover:text-[#0f172a] dark:text-white/70 dark:hover:text-white"
+            >
+              {showFullDescription ? (
+                <>
+                  <ChevronUp className="size-3.5" />
+                  <span>Hide Full Description</span>
+                </>
+              ) : (
+                <>
+                  <ChevronDown className="size-3.5" />
+                  <span>Show Full Description</span>
+                </>
+              )}
+            </button>
+
+            {showFullDescription && (
+              <div className="mt-2 max-h-[280px] overflow-y-auto rounded-lg border border-black/[0.07] bg-[#f8fafc] p-3 text-xs leading-relaxed whitespace-pre-wrap text-slate-700 [scrollbar-width:none] dark:border-white/[0.08] dark:bg-[#171920] dark:text-white/80 [&::-webkit-scrollbar]:hidden">
+                {jobDetail.fullDescription}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Prominent Bottom CTA Bar */}
+      <div className="mt-4 flex flex-wrap items-center gap-2.5 border-t border-black/[0.07] pt-3.5 dark:border-white/[0.08]">
+        <button
+          type="button"
+          disabled={isBusy}
+          onClick={onBuildTailored}
+          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[var(--accent,var(--primary))] px-4 py-2 text-xs font-semibold text-[var(--accent-ink,var(--primary-foreground))] shadow-xs transition-all hover:brightness-105 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          <Sparkles className="size-3.5" />
+          <span>Build Tailored Resume &amp; Cover Letter</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={handleSave}
+          disabled={isSaved}
+          className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-medium transition-colors ${
+            isSaved
+              ? "cursor-default border-emerald-500/30 bg-emerald-500/12 text-emerald-700 dark:border-emerald-400/30 dark:bg-emerald-400/12 dark:text-emerald-300"
+              : "cursor-pointer border-black/[0.10] bg-white text-[#0f172a] hover:border-black/[0.22] hover:bg-black/[0.03] dark:border-white/[0.12] dark:bg-[#171920] dark:text-white/90 dark:hover:border-white/[0.24] dark:hover:bg-[#1e212b]"
+          }`}
+        >
+          {isSaved ? (
+            <>
+              <BookmarkCheck className="size-3.5" />
+              <span>Saved ✓</span>
+            </>
+          ) : (
+            <>
+              <Bookmark className="size-3.5" />
+              <span>Save to Applied To</span>
+            </>
+          )}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function InlineGeneratedResumeCard({
+  generatedResume,
+  isAlreadySaved,
+  onOpenInBuilder,
+  onSaveApplied,
+}: {
+  generatedResume: GeneratedResumePayload;
+  isAlreadySaved: boolean;
+  onOpenInBuilder: () => void;
+  onSaveApplied: () => void;
+}) {
+  const [activeTab, setActiveTab] = React.useState<"resume" | "cover">(
+    "resume"
+  );
+  const [copied, setCopied] = React.useState(false);
+  const [justSaved, setJustSaved] = React.useState(false);
+  const copyTimeoutRef = React.useRef<number | null>(null);
+
+  React.useEffect(() => {
+    return () => {
+      if (copyTimeoutRef.current !== null) {
+        window.clearTimeout(copyTimeoutRef.current);
+      }
+    };
+  }, []);
+
+  const activeContent =
+    activeTab === "resume"
+      ? generatedResume.tailoredResume
+      : generatedResume.coverLetter ||
+        "No cover letter was generated for this run.";
+
+  const handleCopy = async () => {
+    if (!activeContent.trim()) return;
+    try {
+      await navigator.clipboard.writeText(activeContent);
+      setCopied(true);
+      if (copyTimeoutRef.current !== null) {
+        window.clearTimeout(copyTimeoutRef.current);
+      }
+      copyTimeoutRef.current = window.setTimeout(() => {
+        setCopied(false);
+      }, 2000);
+    } catch {
+      // Ignore clipboard failures in restricted contexts
+    }
+  };
+
+  const isSaved = isAlreadySaved || justSaved;
+
+  const handleSave = () => {
+    if (isSaved) return;
+    onSaveApplied();
+    setJustSaved(true);
+  };
+
+  return (
+    <div className="mt-4 rounded-xl border border-black/[0.09] bg-white p-4 shadow-2xs dark:border-white/[0.10] dark:bg-[#111216]">
+      {/* Header: Best Template Pill + Reason */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--accent,var(--primary))]/35 bg-[var(--accent,var(--primary))]/15 px-3 py-1 text-xs font-semibold text-foreground">
+          <Sparkles className="size-3.5 text-[var(--accent,var(--primary))]" />
+          <span>Best Template: {generatedResume.templateName}</span>
+        </span>
+
+        {(generatedResume.targetRole || generatedResume.targetCompany) && (
+          <span className="text-[11px] font-medium text-slate-500 dark:text-white/60">
+            {[generatedResume.targetRole, generatedResume.targetCompany]
+              .filter(Boolean)
+              .join(" · ")}
+          </span>
+        )}
+      </div>
+
+      {generatedResume.templateReason && (
+        <p className="mt-2 text-xs leading-relaxed text-slate-600 dark:text-white/70">
+          {generatedResume.templateReason}
+        </p>
+      )}
+
+      {/* Tab Switcher */}
+      <div className="mt-3.5 flex items-center justify-between gap-2">
+        <div
+          role="tablist"
+          aria-label="Tailored application documents"
+          className="inline-flex rounded-lg border border-black/[0.08] bg-black/[0.03] p-0.5 dark:border-white/[0.09] dark:bg-[#171920]"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "resume"}
+            onClick={() => setActiveTab("resume")}
+            className={`cursor-pointer rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+              activeTab === "resume"
+                ? "bg-white text-[#0f172a] shadow-2xs dark:bg-[#111216] dark:text-white"
+                : "text-slate-600 hover:text-[#0f172a] dark:text-white/65 dark:hover:text-white"
+            }`}
+          >
+            Tailored Resume
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "cover"}
+            onClick={() => setActiveTab("cover")}
+            className={`cursor-pointer rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+              activeTab === "cover"
+                ? "bg-white text-[#0f172a] shadow-2xs dark:bg-[#111216] dark:text-white"
+                : "text-slate-600 hover:text-[#0f172a] dark:text-white/65 dark:hover:text-white"
+            }`}
+          >
+            Cover Letter
+          </button>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => void handleCopy()}
+          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-black/[0.10] bg-white px-3 py-1 text-xs font-medium text-[#0f172a] transition-colors hover:border-black/[0.22] hover:bg-black/[0.03] dark:border-white/[0.12] dark:bg-[#171920] dark:text-white/90 dark:hover:border-white/[0.24] dark:hover:bg-[#1e212b]"
+        >
+          {copied ? (
+            <>
+              <Check className="size-3.5 text-emerald-600 dark:text-emerald-400" />
+              <span>Copied ✓</span>
+            </>
+          ) : (
+            <>
+              <Copy className="size-3.5 opacity-75" />
+              <span>Copy</span>
+            </>
+          )}
+        </button>
+      </div>
+
+      {/* Document Viewer */}
+      <pre className="mt-3 max-h-[380px] overflow-y-auto rounded-lg border border-black/[0.07] bg-[#f8fafc] p-3.5 font-mono text-xs leading-relaxed whitespace-pre-wrap text-[#0f172a] [scrollbar-width:none] dark:border-white/[0.08] dark:bg-[#171920] dark:text-[#eef1f8] [&::-webkit-scrollbar]:hidden">
+        {activeContent}
+      </pre>
+
+      {/* Action Buttons */}
+      <div className="mt-3.5 flex flex-wrap items-center gap-2 border-t border-black/[0.07] pt-3.5 dark:border-white/[0.08]">
+        <button
+          type="button"
+          onClick={onOpenInBuilder}
+          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[var(--accent,var(--primary))] px-4 py-2 text-xs font-semibold text-[var(--accent-ink,var(--primary-foreground))] shadow-xs transition-all hover:brightness-105 active:scale-[0.98]"
+        >
+          <span>Open in Resume Builder</span>
+          <ArrowRight className="size-3.5" />
+        </button>
+
+        <button
+          type="button"
+          onClick={handleSave}
+          disabled={isSaved}
+          className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-medium transition-colors ${
+            isSaved
+              ? "cursor-default border-emerald-500/30 bg-emerald-500/12 text-emerald-700 dark:border-emerald-400/30 dark:bg-emerald-400/12 dark:text-emerald-300"
+              : "cursor-pointer border-black/[0.10] bg-white text-[#0f172a] hover:border-black/[0.22] hover:bg-black/[0.03] dark:border-white/[0.12] dark:bg-[#171920] dark:text-white/90 dark:hover:border-white/[0.24] dark:hover:bg-[#1e212b]"
+          }`}
+        >
+          {isSaved ? (
+            <>
+              <BookmarkCheck className="size-3.5" />
+              <span>Saved ✓</span>
+            </>
+          ) : (
+            <>
+              <Bookmark className="size-3.5" />
+              <span>Save to Applied To</span>
+            </>
+          )}
+        </button>
+      </div>
+    </div>
+  );
 }
 
 function getProviderModelTooltip(
@@ -1259,13 +1785,18 @@ function AiOrbEmblem({ size = "md" }: { size?: "md" | "sm" }) {
 }
 
 export default function AiCopilotPage() {
+  const router = useRouter();
   const {
     settings,
     updateSettings,
     user,
     userProfile,
     updateUserProfile,
+    profileToResumeText,
     appliedJobs,
+    saveToApplied,
+    setWorkspaceDraft,
+    setSelectedJob,
     history,
   } = useJobPilot();
 
@@ -1306,6 +1837,35 @@ export default function AiCopilotPage() {
     () => computeProfileCompleteness(userProfile),
     [userProfile]
   );
+
+  const resumeText = React.useMemo(
+    () => profileToResumeText(userProfile),
+    [profileToResumeText, userProfile]
+  );
+
+  const recentJobs = React.useMemo<InlineJobCardItem[]>(() => {
+    for (let i = messages.length - 1; i >= 0; i--) {
+      const candidate = messages[i];
+      if (
+        candidate?.role === "assistant" &&
+        Array.isArray(candidate.jobs) &&
+        candidate.jobs.length > 0
+      ) {
+        return candidate.jobs;
+      }
+    }
+    return [];
+  }, [messages]);
+
+  const activeJob = React.useMemo<InlineJobDetail | null>(() => {
+    for (let i = messages.length - 1; i >= 0; i--) {
+      const candidate = messages[i];
+      if (candidate?.role === "assistant" && candidate.jobDetail) {
+        return candidate.jobDetail;
+      }
+    }
+    return null;
+  }, [messages]);
 
   const activeProviderConfig = React.useMemo(
     () => getProviderConfig(provider),
@@ -1498,12 +2058,16 @@ export default function AiCopilotPage() {
       const newestMsg = messages[messages.length - 1];
       if (newestMsg && newestMsg.role === "assistant") {
         const assistantEl = latestAssistantRef.current;
-        const hasJobs = Boolean(newestMsg.jobs && newestMsg.jobs.length > 0);
+        const hasStructuredCard = Boolean(
+          (newestMsg.jobs && newestMsg.jobs.length > 0) ||
+            newestMsg.jobDetail ||
+            newestMsg.generatedResume
+        );
         const isTallReply =
           assistantEl !== null &&
           assistantEl.offsetHeight > target.clientHeight * 0.55;
 
-        if (hasJobs || isTallReply) {
+        if (hasStructuredCard || isTallReply) {
           if (
             scrolledToTopMessageIdRef.current !== newestMsg.id &&
             assistantEl
@@ -1671,14 +2235,17 @@ export default function AiCopilotPage() {
           body: JSON.stringify({
             message: text,
             history: historyPayload,
-            provider,
-            model,
             profile: userProfile,
+            resumeText,
+            recentJobs,
+            activeJob,
             stats: {
               appliedCount: appliedJobs.length,
               historyCount: history.length,
               profileCompleteness,
             },
+            provider,
+            model,
           }),
         });
 
@@ -1734,6 +2301,11 @@ export default function AiCopilotPage() {
               ? data.jobSearchQuery
               : undefined,
           showUploadResumeCta: Boolean(data.showUploadResumeCta),
+          jobDetail: isValidJobDetail(data.jobDetail) ? data.jobDetail : null,
+          generatedResume: isValidGeneratedResume(data.generatedResume)
+            ? data.generatedResume
+            : null,
+          needsResumeInfo: Boolean(data.needsResumeInfo),
         };
 
         setStreamingMessageId(assistantMsg.id);
@@ -1750,6 +2322,7 @@ export default function AiCopilotPage() {
       }
     },
     [
+      activeJob,
       appliedJobs.length,
       history.length,
       isBusy,
@@ -1757,6 +2330,8 @@ export default function AiCopilotPage() {
       model,
       profileCompleteness,
       provider,
+      recentJobs,
+      resumeText,
       userProfile,
     ]
   );
@@ -1918,6 +2493,9 @@ export default function AiCopilotPage() {
 
       const displayName = extracted.fullName || "your profile";
       const confirmationReply = `I read **${file.name}** and auto-filled **${displayName}** in your Job Pilot User Profile. You can review or fine-tune every section on your profile page, or jump straight into matching jobs.`;
+      const activeJobFollowUpPrompt = activeJob
+        ? `Now build a tailored resume & cover letter for ${activeJob.title} at ${activeJob.company}`
+        : null;
 
       const assistantMsg: CopilotMessage = {
         id: `extract-ok-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
@@ -1939,6 +2517,14 @@ export default function AiCopilotPage() {
           experiencesCount: extracted.experiences?.length ?? 0,
           projectsCount: extracted.projects?.length ?? 0,
           educationCount: extracted.education?.length ?? 0,
+          ...(activeJob
+            ? {
+                activeJobFollowUp: {
+                  title: activeJob.title,
+                  company: activeJob.company,
+                },
+              }
+            : {}),
         },
         suggestedActions: [
           {
@@ -1959,6 +2545,7 @@ export default function AiCopilotPage() {
           },
         ],
         followUpPrompts: [
+          ...(activeJobFollowUpPrompt ? [activeJobFollowUpPrompt] : []),
           "What stands out or is missing in my profile?",
           "Find live jobs that best match my skills",
           "Start an interview prep session for my target role",
@@ -1987,6 +2574,117 @@ export default function AiCopilotPage() {
       void sendMessage(draft);
     }
   };
+
+  const isJobSavedToApplied = React.useCallback(
+    (role: string, company: string) => {
+      const r = role.trim().toLowerCase();
+      const c = company.trim().toLowerCase();
+      if (!r || !c) return false;
+      return appliedJobs.some(
+        (item) =>
+          item.role.trim().toLowerCase() === r &&
+          item.company.trim().toLowerCase() === c
+      );
+    },
+    [appliedJobs]
+  );
+
+  const handleSaveJobDetailToApplied = React.useCallback(
+    (jobDetail: InlineJobDetail) => {
+      const safeUrl = sanitizeExternalJobUrl(jobDetail.sourceUrl);
+      const showSalary =
+        Boolean(jobDetail.salaryRange?.trim()) &&
+        jobDetail.salaryRange!.trim().toLowerCase() !== "salary not provided";
+      saveToApplied({
+        role: jobDetail.title,
+        company: jobDetail.company,
+        location: jobDetail.location,
+        salary_range: showSalary ? jobDetail.salaryRange : undefined,
+        source_url: safeUrl ?? undefined,
+        status: "Applied",
+        fit_verdict: "Good Fit",
+        matched_skills: jobDetail.tags ?? [],
+        missing_skills: [],
+        tailored_resume: "",
+        cover_letter: "",
+        job_description: buildJobDescriptionText(jobDetail),
+      });
+    },
+    [saveToApplied]
+  );
+
+  const handleSaveGeneratedResumeToApplied = React.useCallback(
+    (
+      generatedResume: GeneratedResumePayload,
+      relatedJob: InlineJobDetail | null
+    ) => {
+      const role =
+        generatedResume.targetRole?.trim() ||
+        relatedJob?.title ||
+        "Target Role";
+      const company =
+        generatedResume.targetCompany?.trim() ||
+        relatedJob?.company ||
+        "Target Company";
+      const safeUrl = sanitizeExternalJobUrl(relatedJob?.sourceUrl);
+      const showSalary =
+        Boolean(relatedJob?.salaryRange?.trim()) &&
+        relatedJob!.salaryRange!.trim().toLowerCase() !== "salary not provided";
+      saveToApplied({
+        role,
+        company,
+        location: relatedJob?.location,
+        salary_range: showSalary ? relatedJob?.salaryRange : undefined,
+        source_url: safeUrl ?? undefined,
+        status: "Applied",
+        fit_verdict: "Good Fit",
+        matched_skills: relatedJob?.tags ?? [],
+        missing_skills: [],
+        tailored_resume: generatedResume.tailoredResume,
+        cover_letter: generatedResume.coverLetter || "",
+        job_description: buildJobDescriptionText(relatedJob),
+      });
+    },
+    [saveToApplied]
+  );
+
+  const handleOpenGeneratedInBuilder = React.useCallback(
+    (
+      generatedResume: GeneratedResumePayload,
+      relatedJob: InlineJobDetail | null
+    ) => {
+      const role =
+        generatedResume.targetRole?.trim() || relatedJob?.title || "";
+      const company =
+        generatedResume.targetCompany?.trim() || relatedJob?.company || "";
+      const jobDescriptionText = buildJobDescriptionText(relatedJob);
+      const sourceResumeText =
+        resumeText.trim() || generatedResume.tailoredResume;
+
+      setSelectedJob(null);
+      setWorkspaceDraft((prev) => ({
+        ...prev,
+        role: role || prev.role,
+        company: company || prev.company,
+        provider,
+        geminiModel: model,
+        resumeText: sourceResumeText || prev.resumeText,
+        jobDescription: jobDescriptionText || prev.jobDescription,
+        result: {
+          provider_used: provider,
+          reply: generatedResume.templateReason || "",
+          fit_verdict: "Good Fit",
+          fit_reasoning: generatedResume.templateReason || "",
+          matched_skills: relatedJob?.tags ?? [],
+          missing_skills: [],
+          tailored_resume: generatedResume.tailoredResume,
+          cover_letter: generatedResume.coverLetter || "",
+        },
+      }));
+      router.push("/resume-builder");
+    },
+    [model, provider, resumeText, router, setSelectedJob, setWorkspaceDraft]
+  );
 
   const readinessDotClass =
     profileCompleteness >= 70
@@ -2379,7 +3077,7 @@ export default function AiCopilotPage() {
                         {inlineJobs && (
                           <div className="mt-4 space-y-2.5">
                             <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
-                            {inlineJobs.map((job) => {
+                            {inlineJobs.map((job, jobIndex) => {
                               const safeUrl = sanitizeExternalJobUrl(
                                 job.sourceUrl
                               );
@@ -2405,32 +3103,76 @@ export default function AiCopilotPage() {
                                   key={job.id}
                                   className="flex flex-col justify-between rounded-xl border border-black/[0.08] bg-white/95 p-3.5 transition-colors hover:border-black/[0.16] dark:border-white/[0.09] dark:bg-[#141720]/95 dark:hover:border-white/[0.18]"
                                 >
-                                  <div className="flex flex-wrap items-start justify-between gap-2">
-                                    <div className="min-w-0 flex-1">
-                                      <h3 className="text-sm font-semibold leading-snug text-[#0f172a] dark:text-[#eef1f8]">
-                                        {job.title}
-                                      </h3>
-                                      <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-600 dark:text-white/65">
-                                        <span className="font-medium text-[#1e293b] dark:text-white/85">
-                                          {job.company}
-                                        </span>
-                                        {job.location && (
-                                          <>
-                                            <span aria-hidden="true">·</span>
-                                            <span className="inline-flex items-center gap-1">
-                                              <MapPin className="size-3 opacity-70" />
-                                              {job.location}
-                                            </span>
-                                          </>
-                                        )}
-                                        {job.postedAgo && (
-                                          <>
-                                            <span aria-hidden="true">·</span>
-                                            <span>{job.postedAgo}</span>
-                                          </>
-                                        )}
+                                  <div>
+                                    <div className="flex items-start gap-2">
+                                      <span className="mt-0.5 inline-flex shrink-0 items-center rounded-md border border-black/[0.09] bg-black/[0.04] px-1.5 py-0.5 font-mono text-[11px] font-semibold text-slate-700 dark:border-white/[0.12] dark:bg-white/[0.08] dark:text-white/85">
+                                        #{jobIndex + 1}
+                                      </span>
+                                      <div className="min-w-0 flex-1">
+                                        <h3 className="text-sm font-semibold leading-snug text-[#0f172a] dark:text-[#eef1f8]">
+                                          {job.title}
+                                        </h3>
+                                        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-600 dark:text-white/65">
+                                          <span className="font-medium text-[#1e293b] dark:text-white/85">
+                                            {job.company}
+                                          </span>
+                                          {job.location && (
+                                            <>
+                                              <span aria-hidden="true">·</span>
+                                              <span className="inline-flex items-center gap-1">
+                                                <MapPin className="size-3 opacity-70" />
+                                                {job.location}
+                                              </span>
+                                            </>
+                                          )}
+                                          {job.postedAgo && (
+                                            <>
+                                              <span aria-hidden="true">·</span>
+                                              <span>{job.postedAgo}</span>
+                                            </>
+                                          )}
+                                        </div>
                                       </div>
                                     </div>
+
+                                    <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                                      {job.workMode && (
+                                        <span
+                                          className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium ${workModeBadgeClass}`}
+                                        >
+                                          {job.workMode}
+                                        </span>
+                                      )}
+                                      {showSalary && (
+                                        <span className="inline-flex items-center rounded-full border border-amber-500/25 bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:border-amber-400/25 dark:bg-amber-400/10 dark:text-amber-200">
+                                          {job.salaryRange}
+                                        </span>
+                                      )}
+                                      {topTags.map((tag) => (
+                                        <span
+                                          key={tag}
+                                          className="inline-flex items-center rounded-full border border-black/[0.07] bg-black/[0.025] px-2 py-0.5 text-[11px] text-slate-600 dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-white/70"
+                                        >
+                                          {tag}
+                                        </span>
+                                      ))}
+                                    </div>
+                                  </div>
+
+                                  <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-black/[0.06] pt-2.5 dark:border-white/[0.07]">
+                                    <button
+                                      type="button"
+                                      disabled={isBusy}
+                                      onClick={() =>
+                                        void sendMessage(
+                                          `Tell me all the details about #${jobIndex + 1} (${job.title} at ${job.company})`
+                                        )
+                                      }
+                                      className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full bg-[var(--accent,var(--primary))] px-2.5 py-1 text-xs font-semibold text-[var(--accent-ink,var(--primary-foreground))] shadow-2xs transition-all hover:brightness-105 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
+                                    >
+                                      <span>More Details</span>
+                                      <ChevronRight className="size-3.5" />
+                                    </button>
 
                                     {safeUrl && (
                                       <a
@@ -2443,29 +3185,6 @@ export default function AiCopilotPage() {
                                         <ArrowUpRight className="size-3.5" />
                                       </a>
                                     )}
-                                  </div>
-
-                                  <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-                                    {job.workMode && (
-                                      <span
-                                        className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium ${workModeBadgeClass}`}
-                                      >
-                                        {job.workMode}
-                                      </span>
-                                    )}
-                                    {showSalary && (
-                                      <span className="inline-flex items-center rounded-full border border-amber-500/25 bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:border-amber-400/25 dark:bg-amber-400/10 dark:text-amber-200">
-                                        {job.salaryRange}
-                                      </span>
-                                    )}
-                                    {topTags.map((tag) => (
-                                      <span
-                                        key={tag}
-                                        className="inline-flex items-center rounded-full border border-black/[0.07] bg-black/[0.025] px-2 py-0.5 text-[11px] text-slate-600 dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-white/70"
-                                      >
-                                        {tag}
-                                      </span>
-                                    ))}
                                   </div>
                                 </div>
                               );
@@ -2486,6 +3205,53 @@ export default function AiCopilotPage() {
                               </Link>
                             </div>
                           </div>
+                        )}
+
+                        {/* Rich Inline Job Detail Card */}
+                        {!isStreamingThisMsg && msg.jobDetail && (
+                          <InlineJobDetailCard
+                            jobDetail={msg.jobDetail}
+                            isBusy={isBusy}
+                            isAlreadySaved={isJobSavedToApplied(
+                              msg.jobDetail.title,
+                              msg.jobDetail.company
+                            )}
+                            onBuildTailored={() =>
+                              void sendMessage(
+                                `Make a tailored resume and cover letter for ${msg.jobDetail!.title} at ${msg.jobDetail!.company} and choose the best ATS template for it`
+                              )
+                            }
+                            onSaveApplied={() =>
+                              handleSaveJobDetailToApplied(msg.jobDetail!)
+                            }
+                          />
+                        )}
+
+                        {/* Rich Inline Tailored Resume & Cover Letter Card */}
+                        {!isStreamingThisMsg && msg.generatedResume && (
+                          <InlineGeneratedResumeCard
+                            generatedResume={msg.generatedResume}
+                            isAlreadySaved={isJobSavedToApplied(
+                              msg.generatedResume.targetRole ||
+                                activeJob?.title ||
+                                "",
+                              msg.generatedResume.targetCompany ||
+                                activeJob?.company ||
+                                ""
+                            )}
+                            onOpenInBuilder={() =>
+                              handleOpenGeneratedInBuilder(
+                                msg.generatedResume!,
+                                activeJob
+                              )
+                            }
+                            onSaveApplied={() =>
+                              handleSaveGeneratedResumeToApplied(
+                                msg.generatedResume!,
+                                activeJob
+                              )
+                            }
+                          />
                         )}
 
                         {/* Inline "Upload Resume PDF Here" Action Row */}
@@ -2614,6 +3380,33 @@ export default function AiCopilotPage() {
                                   more
                                 </span>
                               )}
+                            </div>
+                          )}
+
+                          {msg.extractedSummary.activeJobFollowUp && (
+                            <div className="mt-3 border-t border-emerald-500/20 pt-3 dark:border-emerald-400/20">
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() =>
+                                  void sendMessage(
+                                    `Now build a tailored resume & cover letter for ${msg.extractedSummary!.activeJobFollowUp!.title} at ${msg.extractedSummary!.activeJobFollowUp!.company}`
+                                  )
+                                }
+                                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[var(--accent,var(--primary))] px-3.5 py-1.5 text-xs font-semibold text-[var(--accent-ink,var(--primary-foreground))] shadow-xs transition-all hover:brightness-105 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
+                              >
+                                <Sparkles className="size-3.5" />
+                                <span>
+                                  Now build a tailored resume &amp; cover letter
+                                  for{" "}
+                                  {msg.extractedSummary.activeJobFollowUp.title}{" "}
+                                  at{" "}
+                                  {
+                                    msg.extractedSummary.activeJobFollowUp
+                                      .company
+                                  }
+                                </span>
+                              </button>
                             </div>
                           )}
                         </div>
