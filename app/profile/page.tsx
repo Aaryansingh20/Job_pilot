@@ -43,7 +43,7 @@ const SURFACE_CARD_CLASS =
   "rounded-2xl border border-[var(--surface-border)] bg-[var(--surface-card)] shadow-[0_14px_34px_-22px_rgba(15,23,42,0.12)] dark:shadow-[0_18px_42px_-24px_rgba(0,0,0,0.65)]";
 
 const SUB_CARD_CLASS =
-  "rounded-xl border border-[var(--surface-border)] bg-[var(--surface-field)] transition-colors duration-200 hover:bg-[var(--surface-field-hover)]";
+  "rounded-xl border border-[var(--surface-border)] bg-black/[0.02] dark:bg-[#050507] transition-colors duration-200";
 
 const STUDIO_INPUT_CLASS =
   "h-10 rounded-xl border border-[var(--surface-border)] bg-[var(--surface-field)] px-3.5 text-sm text-foreground shadow-none transition-[color,background-color,border-color,box-shadow] duration-200 placeholder:text-muted-foreground/70 hover:bg-[var(--surface-field-hover)] focus-visible:border-[var(--accent,var(--primary))]/60 focus-visible:ring-2 focus-visible:ring-[var(--accent,var(--primary))]/20";
@@ -2121,7 +2121,7 @@ export default function UserProfilePage() {
             description="Press Enter or comma to add tags quickly. Click any tag's × to remove."
           />
 
-          <div className="rounded-2xl border border-[var(--surface-border)] bg-[var(--surface-field)] p-4 sm:p-5">
+          <div className="rounded-2xl border border-[var(--surface-border)] bg-black/[0.02] dark:bg-[#050507] p-4 sm:p-5">
             <ChipEditor
               id="profile-skills-input"
               label="Core Skills"
@@ -2135,7 +2135,7 @@ export default function UserProfilePage() {
           </div>
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <div className="rounded-2xl border border-[var(--surface-border)] bg-[var(--surface-field)] p-4 sm:p-5">
+            <div className="rounded-2xl border border-[var(--surface-border)] bg-black/[0.02] dark:bg-[#050507] p-4 sm:p-5">
               <ChipEditor
                 id="profile-languages-input"
                 label="Languages"
@@ -2148,7 +2148,7 @@ export default function UserProfilePage() {
               />
             </div>
 
-            <div className="rounded-2xl border border-[var(--surface-border)] bg-[var(--surface-field)] p-4 sm:p-5">
+            <div className="rounded-2xl border border-[var(--surface-border)] bg-black/[0.02] dark:bg-[#050507] p-4 sm:p-5">
               <ChipEditor
                 id="profile-certifications-input"
                 label="Certifications"
