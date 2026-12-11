@@ -59,7 +59,7 @@ function resolveLightHues(
  */
 export function AmbientOrbBackground({
   variant = "theme",
-  enableParallax = true,
+  enableParallax = false,
 }: AmbientOrbBackgroundProps) {
   const orbParallaxRef = React.useRef<HTMLDivElement>(null);
   const { settings } = useJobPilot();
@@ -75,7 +75,9 @@ export function AmbientOrbBackground({
     if (!el || typeof window === "undefined") return;
 
     if (!enableParallax) {
-      el.style.transform = "none";
+      if (el.style.transform) {
+        el.style.transform = "";
+      }
       return;
     }
 
@@ -123,7 +125,7 @@ export function AmbientOrbBackground({
       className="pointer-events-none absolute inset-0 -z-10 overflow-hidden"
       style={{ contain: "strict", transform: "translateZ(0)" }}
     >
-      {/* Rising Moon Orb: 1000px sphere + optional 0.2x rAF scroll parallax + 16s gentle float */}
+      {/* Rising Moon Orb: 1000px static rasterized sphere + optional 0.2x rAF scroll parallax */}
       <div
         ref={orbParallaxRef}
         className="pointer-events-none absolute"
@@ -136,14 +138,12 @@ export function AmbientOrbBackground({
           willChange: enableParallax ? "transform" : undefined,
         }}
       >
-        {/* Dark Mode Rising Moon Orb (untouched) */}
+        {/* Dark Mode Rising Moon Orb (untouched visuals, rasterized once) */}
         <div
-          className="hidden dark:block animate-glow-float h-full w-full rounded-full motion-reduce:animate-none"
+          className="hidden dark:block h-full w-full rounded-full"
           style={{
-            animationDuration: "16s",
             borderRadius: "50%",
             transform: "translateZ(0)",
-            willChange: "transform, opacity",
             background: [
               `radial-gradient(circle at 50% 4%, color-mix(in srgb, ${g1} 68%, transparent) 0%, color-mix(in srgb, ${g1} 44%, transparent) 18%, color-mix(in srgb, ${g2} 28%, transparent) 38%, color-mix(in srgb, ${g3} 12%, transparent) 58%, color-mix(in srgb, ${g3} 3%, transparent) 74%, transparent 88%)`,
               `radial-gradient(circle at 50% 50%, transparent 46%, color-mix(in srgb, ${g1} 16%, transparent) 49%, transparent 54%)`,
@@ -155,14 +155,12 @@ export function AmbientOrbBackground({
           }}
         />
 
-        {/* Light Mode Rising Moon Orb (vivid theme-colored visibility on #FFFFFF) */}
+        {/* Light Mode Rising Moon Orb (vivid theme-colored visibility on #FFFFFF, rasterized once) */}
         <div
-          className="block dark:hidden animate-glow-float h-full w-full rounded-full motion-reduce:animate-none"
+          className="block dark:hidden h-full w-full rounded-full"
           style={{
-            animationDuration: "16s",
             borderRadius: "50%",
             transform: "translateZ(0)",
-            willChange: "transform, opacity",
             border: `1.5px solid color-mix(in srgb, ${hue1} 45%, transparent)`,
             background: [
               `radial-gradient(circle at 50% 4%, color-mix(in srgb, ${hue1} 68%, #0f172a 14%) 0%, color-mix(in srgb, ${hue1} 52%, transparent) 18%, color-mix(in srgb, ${hue2} 46%, transparent) 38%, color-mix(in srgb, ${hue3} 24%, transparent) 60%, color-mix(in srgb, ${hue3} 8%, transparent) 76%, transparent 90%)`,
@@ -212,9 +210,9 @@ export function AmbientOrbBackground({
         }}
       />
 
-      {/* Bottom Pre-Feathered 3-Color Haze — Dark Mode (untouched) */}
+      {/* Bottom Pre-Feathered 3-Color Haze — Dark Mode (untouched visuals, rasterized once) */}
       <div
-        className="hidden dark:block animate-glow-float-bottom pointer-events-none absolute -bottom-[180px] left-1/2 h-[440px] w-[1100px] -translate-x-1/2 rounded-full opacity-75 motion-reduce:animate-none"
+        className="hidden dark:block pointer-events-none absolute -bottom-[180px] left-1/2 h-[440px] w-[1100px] -translate-x-1/2 rounded-full opacity-75"
         style={{
           transform: "translateZ(0)",
           background: [
@@ -225,9 +223,9 @@ export function AmbientOrbBackground({
         }}
       />
 
-      {/* Bottom Pre-Feathered 3-Color Haze — Light Mode */}
+      {/* Bottom Pre-Feathered 3-Color Haze — Light Mode (rasterized once) */}
       <div
-        className="block dark:hidden animate-glow-float-bottom pointer-events-none absolute -bottom-[180px] left-1/2 h-[440px] w-[1100px] -translate-x-1/2 rounded-full opacity-75 motion-reduce:animate-none"
+        className="block dark:hidden pointer-events-none absolute -bottom-[180px] left-1/2 h-[440px] w-[1100px] -translate-x-1/2 rounded-full opacity-75"
         style={{
           transform: "translateZ(0)",
           background: [
