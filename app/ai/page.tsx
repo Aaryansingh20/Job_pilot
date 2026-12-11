@@ -1489,7 +1489,7 @@ function HorizonBackdrop({
           className="absolute inset-0"
           style={{
             background:
-              "linear-gradient(180deg, #04050a 0%, #05070e 42%, color-mix(in srgb, var(--bg, #05060b) 82%, var(--glow-2, #6366f1) 18%) 100%)",
+              "linear-gradient(180deg, #000000 0%, #000000 50%, color-mix(in srgb, var(--bg, #000000) 86%, var(--glow-2, #6366f1) 14%) 100%)",
           }}
         />
 
@@ -1534,7 +1534,7 @@ function HorizonBackdrop({
           className="absolute inset-0"
           style={{
             background:
-              "linear-gradient(180deg, rgba(4, 5, 10, 0.92) 0%, rgba(4, 5, 10, 0.56) 24%, rgba(4, 5, 10, 0.08) 54%, transparent 78%)",
+              "linear-gradient(180deg, rgba(0, 0, 0, 0.96) 0%, rgba(0, 0, 0, 0.64) 28%, rgba(0, 0, 0, 0.12) 56%, transparent 78%)",
           }}
         />
 
@@ -2978,7 +2978,7 @@ export default function AiCopilotPage() {
             </p>
 
             {/* Theme-Harmonized Floating Prompt Card */}
-            <div className="mt-8 w-full max-w-[820px] rounded-[28px] border border-[var(--surface-border)] bg-[var(--surface-field)] p-4 text-left text-[#0f172a] shadow-[0_24px_64px_-18px_rgba(15,23,42,0.14)] transition-[border-color,box-shadow,background-color] duration-200 focus-within:border-[var(--accent,var(--primary))]/55 focus-within:bg-[var(--surface-card)] focus-within:ring-2 focus-within:ring-[var(--accent,var(--primary))]/20 sm:p-5 dark:text-zinc-100 dark:shadow-[0_28px_80px_-18px_rgba(0,0,0,0.78),0_0_36px_-14px_color-mix(in_srgb,var(--glow-1)_28%,transparent)]">
+            <div className="mt-8 w-full max-w-[820px] rounded-[28px] border border-[var(--surface-border)] bg-[var(--surface-field)] p-4 text-left text-[#0f172a] shadow-[0_24px_64px_-18px_rgba(15,23,42,0.14)] transition-[border-color,box-shadow,background-color] duration-200 focus-within:border-[var(--accent,var(--primary))]/55 focus-within:bg-[var(--surface-card)] focus-within:ring-2 focus-within:ring-[var(--accent,var(--primary))]/20 sm:p-5 dark:text-zinc-100 dark:shadow-[0_20px_50px_-16px_rgba(0,0,0,0.95)]">
               <textarea
                 ref={textareaRef}
                 rows={3}
@@ -3030,7 +3030,7 @@ export default function AiCopilotPage() {
                   type="button"
                   onClick={() => void sendMessage(draft)}
                   disabled={isBusy || !draft.trim()}
-                  className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--accent,var(--primary))] px-5 text-sm font-semibold text-[var(--accent-ink,var(--primary-foreground))] shadow-[0_0_24px_-6px_color-mix(in_srgb,var(--accent,var(--primary))_65%,transparent)] transition-all hover:brightness-105 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-75"
+                  className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--accent,var(--primary))] px-5 text-sm font-semibold text-[var(--accent-ink,var(--primary-foreground))] shadow-sm transition-all hover:brightness-105 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-75"
                 >
                   {isSending ? (
                     <span className="inline-block size-4 animate-spin rounded-full border-2 border-current border-r-transparent" />
@@ -3942,7 +3942,7 @@ export default function AiCopilotPage() {
               </div>
             )}
 
-            <div className="mx-auto w-full max-w-[980px] rounded-2xl border border-[var(--surface-border)] bg-white px-3 py-2 text-[#0f172a] shadow-[0_18px_48px_-16px_rgba(15,23,42,0.14)] transition-[border-color,box-shadow,background-color] duration-200 focus-within:border-[var(--accent,var(--primary))]/55 focus-within:ring-2 focus-within:ring-[var(--accent,var(--primary))]/20 sm:px-3.5 sm:py-2.5 dark:bg-[var(--surface-field)] dark:text-zinc-100 dark:shadow-[0_22px_64px_-16px_rgba(0,0,0,0.78),0_0_28px_-14px_color-mix(in_srgb,var(--glow-1)_26%,transparent)] dark:focus-within:bg-[var(--surface-card)]">
+            <div className="mx-auto w-full max-w-[980px] rounded-2xl border border-[var(--surface-border)] bg-white px-3 py-2 text-[#0f172a] shadow-[0_18px_48px_-16px_rgba(15,23,42,0.14)] transition-[border-color,box-shadow,background-color] duration-200 focus-within:border-[var(--accent,var(--primary))]/55 focus-within:ring-2 focus-within:ring-[var(--accent,var(--primary))]/20 sm:px-3.5 sm:py-2.5 dark:bg-[var(--surface-field)] dark:text-zinc-100 dark:shadow-[0_20px_50px_-16px_rgba(0,0,0,0.95)] dark:focus-within:bg-[var(--surface-card)]">
               <textarea
                 ref={textareaRef}
                 rows={1}
@@ -3994,7 +3994,7 @@ export default function AiCopilotPage() {
                   type="button"
                   onClick={() => void sendMessage(draft)}
                   disabled={isBusy || !draft.trim()}
-                  className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--accent,var(--primary))] px-4 text-xs font-semibold text-[var(--accent-ink,var(--primary-foreground))] shadow-[0_0_20px_-6px_color-mix(in_srgb,var(--accent,var(--primary))_65%,transparent)] transition-all hover:brightness-105 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70"
+                  className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--accent,var(--primary))] px-4 text-xs font-semibold text-[var(--accent-ink,var(--primary-foreground))] shadow-sm transition-all hover:brightness-105 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70"
                 >
                   {isSending ? (
                     <span className="inline-block size-3.5 animate-spin rounded-full border-2 border-current border-r-transparent" />

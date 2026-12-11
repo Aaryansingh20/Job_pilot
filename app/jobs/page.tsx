@@ -161,16 +161,16 @@ const GLASS_PILL_CLASS =
   "rounded-full border border-transparent bg-[var(--surface-pill)] text-muted-foreground transition-[background-color,border-color,box-shadow,transform,opacity] duration-200 hover:-translate-y-0.5 hover:bg-[var(--surface-pill-hover)] hover:text-foreground";
 
 const DARK_INPUT_CLASS =
-  "border border-transparent bg-[var(--surface-field)] text-foreground placeholder:text-muted-foreground transition-[background-color,border-color,box-shadow] duration-200 hover:bg-[var(--surface-field-hover)] focus-visible:border-[var(--accent,var(--primary))]/60 focus-visible:ring-2 focus-visible:ring-[var(--accent,var(--primary))]/20";
+  "border border-[var(--surface-border)] bg-[var(--surface-field)] text-foreground placeholder:text-muted-foreground transition-[background-color,border-color,box-shadow] duration-200 hover:bg-[var(--surface-field-hover)] focus-visible:border-[var(--accent,var(--primary))]/60 focus-visible:ring-2 focus-visible:ring-[var(--accent,var(--primary))]/20";
 
 const GLASS_SELECT_CLASS =
-  "flex h-9 w-full min-w-0 cursor-pointer rounded-full border border-transparent bg-[var(--surface-field)] px-3.5 text-xs font-medium text-foreground outline-none transition-[background-color,border-color,box-shadow] duration-200 hover:bg-[var(--surface-field-hover)] focus-visible:border-[var(--accent,var(--primary))]/60 focus-visible:ring-2 focus-visible:ring-[var(--accent,var(--primary))]/20 sm:text-sm dark:[color-scheme:dark]";
+  "flex h-9 w-full min-w-0 cursor-pointer rounded-full border border-[var(--surface-border)] bg-[var(--surface-field)] px-3.5 text-xs font-medium text-foreground outline-none transition-[background-color,border-color,box-shadow] duration-200 hover:bg-[var(--surface-field-hover)] focus-visible:border-[var(--accent,var(--primary))]/60 focus-visible:ring-2 focus-visible:ring-[var(--accent,var(--primary))]/20 sm:text-sm dark:[color-scheme:dark]";
 
 const PRIMARY_SHIMMER_CLASS =
-  "group relative overflow-hidden rounded-full bg-[var(--accent,var(--primary))] text-[var(--accent-ink,var(--primary-foreground))] shadow-[0_0_24px_-6px_color-mix(in_srgb,var(--accent,var(--primary))_60%,transparent)] transition-[background-color,border-color,box-shadow,transform,opacity] duration-200 hover:-translate-y-0.5 hover:bg-[var(--accent,var(--primary))] hover:shadow-[0_0_32px_-4px_color-mix(in_srgb,var(--accent,var(--primary))_80%,transparent)]";
+  "group relative overflow-hidden rounded-full bg-[var(--accent,var(--primary))] text-[var(--accent-ink,var(--primary-foreground))] shadow-sm transition-[background-color,border-color,box-shadow,transform,opacity] duration-200 hover:-translate-y-0.5 hover:bg-[var(--accent,var(--primary))] hover:brightness-105";
 
 const PRIMARY_PILL_SHIMMER_CLASS =
-  "group relative overflow-hidden rounded-full border border-transparent bg-[var(--accent,var(--primary))] text-[var(--accent-ink,var(--primary-foreground))] shadow-[0_0_24px_-6px_color-mix(in_srgb,var(--accent,var(--primary))_60%,transparent)] transition-[background-color,border-color,box-shadow,transform,opacity] duration-200 hover:-translate-y-0.5 hover:bg-[var(--accent,var(--primary))] hover:shadow-[0_0_32px_-4px_color-mix(in_srgb,var(--accent,var(--primary))_80%,transparent)]";
+  "group relative overflow-hidden rounded-full border border-transparent bg-[var(--accent,var(--primary))] text-[var(--accent-ink,var(--primary-foreground))] shadow-sm transition-[background-color,border-color,box-shadow,transform,opacity] duration-200 hover:-translate-y-0.5 hover:bg-[var(--accent,var(--primary))] hover:brightness-105";
 
 const COMPANY_LOGO_MAP: Array<{
   key: string;
@@ -485,7 +485,7 @@ const JobListCard = React.memo(function JobListCard({
       }}
       className={`min-w-0 shrink-0 cursor-pointer gap-2.5 p-3.5 text-left [--card-spacing:--spacing(3.5)] transition-[background-color,border-color,box-shadow,transform,opacity] duration-200 animate-in fade-in slide-in-from-bottom-2 sm:p-4 sm:[--card-spacing:--spacing(4)] ${
         isSelected
-          ? "border-[var(--accent,var(--primary))]/55 bg-[var(--surface-card)] shadow-[0_0_24px_-10px_color-mix(in_srgb,var(--accent,var(--primary))_35%,transparent)]"
+          ? "border-[var(--accent,var(--primary))]/65 bg-[var(--surface-card)] shadow-sm"
           : "border-[var(--surface-border)] bg-[var(--surface-card)] hover:-translate-y-0.5 hover:border-[var(--accent,var(--primary))]/30 hover:bg-[var(--surface-field)]/50"
       }`}
     >
@@ -2658,7 +2658,7 @@ function JobsWorkspace() {
             }}
             className="flex min-w-0 flex-col gap-2.5 lg:flex-row lg:items-center"
           >
-            <div className="flex h-10 min-w-0 flex-[1.2] items-center gap-2.5 rounded-full border border-transparent bg-[var(--surface-field)] px-4 transition-[background-color,border-color,box-shadow] duration-200 hover:bg-[var(--surface-field-hover)] focus-within:border-[var(--accent,var(--primary))]/60 focus-within:ring-2 focus-within:ring-[var(--accent,var(--primary))]/20">
+            <div className="flex h-10 min-w-0 flex-[1.2] items-center gap-2.5 rounded-full border border-[var(--surface-border)] bg-[var(--surface-field)] px-4 transition-[background-color,border-color,box-shadow] duration-200 hover:bg-[var(--surface-field-hover)] focus-within:border-[var(--accent,var(--primary))]/60 focus-within:ring-2 focus-within:ring-[var(--accent,var(--primary))]/20">
               <AppIcon name="search" size={17} />
               <input
                 type="text"
@@ -2684,7 +2684,7 @@ function JobsWorkspace() {
 
             {/* LinkedIn-Style Location Picker + Smart Area Autocomplete */}
             <div ref={locationDropdownRef} className="relative min-w-0 flex-1">
-              <div className="flex h-10 min-w-0 items-center gap-2.5 rounded-full border border-transparent bg-[var(--surface-field)] px-4 transition-[background-color,border-color,box-shadow] duration-200 hover:bg-[var(--surface-field-hover)] focus-within:border-[var(--accent,var(--primary))]/60 focus-within:ring-2 focus-within:ring-[var(--accent,var(--primary))]/20">
+              <div className="flex h-10 min-w-0 items-center gap-2.5 rounded-full border border-[var(--surface-border)] bg-[var(--surface-field)] px-4 transition-[background-color,border-color,box-shadow] duration-200 hover:bg-[var(--surface-field-hover)] focus-within:border-[var(--accent,var(--primary))]/60 focus-within:ring-2 focus-within:ring-[var(--accent,var(--primary))]/20">
                 <AppIcon name="location" size={17} />
                 <input
                   type="text"
@@ -2905,7 +2905,7 @@ function JobsWorkspace() {
                   <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                     Date Posted
                   </p>
-                  <div className="flex flex-wrap gap-1 rounded-2xl bg-[var(--surface-field)] p-1">
+                  <div className="flex flex-wrap gap-1 rounded-2xl border border-[var(--surface-border)] bg-[var(--surface-field)] p-1">
                     {DATE_POSTED_OPTIONS.map((opt) => {
                       const active = datePostedFilter === opt.id;
                       return (
@@ -2936,7 +2936,7 @@ function JobsWorkspace() {
                   <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                     Experience Level
                   </p>
-                  <div className="flex flex-wrap gap-1 rounded-2xl bg-[var(--surface-field)] p-1">
+                  <div className="flex flex-wrap gap-1 rounded-2xl border border-[var(--surface-border)] bg-[var(--surface-field)] p-1">
                     {EXPERIENCE_OPTIONS.map((opt) => {
                       const active =
                         opt.id === "all"
@@ -2975,7 +2975,7 @@ function JobsWorkspace() {
                   <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                     Employment Type
                   </p>
-                  <div className="flex flex-wrap gap-1 rounded-2xl bg-[var(--surface-field)] p-1">
+                  <div className="flex flex-wrap gap-1 rounded-2xl border border-[var(--surface-border)] bg-[var(--surface-field)] p-1">
                     {EMPLOYMENT_TYPE_OPTIONS.map((opt) => {
                       const active =
                         opt.id === "all"
@@ -3369,7 +3369,7 @@ function JobsWorkspace() {
             <div
               role="tablist"
               aria-label="Jobs workspace view"
-              className="grid w-full grid-cols-2 gap-1 rounded-full border border-transparent bg-[var(--surface-field)] p-1"
+              className="grid w-full grid-cols-2 gap-1 rounded-full border border-[var(--surface-border)] bg-[var(--surface-field)] p-1"
             >
               <button
                 type="button"
@@ -4216,7 +4216,7 @@ function JobsWorkspace() {
                           setResumeMode(v as "upload" | "paste")
                         }
                       >
-                        <TabsList className="h-auto w-full flex-wrap border border-transparent bg-[var(--surface-field)] p-1 sm:w-fit">
+                        <TabsList className="h-auto w-full flex-wrap border border-[var(--surface-border)] bg-[var(--surface-field)] p-1 sm:w-fit">
                           <TabsTrigger value="upload">
                             Upload PDF / File
                           </TabsTrigger>
@@ -4600,7 +4600,7 @@ function JobsWorkspace() {
                         }
                       >
                         <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
-                          <TabsList className="h-auto max-w-full flex-wrap border border-transparent bg-[var(--surface-field)] p-1">
+                          <TabsList className="h-auto max-w-full flex-wrap border border-[var(--surface-border)] bg-[var(--surface-field)] p-1">
                             <TabsTrigger value="resume">
                               Tailored Resume
                             </TabsTrigger>
