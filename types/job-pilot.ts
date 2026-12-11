@@ -213,5 +213,9 @@ export type UserProfile = {
   languages: string[];
   certifications: string[];
   rawResumeText: string;
+  avatarPreset?: string;
+  avatarUrl?: string;
+  coverPreset?: string;
+  coverUrl?: string;
   updatedAt: string;
 };

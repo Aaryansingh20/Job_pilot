@@ -48,6 +48,10 @@ export const DEFAULT_USER_PROFILE: UserProfile = {
   languages: [],
   certifications: [],
   rawResumeText: "",
+  avatarPreset: "doodle-explorer",
+  avatarUrl: "",
+  coverPreset: "alpine-mountains",
+  coverUrl: "",
   updatedAt: "",
 };
 
@@ -271,6 +275,10 @@ export const storage = {
       languages: asStringArray(loaded.languages),
       certifications: asStringArray(loaded.certifications),
       rawResumeText: asString(loaded.rawResumeText, DEFAULT_USER_PROFILE.rawResumeText),
+      avatarPreset: asString(loaded.avatarPreset, DEFAULT_USER_PROFILE.avatarPreset ?? "doodle-explorer"),
+      avatarUrl: asString(loaded.avatarUrl, ""),
+      coverPreset: asString(loaded.coverPreset, DEFAULT_USER_PROFILE.coverPreset ?? "alpine-mountains"),
+      coverUrl: asString(loaded.coverUrl, ""),
       updatedAt: asString(loaded.updatedAt, DEFAULT_USER_PROFILE.updatedAt),
     };
   },
