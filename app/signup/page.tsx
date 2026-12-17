@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 export default function SignupPage() {
   return (
     <div className="relative isolate flex min-h-svh w-full flex-col overflow-x-clip bg-transparent">
-      <AmbientOrbBackground variant="emerald" enableParallax={false} />
+      <AmbientOrbBackground variant="theme" enableParallax={false} />
 
       <header className="relative z-10 flex w-full items-center justify-between gap-2 px-4 py-4 sm:px-6">
         <Button

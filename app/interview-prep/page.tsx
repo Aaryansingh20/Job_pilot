@@ -180,7 +180,7 @@ const OUTER_SURFACE_CLASS =
   "rounded-2xl border border-[var(--surface-border)] bg-[var(--surface-card)] shadow-sm dark:shadow-none";
 
 const INNER_CARD_CLASS =
-  "rounded-xl border border-[var(--surface-border)] bg-[var(--surface-field)]";
+  "rounded-xl border border-[var(--surface-border)] bg-black/[0.02] dark:bg-[var(--surface-subcard,#101115)]";
 
 const SELECT_CLASS =
   "h-9 rounded-xl border border-[var(--surface-border)] bg-[var(--surface-field)] px-2.5 text-xs font-medium text-foreground outline-none transition-colors hover:bg-[var(--surface-field-hover)] focus:border-[var(--accent,var(--primary))]/60 focus:ring-2 focus:ring-[var(--accent,var(--primary))]/20 dark:[color-scheme:dark]";
@@ -296,7 +296,7 @@ function resolveProviderId(value: string | undefined, fallback: ProviderId): Pro
 
 function getScoreBadgeClass(score: number): string {
   if (score >= 80) {
-    return "border-emerald-500/35 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300";
+    return "border-[var(--accent,var(--primary))]/35 bg-[var(--accent,var(--primary))]/15 text-[var(--accent,var(--primary))]";
   }
   if (score >= 60) {
     return "border-amber-500/35 bg-amber-500/15 text-amber-700 dark:text-amber-300";
@@ -1104,7 +1104,7 @@ export default function InterviewPrepPage() {
               <AppIcon name="fire" size={15} />
               <span>{stats.streak} Streak</span>
             </div>
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-[var(--accent,var(--primary))]/30 bg-[var(--accent,var(--primary))]/10 px-3 py-1 text-xs font-semibold text-[var(--accent,var(--primary))]">
               <AppIcon name="trophy" size={15} />
               <span>
                 {stats.lessonsCompleted}{" "}
@@ -1142,7 +1142,7 @@ export default function InterviewPrepPage() {
                         ? p.id === "groq"
                           ? "bg-[#0b0d12] text-white ring-1 ring-black/20 shadow-xs dark:bg-white/[0.14] dark:text-white dark:ring-white/30"
                           : "bg-[#4285F4]/12 ring-1 ring-[#9B72CB]/45 shadow-xs dark:bg-[#4285F4]/20 dark:ring-[#9B72CB]/55"
-                        : "opacity-60 hover:bg-[var(--surface-pill-hover)] hover:opacity-100"
+                        : "text-[#0f172a] opacity-75 hover:bg-[var(--surface-pill-hover)] hover:opacity-100 dark:text-white"
                     }`}
                   >
                     <AppIcon
@@ -1567,7 +1567,7 @@ export default function InterviewPrepPage() {
                 <span className="text-[11px] font-medium text-muted-foreground">
                   Accuracy
                 </span>
-                <span className="mt-1 text-xl font-bold text-emerald-600 dark:text-emerald-300">
+                <span className="mt-1 text-xl font-bold text-[var(--accent,var(--primary))]">
                   {lessonAccuracy}%
                 </span>
               </div>
@@ -1594,7 +1594,7 @@ export default function InterviewPrepPage() {
                     title={`Round ${idx + 1}: ${outcome}`}
                     className={`flex size-9 items-center justify-center rounded-full border text-xs font-semibold ${
                       outcome === "passed"
-                        ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                        ? "border-[var(--accent,var(--primary))]/40 bg-[var(--accent,var(--primary))]/15 text-[var(--accent,var(--primary))]"
                         : outcome === "failed"
                           ? "border-rose-500/40 bg-rose-500/15 text-rose-700 dark:text-rose-300"
                           : "border-[var(--surface-border)] bg-[var(--surface-pill)] text-muted-foreground"
@@ -1748,9 +1748,9 @@ export default function InterviewPrepPage() {
                         "border-[var(--accent,var(--primary))] bg-[var(--accent,var(--primary))] text-[var(--accent-ink,var(--primary-foreground))]";
                     } else if (isChecked && isCorrectOption) {
                       cardStyle =
-                        "border-emerald-500 bg-emerald-500/12 text-emerald-950 dark:text-emerald-100";
+                        "border-[var(--accent,var(--primary))] bg-[var(--accent,var(--primary))]/12 text-foreground";
                       keyBadgeStyle =
-                        "border-emerald-500 bg-emerald-500 text-white";
+                        "border-[var(--accent,var(--primary))] bg-[var(--accent,var(--primary))] text-[var(--accent-ink,var(--primary-foreground))]";
                     } else if (isChecked && isSelected && !isCorrectOption) {
                       cardStyle =
                         "border-rose-500 bg-rose-500/12 text-rose-950 dark:text-rose-100";
@@ -1872,7 +1872,7 @@ export default function InterviewPrepPage() {
               <div
                 className={`space-y-3 rounded-2xl border-2 p-4 sm:p-5 ${
                   roundFeedback.passed
-                    ? "border-emerald-500/45 bg-emerald-500/10"
+                    ? "border-[var(--accent,var(--primary))]/45 bg-[var(--accent,var(--primary))]/10"
                     : "border-rose-500/45 bg-rose-500/10"
                 }`}
               >
@@ -1886,7 +1886,7 @@ export default function InterviewPrepPage() {
                     <h3
                       className={`text-base font-bold ${
                         roundFeedback.passed
-                          ? "text-emerald-800 dark:text-emerald-200"
+                          ? "text-[var(--accent,var(--primary))]"
                           : "text-rose-800 dark:text-rose-200"
                       }`}
                     >
@@ -1913,7 +1913,7 @@ export default function InterviewPrepPage() {
                 {roundFeedback.strengths &&
                   roundFeedback.strengths.length > 0 && (
                     <div className="space-y-1">
-                      <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                      <p className="text-xs font-semibold text-[var(--accent,var(--primary))]">
                         What worked well
                       </p>
                       <ul className="list-disc space-y-0.5 pl-4 text-xs text-foreground/90">
@@ -1944,7 +1944,7 @@ export default function InterviewPrepPage() {
                     onClick={handleContinueLesson}
                     className={`h-10 rounded-full px-6 font-semibold shadow-sm ${
                       roundFeedback.passed
-                        ? "bg-emerald-600 text-white hover:bg-emerald-700"
+                        ? "bg-[var(--accent,var(--primary))] text-[var(--accent-ink,var(--primary-foreground))] hover:brightness-105"
                         : "bg-rose-600 text-white hover:bg-rose-700"
                     }`}
                   >
@@ -2147,7 +2147,7 @@ export default function InterviewPrepPage() {
                   <div className="grid gap-3 sm:grid-cols-2">
                     {item.strengths.length > 0 && (
                       <div className="space-y-1">
-                        <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                        <p className="text-xs font-semibold text-[var(--accent,var(--primary))]">
                           Strengths
                         </p>
                         <ul className="list-disc space-y-1 pl-4 text-xs leading-relaxed text-foreground/90">

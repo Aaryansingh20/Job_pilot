@@ -172,6 +172,16 @@ const PRIMARY_SHIMMER_CLASS =
 const PRIMARY_PILL_SHIMMER_CLASS =
   "group relative overflow-hidden rounded-full border border-transparent bg-[var(--accent,var(--primary))] text-[var(--accent-ink,var(--primary-foreground))] shadow-sm transition-[background-color,border-color,box-shadow,transform,opacity] duration-200 hover:-translate-y-0.5 hover:bg-[var(--accent,var(--primary))] hover:brightness-105";
 
+const ACTIVE_FILTER_TOGGLE_CLASS =
+  "rounded-full border border-[var(--accent,var(--primary))]/40 bg-[var(--surface-pill-hover)] text-foreground shadow-xs transition-colors hover:bg-[var(--surface-pill)]";
+
+const FILTER_OPTION_PILL_BASE_CLASS =
+  "rounded-full border px-3 py-1.5 text-xs font-medium transition-colors";
+const FILTER_OPTION_PILL_ACTIVE_CLASS =
+  "border-transparent bg-[var(--accent,var(--primary))] text-[var(--accent-ink,var(--primary-foreground))] shadow-xs";
+const FILTER_OPTION_PILL_INACTIVE_CLASS =
+  "border-[var(--surface-border)] bg-[var(--surface-field)] text-muted-foreground hover:bg-[var(--surface-field-hover)] hover:text-foreground";
+
 const COMPANY_LOGO_MAP: Array<{
   key: string;
   src: string;
@@ -986,11 +996,7 @@ function resolveInitialJobsUiState(
   stored: Partial<PersistedJobsUiState> | null
 ): PersistedJobsUiState {
   const hasUrlLocation = params.has("location");
-  const q = params.has("q")
-    ? (params.get("q") ?? "")
-    : typeof stored?.q === "string"
-      ? stored.q
-      : "";
+  const q = params.has("q") ? (params.get("q") ?? "") : "";
   const location = hasUrlLocation
     ? (params.get("location") ?? "")
     : typeof stored?.location === "string"
@@ -1313,7 +1319,7 @@ function JobsWorkspace() {
   const [relaxedSuggestions, setRelaxedSuggestions] = React.useState<
     RelaxedSuggestion[]
   >([]);
-  const [isLoadingJobs, setIsLoadingJobs] = React.useState(false);
+  const [isLoadingJobs, setIsLoadingJobs] = React.useState(true);
   const [searchBatchKey, setSearchBatchKey] = React.useState(0);
   const [workModeFilter, setWorkModeFilter] = React.useState<string[]>([]);
   const [isFiltersOpen, setIsFiltersOpen] = React.useState(false);
@@ -1460,8 +1466,9 @@ function JobsWorkspace() {
         syncLocationState?: boolean;
         preserveVisibleCount?: number;
         preserveJobId?: string | null;
+        keepLoadingOnEmpty?: boolean;
       }
-    ) => {
+    ): Promise<number | null> => {
       const q = (queryOverride ?? searchInput).trim();
       const seq = ++searchSeqRef.current;
 
@@ -1501,52 +1508,69 @@ function JobsWorkspace() {
       setErrorMsg(null);
       setIsLoadingJobs(true);
 
-      const {
-        jobs: resolvedJobs,
-        origin,
-        sourcesQueried: nextSources,
-        cachedFallback: nextCached,
-        totalCorpus: nextCorpus,
-        locations: nextLocations,
-        relaxedSuggestions: nextRelaxed,
-      } = await fetchJobs(
-        settings.apiBaseUrl,
-        q,
-        nextWorkMode,
-        nextFilters
-      );
+      let keepLoading = false;
+      try {
+        const {
+          jobs: resolvedJobs,
+          origin,
+          sourcesQueried: nextSources,
+          cachedFallback: nextCached,
+          totalCorpus: nextCorpus,
+          locations: nextLocations,
+          relaxedSuggestions: nextRelaxed,
+        } = await fetchJobs(
+          settings.apiBaseUrl,
+          q,
+          nextWorkMode,
+          nextFilters
+        );
 
-      if (seq !== searchSeqRef.current) return;
+        if (seq !== searchSeqRef.current) return null;
 
-      setJobs(resolvedJobs);
-      setJobsOrigin(origin);
-      setSourcesQueried(nextSources);
-      setCachedFallback(nextCached);
-      setTotalCorpus(nextCorpus);
-      setRelaxedSuggestions(nextRelaxed);
-      if (nextLocations.length > 0) {
-        setLiveLocations(nextLocations);
-      }
-      setSearchBatchKey((k) => k + 1);
-      setIsLoadingJobs(false);
+        if (
+          resolvedJobs.length === 0 &&
+          filterOverrides?.keepLoadingOnEmpty
+        ) {
+          keepLoading = true;
+          return 0;
+        }
 
-      const preferredJob = filterOverrides?.preserveJobId
-        ? resolvedJobs.find((j) => j.id === filterOverrides.preserveJobId)
-        : undefined;
-      const nextSelectedJob = preferredJob ?? resolvedJobs[0] ?? null;
-      restoredJobIdRef.current = null;
+        setJobs(resolvedJobs);
+        setJobsOrigin(origin);
+        setSourcesQueried(nextSources);
+        setCachedFallback(nextCached);
+        setTotalCorpus(nextCorpus);
+        setRelaxedSuggestions(nextRelaxed);
+        if (nextLocations.length > 0) {
+          setLiveLocations(nextLocations);
+        }
+        setSearchBatchKey((k) => k + 1);
+        setIsLoadingJobs(false);
 
-      if (nextSelectedJob) {
-        setSelectedJob(nextSelectedJob);
-        setWorkspaceDraft((prev) => ({
-          ...prev,
-          role: nextSelectedJob.title,
-          company: nextSelectedJob.company,
-          jobDescription: nextSelectedJob.fullDescription,
-        }));
-        rightPaneRef.current?.scrollTo({ top: 0, behavior: "smooth" });
-      } else {
-        setSelectedJob(null);
+        const preferredJob = filterOverrides?.preserveJobId
+          ? resolvedJobs.find((j) => j.id === filterOverrides.preserveJobId)
+          : undefined;
+        const nextSelectedJob = preferredJob ?? resolvedJobs[0] ?? null;
+        restoredJobIdRef.current = null;
+
+        if (nextSelectedJob) {
+          setSelectedJob(nextSelectedJob);
+          setWorkspaceDraft((prev) => ({
+            ...prev,
+            role: nextSelectedJob.title,
+            company: nextSelectedJob.company,
+            jobDescription: nextSelectedJob.fullDescription,
+          }));
+          rightPaneRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+        } else {
+          setSelectedJob(null);
+        }
+
+        return resolvedJobs.length;
+      } finally {
+        if (seq === searchSeqRef.current && !keepLoading) {
+          setIsLoadingJobs(false);
+        }
       }
     },
     [
@@ -1577,7 +1601,6 @@ function JobsWorkspace() {
       return;
     }
 
-    hasInitializedRef.current = true;
     const stored = readStoredJobsUiState();
     const resolved = resolveInitialJobsUiState(searchParams, stored);
 
@@ -1602,23 +1625,66 @@ function JobsWorkspace() {
     setVisibleCount(resolved.visible_count);
     setIsFiltersOpen(resolved.filters_open);
     restoredJobIdRef.current = resolved.job_id;
-    lastSyncedSearchRef.current = currentSearchString;
-    setHasHydratedUiState(true);
+
+    const hasRestrictiveFilters =
+      Boolean(resolved.location.trim()) ||
+      !resolved.include_remote ||
+      resolved.work_mode.length > 0 ||
+      resolved.date_posted !== "any" ||
+      resolved.experience.length > 0 ||
+      resolved.employment_type.length > 0 ||
+      resolved.salary_only ||
+      (Boolean(resolved.source) && resolved.source !== "All Sources");
 
     const timer = setTimeout(() => {
-      void handleSearchJobs(resolved.q, {
-        location: resolved.location,
-        includeRemote: resolved.include_remote,
-        datePosted: resolved.date_posted,
-        experience: resolved.experience,
-        employmentType: resolved.employment_type,
-        salaryOnly: resolved.salary_only,
-        source: resolved.source,
-        sort: resolved.sort,
-        workMode: resolved.work_mode,
-        preserveVisibleCount: resolved.visible_count,
-        preserveJobId: resolved.job_id,
-      });
+      hasInitializedRef.current = true;
+      lastSyncedSearchRef.current = currentSearchString;
+      setHasHydratedUiState(true);
+
+      void (async () => {
+        const count = await handleSearchJobs(resolved.q, {
+          location: resolved.location,
+          includeRemote: resolved.include_remote,
+          datePosted: resolved.date_posted,
+          experience: resolved.experience,
+          employmentType: resolved.employment_type,
+          salaryOnly: resolved.salary_only,
+          source: resolved.source,
+          sort: resolved.sort,
+          workMode: resolved.work_mode,
+          preserveVisibleCount: resolved.visible_count,
+          preserveJobId: resolved.job_id,
+          keepLoadingOnEmpty: !currentSearchString && hasRestrictiveFilters,
+        });
+
+        if (!currentSearchString && count === 0 && hasRestrictiveFilters) {
+          userToggledRemoteRef.current = false;
+          setSearchInput("");
+          setLocationInput("");
+          setIncludeRemoteFilter(true);
+          setWorkModeFilter([]);
+          setDatePostedFilter("any");
+          setExperienceFilter([]);
+          setEmploymentTypeFilter([]);
+          setSalaryOnlyFilter(false);
+          setSourceFilter("All Sources");
+          setSortOption("newest");
+          setVisibleCount(PAGE_SIZE);
+          await handleSearchJobs("", {
+            location: "",
+            includeRemote: true,
+            datePosted: "any",
+            experience: [],
+            employmentType: [],
+            salaryOnly: false,
+            source: "All Sources",
+            sort: "newest",
+            workMode: [],
+            preserveVisibleCount: PAGE_SIZE,
+            preserveJobId: null,
+          });
+        }
+      })();
     }, 0);
 
     return () => clearTimeout(timer);
@@ -2658,7 +2724,7 @@ function JobsWorkspace() {
             }}
             className="flex min-w-0 flex-col gap-2.5 lg:flex-row lg:items-center"
           >
-            <div className="flex h-10 min-w-0 flex-[1.2] items-center gap-2.5 rounded-full border border-[var(--surface-border)] bg-[var(--surface-field)] px-4 transition-[background-color,border-color,box-shadow] duration-200 hover:bg-[var(--surface-field-hover)] focus-within:border-[var(--accent,var(--primary))]/60 focus-within:ring-2 focus-within:ring-[var(--accent,var(--primary))]/20">
+            <div className="flex h-10 min-w-0 flex-[1.2] items-center gap-2.5 rounded-full border border-[var(--surface-border)] bg-[var(--surface-field)] px-4 transition-[background-color,border-color,box-shadow] duration-200 hover:bg-[var(--surface-field-hover)] focus-within:border-[var(--accent,var(--primary))]/60 focus-within:ring-2 focus-within:ring-[var(--accent,var(--primary))]/20 dark:border-transparent dark:focus-within:border-[var(--accent,var(--primary))]/50">
               <AppIcon name="search" size={17} />
               <input
                 type="text"
@@ -2684,7 +2750,7 @@ function JobsWorkspace() {
 
             {/* LinkedIn-Style Location Picker + Smart Area Autocomplete */}
             <div ref={locationDropdownRef} className="relative min-w-0 flex-1">
-              <div className="flex h-10 min-w-0 items-center gap-2.5 rounded-full border border-[var(--surface-border)] bg-[var(--surface-field)] px-4 transition-[background-color,border-color,box-shadow] duration-200 hover:bg-[var(--surface-field-hover)] focus-within:border-[var(--accent,var(--primary))]/60 focus-within:ring-2 focus-within:ring-[var(--accent,var(--primary))]/20">
+              <div className="flex h-10 min-w-0 items-center gap-2.5 rounded-full border border-[var(--surface-border)] bg-[var(--surface-field)] px-4 transition-[background-color,border-color,box-shadow] duration-200 hover:bg-[var(--surface-field-hover)] focus-within:border-[var(--accent,var(--primary))]/60 focus-within:ring-2 focus-within:ring-[var(--accent,var(--primary))]/20 dark:border-transparent dark:focus-within:border-[var(--accent,var(--primary))]/50">
                 <AppIcon name="location" size={17} />
                 <input
                   type="text"
@@ -2826,13 +2892,12 @@ function JobsWorkspace() {
                 onClick={() => setIsFiltersOpen((prev) => !prev)}
                 className={`inline-flex h-10 items-center gap-1.5 px-4 text-xs font-medium sm:text-sm ${
                   isFiltersOpen || activeFilterCount > 0
-                    ? PRIMARY_PILL_SHIMMER_CLASS
+                    ? ACTIVE_FILTER_TOGGLE_CLASS
                     : GLASS_PILL_CLASS
                 }`}
               >
-                {(isFiltersOpen || activeFilterCount > 0) && <ShimmerSweep />}
-                <AppIcon name="filter" size={16} className="relative z-10" />
-                <span className="relative z-10">
+                <AppIcon name="filter" size={16} />
+                <span>
                   Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ""}
                 </span>
               </button>
@@ -2905,7 +2970,7 @@ function JobsWorkspace() {
                   <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                     Date Posted
                   </p>
-                  <div className="flex flex-wrap gap-1 rounded-2xl border border-[var(--surface-border)] bg-[var(--surface-field)] p-1">
+                  <div className="flex flex-wrap gap-1.5">
                     {DATE_POSTED_OPTIONS.map((opt) => {
                       const active = datePostedFilter === opt.id;
                       return (
@@ -2919,10 +2984,10 @@ function JobsWorkspace() {
                               datePosted: opt.id,
                             });
                           }}
-                          className={`rounded-xl px-2.5 py-1 text-xs font-medium transition-colors duration-150 ${
+                          className={`${FILTER_OPTION_PILL_BASE_CLASS} ${
                             active
-                              ? "bg-[var(--accent,var(--primary))] text-[var(--accent-ink,var(--primary-foreground))] shadow-xs"
-                              : "text-muted-foreground hover:text-foreground"
+                              ? FILTER_OPTION_PILL_ACTIVE_CLASS
+                              : FILTER_OPTION_PILL_INACTIVE_CLASS
                           }`}
                         >
                           {opt.label}
@@ -2936,7 +3001,7 @@ function JobsWorkspace() {
                   <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                     Experience Level
                   </p>
-                  <div className="flex flex-wrap gap-1 rounded-2xl border border-[var(--surface-border)] bg-[var(--surface-field)] p-1">
+                  <div className="flex flex-wrap gap-1.5">
                     {EXPERIENCE_OPTIONS.map((opt) => {
                       const active =
                         opt.id === "all"
@@ -2958,10 +3023,10 @@ function JobsWorkspace() {
                               experience: next,
                             });
                           }}
-                          className={`rounded-xl px-2.5 py-1 text-xs font-medium transition-colors duration-150 ${
+                          className={`${FILTER_OPTION_PILL_BASE_CLASS} ${
                             active
-                              ? "bg-[var(--accent,var(--primary))] text-[var(--accent-ink,var(--primary-foreground))] shadow-xs"
-                              : "text-muted-foreground hover:text-foreground"
+                              ? FILTER_OPTION_PILL_ACTIVE_CLASS
+                              : FILTER_OPTION_PILL_INACTIVE_CLASS
                           }`}
                         >
                           {opt.label}
@@ -2975,7 +3040,7 @@ function JobsWorkspace() {
                   <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                     Employment Type
                   </p>
-                  <div className="flex flex-wrap gap-1 rounded-2xl border border-[var(--surface-border)] bg-[var(--surface-field)] p-1">
+                  <div className="flex flex-wrap gap-1.5">
                     {EMPLOYMENT_TYPE_OPTIONS.map((opt) => {
                       const active =
                         opt.id === "all"
@@ -2997,10 +3062,10 @@ function JobsWorkspace() {
                               employmentType: next,
                             });
                           }}
-                          className={`rounded-xl px-2.5 py-1 text-xs font-medium transition-colors duration-150 ${
+                          className={`${FILTER_OPTION_PILL_BASE_CLASS} ${
                             active
-                              ? "bg-[var(--accent,var(--primary))] text-[var(--accent-ink,var(--primary-foreground))] shadow-xs"
-                              : "text-muted-foreground hover:text-foreground"
+                              ? FILTER_OPTION_PILL_ACTIVE_CLASS
+                              : FILTER_OPTION_PILL_INACTIVE_CLASS
                           }`}
                         >
                           {opt.label}

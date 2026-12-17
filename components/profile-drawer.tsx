@@ -30,28 +30,28 @@ const ACCEPTED_RESUME_TYPES = ".pdf,.png,.jpg,.jpeg,.webp,.txt,.md";
 
 const SKILL_CHIP_PALETTES = [
   {
-    chip: "border-sky-500/20 bg-sky-500/[0.07] text-sky-900 dark:border-sky-400/25 dark:bg-sky-500/12 dark:text-sky-200",
-    dot: "bg-sky-500 dark:bg-sky-400",
+    chip: "border-sky-500/20 bg-sky-500/[0.07] text-sky-900 dark:border-white/[0.08] dark:bg-[var(--surface-pill)] dark:text-[#E4E4E7] dark:hover:bg-[var(--surface-pill-hover)]",
+    dot: "bg-sky-500 dark:bg-white/45",
   },
   {
-    chip: "border-violet-500/20 bg-violet-500/[0.07] text-violet-900 dark:border-violet-400/25 dark:bg-violet-500/12 dark:text-violet-200",
-    dot: "bg-violet-500 dark:bg-violet-400",
+    chip: "border-violet-500/20 bg-violet-500/[0.07] text-violet-900 dark:border-white/[0.08] dark:bg-[var(--surface-pill)] dark:text-[#E4E4E7] dark:hover:bg-[var(--surface-pill-hover)]",
+    dot: "bg-violet-500 dark:bg-white/45",
   },
   {
-    chip: "border-indigo-500/20 bg-indigo-500/[0.07] text-indigo-900 dark:border-indigo-400/25 dark:bg-indigo-500/12 dark:text-indigo-200",
-    dot: "bg-indigo-500 dark:bg-indigo-400",
+    chip: "border-indigo-500/20 bg-indigo-500/[0.07] text-indigo-900 dark:border-white/[0.08] dark:bg-[var(--surface-pill)] dark:text-[#E4E4E7] dark:hover:bg-[var(--surface-pill-hover)]",
+    dot: "bg-indigo-500 dark:bg-white/45",
   },
   {
-    chip: "border-amber-500/20 bg-amber-500/[0.08] text-amber-900 dark:border-amber-400/25 dark:bg-amber-500/12 dark:text-amber-200",
-    dot: "bg-amber-500 dark:bg-amber-400",
+    chip: "border-amber-500/20 bg-amber-500/[0.08] text-amber-900 dark:border-white/[0.08] dark:bg-[var(--surface-pill)] dark:text-[#E4E4E7] dark:hover:bg-[var(--surface-pill-hover)]",
+    dot: "bg-amber-500 dark:bg-white/45",
   },
   {
-    chip: "border-rose-500/20 bg-rose-500/[0.07] text-rose-900 dark:border-rose-400/25 dark:bg-rose-500/12 dark:text-rose-200",
-    dot: "bg-rose-500 dark:bg-rose-400",
+    chip: "border-rose-500/20 bg-rose-500/[0.07] text-rose-900 dark:border-white/[0.08] dark:bg-[var(--surface-pill)] dark:text-[#E4E4E7] dark:hover:bg-[var(--surface-pill-hover)]",
+    dot: "bg-rose-500 dark:bg-white/45",
   },
   {
-    chip: "border-cyan-500/20 bg-cyan-500/[0.07] text-cyan-900 dark:border-cyan-400/25 dark:bg-cyan-500/12 dark:text-cyan-200",
-    dot: "bg-cyan-500 dark:bg-cyan-400",
+    chip: "border-cyan-500/20 bg-cyan-500/[0.07] text-cyan-900 dark:border-white/[0.08] dark:bg-[var(--surface-pill)] dark:text-[#E4E4E7] dark:hover:bg-[var(--surface-pill-hover)]",
+    dot: "bg-cyan-500 dark:bg-white/45",
   },
 ] as const;
 
@@ -698,7 +698,7 @@ function ProfileDrawerContent({ onClose }: { onClose: () => void }) {
 
           {/* Clean Read-Only Showcase Sections or Empty State */}
           {!hasCareerDetails ? (
-            <div className="rounded-2xl border border-[var(--surface-border)] bg-[var(--surface-field)] p-8 text-center">
+            <div className="rounded-2xl border border-[var(--surface-border)] bg-[var(--surface-field)] p-8 text-center dark:bg-[var(--surface-subcard,#101115)]">
               <div className="mx-auto flex size-12 items-center justify-center">
                 <AppIcon name="sparkles" size={38} />
               </div>
@@ -767,7 +767,7 @@ function ProfileDrawerContent({ onClose }: { onClose: () => void }) {
                           {userProfile.skills.length}
                         </span>
                       </div>
-                      <div className="mt-3 rounded-2xl border border-[var(--surface-border)] bg-[var(--surface-field)] p-3.5">
+                      <div className="mt-3 rounded-2xl border border-[var(--surface-border)] bg-[var(--surface-field)] p-3.5 dark:bg-[var(--surface-subcard,#101115)]">
                         <div className="flex flex-wrap gap-1.5">
                           {userProfile.skills.map((skill, idx) => {
                             const palette =
@@ -809,7 +809,7 @@ function ProfileDrawerContent({ onClose }: { onClose: () => void }) {
                       )}
                     >
                       {userProfile.languages.length > 0 && (
-                        <div className="rounded-2xl border border-[var(--surface-border)] bg-[var(--surface-field)] p-4">
+                        <div className="rounded-2xl border border-[var(--surface-border)] bg-[var(--surface-field)] p-4 dark:bg-[var(--surface-subcard,#101115)]">
                           <div className="flex items-center gap-2">
                             <AppIcon name="languages" size={20} />
                             <span className="text-[11.5px] font-semibold tracking-wider text-zinc-600 uppercase dark:text-zinc-300">
@@ -830,7 +830,7 @@ function ProfileDrawerContent({ onClose }: { onClose: () => void }) {
                       )}
 
                       {userProfile.certifications.length > 0 && (
-                        <div className="rounded-2xl border border-[var(--surface-border)] bg-[var(--surface-field)] p-4">
+                        <div className="rounded-2xl border border-[var(--surface-border)] bg-[var(--surface-field)] p-4 dark:bg-[var(--surface-subcard,#101115)]">
                           <div className="flex items-center gap-2">
                             <AppIcon name="certificate" size={20} />
                             <span className="text-[11.5px] font-semibold tracking-wider text-zinc-600 uppercase dark:text-zinc-300">
@@ -929,7 +929,7 @@ function ProfileDrawerContent({ onClose }: { onClose: () => void }) {
                       return (
                         <div
                           key={proj.id}
-                          className="flex flex-col rounded-2xl border border-[var(--surface-border)] bg-[var(--surface-field)] p-4"
+                          className="flex flex-col rounded-2xl border border-[var(--surface-border)] bg-[var(--surface-field)] p-4 dark:bg-[var(--surface-subcard,#101115)]"
                         >
                           <div className="flex items-start justify-between gap-2">
                             <div className="min-w-0">
@@ -998,7 +998,7 @@ function ProfileDrawerContent({ onClose }: { onClose: () => void }) {
                     {userProfile.education.map((edu) => (
                       <div
                         key={edu.id}
-                        className="rounded-2xl border border-[var(--surface-border)] bg-[var(--surface-field)] px-4 py-3.5"
+                        className="rounded-2xl border border-[var(--surface-border)] bg-[var(--surface-field)] px-4 py-3.5 dark:bg-[var(--surface-subcard,#101115)]"
                       >
                         <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
                           <h4 className="text-[13.5px] font-semibold text-zinc-950 dark:text-zinc-100">
@@ -1314,10 +1314,10 @@ export function ProfileOnboardingModal({
           className={cn(
             "mt-5 flex cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed px-5 py-5 text-center transition-colors",
             isExtracting
-              ? "cursor-wait border-black/[0.14] bg-black/[0.025] dark:border-white/[0.14] dark:bg-white/[0.03]"
+              ? "cursor-wait border-black/[0.14] bg-black/[0.025] dark:border-white/[0.14] dark:bg-[var(--surface-subcard,#101115)]"
               : isDragging
                 ? "border-zinc-900 bg-black/[0.04] dark:border-white dark:bg-white/[0.06]"
-                : "border-black/[0.16] bg-black/[0.015] hover:border-black/35 hover:bg-black/[0.03] dark:border-white/[0.16] dark:bg-white/[0.02] dark:hover:border-white/35 dark:hover:bg-white/[0.04]"
+                : "border-black/[0.16] bg-black/[0.015] hover:border-black/35 hover:bg-black/[0.03] dark:border-white/[0.16] dark:bg-[var(--surface-subcard,#101115)] dark:hover:border-white/35 dark:hover:bg-[var(--surface-pill)]"
           )}
         >
           {isExtracting ? (

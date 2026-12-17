@@ -251,10 +251,10 @@ const QUICK_PILLS: QuickPillConfig[] = [
 ];
 
 const PROMPT_PILL_CLASS =
-  "inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--surface-border)] bg-[var(--surface-pill)] px-3 py-1.5 text-xs font-medium text-[#1e293b] transition-colors hover:border-[var(--accent,var(--primary))]/40 hover:bg-[var(--surface-pill-hover)] hover:text-[#0f172a] disabled:cursor-not-allowed disabled:opacity-50 dark:text-white/85 dark:hover:text-white";
+  "inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--surface-border)] bg-[var(--surface-pill)] px-3 py-1.5 text-xs font-medium text-[#1e293b] transition-colors hover:border-[var(--accent,var(--primary))]/40 hover:bg-[var(--surface-pill-hover)] hover:text-[#0f172a] disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/[0.06] dark:bg-[#282A2C] dark:text-[#E3E3E3] dark:hover:border-white/[0.12] dark:hover:bg-[#323438] dark:hover:text-white";
 
 const PROMPT_PILL_COMPACT_CLASS =
-  "inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full border border-[var(--surface-border)] bg-[var(--surface-pill)] px-2.5 py-1 text-[11px] font-medium text-[#1e293b] transition-colors hover:border-[var(--accent,var(--primary))]/40 hover:bg-[var(--surface-pill-hover)] hover:text-[#0f172a] disabled:cursor-not-allowed disabled:opacity-50 dark:text-white/85 dark:hover:text-white";
+  "inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full border border-[var(--surface-border)] bg-[var(--surface-pill)] px-2.5 py-1 text-[11px] font-medium text-[#1e293b] transition-colors hover:border-[var(--accent,var(--primary))]/40 hover:bg-[var(--surface-pill-hover)] hover:text-[#0f172a] disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/[0.06] dark:bg-[#282A2C] dark:text-[#E3E3E3] dark:hover:border-white/[0.12] dark:hover:bg-[#323438] dark:hover:text-white";
 
 const THINKING_STATUS_LABELS = [
   "Thinking...",
@@ -724,7 +724,7 @@ function InlineJobDetailCard({
             </button>
 
             {showFullDescription && (
-              <div className="mt-2 max-h-[280px] overflow-y-auto rounded-lg border border-[var(--surface-border)] bg-[var(--surface-field)] p-3 text-xs leading-relaxed whitespace-pre-wrap text-slate-700 [scrollbar-width:none] dark:text-white/80 [&::-webkit-scrollbar]:hidden">
+              <div className="mt-2 max-h-[280px] overflow-y-auto rounded-lg border border-[var(--surface-border)] bg-[var(--surface-field)] p-3 text-xs leading-relaxed whitespace-pre-wrap text-slate-700 [scrollbar-width:none] dark:bg-[var(--surface-subcard,#101115)] dark:text-white/80 [&::-webkit-scrollbar]:hidden">
                 {jobDetail.fullDescription}
               </div>
             )}
@@ -856,7 +856,7 @@ function InlineGeneratedResumeCard({
         <div
           role="tablist"
           aria-label="Tailored application documents"
-          className="inline-flex rounded-lg border border-[var(--surface-border)] bg-[var(--surface-field)] p-0.5"
+          className="inline-flex rounded-lg border border-[var(--surface-border)] bg-[var(--surface-field)] p-0.5 dark:bg-[var(--surface-subcard,#101115)]"
         >
           <button
             type="button"
@@ -865,7 +865,7 @@ function InlineGeneratedResumeCard({
             onClick={() => setActiveTab("resume")}
             className={`cursor-pointer rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
               activeTab === "resume"
-                ? "bg-white text-[#0f172a] shadow-2xs dark:bg-[var(--surface-card)] dark:text-white"
+                ? "bg-white text-[#0f172a] shadow-2xs dark:bg-[var(--surface-pill)] dark:text-white"
                 : "text-slate-600 hover:text-[#0f172a] dark:text-white/65 dark:hover:text-white"
             }`}
           >
@@ -878,7 +878,7 @@ function InlineGeneratedResumeCard({
             onClick={() => setActiveTab("cover")}
             className={`cursor-pointer rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
               activeTab === "cover"
-                ? "bg-white text-[#0f172a] shadow-2xs dark:bg-[var(--surface-card)] dark:text-white"
+                ? "bg-white text-[#0f172a] shadow-2xs dark:bg-[var(--surface-pill)] dark:text-white"
                 : "text-slate-600 hover:text-[#0f172a] dark:text-white/65 dark:hover:text-white"
             }`}
           >
@@ -906,7 +906,7 @@ function InlineGeneratedResumeCard({
       </div>
 
       {/* Document Viewer */}
-      <pre className="mt-3 max-h-[380px] overflow-y-auto rounded-lg border border-[var(--surface-border)] bg-[var(--surface-field)] p-3.5 font-mono text-xs leading-relaxed whitespace-pre-wrap text-[#0f172a] [scrollbar-width:none] dark:text-[#eef1f8] [&::-webkit-scrollbar]:hidden">
+      <pre className="mt-3 max-h-[380px] overflow-y-auto rounded-lg border border-[var(--surface-border)] bg-[var(--surface-field)] p-3.5 font-mono text-xs leading-relaxed whitespace-pre-wrap text-[#0f172a] [scrollbar-width:none] dark:bg-[var(--surface-subcard,#101115)] dark:text-[#eef1f8] [&::-webkit-scrollbar]:hidden">
         {activeContent}
       </pre>
 
@@ -1040,7 +1040,7 @@ function ProviderBrandAvatar({
         aria-label={tooltip}
         className={`relative flex size-8 items-center justify-center rounded-full border shadow-2xs transition-transform duration-150 group-hover/provider:scale-105 ${
           isGroq
-            ? "border-black/15 bg-[#0b0d12] text-white dark:border-white/[0.18] dark:bg-[#0b0d12] dark:text-white"
+            ? "border-black/15 bg-[#0b0d12] text-white dark:border-white/[0.14] dark:bg-[#1E1F20] dark:text-white"
             : "border-[#9B72CB]/30 bg-[#4285F4]/[0.08] text-[#4285F4] dark:border-[#9B72CB]/35 dark:bg-[#4285F4]/[0.14]"
         }`}
       >
@@ -2876,7 +2876,7 @@ export default function AiCopilotPage() {
                         ? isGroq
                           ? "bg-[#0b0d12] text-white ring-1 ring-black/20 shadow-2xs dark:bg-white/[0.14] dark:text-white dark:ring-white/30"
                           : "bg-[#4285F4]/12 ring-1 ring-[#9B72CB]/45 shadow-2xs dark:bg-[#4285F4]/20 dark:ring-[#9B72CB]/55"
-                        : "opacity-60 hover:bg-black/[0.05] hover:opacity-100 dark:hover:bg-white/[0.08]"
+                        : "text-[#0f172a] opacity-75 hover:bg-black/[0.05] hover:opacity-100 dark:text-white dark:hover:bg-white/[0.08]"
                     }`}
                   >
                     {isGroq ? (
@@ -2978,7 +2978,7 @@ export default function AiCopilotPage() {
             </p>
 
             {/* Theme-Harmonized Floating Prompt Card */}
-            <div className="mt-8 w-full max-w-[820px] rounded-[28px] border border-[var(--surface-border)] bg-[var(--surface-field)] p-4 text-left text-[#0f172a] shadow-[0_24px_64px_-18px_rgba(15,23,42,0.14)] transition-[border-color,box-shadow,background-color] duration-200 focus-within:border-[var(--accent,var(--primary))]/55 focus-within:bg-[var(--surface-card)] focus-within:ring-2 focus-within:ring-[var(--accent,var(--primary))]/20 sm:p-5 dark:text-zinc-100 dark:shadow-[0_20px_50px_-16px_rgba(0,0,0,0.95)]">
+            <div className="mt-8 w-full max-w-[820px] rounded-[28px] border border-[var(--surface-border)] bg-white p-4 text-left text-[#0f172a] shadow-[0_24px_64px_-18px_rgba(15,23,42,0.14)] transition-[border-color,box-shadow,background-color] duration-200 focus-within:border-[var(--accent,var(--primary))]/55 focus-within:bg-white focus-within:ring-2 focus-within:ring-[var(--accent,var(--primary))]/20 sm:p-5 dark:border-transparent dark:bg-[#1E1F20] dark:text-zinc-100 dark:shadow-[0_16px_44px_-16px_rgba(0,0,0,0.85)] dark:focus-within:border-white/[0.12] dark:focus-within:bg-[#222325]">
               <textarea
                 ref={textareaRef}
                 rows={3}
@@ -3208,7 +3208,7 @@ export default function AiCopilotPage() {
                                 return (
                                   <article
                                     key={job.id}
-                                    className="group/job relative flex flex-col justify-between overflow-hidden rounded-2xl border border-[var(--surface-border)] bg-white p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-[color-mix(in_srgb,var(--accent,var(--primary))_48%,var(--surface-border))] hover:shadow-[0_14px_34px_-16px_rgba(15,23,42,0.16)] dark:bg-[var(--surface-card)] dark:hover:bg-[var(--surface-pill-hover)] dark:hover:shadow-[0_18px_40px_-16px_color-mix(in_srgb,var(--accent,var(--primary))_24%,rgba(0,0,0,0.88))]"
+                                    className="group/job relative flex flex-col justify-between overflow-hidden rounded-2xl border border-[var(--surface-border)] bg-white p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-[color-mix(in_srgb,var(--accent,var(--primary))_48%,var(--surface-border))] hover:shadow-[0_14px_34px_-16px_rgba(15,23,42,0.16)] dark:bg-[var(--surface-subcard,#101115)] dark:hover:bg-[var(--surface-field)]/70 dark:hover:shadow-[0_18px_40px_-16px_color-mix(in_srgb,var(--accent,var(--primary))_24%,rgba(0,0,0,0.88))]"
                                   >
                                     {/* Subtle top hairline accent highlight on hover */}
                                     <span
@@ -3292,7 +3292,7 @@ export default function AiCopilotPage() {
                                           {topTags.map((tag) => (
                                             <span
                                               key={tag}
-                                              className="rounded-md bg-black/[0.04] px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-white/[0.05] dark:text-white/60"
+                                              className="rounded-md border border-transparent bg-black/[0.04] px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:border-white/[0.08] dark:bg-[var(--surface-pill)] dark:text-[#D4D4D8]"
                                             >
                                               {tag}
                                             </span>
@@ -3471,7 +3471,7 @@ export default function AiCopilotPage() {
                           </div>
 
                           <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                            <div className="rounded-lg border border-[var(--surface-border)] bg-[var(--surface-field)] px-3 py-2">
+                            <div className="rounded-lg border border-[var(--surface-border)] bg-[var(--surface-field)] px-3 py-2 dark:bg-[var(--surface-subcard,#101115)]">
                               <span className="block text-[10px] uppercase tracking-wide text-muted-foreground">
                                 Name
                               </span>
@@ -3479,7 +3479,7 @@ export default function AiCopilotPage() {
                                 {msg.extractedSummary.fullName || "Detected"}
                               </span>
                             </div>
-                            <div className="rounded-lg border border-[var(--surface-border)] bg-[var(--surface-field)] px-3 py-2">
+                            <div className="rounded-lg border border-[var(--surface-border)] bg-[var(--surface-field)] px-3 py-2 dark:bg-[var(--surface-subcard,#101115)]">
                               <span className="block text-[10px] uppercase tracking-wide text-muted-foreground">
                                 Skills
                               </span>
@@ -3487,7 +3487,7 @@ export default function AiCopilotPage() {
                                 {msg.extractedSummary.skillsCount} extracted
                               </span>
                             </div>
-                            <div className="rounded-lg border border-[var(--surface-border)] bg-[var(--surface-field)] px-3 py-2">
+                            <div className="rounded-lg border border-[var(--surface-border)] bg-[var(--surface-field)] px-3 py-2 dark:bg-[var(--surface-subcard,#101115)]">
                               <span className="block text-[10px] uppercase tracking-wide text-muted-foreground">
                                 Experience
                               </span>
@@ -3498,7 +3498,7 @@ export default function AiCopilotPage() {
                                   : "roles"}
                               </span>
                             </div>
-                            <div className="rounded-lg border border-[var(--surface-border)] bg-[var(--surface-field)] px-3 py-2">
+                            <div className="rounded-lg border border-[var(--surface-border)] bg-[var(--surface-field)] px-3 py-2 dark:bg-[var(--surface-subcard,#101115)]">
                               <span className="block text-[10px] uppercase tracking-wide text-muted-foreground">
                                 Projects
                               </span>
@@ -3633,7 +3633,7 @@ export default function AiCopilotPage() {
 
                           <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
                             {msg.profileSuggestions.fullName && (
-                              <div className="rounded-lg border border-[var(--surface-border)] bg-[var(--surface-field)] px-3 py-2">
+                              <div className="rounded-lg border border-[var(--surface-border)] bg-[var(--surface-field)] px-3 py-2 dark:bg-[var(--surface-subcard,#101115)]">
                                 <span className="block text-[10px] uppercase tracking-wide text-muted-foreground">
                                   Full Name
                                 </span>
@@ -3643,7 +3643,7 @@ export default function AiCopilotPage() {
                               </div>
                             )}
                             {msg.profileSuggestions.headline && (
-                              <div className="rounded-lg border border-[var(--surface-border)] bg-[var(--surface-field)] px-3 py-2">
+                              <div className="rounded-lg border border-[var(--surface-border)] bg-[var(--surface-field)] px-3 py-2 dark:bg-[var(--surface-subcard,#101115)]">
                                 <span className="block text-[10px] uppercase tracking-wide text-muted-foreground">
                                   Headline
                                 </span>
@@ -3653,7 +3653,7 @@ export default function AiCopilotPage() {
                               </div>
                             )}
                             {msg.profileSuggestions.targetRole && (
-                              <div className="rounded-lg border border-[var(--surface-border)] bg-[var(--surface-field)] px-3 py-2">
+                              <div className="rounded-lg border border-[var(--surface-border)] bg-[var(--surface-field)] px-3 py-2 dark:bg-[var(--surface-subcard,#101115)]">
                                 <span className="block text-[10px] uppercase tracking-wide text-muted-foreground">
                                   Target Role
                                 </span>
@@ -3663,7 +3663,7 @@ export default function AiCopilotPage() {
                               </div>
                             )}
                             {msg.profileSuggestions.location && (
-                              <div className="rounded-lg border border-[var(--surface-border)] bg-[var(--surface-field)] px-3 py-2">
+                              <div className="rounded-lg border border-[var(--surface-border)] bg-[var(--surface-field)] px-3 py-2 dark:bg-[var(--surface-subcard,#101115)]">
                                 <span className="block text-[10px] uppercase tracking-wide text-muted-foreground">
                                   Location
                                 </span>
@@ -3673,7 +3673,7 @@ export default function AiCopilotPage() {
                               </div>
                             )}
                             {msg.profileSuggestions.experienceLevel && (
-                              <div className="rounded-lg border border-[var(--surface-border)] bg-[var(--surface-field)] px-3 py-2">
+                              <div className="rounded-lg border border-[var(--surface-border)] bg-[var(--surface-field)] px-3 py-2 dark:bg-[var(--surface-subcard,#101115)]">
                                 <span className="block text-[10px] uppercase tracking-wide text-muted-foreground">
                                   Experience Level
                                 </span>
@@ -3683,7 +3683,7 @@ export default function AiCopilotPage() {
                               </div>
                             )}
                             {msg.profileSuggestions.workPreference && (
-                              <div className="rounded-lg border border-[var(--surface-border)] bg-[var(--surface-field)] px-3 py-2">
+                              <div className="rounded-lg border border-[var(--surface-border)] bg-[var(--surface-field)] px-3 py-2 dark:bg-[var(--surface-subcard,#101115)]">
                                 <span className="block text-[10px] uppercase tracking-wide text-muted-foreground">
                                   Work Preference
                                 </span>
@@ -3693,7 +3693,7 @@ export default function AiCopilotPage() {
                               </div>
                             )}
                             {msg.profileSuggestions.linkedinUrl && (
-                              <div className="rounded-lg border border-[var(--surface-border)] bg-[var(--surface-field)] px-3 py-2">
+                              <div className="rounded-lg border border-[var(--surface-border)] bg-[var(--surface-field)] px-3 py-2 dark:bg-[var(--surface-subcard,#101115)]">
                                 <span className="block text-[10px] uppercase tracking-wide text-muted-foreground">
                                   LinkedIn
                                 </span>
@@ -3703,7 +3703,7 @@ export default function AiCopilotPage() {
                               </div>
                             )}
                             {msg.profileSuggestions.githubUrl && (
-                              <div className="rounded-lg border border-[var(--surface-border)] bg-[var(--surface-field)] px-3 py-2">
+                              <div className="rounded-lg border border-[var(--surface-border)] bg-[var(--surface-field)] px-3 py-2 dark:bg-[var(--surface-subcard,#101115)]">
                                 <span className="block text-[10px] uppercase tracking-wide text-muted-foreground">
                                   GitHub
                                 </span>
@@ -3713,7 +3713,7 @@ export default function AiCopilotPage() {
                               </div>
                             )}
                             {msg.profileSuggestions.portfolioUrl && (
-                              <div className="rounded-lg border border-[var(--surface-border)] bg-[var(--surface-field)] px-3 py-2">
+                              <div className="rounded-lg border border-[var(--surface-border)] bg-[var(--surface-field)] px-3 py-2 dark:bg-[var(--surface-subcard,#101115)]">
                                 <span className="block text-[10px] uppercase tracking-wide text-muted-foreground">
                                   Portfolio
                                 </span>
@@ -3725,7 +3725,7 @@ export default function AiCopilotPage() {
                           </div>
 
                           {msg.profileSuggestions.summary && (
-                            <div className="mt-2 rounded-lg border border-[var(--surface-border)] bg-[var(--surface-field)] px-3 py-2">
+                            <div className="mt-2 rounded-lg border border-[var(--surface-border)] bg-[var(--surface-field)] px-3 py-2 dark:bg-[var(--surface-subcard,#101115)]">
                               <span className="block text-[10px] uppercase tracking-wide text-muted-foreground">
                                 Summary
                               </span>
@@ -3942,7 +3942,7 @@ export default function AiCopilotPage() {
               </div>
             )}
 
-            <div className="mx-auto w-full max-w-[980px] rounded-2xl border border-[var(--surface-border)] bg-white px-3 py-2 text-[#0f172a] shadow-[0_18px_48px_-16px_rgba(15,23,42,0.14)] transition-[border-color,box-shadow,background-color] duration-200 focus-within:border-[var(--accent,var(--primary))]/55 focus-within:ring-2 focus-within:ring-[var(--accent,var(--primary))]/20 sm:px-3.5 sm:py-2.5 dark:bg-[var(--surface-field)] dark:text-zinc-100 dark:shadow-[0_20px_50px_-16px_rgba(0,0,0,0.95)] dark:focus-within:bg-[var(--surface-card)]">
+            <div className="mx-auto w-full max-w-[980px] rounded-[26px] border border-[var(--surface-border)] bg-white px-3 py-2 text-[#0f172a] shadow-[0_18px_48px_-16px_rgba(15,23,42,0.14)] transition-[border-color,box-shadow,background-color] duration-200 focus-within:border-[var(--accent,var(--primary))]/55 focus-within:ring-2 focus-within:ring-[var(--accent,var(--primary))]/20 sm:px-3.5 sm:py-2.5 dark:border-transparent dark:bg-[#1E1F20] dark:text-zinc-100 dark:shadow-[0_14px_40px_-14px_rgba(0,0,0,0.85)] dark:focus-within:border-white/[0.12] dark:focus-within:bg-[#222325]">
               <textarea
                 ref={textareaRef}
                 rows={1}
@@ -3966,7 +3966,7 @@ export default function AiCopilotPage() {
                     className={`inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full border transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
                       highlightUpload
                         ? "border-[var(--accent,var(--primary))]/60 bg-[var(--surface-pill-hover)] text-foreground ring-2 ring-[var(--accent,var(--primary))]/25"
-                        : "border-[var(--surface-border)] bg-[var(--surface-pill)] text-slate-600 hover:border-[var(--accent,var(--primary))]/40 hover:bg-[var(--surface-pill-hover)] hover:text-[#0f172a] dark:text-white/75 dark:hover:text-white"
+                        : "border-[var(--surface-border)] bg-[var(--surface-pill)] text-slate-600 hover:border-[var(--accent,var(--primary))]/40 hover:bg-[var(--surface-pill-hover)] hover:text-[#0f172a] dark:border-white/[0.06] dark:bg-[#282A2C] dark:text-[#E3E3E3] dark:hover:border-white/[0.12] dark:hover:bg-[#323438] dark:hover:text-white"
                     }`}
                   >
                     {isUploadingResume ? (

@@ -52,7 +52,7 @@ const PRIMARY_PILL_CLASS =
   "group relative overflow-hidden rounded-full bg-[var(--accent,var(--primary))] text-[var(--accent-ink,var(--primary-foreground))] shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-[var(--accent,var(--primary))]";
 
 const GLASS_INNER_PANEL_CLASS =
-  "rounded-2xl border border-[var(--surface-border)] bg-[var(--surface-field)]";
+  "rounded-2xl border border-[var(--surface-border)] bg-black/[0.02] dark:bg-[var(--surface-subcard,#101115)]";
 
 const SELECT_BASE_CLASS =
   "h-9 w-full appearance-none rounded-full border border-[var(--surface-border)] bg-[var(--surface-field)] pl-4 pr-9 text-sm font-medium text-foreground outline-none transition-all hover:bg-[var(--surface-field-hover)] focus:border-[var(--accent,var(--primary))]/60 focus:ring-2 focus:ring-[var(--accent,var(--primary))]/25 dark:[color-scheme:dark]";
@@ -156,7 +156,7 @@ function ColorHexRow({
             ).map((ch) => (
               <label
                 key={ch.key}
-                className="flex items-center gap-1 rounded-full border border-[var(--surface-border)] bg-[var(--surface-field)] px-2.5 py-1 focus-within:border-[var(--accent,var(--primary))]/60"
+                className="flex items-center gap-1 rounded-full border border-[var(--surface-border)] bg-[var(--surface-field)] px-2.5 py-1 hover:bg-[var(--surface-field-hover)] focus-within:border-[var(--accent,var(--primary))]/60"
               >
                 <span className="text-[11px] font-semibold text-muted-foreground">
                   {ch.label}
@@ -655,7 +655,7 @@ export default function SettingsPage() {
           />
         </CardContent>
 
-        <CardFooter className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--surface-border)] bg-[var(--surface-field)] px-6 py-3.5">
+        <CardFooter className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--surface-border)] bg-black/[0.02] px-6 py-3.5 dark:bg-[var(--surface-subcard,#101115)]">
           <span className="text-xs font-medium text-muted-foreground">
             Generated Surface Scale
           </span>

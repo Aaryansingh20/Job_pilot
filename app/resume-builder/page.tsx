@@ -327,7 +327,7 @@ const STUDIO_PANEL_CLASS =
   "rounded-2xl border border-[var(--surface-border)] bg-[var(--surface-card)] shadow-sm";
 
 const COMPACT_INNER_CARD_CLASS =
-  "rounded-xl border border-[var(--surface-border)] bg-black/[0.02] dark:bg-[#050507]";
+  "rounded-xl border border-[var(--surface-border)] bg-black/[0.02] dark:bg-[var(--surface-subcard,#101115)]";
 
 const GLASS_PILL_BUTTON_CLASS =
   "h-8 rounded-full border border-[var(--surface-border)] bg-[var(--surface-pill)] px-3.5 text-xs font-medium text-muted-foreground transition-[border-color,background-color,color,transform] duration-150 hover:-translate-y-0.5 hover:bg-[var(--surface-pill-hover)] hover:text-foreground";
@@ -341,12 +341,15 @@ const GLASS_INPUT_CLASS =
 const GLASS_TEXTAREA_CLASS =
   "rounded-xl border border-[var(--surface-border)] bg-[var(--surface-field)] text-sm leading-relaxed text-foreground placeholder:text-muted-foreground transition-[border-color,background-color] duration-150 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden hover:bg-[var(--surface-field-hover)] focus-visible:border-[var(--accent,var(--primary))]/60 focus-visible:ring-2 focus-visible:ring-[var(--accent,var(--primary))]/20";
 
+const DARK_CHIP_PILL_CLASS =
+  "dark:border-white/[0.08] dark:bg-[var(--surface-pill)] dark:text-[#E4E4E7] dark:hover:border-[var(--accent,var(--primary))]/35 dark:hover:bg-[var(--surface-pill-hover)]";
+
 const DARK_CHIP_PALETTES = [
-  "dark:border-sky-400/25 dark:bg-sky-500/12 dark:text-sky-200 dark:hover:border-sky-400/45 dark:hover:bg-sky-500/20",
-  "dark:border-violet-400/25 dark:bg-violet-500/12 dark:text-violet-200 dark:hover:border-violet-400/45 dark:hover:bg-violet-500/20",
-  "dark:border-cyan-400/25 dark:bg-cyan-500/12 dark:text-cyan-200 dark:hover:border-cyan-400/45 dark:hover:bg-cyan-500/20",
-  "dark:border-amber-400/25 dark:bg-amber-500/12 dark:text-amber-200 dark:hover:border-amber-400/45 dark:hover:bg-amber-500/20",
-  "dark:border-rose-400/25 dark:bg-rose-500/12 dark:text-rose-200 dark:hover:border-rose-400/45 dark:hover:bg-rose-500/20",
+  DARK_CHIP_PILL_CLASS,
+  DARK_CHIP_PILL_CLASS,
+  DARK_CHIP_PILL_CLASS,
+  DARK_CHIP_PILL_CLASS,
+  DARK_CHIP_PILL_CLASS,
 ] as const;
 
 function getSectionIconName(sectionKey: string): AppIconName {
@@ -1908,7 +1911,7 @@ const TemplateShowcaseView = React.memo(function TemplateShowcaseView({
                 <span
                   className={`rounded-full px-1 text-[10px] tabular-nums ${
                     active
-                      ? "bg-black/15 text-current dark:bg-black/20"
+                      ? "bg-[var(--accent-ink,var(--primary-foreground))]/15 text-current"
                       : "bg-[var(--surface-card)] text-muted-foreground"
                   }`}
                 >
@@ -2512,7 +2515,7 @@ function ReorderableSectionCard({
       onDragLeave={() => onDragLeave(sectionKey)}
       onDrop={(e) => onDrop(e, sectionKey)}
       onDragEnd={onDragEnd}
-      className={`rounded-2xl border bg-black/[0.02] transition-colors dark:bg-[#050507] ${
+      className={`rounded-2xl border bg-black/[0.02] transition-colors dark:bg-[var(--surface-subcard,#101115)] ${
         compact ? "space-y-2 px-3.5 py-2.5" : "space-y-3 p-4 sm:p-5"
       } ${
         isDropTarget

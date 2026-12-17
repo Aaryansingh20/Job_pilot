@@ -33,7 +33,7 @@ const PRIMARY_PILL_CLASS =
   "group relative overflow-hidden rounded-full bg-[var(--accent,var(--primary))] text-[var(--accent-ink,var(--primary-foreground))] shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-[var(--accent,var(--primary))]";
 
 const GLASS_INNER_PANEL_CLASS =
-  "rounded-2xl border border-[var(--surface-border)] bg-[var(--surface-field)]";
+  "rounded-2xl border border-[var(--surface-border)] bg-black/[0.02] dark:bg-[var(--surface-subcard,#101115)]";
 
 const SALARY_INPUT_CLASS =
   "h-10 rounded-xl border border-[var(--surface-border)] bg-[var(--surface-field)] px-4 text-sm text-foreground placeholder:text-muted-foreground hover:bg-[var(--surface-field-hover)] focus-visible:border-[var(--accent,var(--primary))]/60 focus-visible:ring-2 focus-visible:ring-[var(--accent,var(--primary))]/20";

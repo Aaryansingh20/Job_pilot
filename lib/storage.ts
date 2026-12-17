@@ -229,6 +229,28 @@ export const storage = {
       merged.customAccentHex = legacyMatch.nextHex;
     }
 
+    const legacyPreOledBgHexes = new Set([
+      "#06080D",
+      "#070B0A",
+      "#0B0907",
+      "#09070C",
+      "#0C0708",
+      "#09090B",
+      "#0A0A0C",
+      "#08090C",
+      "#080909",
+      "#060908",
+      "#0A0806",
+      "#08070C",
+      "#0A0708",
+      "#07090A",
+      "#0B0E0D",
+      "#070708",
+    ]);
+    if (legacyPreOledBgHexes.has(merged.customBgHex.toUpperCase())) {
+      merged.customBgHex = getDarkPreset(merged.darkPreset).bgHex;
+    }
+
     return merged;
   },
   saveSettings: (s: JobPilotSettings) => writeJson(KEYS.settings, s),

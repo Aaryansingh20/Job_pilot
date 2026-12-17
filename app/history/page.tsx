@@ -46,7 +46,7 @@ const PRIMARY_PILL_CLASS =
   "group relative overflow-hidden rounded-full bg-[var(--accent,var(--primary))] text-[var(--accent-ink,var(--primary-foreground))] shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-[var(--accent,var(--primary))]";
 
 const GLASS_INNER_PANEL_CLASS =
-  "rounded-2xl border border-[var(--surface-border)] bg-[var(--surface-field)]";
+  "rounded-2xl border border-[var(--surface-border)] bg-black/[0.02] dark:bg-[var(--surface-subcard,#101115)]";
 
 export default function HistoryPage() {
   const router = useRouter();
@@ -302,8 +302,8 @@ export default function HistoryPage() {
                       key={run.id}
                       className={`shrink-0 cursor-pointer [--card-spacing:--spacing(5)] ${GLASS_CARD_STATIC_CLASS} ${
                         isSelected
-                          ? "ring-2 ring-[var(--accent,var(--primary))] bg-[var(--surface-pill)]"
-                          : "hover:border-[var(--surface-border)] hover:bg-[var(--surface-pill-hover)]"
+                          ? "ring-2 ring-[var(--accent,var(--primary))] bg-[var(--surface-pill)] dark:bg-[var(--surface-subcard,#101115)]"
+                          : "hover:border-[var(--surface-border)] hover:bg-[var(--surface-pill-hover)] dark:hover:bg-[var(--surface-field)]/50"
                       }`}
                       onClick={() => handleSelectRun(run.id)}
                     >
@@ -494,8 +494,8 @@ export default function HistoryPage() {
                       key={doc.id}
                       className={`shrink-0 cursor-pointer [--card-spacing:--spacing(5)] ${GLASS_CARD_STATIC_CLASS} ${
                         isSelected
-                          ? "ring-2 ring-[var(--accent,var(--primary))] bg-[var(--surface-pill)]"
-                          : "hover:border-[var(--surface-border)] hover:bg-[var(--surface-pill-hover)]"
+                          ? "ring-2 ring-[var(--accent,var(--primary))] bg-[var(--surface-pill)] dark:bg-[var(--surface-subcard,#101115)]"
+                          : "hover:border-[var(--surface-border)] hover:bg-[var(--surface-pill-hover)] dark:hover:bg-[var(--surface-field)]/50"
                       }`}
                       onClick={() => setSelectedDocId(doc.id)}
                     >

@@ -301,6 +301,25 @@ function clamp(val: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, val));
 }
 
+function blendHex(hexA: string, hexB: string, weightB: number): string {
+  const a = normalizeHex(hexA, DEFAULT_CUSTOM_BG_HEX).slice(1);
+  const b = normalizeHex(hexB, DEFAULT_CUSTOM_BG_HEX).slice(1);
+  const t = clamp(weightB, 0, 1);
+  const s = 1 - t;
+  const r = Math.round(
+    parseInt(a.slice(0, 2), 16) * s + parseInt(b.slice(0, 2), 16) * t
+  );
+  const g = Math.round(
+    parseInt(a.slice(2, 4), 16) * s + parseInt(b.slice(2, 4), 16) * t
+  );
+  const bl = Math.round(
+    parseInt(a.slice(4, 6), 16) * s + parseInt(b.slice(4, 6), 16) * t
+  );
+  const toHex = (n: number) =>
+    clamp(n, 0, 255).toString(16).padStart(2, "0").toUpperCase();
+  return `#${toHex(r)}${toHex(g)}${toHex(bl)}`;
+}
+
 function srgbToLinear(c: number): number {
   return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
 }
@@ -460,34 +479,67 @@ export function buildCustomThemeVariables(
         : hexToOklab(DEFAULT_CUSTOM_FG_HEX);
     const acc = rawAcc;
 
+    const backgroundCss = rawBg.L <= 0.45 ? rawBgHex : oklabToOklchCss(bg);
+    const resolvedBgHexForBlend =
+      rawBg.L <= 0.45
+        ? rawBgHex
+        : blendHex(DEFAULT_CUSTOM_BG_HEX, rawAccHex, 0.04);
+
     // Distinct OLED obsidian tonal surface ladder anchored to bg -> fg with subtle accent harmony
     const sidebar = shiftLightness(
       mixOklab(bg, acc, 0.015),
       Math.min(0.055, bg.L + 0.03)
     );
 
-    const surfaceCard = mixOklab(
-      mixOklab(bg, fg, isStrong ? 0.048 : 0.028),
-      acc,
-      0.012
-    );
-    const surfaceField = mixOklab(
-      mixOklab(bg, fg, isStrong ? 0.095 : 0.068),
-      acc,
-      0.014
-    );
-    const surfaceFieldHover = mixOklab(
-      mixOklab(bg, fg, isStrong ? 0.13 : 0.10),
-      acc,
-      0.018
-    );
-    const surfacePill = surfaceField;
-    const surfacePillHover = surfaceFieldHover;
+    const isNearBlackBg = bg.L <= 0.16;
+    const isMonoBlack =
+      backgroundCss === DEFAULT_CUSTOM_BG_HEX &&
+      (preset.id === "mono" || isDefaultAccent);
 
-    const card = surfaceCard;
+    let surfaceCardCss: string;
+    let surfaceSubcardCss: string;
+    let surfaceFieldCss: string;
+    let surfaceFieldHoverCss: string;
+
+    if (isNearBlackBg) {
+      surfaceCardCss = isMonoBlack
+        ? "#0B0B0C"
+        : blendHex(resolvedBgHexForBlend, "#0B0B0C", 0.9);
+      surfaceSubcardCss = isMonoBlack
+        ? "#131314"
+        : blendHex(resolvedBgHexForBlend, "#131314", 0.92);
+      surfaceFieldCss = "#1E1F20";
+      surfaceFieldHoverCss = "#282A2C";
+    } else {
+      const surfaceCard = mixOklab(
+        mixOklab(bg, fg, isStrong ? 0.048 : 0.028),
+        acc,
+        0.012
+      );
+      const surfaceSubcard = mixOklab(
+        mixOklab(bg, fg, isStrong ? 0.08 : 0.055),
+        acc,
+        0.013
+      );
+      const surfaceField = mixOklab(
+        mixOklab(bg, fg, isStrong ? 0.12 : 0.09),
+        acc,
+        0.014
+      );
+      const surfaceFieldHover = mixOklab(
+        mixOklab(bg, fg, isStrong ? 0.16 : 0.125),
+        acc,
+        0.018
+      );
+      surfaceCardCss = oklabToOklchCss(surfaceCard);
+      surfaceSubcardCss = oklabToOklchCss(surfaceSubcard);
+      surfaceFieldCss = oklabToOklchCss(surfaceField);
+      surfaceFieldHoverCss = oklabToOklchCss(surfaceFieldHover);
+    }
+
+    const surfacePillCss = surfaceFieldCss;
+    const surfacePillHoverCss = surfaceFieldHoverCss;
     const popover = mixOklab(mixOklab(bg, fg, 0.062), acc, 0.014);
-    const muted = surfaceField;
-    const secondary = surfacePill;
     const surfaceAccent = mixOklab(bg, acc, isStrong ? 0.22 : 0.16);
     const sidebarAccent = mixOklab(sidebar, acc, isStrong ? 0.22 : 0.16);
 
@@ -499,12 +551,15 @@ export function buildCustomThemeVariables(
     const accentFg = mixOklab(fg, acc, 0.05);
 
     const borderTint = mixOklab(fg, acc, 0.08);
-    const borderAlpha = isStrong ? 19 : 10;
-    const inputAlpha = isStrong ? 24 : 13;
-    const sidebarBorderAlpha = isStrong ? 18 : 9;
-    const surfaceBorderCss = oklabToOklchCss(borderTint, borderAlpha);
+    const borderAlpha = isStrong ? 10 : 5;
+    const inputAlpha = isStrong ? 12 : 7;
+    const sidebarBorderAlpha = isStrong ? 10 : 6;
+    const surfaceBorderCss = isMonoBlack
+      ? isStrong
+        ? "rgba(255, 255, 255, 0.10)"
+        : "rgba(255, 255, 255, 0.05)"
+      : oklabToOklchCss(borderTint, borderAlpha);
 
-    const backgroundCss = rawBg.L <= 0.45 ? rawBgHex : oklabToOklchCss(bg);
     const foregroundCss =
       rawFg.L >= 0.6 ? rawFgHex : DEFAULT_CUSTOM_FG_HEX;
     const isAuroraPalette =
@@ -520,12 +575,6 @@ export function buildCustomThemeVariables(
     const accentCss = rawAccHex;
     const [glow1Css, glow2Css, glow3Css] = resolveGlowTriplet(true);
 
-    const surfaceCardCss = oklabToOklchCss(surfaceCard);
-    const surfaceFieldCss = oklabToOklchCss(surfaceField);
-    const surfaceFieldHoverCss = oklabToOklchCss(surfaceFieldHover);
-    const surfacePillCss = oklabToOklchCss(surfacePill);
-    const surfacePillHoverCss = oklabToOklchCss(surfacePillHover);
-
     return {
       "--bg": backgroundCss,
       "--accent": accentCss,
@@ -534,6 +583,7 @@ export function buildCustomThemeVariables(
       "--glow-2": glow2Css,
       "--glow-3": glow3Css,
       "--surface-card": surfaceCardCss,
+      "--surface-subcard": surfaceSubcardCss,
       "--surface-field": surfaceFieldCss,
       "--surface-field-hover": surfaceFieldHoverCss,
       "--surface-pill": surfacePillCss,
@@ -543,19 +593,19 @@ export function buildCustomThemeVariables(
       "--foreground": foregroundCss,
       "--sidebar": oklabToOklchCss(sidebar),
       "--sidebar-foreground": oklabToOklchCss(sidebarFg),
-      "--card": oklabToOklchCss(card),
+      "--card": surfaceCardCss,
       "--card-foreground": foregroundCss,
       "--popover": oklabToOklchCss(popover),
       "--popover-foreground": foregroundCss,
-      "--secondary": oklabToOklchCss(secondary),
+      "--secondary": surfacePillCss,
       "--secondary-foreground": oklabToOklchCss(secondaryFg),
-      "--muted": oklabToOklchCss(muted),
+      "--muted": surfaceFieldCss,
       "--muted-foreground": mutedFgCss,
       "--surface-accent": oklabToOklchCss(surfaceAccent),
       "--accent-foreground": oklabToOklchCss(accentFg),
       "--sidebar-accent": oklabToOklchCss(sidebarAccent),
       "--sidebar-accent-foreground": oklabToOklchCss(accentFg),
-      "--border": oklabToOklchCss(borderTint, borderAlpha),
+      "--border": surfaceBorderCss,
       "--input": oklabToOklchCss(borderTint, inputAlpha),
       "--sidebar-border": oklabToOklchCss(borderTint, sidebarBorderAlpha),
       "--primary": accentCss,
@@ -685,6 +735,7 @@ export function buildCustomThemeVariables(
     "--glow-2": glow2Css,
     "--glow-3": glow3Css,
     "--surface-card": surfaceCardCss,
+    "--surface-subcard": "rgba(15, 23, 42, 0.025)",
     "--surface-field": surfaceFieldCss,
     "--surface-field-hover": surfaceFieldHoverCss,
     "--surface-pill": surfacePillCss,

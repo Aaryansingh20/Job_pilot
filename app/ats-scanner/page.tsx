@@ -39,7 +39,7 @@ const GLASS_SURFACE_CLASS =
   "rounded-2xl border border-[var(--surface-border)] bg-[var(--surface-card)] shadow-[0_18px_42px_-20px_rgba(11,14,13,0.10)] dark:shadow-[0_18px_42px_-20px_rgba(0,0,0,0.65)]";
 
 const GLASS_INNER_CARD_CLASS =
-  "rounded-xl border border-[var(--surface-border)] bg-[var(--surface-field)]";
+  "rounded-xl border border-[var(--surface-border)] bg-black/[0.02] dark:bg-[var(--surface-subcard,#101115)]";
 
 const GLASS_PILL_BUTTON_CLASS =
   "h-9 rounded-full border border-[var(--surface-border)] bg-[var(--surface-pill)] px-4 text-xs font-medium text-muted-foreground transition-[border-color,background-color,color,transform] duration-200 hover:-translate-y-0.5 hover:bg-[var(--surface-pill-hover)] hover:text-foreground sm:text-sm";

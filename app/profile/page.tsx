@@ -43,7 +43,7 @@ const SURFACE_CARD_CLASS =
   "rounded-2xl border border-[var(--surface-border)] bg-[var(--surface-card)] shadow-[0_14px_34px_-22px_rgba(15,23,42,0.12)] dark:shadow-[0_18px_42px_-24px_rgba(0,0,0,0.65)]";
 
 const SUB_CARD_CLASS =
-  "rounded-xl border border-[var(--surface-border)] bg-black/[0.02] dark:bg-[#050507] transition-colors duration-200";
+  "rounded-xl border border-[var(--surface-border)] bg-black/[0.02] dark:bg-[var(--surface-subcard,#101115)] transition-colors duration-200";
 
 const STUDIO_INPUT_CLASS =
   "h-10 rounded-xl border border-[var(--surface-border)] bg-[var(--surface-field)] px-3.5 text-sm text-foreground shadow-none transition-[color,background-color,border-color,box-shadow] duration-200 placeholder:text-muted-foreground/70 hover:bg-[var(--surface-field-hover)] focus-visible:border-[var(--accent,var(--primary))]/60 focus-visible:ring-2 focus-visible:ring-[var(--accent,var(--primary))]/20";
@@ -60,30 +60,34 @@ const SECONDARY_BTN_CLASS =
 const PRIMARY_BTN_CLASS =
   "rounded-xl bg-[var(--accent,var(--primary))] text-[var(--accent-ink,var(--primary-foreground))] shadow-sm transition-opacity duration-200 hover:opacity-90";
 
+const DARK_CHIP_PILL_CLASS =
+  "dark:border-white/[0.08] dark:bg-[var(--surface-pill)] dark:text-[#E4E4E7] dark:hover:border-[var(--accent,var(--primary))]/35 dark:hover:bg-[var(--surface-pill-hover)]";
+const DARK_CHIP_DOT_CLASS = "dark:bg-white/45";
+
 const CHIP_TONES = [
   {
-    chip: "bg-sky-50 border-sky-200/90 text-sky-700 hover:border-sky-300 dark:bg-sky-500/12 dark:border-sky-400/25 dark:text-sky-200 dark:hover:border-sky-400/45 dark:hover:bg-sky-500/18",
-    dot: "bg-sky-500 dark:bg-sky-400",
+    chip: `bg-sky-50 border-sky-200/90 text-sky-700 hover:border-sky-300 ${DARK_CHIP_PILL_CLASS}`,
+    dot: `bg-sky-500 ${DARK_CHIP_DOT_CLASS}`,
   },
   {
-    chip: "bg-violet-50 border-violet-200/90 text-violet-700 hover:border-violet-300 dark:bg-violet-500/12 dark:border-violet-400/25 dark:text-violet-200 dark:hover:border-violet-400/45 dark:hover:bg-violet-500/18",
-    dot: "bg-violet-500 dark:bg-violet-400",
+    chip: `bg-violet-50 border-violet-200/90 text-violet-700 hover:border-violet-300 ${DARK_CHIP_PILL_CLASS}`,
+    dot: `bg-violet-500 ${DARK_CHIP_DOT_CLASS}`,
   },
   {
-    chip: "bg-indigo-50 border-indigo-200/90 text-indigo-700 hover:border-indigo-300 dark:bg-indigo-500/12 dark:border-indigo-400/25 dark:text-indigo-200 dark:hover:border-indigo-400/45 dark:hover:bg-indigo-500/18",
-    dot: "bg-indigo-500 dark:bg-indigo-400",
+    chip: `bg-indigo-50 border-indigo-200/90 text-indigo-700 hover:border-indigo-300 ${DARK_CHIP_PILL_CLASS}`,
+    dot: `bg-indigo-500 ${DARK_CHIP_DOT_CLASS}`,
   },
   {
-    chip: "bg-amber-50 border-amber-200/90 text-amber-700 hover:border-amber-300 dark:bg-amber-500/12 dark:border-amber-400/25 dark:text-amber-200 dark:hover:border-amber-400/45 dark:hover:bg-amber-500/18",
-    dot: "bg-amber-500 dark:bg-amber-400",
+    chip: `bg-amber-50 border-amber-200/90 text-amber-700 hover:border-amber-300 ${DARK_CHIP_PILL_CLASS}`,
+    dot: `bg-amber-500 ${DARK_CHIP_DOT_CLASS}`,
   },
   {
-    chip: "bg-rose-50 border-rose-200/90 text-rose-700 hover:border-rose-300 dark:bg-rose-500/12 dark:border-rose-400/25 dark:text-rose-200 dark:hover:border-rose-400/45 dark:hover:bg-rose-500/18",
-    dot: "bg-rose-500 dark:bg-rose-400",
+    chip: `bg-rose-50 border-rose-200/90 text-rose-700 hover:border-rose-300 ${DARK_CHIP_PILL_CLASS}`,
+    dot: `bg-rose-500 ${DARK_CHIP_DOT_CLASS}`,
   },
   {
-    chip: "bg-cyan-50 border-cyan-200/90 text-cyan-700 hover:border-cyan-300 dark:bg-cyan-500/12 dark:border-cyan-400/25 dark:text-cyan-200 dark:hover:border-cyan-400/45 dark:hover:bg-cyan-500/18",
-    dot: "bg-cyan-500 dark:bg-cyan-400",
+    chip: `bg-cyan-50 border-cyan-200/90 text-cyan-700 hover:border-cyan-300 ${DARK_CHIP_PILL_CLASS}`,
+    dot: `bg-cyan-500 ${DARK_CHIP_DOT_CLASS}`,
   },
 ] as const;
 
@@ -1231,7 +1235,7 @@ export default function UserProfilePage() {
                   avatarUrl={draft.avatarUrl}
                   name={draft.fullName}
                   size="xl"
-                  className="size-24 shadow-lg ring-4 ring-white sm:size-28 dark:ring-[#12141c]"
+                  className="size-24 shadow-lg ring-4 ring-white sm:size-28 dark:ring-[var(--surface-card)]"
                 />
                 <button
                   type="button"
@@ -1581,7 +1585,7 @@ export default function UserProfilePage() {
                   onClick={() => setImportMode("file")}
                   className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
                     importMode === "file"
-                      ? "bg-[var(--surface-card)] text-foreground shadow-xs"
+                      ? "bg-[var(--accent,var(--primary))] text-[var(--accent-ink,var(--primary-foreground))] shadow-xs"
                       : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
@@ -1593,7 +1597,7 @@ export default function UserProfilePage() {
                   onClick={() => setImportMode("paste")}
                   className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
                     importMode === "paste"
-                      ? "bg-[var(--surface-card)] text-foreground shadow-xs"
+                      ? "bg-[var(--accent,var(--primary))] text-[var(--accent-ink,var(--primary-foreground))] shadow-xs"
                       : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
@@ -1616,7 +1620,7 @@ export default function UserProfilePage() {
                       }}
                       className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors ${
                         activeProvider === provider.id
-                          ? "bg-[var(--surface-card)] text-foreground shadow-xs"
+                          ? "bg-[var(--accent,var(--primary))] text-[var(--accent-ink,var(--primary-foreground))] shadow-xs"
                           : "text-muted-foreground hover:text-foreground"
                       }`}
                     >
@@ -1788,7 +1792,7 @@ export default function UserProfilePage() {
                   <span
                     className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${
                       active
-                        ? "bg-black/15 text-current dark:bg-black/25"
+                        ? "bg-[var(--accent-ink,var(--primary-foreground))]/15 text-current"
                         : "bg-neutral-100 text-muted-foreground dark:bg-white/[0.08] dark:text-zinc-300"
                     }`}
                   >
@@ -2121,7 +2125,7 @@ export default function UserProfilePage() {
             description="Press Enter or comma to add tags quickly. Click any tag's × to remove."
           />
 
-          <div className="rounded-2xl border border-[var(--surface-border)] bg-black/[0.02] dark:bg-[#050507] p-4 sm:p-5">
+          <div className="rounded-2xl border border-[var(--surface-border)] bg-black/[0.02] dark:bg-[var(--surface-subcard,#101115)] p-4 sm:p-5">
             <ChipEditor
               id="profile-skills-input"
               label="Core Skills"
@@ -2135,7 +2139,7 @@ export default function UserProfilePage() {
           </div>
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <div className="rounded-2xl border border-[var(--surface-border)] bg-black/[0.02] dark:bg-[#050507] p-4 sm:p-5">
+            <div className="rounded-2xl border border-[var(--surface-border)] bg-black/[0.02] dark:bg-[var(--surface-subcard,#101115)] p-4 sm:p-5">
               <ChipEditor
                 id="profile-languages-input"
                 label="Languages"
@@ -2148,7 +2152,7 @@ export default function UserProfilePage() {
               />
             </div>
 
-            <div className="rounded-2xl border border-[var(--surface-border)] bg-black/[0.02] dark:bg-[#050507] p-4 sm:p-5">
+            <div className="rounded-2xl border border-[var(--surface-border)] bg-black/[0.02] dark:bg-[var(--surface-subcard,#101115)] p-4 sm:p-5">
               <ChipEditor
                 id="profile-certifications-input"
                 label="Certifications"

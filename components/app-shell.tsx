@@ -304,7 +304,7 @@ function AppHeader({ onOpenProfile }: { onOpenProfile: () => void }) {
         <form
           onSubmit={handleHeaderSearch}
           role="search"
-          className="group relative flex h-9 w-full items-center rounded-full border border-[var(--surface-border)] bg-[var(--surface-field)] px-3.5 transition-[border-color,background-color,box-shadow] duration-150 hover:bg-[var(--surface-field-hover)] focus-within:border-[var(--accent,var(--primary))]/60 focus-within:bg-[var(--surface-field)] focus-within:ring-2 focus-within:ring-[var(--accent,var(--primary))]/20"
+          className="group relative flex h-9 w-full items-center rounded-full border border-[var(--surface-border)] bg-[var(--surface-field)] px-3.5 transition-[border-color,background-color,box-shadow] duration-150 hover:bg-[var(--surface-field-hover)] focus-within:border-[var(--accent,var(--primary))]/50 focus-within:bg-[var(--surface-field)] focus-within:ring-2 focus-within:ring-[var(--accent,var(--primary))]/20 dark:border-transparent dark:focus-within:border-[var(--accent,var(--primary))]/50"
         >
           <AppIcon name="search" size={16} className="mr-2" />
           <input

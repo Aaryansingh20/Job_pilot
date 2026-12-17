@@ -94,6 +94,7 @@
   --glow-3: #CBD5E1;
   --surface-accent: rgba(161, 161, 170, 0.14);
   --surface-card: #FFFFFF;
+  --surface-subcard: rgba(15, 23, 42, 0.025);
   --surface-field: #F2F3F7;
   --surface-field-hover: #E8EBF0;
   --surface-pill: #F2F3F7;
@@ -144,12 +145,13 @@
   --glow-2: #A1A1AA;
   --glow-3: #52525B;
   --surface-accent: rgba(255, 255, 255, 0.10);
-  --surface-card: #09090C;
-  --surface-field: #121216;
-  --surface-field-hover: #18181E;
-  --surface-pill: #121216;
-  --surface-pill-hover: #18181E;
-  --surface-border: rgba(255, 255, 255, 0.09);
+  --surface-card: #0B0B0C;
+  --surface-subcard: #131314;
+  --surface-field: #1E1F20;
+  --surface-field-hover: #282A2C;
+  --surface-pill: #1E1F20;
+  --surface-pill-hover: #282A2C;
+  --surface-border: rgba(255, 255, 255, 0.05);
 
   --background: var(--bg);
   --foreground: #F4F4F5;
@@ -162,12 +164,12 @@
   --glow: var(--glow-2);
   --secondary: var(--surface-pill);
   --secondary-foreground: #E4E4E7;
-  --muted: #121216;
+  --muted: var(--surface-pill);
   --muted-foreground: #9EA4B0;
   --accent-foreground: #F4F4F5;
   --destructive: #EF4444;
-  --border: rgba(255, 255, 255, 0.09);
-  --input: rgba(255, 255, 255, 0.12);
+  --border: rgba(255, 255, 255, 0.06);
+  --input: rgba(255, 255, 255, 0.08);
   --ring: var(--accent);
   --chart-1: #FFFFFF;
   --chart-2: #A1A1AA;
@@ -180,7 +182,7 @@
   --sidebar-primary-foreground: var(--accent-ink);
   --sidebar-accent: var(--surface-accent);
   --sidebar-accent-foreground: #F4F4F5;
-  --sidebar-border: rgba(255, 255, 255, 0.08);
+  --sidebar-border: rgba(255, 255, 255, 0.06);
   --sidebar-ring: var(--accent);
 }
 
