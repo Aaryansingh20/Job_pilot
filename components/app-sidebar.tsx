@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AppIcon } from "@/components/app-icon";
+import { JobPilotMark } from "@/components/job-pilot-logo";
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
@@ -73,9 +74,7 @@ export function AppSidebar() {
               tooltip="Job Pilot — Landing Page"
               render={<Link href="/" />}
             >
-              <div className="flex aspect-square size-8 shrink-0 items-center justify-center rounded-lg bg-[var(--accent,var(--primary))] text-[var(--accent-ink,var(--primary-foreground))] shadow-xs">
-                <AppIcon name="compass" size={18} />
-              </div>
+              <JobPilotMark size={32} className="shadow-xs" />
               <div className="grid flex-1 text-left text-sm leading-tight">
                 <span className="truncate font-semibold tracking-tight">
                   Job Pilot

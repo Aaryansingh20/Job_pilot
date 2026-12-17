@@ -1,10 +1,18 @@
+mod ai;
+mod ai_handlers;
+mod assistant;
 mod auth;
 mod db;
+mod details;
+mod locations;
+mod oauth;
 mod scraper;
+mod search;
 
 use axum::{
-    extract::{Path, State},
+    extract::{Path, RawQuery, State},
     http::{HeaderMap, StatusCode},
+    response::{IntoResponse, Response},
     routing::{delete, get, patch, post},
     Json, Router,
 };
@@ -20,7 +28,7 @@ use tower_http::cors::CorsLayer;
 use uuid::Uuid;
 
 use crate::{
-    auth::resolve_user_id_or_guest,
+    auth::require_user_id,
     db::{api_error, get_platform_stats, init_db, now_iso, ApiError, AppState, PlatformStats},
 };
 
@@ -159,7 +167,11 @@ async fn main() {
         .ok()
         .map(|s| s.trim().to_string())
         .filter(|s| !s.is_empty())
-        .unwrap_or_else(|| "data/job_pilot.db".to_string());
+        .unwrap_or_else(|| {
+            // Always resolve against backend/ so `cargo run` works from the repo root too.
+            let default_path = FsPath::new(env!("CARGO_MANIFEST_DIR")).join("data").join("job_pilot.db");
+            default_path.to_string_lossy().into_owned()
+        });
 
     let conn = init_db(&db_path).expect("Failed to initialize SQLite database");
 
@@ -170,6 +182,12 @@ async fn main() {
         http,
     };
 
+    // Build the job corpus in the background so the first search is fast.
+    let warmup_client = state.http.clone();
+    tokio::spawn(async move {
+        scraper::warm_corpus(&warmup_client).await;
+    });
+
     let app = Router::new()
         .route("/health", get(health))
         .route("/api/providers", get(get_providers))
@@ -178,7 +196,20 @@ async fn main() {
         .route("/api/auth/login", post(auth::login))
         .route("/api/auth/me", get(auth::me))
         .route("/api/auth/logout", post(auth::logout))
+        .route("/api/auth/google", get(oauth::google_start))
+        .route("/api/auth/google/callback", get(oauth::google_callback))
         .route("/api/jobs", get(scraper::get_jobs))
+        .route("/api/jobs/detail", get(get_job_detail))
+        .route("/api/locations", get(locations::get_locations))
+        .route("/api/pdf-links", post(ai_handlers::pdf_links))
+        .route("/api/ai/analyze", post(ai_handlers::analyze))
+        .route("/api/gemini/analyze", post(ai_handlers::analyze))
+        .route("/api/ai/create-resume", post(ai_handlers::create_resume))
+        .route("/api/gemini/create-resume", post(ai_handlers::create_resume))
+        .route("/api/ai/extract-profile", post(ai_handlers::extract_profile))
+        .route("/api/ai/interview-prep", post(ai_handlers::interview_prep))
+        .route("/api/ai/assistant", post(assistant::assistant))
+        .route("/search", get(search::search_free_jobs))
         .route("/api/applied", get(list_applied).post(create_applied))
         .route(
             "/api/applied/{id}",
@@ -203,7 +234,13 @@ async fn main() {
 }
 
 fn load_dotenv_if_present() {
-    let candidate_paths = [".env", "backend/.env"];
+    let candidate_paths = [
+        ".env",
+        "backend/.env",
+        ".env.local",
+        "../.env.local",
+        "../.env",
+    ];
     for path in candidate_paths {
         if FsPath::new(path).exists() {
             if let Ok(contents) = std::fs::read_to_string(path) {
@@ -224,6 +261,36 @@ fn load_dotenv_if_present() {
             break;
         }
     }
+}
+
+async fn get_job_detail(
+    State(state): State<AppState>,
+    RawQuery(raw_query): RawQuery,
+) -> Response {
+    let mut raw_url = String::new();
+    if let Some(raw) = raw_query {
+        for (k, v) in url::form_urlencoded::parse(raw.as_bytes()) {
+            if k == "url" {
+                raw_url = v.trim().to_string();
+                break;
+            }
+        }
+    }
+    if details::is_safe_external_url(&raw_url).is_none() {
+        let mut resp = (
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "error": "Invalid or disallowed url parameter" })),
+        )
+            .into_response();
+        resp.headers_mut()
+            .insert("cache-control", "no-store".parse().unwrap());
+        return resp;
+    }
+    let result = details::hydrate_live_job_detail(&state.http, &raw_url, None).await;
+    let mut resp = Json(result).into_response();
+    resp.headers_mut()
+        .insert("cache-control", "no-store".parse().unwrap());
+    resp
 }
 
 async fn health() -> Json<HealthResponse> {
@@ -276,7 +343,7 @@ async fn list_applied(
         .lock()
         .map_err(|_| api_error(StatusCode::INTERNAL_SERVER_ERROR, "Database lock poisoned."))?;
 
-    let user_id = resolve_user_id_or_guest(&conn, &headers);
+    let user_id = require_user_id(&conn, &headers)?;
 
     let mut stmt = conn
         .prepare(
@@ -321,7 +388,7 @@ async fn create_applied(
         .lock()
         .map_err(|_| api_error(StatusCode::INTERNAL_SERVER_ERROR, "Database lock poisoned."))?;
 
-    let user_id = resolve_user_id_or_guest(&conn, &headers);
+    let user_id = require_user_id(&conn, &headers)?;
     let now = now_iso();
 
     let requested_id = payload
@@ -429,7 +496,7 @@ async fn update_applied(
         .lock()
         .map_err(|_| api_error(StatusCode::INTERNAL_SERVER_ERROR, "Database lock poisoned."))?;
 
-    let user_id = resolve_user_id_or_guest(&conn, &headers);
+    let user_id = require_user_id(&conn, &headers)?;
 
     let existing: Option<AppliedJobItem> = conn
         .query_row(
@@ -500,7 +567,7 @@ async fn delete_applied(
         .lock()
         .map_err(|_| api_error(StatusCode::INTERNAL_SERVER_ERROR, "Database lock poisoned."))?;
 
-    let user_id = resolve_user_id_or_guest(&conn, &headers);
+    let user_id = require_user_id(&conn, &headers)?;
 
     let affected = conn
         .execute(
@@ -528,7 +595,7 @@ async fn list_history(
         .lock()
         .map_err(|_| api_error(StatusCode::INTERNAL_SERVER_ERROR, "Database lock poisoned."))?;
 
-    let user_id = resolve_user_id_or_guest(&conn, &headers);
+    let user_id = require_user_id(&conn, &headers)?;
 
     let mut stmt = conn
         .prepare(
@@ -577,7 +644,7 @@ async fn create_history(
         .lock()
         .map_err(|_| api_error(StatusCode::INTERNAL_SERVER_ERROR, "Database lock poisoned."))?;
 
-    let user_id = resolve_user_id_or_guest(&conn, &headers);
+    let user_id = require_user_id(&conn, &headers)?;
 
     let requested_id = payload
         .id
@@ -660,7 +727,7 @@ async fn delete_history(
         .lock()
         .map_err(|_| api_error(StatusCode::INTERNAL_SERVER_ERROR, "Database lock poisoned."))?;
 
-    let user_id = resolve_user_id_or_guest(&conn, &headers);
+    let user_id = require_user_id(&conn, &headers)?;
 
     let affected = conn
         .execute(

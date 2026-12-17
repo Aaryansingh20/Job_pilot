@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AppIcon } from "@/components/app-icon";
+import { JobPilotMark } from "@/components/job-pilot-logo";
 import { cn } from "cn";
 
 import { Button } from "@/components/ui/button";
@@ -28,13 +29,18 @@ import type { UserAccount } from "@/types/job-pilot";
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export const AUTH_GLASS_CARD_CLASS =
-  "rounded-[16px] border border-[var(--surface-border)] bg-[var(--surface-card)] shadow-[0_20px_50px_-20px_rgba(11,14,13,0.12)] ring-0 dark:shadow-[0_20px_50px_-20px_rgba(0,0,0,0.65)] [--card-spacing:--spacing(5)] sm:[--card-spacing:--spacing(6)]";
+  "animate-card-enter rounded-[24px] border border-white/[0.14] bg-[#0B0C10]/72 text-white shadow-[0_32px_90px_-24px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.12)] backdrop-blur-2xl ring-0 [--card-spacing:--spacing(6)] sm:[--card-spacing:--spacing(7)]";
 
 export const AUTH_INPUT_CLASS =
-  "h-10 rounded-xl border border-[var(--surface-border)] bg-[var(--surface-field)] text-foreground placeholder:text-muted-foreground hover:bg-[var(--surface-field-hover)] focus-visible:border-[var(--accent,var(--primary))]/60 focus-visible:ring-2 focus-visible:ring-[var(--accent,var(--primary))]/20";
+  "h-11 rounded-xl border border-white/[0.12] bg-white/[0.06] px-3.5 text-sm text-white placeholder:text-white/38 transition-colors hover:border-white/20 hover:bg-white/[0.08] focus-visible:border-white/40 focus-visible:bg-white/[0.09] focus-visible:ring-2 focus-visible:ring-white/15 aria-[invalid=true]:border-red-400/60";
+
+export const AUTH_LABEL_CLASS = "text-xs font-medium text-white/75";
+
+export const AUTH_SUBMIT_CLASS =
+  "auth-submit h-11 w-full rounded-xl bg-white text-sm font-semibold text-[#0B0C10] shadow-[0_12px_32px_-12px_rgba(255,255,255,0.45)] transition-all hover:bg-white/90 active:scale-[0.99] disabled:opacity-60";
 
 export function AuthOrDivider({
-  label = "Or continue with",
+  label = "or continue with email",
 }: {
   label?: string;
 }) {
@@ -42,11 +48,13 @@ export function AuthOrDivider({
     <div
       role="separator"
       aria-label={label}
-      className="flex items-center gap-3"
+      className="flex items-center gap-3 py-0.5"
     >
-      <span className="h-px flex-1 bg-black/10 dark:bg-white/[0.12]" />
-      <span className="text-xs text-muted-foreground">{label}</span>
-      <span className="h-px flex-1 bg-black/10 dark:bg-white/[0.12]" />
+      <span className="h-px flex-1 bg-white/[0.12]" />
+      <span className="text-[11px] font-medium uppercase tracking-[0.12em] text-white/45">
+        {label}
+      </span>
+      <span className="h-px flex-1 bg-white/[0.12]" />
     </div>
   );
 }
@@ -82,7 +90,7 @@ export function GoogleContinueButton({ from }: { from: "/login" | "/signup" }) {
   return (
     <a
       href={`/api/auth/google?from=${from}&next=/jobs`}
-      className="inline-flex h-10 w-full items-center justify-center gap-2.5 rounded-xl border border-[var(--surface-border)] bg-[var(--surface-pill)] px-3 text-sm font-medium text-foreground shadow-xs transition-all hover:bg-[var(--surface-pill-hover)] focus-visible:border-ring focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+      className="auth-google inline-flex h-11 w-full items-center justify-center gap-2.5 rounded-xl border border-white/[0.14] bg-white/[0.08] px-3.5 text-sm font-medium text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] transition-all hover:border-white/25 hover:bg-white/[0.14] focus-visible:border-white/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/20"
     >
       <GoogleLogoIcon />
       <span>Continue with Google</span>
@@ -94,14 +102,14 @@ export function GoogleMissingEnvCallout() {
   return (
     <div
       role="status"
-      className="flex items-start gap-2.5 rounded-lg border border-[var(--accent,var(--primary))]/25 bg-[var(--accent,var(--primary))]/12 px-3 py-2.5 text-xs leading-relaxed text-foreground"
+      className="flex items-start gap-2.5 rounded-xl border border-amber-300/25 bg-amber-400/10 px-3.5 py-2.5 text-xs leading-relaxed text-amber-100"
     >
-      <AppIcon name="info" size={16} className="mt-0.5" />
+      <AppIcon name="info" size={16} className="mt-0.5 shrink-0 text-amber-300" />
       <span className="min-w-0 break-words">
-        Add <code className="font-mono font-semibold">GOOGLE_CLIENT_ID</code>{" "}
+        Add <code className="font-mono font-semibold text-white">GOOGLE_CLIENT_ID</code>{" "}
         and{" "}
-        <code className="font-mono font-semibold">GOOGLE_CLIENT_SECRET</code> in{" "}
-        <code className="font-mono font-semibold">.env.local</code> to activate
+        <code className="font-mono font-semibold text-white">GOOGLE_CLIENT_SECRET</code> in{" "}
+        <code className="font-mono font-semibold text-white">.env.local</code> to activate
         Google sign-in.
       </span>
     </div>
@@ -212,7 +220,7 @@ export function LoginForm({
   ...props
 }: React.ComponentProps<"div">) {
   const router = useRouter();
-  const { login, health, user } = useJobPilot();
+  const { login, user } = useJobPilot();
 
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
@@ -282,23 +290,38 @@ export function LoginForm({
       </React.Suspense>
 
       <Card className={AUTH_GLASS_CARD_CLASS}>
-        <CardHeader className="text-center">
-          <CardTitle className="text-xl">Welcome back</CardTitle>
-          <CardDescription>
-            Sign in to your Job Pilot account
+        <CardHeader className="justify-items-center gap-1.5 pb-1 text-center">
+          <Link
+            href="/"
+            aria-label="Job Pilot Home"
+            className="mb-1.5 inline-flex w-fit items-center justify-center transition-transform duration-200 hover:scale-105"
+          >
+            <JobPilotMark
+              size={36}
+              style={{
+                ["--jp-mark-bg" as string]: "#FFFFFF",
+                ["--jp-mark-fg" as string]: "#0B0C10",
+              }}
+            />
+          </Link>
+          <CardTitle className="font-serif text-[26px] font-medium tracking-[-0.02em] text-white">
+            Welcome back
+          </CardTitle>
+          <CardDescription className="text-sm text-white/60">
+            Sign in to continue to Job Pilot
           </CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} noValidate>
-            <FieldGroup>
+            <FieldGroup className="gap-4">
               {googleMissingEnv && <GoogleMissingEnvCallout />}
 
               {errorMsg && (
                 <div
                   role="alert"
-                  className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+                  className="flex items-start gap-2 rounded-xl border border-red-400/30 bg-red-500/15 px-3.5 py-2.5 text-xs leading-relaxed text-red-200"
                 >
-                  <AppIcon name="warning" size={16} className="mt-0.5" />
+                  <AppIcon name="warning" size={16} className="mt-0.5 shrink-0 text-red-300" />
                   <span className="min-w-0 break-words">{errorMsg}</span>
                 </div>
               )}
@@ -310,9 +333,8 @@ export function LoginForm({
               <AuthOrDivider />
 
               <Field data-invalid={emailInvalid || undefined}>
-                <FieldLabel htmlFor="login-email" className="inline-flex items-center gap-1.5">
-                  <AppIcon name="email" size={16} />
-                  <span>Email</span>
+                <FieldLabel htmlFor="login-email" className={AUTH_LABEL_CLASS}>
+                  Email address
                 </FieldLabel>
                 <Input
                   id="login-email"
@@ -329,16 +351,15 @@ export function LoginForm({
                   required
                 />
                 {emailInvalid && (
-                  <FieldError>
+                  <FieldError className="text-red-300">
                     Enter a valid email address (e.g. alex@domain.com).
                   </FieldError>
                 )}
               </Field>
 
               <Field data-invalid={passwordInvalid || undefined}>
-                <FieldLabel htmlFor="login-password" className="inline-flex items-center gap-1.5">
-                  <AppIcon name="lock" size={16} />
-                  <span>Password</span>
+                <FieldLabel htmlFor="login-password" className={AUTH_LABEL_CLASS}>
+                  Password
                 </FieldLabel>
                 <div className="relative">
                   <Input
@@ -361,21 +382,23 @@ export function LoginForm({
                     aria-label={
                       showPassword ? "Hide password" : "Show password"
                     }
-                    className="absolute inset-y-0 right-0 flex items-center gap-1 px-3 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+                    className="absolute inset-y-0 right-0 flex items-center px-3.5 text-xs font-medium text-white/55 transition-colors hover:text-white"
                   >
                     {showPassword ? "Hide" : "Show"}
                   </button>
                 </div>
                 {passwordInvalid && (
-                  <FieldError>Password is required to sign in.</FieldError>
+                  <FieldError className="text-red-300">
+                    Password is required to sign in.
+                  </FieldError>
                 )}
               </Field>
 
-              <Field>
+              <Field className="pt-1">
                 <Button
                   type="submit"
                   disabled={isSubmitting}
-                  className="h-10 w-full rounded-xl"
+                  className={AUTH_SUBMIT_CLASS}
                 >
                   {isSubmitting ? (
                     <>
@@ -389,27 +412,20 @@ export function LoginForm({
                     "Sign in"
                   )}
                 </Button>
-                <FieldDescription className="text-center">
+                <FieldDescription className="pt-1 text-center text-xs text-white/60">
                   Don&apos;t have an account?{" "}
-                  <Link href="/signup">Sign up</Link>
-                </FieldDescription>
-                <FieldDescription className="text-center text-xs">
-                  {health.status === "online"
-                    ? "Connected to local Rust + SQLite backend."
-                    : health.status === "checking"
-                      ? "Checking local backend status..."
-                      : "Demo mode active — any email creates a local session."}
+                  <Link
+                    href="/signup"
+                    className="font-medium text-white underline decoration-white/35 underline-offset-4 transition-colors hover:decoration-white"
+                  >
+                    Sign up
+                  </Link>
                 </FieldDescription>
               </Field>
             </FieldGroup>
           </form>
         </CardContent>
       </Card>
-
-      <FieldDescription className="px-4 text-center text-xs">
-        Prefer to browse first?{" "}
-        <Link href="/jobs">Continue as guest</Link>
-      </FieldDescription>
     </div>
   );
 }

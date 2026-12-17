@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AppIcon, type AppIconName } from "@/components/app-icon";
+import { JobPilotMark } from "@/components/job-pilot-logo";
 
 import {
   AI_PROVIDERS,
@@ -1777,7 +1778,7 @@ function AiOrbEmblem({ size = "md" }: { size?: "md" | "sm" }) {
       aria-hidden="true"
       className="inline-flex shrink-0 items-center justify-center"
     >
-      <AppIcon name="compass" size={size === "sm" ? 20 : 24} />
+      <JobPilotMark size={size === "sm" ? 20 : 24} />
     </span>
   );
 }

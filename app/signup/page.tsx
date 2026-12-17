@@ -3,52 +3,38 @@
 import * as React from "react";
 import Link from "next/link";
 
-import { AmbientOrbBackground } from "@/components/ambient-orb-background";
-import { AppIcon } from "@/components/app-icon";
+import { AuthVideoBackground } from "@/components/auth-video-background";
 import { SignupForm } from "@/components/signup-form";
-import { ThemePicker } from "@/components/theme-picker";
-import { Button } from "@/components/ui/button";
 
 export default function SignupPage() {
   return (
-    <div className="relative isolate flex min-h-svh w-full flex-col overflow-x-clip bg-transparent">
-      <AmbientOrbBackground variant="theme" enableParallax={false} />
+    <div className="auth-page relative isolate flex h-svh w-full flex-col overflow-hidden bg-transparent text-white">
+      <AuthVideoBackground />
 
-      <header className="relative z-10 flex w-full items-center justify-between gap-2 px-4 py-4 sm:px-6">
-        <Button
-          variant="ghost"
-          size="sm"
-          nativeButton={false}
-          render={<Link href="/" />}
-          className="text-muted-foreground hover:text-foreground"
+      <header className="relative z-10 flex w-full shrink-0 items-center justify-between gap-3 px-4 py-4 sm:px-7">
+        <Link
+          href="/"
+          className="inline-flex h-9 items-center gap-1.5 rounded-full border border-white/15 bg-black/35 px-3.5 text-xs font-medium text-white/85 backdrop-blur-md transition-colors hover:border-white/25 hover:bg-black/55 hover:text-white"
         >
-          <span aria-hidden="true">‹</span>
-          Back to Home
-        </Button>
+          <span aria-hidden="true" className="text-sm leading-none">
+            ←
+          </span>
+          <span>Back to Home</span>
+        </Link>
 
-        <div className="flex shrink-0 items-center gap-2">
-          <ThemePicker />
-          <Button
-            variant="ghost"
-            size="sm"
-            nativeButton={false}
-            render={<Link href="/jobs" />}
-            className="text-muted-foreground hover:text-foreground"
-          >
-            Continue as Guest
-          </Button>
-        </div>
+        <Link
+          href="/jobs"
+          className="inline-flex h-9 items-center gap-1.5 rounded-full border border-white/15 bg-black/35 px-3.5 text-xs font-medium text-white/85 backdrop-blur-md transition-colors hover:border-white/25 hover:bg-black/55 hover:text-white"
+        >
+          <span>Continue as Guest</span>
+          <span aria-hidden="true" className="text-xs opacity-70">
+            ↗
+          </span>
+        </Link>
       </header>
 
-      <main className="relative z-10 flex flex-1 flex-col items-center justify-center p-6 md:p-10">
-        <div className="flex w-full max-w-[420px] flex-col gap-6">
-          <Link
-            href="/"
-            className="flex items-center gap-2 self-center font-medium"
-          >
-            <AppIcon name="compass" size={24} />
-            <span>Job Pilot</span>
-          </Link>
+      <main className="relative z-10 flex min-h-0 flex-1 flex-col items-center overflow-y-auto px-4 pb-8 pt-2 sm:px-6">
+        <div className="auth-shell my-auto flex w-full max-w-[440px] flex-col">
           <React.Suspense fallback={null}>
             <SignupForm />
           </React.Suspense>

@@ -114,15 +114,25 @@ const EMPLOYMENT_TYPE_OPTIONS: Array<{
 
 const SOURCE_BOARD_OPTIONS = [
   "All Sources",
-  "Remotive",
-  "Arbeitnow",
+  "LinkedIn",
   "Arbeitsagentur",
+  "Arbeitnow",
+  "Remotive",
   "Jobicy",
   "Himalayas",
   "RemoteOK",
+  "We Work Remotely",
+  "Working Nomads",
+  "GermanTechJobs",
+  "DevITjobs",
+  "SwissDevJobs",
+  "Berlin Startup Jobs",
   "Greenhouse",
+  "Ashby",
   "Lever",
-  "The Muse",
+  "Recruitee",
+  "Adzuna",
+  "Jooble",
 ];
 
 const SORT_OPTIONS: Array<{ id: SortOption; label: string }> = [
@@ -2241,7 +2251,11 @@ function JobsWorkspace() {
 
   const baseFilteredJobs = React.useMemo(() => {
     return jobs.filter((job) => {
-      if (!matchesLocationFilter(job, locationInput, includeRemoteFilter)) {
+      // Live jobs already passed the backend location and radius filter.
+      if (
+        jobsOrigin !== "live" &&
+        !matchesLocationFilter(job, locationInput, includeRemoteFilter)
+      ) {
         return false;
       }
       if (!matchesDatePosted(job.postedAgo, datePostedFilter)) return false;
@@ -2257,6 +2271,7 @@ function JobsWorkspace() {
     experienceFilter,
     includeRemoteFilter,
     jobs,
+    jobsOrigin,
     locationInput,
     salaryOnlyFilter,
     sourceFilter,
@@ -2331,7 +2346,12 @@ function JobsWorkspace() {
       const nextWorkMode = overrides.workMode ?? workModeFilter;
 
       return jobs.filter((job) => {
-        if (!matchesLocationFilter(job, nextLoc, nextRemote)) return false;
+        if (
+          jobsOrigin !== "live" &&
+          !matchesLocationFilter(job, nextLoc, nextRemote)
+        ) {
+          return false;
+        }
         if (!matchesDatePosted(job.postedAgo, nextDate)) return false;
         if (!matchesExperience(job, nextExp)) return false;
         if (!matchesEmploymentType(job, nextEmp)) return false;

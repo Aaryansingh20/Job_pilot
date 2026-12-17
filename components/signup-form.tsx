@@ -4,11 +4,14 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AppIcon } from "@/components/app-icon";
+import { JobPilotMark } from "@/components/job-pilot-logo";
 import { cn } from "cn";
 
 import {
   AUTH_GLASS_CARD_CLASS,
   AUTH_INPUT_CLASS,
+  AUTH_LABEL_CLASS,
+  AUTH_SUBMIT_CLASS,
   AuthOrDivider,
   GoogleContinueButton,
   GoogleMissingEnvCallout,
@@ -39,7 +42,7 @@ export function SignupForm({
   ...props
 }: React.ComponentProps<"div">) {
   const router = useRouter();
-  const { signup, health, user } = useJobPilot();
+  const { signup, user } = useJobPilot();
 
   const [name, setName] = React.useState("");
   const [email, setEmail] = React.useState("");
@@ -132,23 +135,38 @@ export function SignupForm({
       </React.Suspense>
 
       <Card className={AUTH_GLASS_CARD_CLASS}>
-        <CardHeader className="text-center">
-          <CardTitle className="text-xl">Create your account</CardTitle>
-          <CardDescription>
-            Enter your details below to start using Job Pilot
+        <CardHeader className="justify-items-center gap-1.5 pb-1 text-center">
+          <Link
+            href="/"
+            aria-label="Job Pilot Home"
+            className="mb-1.5 inline-flex w-fit items-center justify-center transition-transform duration-200 hover:scale-105"
+          >
+            <JobPilotMark
+              size={36}
+              style={{
+                ["--jp-mark-bg" as string]: "#FFFFFF",
+                ["--jp-mark-fg" as string]: "#0B0C10",
+              }}
+            />
+          </Link>
+          <CardTitle className="font-serif text-[26px] font-medium tracking-[-0.02em] text-white">
+            Create your account
+          </CardTitle>
+          <CardDescription className="text-sm text-white/60">
+            Start discovering roles and tailoring applications
           </CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} noValidate>
-            <FieldGroup>
+            <FieldGroup className="gap-3.5">
               {googleMissingEnv && <GoogleMissingEnvCallout />}
 
               {errorMsg && (
                 <div
                   role="alert"
-                  className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+                  className="flex items-start gap-2 rounded-xl border border-red-400/30 bg-red-500/15 px-3.5 py-2.5 text-xs leading-relaxed text-red-200"
                 >
-                  <AppIcon name="warning" size={16} className="mt-0.5" />
+                  <AppIcon name="warning" size={16} className="mt-0.5 shrink-0 text-red-300" />
                   <span className="min-w-0 break-words">{errorMsg}</span>
                 </div>
               )}
@@ -159,36 +177,51 @@ export function SignupForm({
 
               <AuthOrDivider />
 
-              <Field data-invalid={nameInvalid || undefined}>
-                <FieldLabel htmlFor="signup-name" className="inline-flex items-center gap-1.5">
-                  <AppIcon name="user" size={16} />
-                  <span>Full Name</span>
-                </FieldLabel>
-                <Input
-                  id="signup-name"
-                  type="text"
-                  autoComplete="name"
-                  placeholder="Alex Rivera"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  onBlur={() =>
-                    setTouched((prev) => ({ ...prev, name: true }))
-                  }
-                  aria-invalid={nameInvalid}
-                  className={AUTH_INPUT_CLASS}
-                  required
-                />
-                {nameInvalid && (
-                  <FieldError>
-                    Please enter at least 2 characters for your name.
-                  </FieldError>
-                )}
-              </Field>
+              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                <Field className="min-w-0" data-invalid={nameInvalid || undefined}>
+                  <FieldLabel htmlFor="signup-name" className={AUTH_LABEL_CLASS}>
+                    Full name
+                  </FieldLabel>
+                  <Input
+                    id="signup-name"
+                    type="text"
+                    autoComplete="name"
+                    placeholder="Alex Rivera"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    onBlur={() =>
+                      setTouched((prev) => ({ ...prev, name: true }))
+                    }
+                    aria-invalid={nameInvalid}
+                    className={AUTH_INPUT_CLASS}
+                    required
+                  />
+                  {nameInvalid && (
+                    <FieldError className="text-red-300">
+                      Enter at least 2 characters.
+                    </FieldError>
+                  )}
+                </Field>
+
+                <Field className="min-w-0">
+                  <FieldLabel htmlFor="signup-role" className={AUTH_LABEL_CLASS}>
+                    Target role{" "}
+                    <span className="font-normal text-white/40">(optional)</span>
+                  </FieldLabel>
+                  <Input
+                    id="signup-role"
+                    type="text"
+                    placeholder="Frontend Engineer"
+                    value={targetRole}
+                    onChange={(e) => setTargetRole(e.target.value)}
+                    className={AUTH_INPUT_CLASS}
+                  />
+                </Field>
+              </div>
 
               <Field data-invalid={emailInvalid || undefined}>
-                <FieldLabel htmlFor="signup-email" className="inline-flex items-center gap-1.5">
-                  <AppIcon name="email" size={16} />
-                  <span>Email</span>
+                <FieldLabel htmlFor="signup-email" className={AUTH_LABEL_CLASS}>
+                  Email address
                 </FieldLabel>
                 <Input
                   id="signup-email"
@@ -205,39 +238,20 @@ export function SignupForm({
                   required
                 />
                 {emailInvalid && (
-                  <FieldError>Please enter a valid email address.</FieldError>
+                  <FieldError className="text-red-300">
+                    Please enter a valid email address.
+                  </FieldError>
                 )}
               </Field>
 
-              <Field>
-                <FieldLabel htmlFor="signup-role" className="inline-flex items-center gap-1.5">
-                  <AppIcon name="briefcase" size={16} />
-                  <span>
-                    Target Role{" "}
-                    <span className="font-normal text-muted-foreground">
-                      (optional)
-                    </span>
-                  </span>
-                </FieldLabel>
-                <Input
-                  id="signup-role"
-                  type="text"
-                  placeholder="Senior Frontend Engineer"
-                  value={targetRole}
-                  onChange={(e) => setTargetRole(e.target.value)}
-                  className={AUTH_INPUT_CLASS}
-                />
-              </Field>
-
-              <div className="flex min-w-0 flex-col gap-2">
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="flex min-w-0 flex-col gap-1.5">
+                <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
                   <Field
                     className="min-w-0"
                     data-invalid={passwordInvalid || undefined}
                   >
-                    <FieldLabel htmlFor="signup-password" className="inline-flex items-center gap-1.5">
-                      <AppIcon name="lock" size={16} />
-                      <span>Password</span>
+                    <FieldLabel htmlFor="signup-password" className={AUTH_LABEL_CLASS}>
+                      Password
                     </FieldLabel>
                     <div className="relative">
                       <Input
@@ -260,13 +274,15 @@ export function SignupForm({
                         aria-label={
                           showPassword ? "Hide password" : "Show password"
                         }
-                        className="absolute inset-y-0 right-0 flex items-center px-3 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+                        className="absolute inset-y-0 right-0 flex items-center px-3 text-xs font-medium text-white/55 transition-colors hover:text-white"
                       >
                         {showPassword ? "Hide" : "Show"}
                       </button>
                     </div>
                     {passwordInvalid && (
-                      <FieldError>Use at least 6 characters.</FieldError>
+                      <FieldError className="text-red-300">
+                        Use at least 6 characters.
+                      </FieldError>
                     )}
                   </Field>
 
@@ -274,9 +290,8 @@ export function SignupForm({
                     className="min-w-0"
                     data-invalid={confirmInvalid || undefined}
                   >
-                    <FieldLabel htmlFor="signup-confirm" className="inline-flex items-center gap-1.5">
-                      <AppIcon name="key" size={16} />
-                      <span>Confirm Password</span>
+                    <FieldLabel htmlFor="signup-confirm" className={AUTH_LABEL_CLASS}>
+                      Confirm password
                     </FieldLabel>
                     <Input
                       id="signup-confirm"
@@ -293,20 +308,22 @@ export function SignupForm({
                       required
                     />
                     {confirmInvalid && (
-                      <FieldError>Passwords must match.</FieldError>
+                      <FieldError className="text-red-300">
+                        Passwords must match.
+                      </FieldError>
                     )}
                   </Field>
                 </div>
-                <FieldDescription className="text-xs">
+                <FieldDescription className="text-[11px] text-white/45">
                   Must be at least 6 characters long.
                 </FieldDescription>
               </div>
 
-              <Field>
+              <Field className="pt-1">
                 <Button
                   type="submit"
                   disabled={isSubmitting}
-                  className="h-10 w-full rounded-xl"
+                  className={AUTH_SUBMIT_CLASS}
                 >
                   {isSubmitting ? (
                     <>
@@ -320,27 +337,20 @@ export function SignupForm({
                     "Create account"
                   )}
                 </Button>
-                <FieldDescription className="text-center">
+                <FieldDescription className="pt-1 text-center text-xs text-white/60">
                   Already have an account?{" "}
-                  <Link href="/login">Sign in</Link>
-                </FieldDescription>
-                <FieldDescription className="text-center text-xs">
-                  {health.status === "online"
-                    ? "Connected to local Rust + SQLite backend."
-                    : health.status === "checking"
-                      ? "Checking local backend status..."
-                      : "Demo mode active — accounts save locally in this browser."}
+                  <Link
+                    href="/login"
+                    className="font-medium text-white underline decoration-white/35 underline-offset-4 transition-colors hover:decoration-white"
+                  >
+                    Sign in
+                  </Link>
                 </FieldDescription>
               </Field>
             </FieldGroup>
           </form>
         </CardContent>
       </Card>
-
-      <FieldDescription className="px-4 text-center text-xs">
-        Prefer to browse first?{" "}
-        <Link href="/jobs">Continue as guest</Link>
-      </FieldDescription>
     </div>
   );
 }

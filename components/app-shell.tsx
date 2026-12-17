@@ -14,6 +14,7 @@ import {
   DEFAULT_AVATAR_PRESET,
   ProfileAvatar,
 } from "@/components/profile-media";
+import { LanguageSwitcher } from "@/components/language-switcher";
 import { ThemePicker } from "@/components/theme-picker";
 import {
   Breadcrumb,
@@ -409,6 +410,7 @@ function AppHeader({ onOpenProfile }: { onOpenProfile: () => void }) {
 
       {/* Right: Theme Picker & Profile Avatar */}
       <div className="flex shrink-0 items-center gap-2 justify-self-end">
+        <LanguageSwitcher />
         <ThemePicker />
         <div className="relative">
           <button

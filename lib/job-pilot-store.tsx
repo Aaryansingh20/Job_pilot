@@ -15,6 +15,8 @@ import {
   BackendHttpError,
   deleteAppliedOnBackend,
   deleteHistoryOnBackend,
+  fetchAppliedFromBackend,
+  fetchHistoryFromBackend,
   syncAppliedToBackend,
   syncHistoryToBackend,
   updateAppliedStatusOnBackend,
@@ -378,9 +380,20 @@ export function JobPilotProvider({ children }: { children: React.ReactNode }) {
 
         if (
           savedToken &&
-          !savedToken.startsWith("demo-") &&
-          !savedToken.startsWith("google-")
+          (savedToken.startsWith("demo-") || savedToken.startsWith("google-"))
         ) {
+          // Old local-only demo sessions are not valid database sessions anymore.
+          if (!cancelled) {
+            setAuthToken(null);
+            setUser(null);
+            setAppliedJobs([]);
+            setHistory([]);
+            storage.saveApplied([]);
+            storage.saveHistory([]);
+            writeAuthStorage(AUTH_STORAGE_KEYS.token, null);
+            writeAuthStorage(AUTH_STORAGE_KEYS.user, null);
+          }
+        } else if (savedToken) {
           const meRes = await authMe(savedSettings.apiBaseUrl, savedToken);
           if (!cancelled) {
             if (meRes.unauthorized) {
@@ -388,9 +401,25 @@ export function JobPilotProvider({ children }: { children: React.ReactNode }) {
               setUser(null);
               writeAuthStorage(AUTH_STORAGE_KEYS.token, null);
               writeAuthStorage(AUTH_STORAGE_KEYS.user, null);
+              setAppliedJobs([]);
+              setHistory([]);
+              storage.saveApplied([]);
+              storage.saveHistory([]);
             } else if (meRes.user) {
               setUser(meRes.user);
               writeAuthStorage(AUTH_STORAGE_KEYS.user, meRes.user);
+              const [remoteApplied, remoteHistory] = await Promise.all([
+                fetchAppliedFromBackend(savedSettings.apiBaseUrl, savedToken),
+                fetchHistoryFromBackend(savedSettings.apiBaseUrl, savedToken),
+              ]);
+              if (!cancelled && remoteApplied) {
+                setAppliedJobs(remoteApplied);
+                storage.saveApplied(remoteApplied);
+              }
+              if (!cancelled && remoteHistory) {
+                setHistory(remoteHistory);
+                storage.saveHistory(remoteHistory);
+              }
             }
           }
         }
@@ -540,11 +569,30 @@ export function JobPilotProvider({ children }: { children: React.ReactNode }) {
     [settings.email, settings.name, settings.targetRole, updateSettings]
   );
 
+  const loadUserDataFromBackend = React.useCallback(
+    async (token: string) => {
+      const [remoteApplied, remoteHistory] = await Promise.all([
+        fetchAppliedFromBackend(settings.apiBaseUrl, token),
+        fetchHistoryFromBackend(settings.apiBaseUrl, token),
+      ]);
+      if (remoteApplied) {
+        setAppliedJobs(remoteApplied);
+        storage.saveApplied(remoteApplied);
+      }
+      if (remoteHistory) {
+        setHistory(remoteHistory);
+        storage.saveHistory(remoteHistory);
+      }
+    },
+    [settings.apiBaseUrl]
+  );
+
   const completeOAuthSession = React.useCallback(
     (token: string, nextUser: UserAccount) => {
       persistSession(token, nextUser);
+      void loadUserDataFromBackend(token);
     },
-    [persistSession]
+    [loadUserDataFromBackend, persistSession]
   );
 
   const login = React.useCallback(
@@ -562,6 +610,7 @@ export function JobPilotProvider({ children }: { children: React.ReactNode }) {
         const res = await authLogin(settings.apiBaseUrl, { email, password });
         if (res) {
           persistSession(res.token, res.user);
+          void loadUserDataFromBackend(res.token);
           return { ok: true, mode: "backend" };
         }
       } catch (err) {
@@ -570,45 +619,14 @@ export function JobPilotProvider({ children }: { children: React.ReactNode }) {
         }
       }
 
-      // Graceful offline localStorage fallback
-      const accounts = readAuthStorage<Record<string, DemoAccountRecord>>(
-        AUTH_STORAGE_KEYS.demoAccounts,
-        {}
-      );
-      const existing = accounts[email];
-      if (existing) {
-        if (existing.password !== password) {
-          return {
-            ok: false,
-            error: "Incorrect password for this account.",
-            mode: "demo",
-          };
-        }
-        const token = `demo-token-${Date.now()}`;
-        persistSession(token, existing.user);
-        return { ok: true, mode: "demo" };
-      }
-
-      const derivedName =
-        settings.name.trim() ||
-        email
-          .split("@")[0]
-          .replace(/[._-]+/g, " ")
-          .replace(/\b\w/g, (c) => c.toUpperCase());
-
-      const demoUser: UserAccount = {
-        id: `demo-${Date.now()}`,
-        name: derivedName,
-        email,
-        target_role: settings.targetRole || undefined,
-        created_at: new Date().toISOString(),
+      return {
+        ok: false,
+        error:
+          "Cannot reach the Rust backend. Start it with `cargo run` in the backend folder.",
+        mode: "demo",
       };
-      accounts[email] = { user: demoUser, password };
-      writeAuthStorage(AUTH_STORAGE_KEYS.demoAccounts, accounts);
-      persistSession(`demo-token-${Date.now()}`, demoUser);
-      return { ok: true, mode: "demo" };
     },
-    [persistSession, settings.apiBaseUrl, settings.name, settings.targetRole]
+    [loadUserDataFromBackend, persistSession, settings.apiBaseUrl]
   );
 
   const signup = React.useCallback(
@@ -633,6 +651,7 @@ export function JobPilotProvider({ children }: { children: React.ReactNode }) {
         });
         if (res) {
           persistSession(res.token, res.user);
+          void loadUserDataFromBackend(res.token);
           return { ok: true, mode: "backend" };
         }
       } catch (err) {
@@ -641,45 +660,27 @@ export function JobPilotProvider({ children }: { children: React.ReactNode }) {
         }
       }
 
-      // Graceful offline localStorage fallback
-      const accounts = readAuthStorage<Record<string, DemoAccountRecord>>(
-        AUTH_STORAGE_KEYS.demoAccounts,
-        {}
-      );
-      if (accounts[email]) {
-        return {
-          ok: false,
-          error: "An account with this email already exists. Please sign in.",
-          mode: "demo",
-        };
-      }
-
-      const demoUser: UserAccount = {
-        id: `demo-${Date.now()}`,
-        name,
-        email,
-        target_role: targetRole,
-        created_at: new Date().toISOString(),
+      return {
+        ok: false,
+        error:
+          "Cannot reach the Rust backend. Start it with `cargo run` in the backend folder.",
+        mode: "demo",
       };
-      accounts[email] = { user: demoUser, password: input.password };
-      writeAuthStorage(AUTH_STORAGE_KEYS.demoAccounts, accounts);
-      persistSession(`demo-token-${Date.now()}`, demoUser);
-      return { ok: true, mode: "demo" };
     },
-    [persistSession, settings.apiBaseUrl]
+    [loadUserDataFromBackend, persistSession, settings.apiBaseUrl]
   );
 
   const logout = React.useCallback(async () => {
     const tokenToRevoke = authToken;
     setAuthToken(null);
     setUser(null);
+    setAppliedJobs([]);
+    setHistory([]);
+    storage.saveApplied([]);
+    storage.saveHistory([]);
     writeAuthStorage(AUTH_STORAGE_KEYS.token, null);
     writeAuthStorage(AUTH_STORAGE_KEYS.user, null);
-    if (
-      tokenToRevoke &&
-      !tokenToRevoke.startsWith("demo-") &&
-      !tokenToRevoke.startsWith("google-")
-    ) {
+    if (tokenToRevoke) {
       await authLogout(settings.apiBaseUrl, tokenToRevoke);
     }
   }, [authToken, settings.apiBaseUrl]);

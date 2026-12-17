@@ -46,6 +46,7 @@
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
   --font-heading: var(--font-plus-jakarta), var(--font-inter), ui-sans-serif, sans-serif;
+  --font-serif: var(--font-playfair), Georgia, "Times New Roman", serif;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -258,6 +259,56 @@
   }
 }
 
+@keyframes globe-pin-pulse {
+  0% {
+    transform: scale(0.55);
+    opacity: 0.55;
+  }
+  100% {
+    transform: scale(2.6);
+    opacity: 0;
+  }
+}
+
+@keyframes float-slow {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-12px);
+  }
+}
+
+@keyframes hero-globe-sway {
+  0%, 100% {
+    transform: translateY(0) rotate(-1.5deg) scale(1);
+  }
+  50% {
+    transform: translateY(-6px) rotate(1.5deg) scale(1.01);
+  }
+}
+
+@keyframes blob-drift {
+  0%, 100% {
+    transform: translate3d(0px, 0px, 0) scale(1);
+  }
+  33% {
+    transform: translate3d(42px, -34px, 0) scale(1.08);
+  }
+  66% {
+    transform: translate3d(-32px, 26px, 0) scale(0.95);
+  }
+}
+
+@keyframes blob-drift-slow {
+  0%, 100% {
+    transform: translate3d(0px, 0px, 0) scale(1.02);
+  }
+  50% {
+    transform: translate3d(-46px, 38px, 0) scale(0.94);
+  }
+}
+
 @keyframes glow-float {
   0%, 100% {
     opacity: 0.78;
@@ -312,6 +363,17 @@
 }
 
 @layer components {
+  .globe-orbit {
+    animation: spin 52s linear infinite;
+  }
+  .hero-globe-sway {
+    animation: hero-globe-sway 10s ease-in-out infinite;
+  }
+  .globe-pulse {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: globe-pin-pulse 3s ease-out infinite;
+  }
   .orb {
     position: fixed;
     pointer-events: none;
@@ -375,6 +437,18 @@
   .animate-float {
     animation: float 6s ease-in-out infinite;
   }
+  .animate-float-slow {
+    animation: float-slow 9s ease-in-out infinite;
+  }
+  .animate-aurora {
+    animation: blob-drift 22s ease-in-out infinite;
+  }
+  .animate-aurora-slow {
+    animation: blob-drift-slow 30s ease-in-out infinite;
+  }
+  .animate-spin-slow {
+    animation: spin 26s linear infinite;
+  }
   .animate-marquee {
     display: flex;
     width: max-content;
@@ -428,7 +502,14 @@
     -webkit-mask-image: linear-gradient(to bottom, black 0%, black 58%, rgba(0, 0, 0, 0.55) 82%, transparent 100%);
   }
   @media (prefers-reduced-motion: reduce) {
+    .globe-orbit,
+    .globe-pulse,
+    .hero-globe-sway,
     .animate-float,
+    .animate-float-slow,
+    .animate-aurora,
+    .animate-aurora-slow,
+    .animate-spin-slow,
     .animate-marquee,
     .animate-gradient,
     .animate-shimmer,

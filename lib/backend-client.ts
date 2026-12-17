@@ -214,7 +214,7 @@ export async function authSignup(
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       },
-      2600
+      8000
     );
     if (!res.ok) {
       const msg = await readErrorMessage(res, `Signup failed (${res.status})`);
@@ -241,7 +241,7 @@ export async function authLogin(
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       },
-      2600
+      8000
     );
     if (!res.ok) {
       const msg = await readErrorMessage(
@@ -500,7 +500,7 @@ export async function fetchLiveJobs(
     const res = await fetchWithTimeout(
       `${base}/api/jobs${suffix}`,
       { method: "GET" },
-      3000
+      20000
     );
     if (res.ok) {
       const raw = (await res.json()) as JobsEndpointPayload;
@@ -530,7 +530,7 @@ export async function fetchLiveJobs(
     const res = await fetchWithTimeout(
       `/api/jobs${suffix}`,
       { method: "GET" },
-      10000
+      25000
     );
     if (res.ok) {
       const raw = (await res.json()) as JobsEndpointPayload;
@@ -750,5 +750,114 @@ export async function deleteHistoryOnBackend(
     return res.ok;
   } catch {
     return false;
+  }
+}
+
+export async function fetchAppliedFromBackend(
+  apiBaseUrl: string,
+  token: string | null
+): Promise<AppliedJob[] | null> {
+  if (!token) return null;
+  const base = normalizeBaseUrl(apiBaseUrl);
+  try {
+    const res = await fetchWithTimeout(
+      `${base}/api/applied`,
+      { method: "GET", headers: buildAuthHeaders(token) },
+      4000
+    );
+    if (!res.ok) return null;
+    const rows = (await res.json()) as Record<string, unknown>[];
+    if (!Array.isArray(rows)) return null;
+    const statuses: ApplicationStatus[] = [
+      "Applied",
+      "Interview",
+      "Offer",
+      "Rejected",
+    ];
+    const verdicts: AppliedJob["fit_verdict"][] = [
+      "Strong Fit",
+      "Good Fit",
+      "Partial Fit",
+      "Low Fit",
+    ];
+    return rows
+      .map((row): AppliedJob => {
+        const rawStatus = String(row.status ?? "Applied");
+        const rawVerdict = String(row.fit_verdict ?? "Good Fit");
+        return {
+          id: String(row.id ?? ""),
+          role: String(row.role ?? ""),
+          company: String(row.company ?? ""),
+          location: String(row.location ?? ""),
+          salary_range: String(row.salary_range ?? ""),
+          source_url: String(row.source_url ?? ""),
+          status: statuses.includes(rawStatus as ApplicationStatus)
+            ? (rawStatus as ApplicationStatus)
+            : "Applied",
+          fit_verdict: verdicts.includes(rawVerdict as AppliedJob["fit_verdict"])
+            ? (rawVerdict as AppliedJob["fit_verdict"])
+            : "Good Fit",
+          resume_quality_score:
+            typeof row.resume_quality_score === "number"
+              ? row.resume_quality_score
+              : undefined,
+          job_match_score:
+            typeof row.job_match_score === "number"
+              ? row.job_match_score
+              : undefined,
+          matched_skills: Array.isArray(row.matched_skills)
+            ? row.matched_skills.map(String)
+            : [],
+          missing_skills: Array.isArray(row.missing_skills)
+            ? row.missing_skills.map(String)
+            : [],
+          tailored_resume: String(row.tailored_resume ?? ""),
+          cover_letter: String(row.cover_letter ?? ""),
+          job_description: String(row.job_description ?? ""),
+          saved_at: String(row.saved_at ?? new Date().toISOString()),
+          updated_at: String(row.updated_at ?? new Date().toISOString()),
+        };
+      })
+      .filter((job) => job.id && job.role && job.company);
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchHistoryFromBackend(
+  apiBaseUrl: string,
+  token: string | null
+): Promise<RunHistoryEntry[] | null> {
+  if (!token) return null;
+  const base = normalizeBaseUrl(apiBaseUrl);
+  try {
+    const res = await fetchWithTimeout(
+      `${base}/api/history`,
+      { method: "GET", headers: buildAuthHeaders(token) },
+      4000
+    );
+    if (!res.ok) return null;
+    const rows = (await res.json()) as Record<string, unknown>[];
+    if (!Array.isArray(rows)) return null;
+    return rows
+      .map((row): RunHistoryEntry => {
+        const provider = String(row.provider ?? "gemini");
+        const result = (row.result ?? {}) as RunHistoryEntry["result"];
+        return {
+          id: String(row.id ?? ""),
+          role: String(row.role ?? ""),
+          company: String(row.company ?? ""),
+          provider: (provider === "groq" ? "groq" : "gemini") as RunHistoryEntry["provider"],
+          gemini_model: String(row.model ?? "") || undefined,
+          resume_text: String(row.resume_text ?? ""),
+          job_description: String(row.job_description ?? ""),
+          messages: [],
+          result,
+          created_at: String(row.created_at ?? new Date().toISOString()),
+        };
+      })
+      .filter((entry) => entry.id);
+  } catch {
+    return null;
   }
 }

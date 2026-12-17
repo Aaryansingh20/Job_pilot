@@ -6,6 +6,8 @@ use axum::{
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+use argon2::password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString};
+use argon2::Argon2;
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
@@ -47,9 +49,22 @@ pub struct MeResponse {
 }
 
 fn hash_password(password: &str) -> String {
-    let salt = Uuid::new_v4().simple().to_string();
-    let digest = compute_salted_sha256(&salt, password);
-    format!("{salt}${digest}")
+    let salt_bytes = Uuid::new_v4();
+    let Ok(salt) = SaltString::encode_b64(salt_bytes.as_bytes()) else {
+        let fallback_salt = Uuid::new_v4().simple().to_string();
+        return format!(
+            "{fallback_salt}${}",
+            compute_salted_sha256(&fallback_salt, password)
+        );
+    };
+    Argon2::default()
+        .hash_password(password.as_bytes(), &salt)
+        .map(|hash| hash.to_string())
+        .unwrap_or_else(|_| {
+            // Extremely unlikely fallback: keep signup functional.
+            let legacy_salt = Uuid::new_v4().simple().to_string();
+            format!("{legacy_salt}${}", compute_salted_sha256(&legacy_salt, password))
+        })
 }
 
 fn compute_salted_sha256(salt: &str, password: &str) -> String {
@@ -61,6 +76,15 @@ fn compute_salted_sha256(salt: &str, password: &str) -> String {
 }
 
 fn verify_password(password: &str, stored_hash: &str) -> bool {
+    if stored_hash.starts_with("$argon2") {
+        let Ok(parsed) = PasswordHash::new(stored_hash) else {
+            return false;
+        };
+        return Argon2::default()
+            .verify_password(password.as_bytes(), &parsed)
+            .is_ok();
+    }
+    // Legacy salted SHA-256 hashes from older databases.
     let Some((salt, expected_hex)) = stored_hash.split_once('$') else {
         return false;
     };
@@ -113,13 +137,74 @@ pub fn lookup_user_by_token(
     .optional()
 }
 
-pub fn resolve_user_id_or_guest(conn: &Connection, headers: &HeaderMap) -> String {
-    if let Some(token) = extract_bearer_token(headers) {
-        if let Ok(Some(user)) = lookup_user_by_token(conn, &token) {
-            return user.id;
-        }
+pub fn require_user_id(conn: &Connection, headers: &HeaderMap) -> Result<String, ApiError> {
+    let Some(token) = extract_bearer_token(headers) else {
+        return Err(api_error(
+            StatusCode::UNAUTHORIZED,
+            "Sign in to access your saved data.",
+        ));
+    };
+    match lookup_user_by_token(conn, &token) {
+        Ok(Some(user)) => Ok(user.id),
+        Ok(None) => Err(api_error(
+            StatusCode::UNAUTHORIZED,
+            "Session expired. Sign in again.",
+        )),
+        Err(err) => Err(api_error(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            err.to_string(),
+        )),
     }
-    "guest".to_string()
+}
+
+pub fn create_session(conn: &Connection, user_id: &str) -> Result<String, rusqlite::Error> {
+    let token = Uuid::new_v4().to_string();
+    let created_at = now_iso();
+    conn.execute(
+        "INSERT INTO sessions (token, user_id, created_at) VALUES (?1, ?2, ?3)",
+        params![token, user_id, created_at],
+    )?;
+    Ok(token)
+}
+
+pub fn upsert_oauth_user(
+    conn: &Connection,
+    name: &str,
+    email: &str,
+) -> Result<UserPublic, rusqlite::Error> {
+    let existing: Option<UserPublic> = conn
+        .query_row(
+            "SELECT id, name, email, target_role, created_at FROM users WHERE email = ?1",
+            params![email],
+            |row| {
+                Ok(UserPublic {
+                    id: row.get(0)?,
+                    name: row.get(1)?,
+                    email: row.get(2)?,
+                    target_role: row.get(3)?,
+                    created_at: row.get(4)?,
+                })
+            },
+        )
+        .optional()?;
+    if let Some(user) = existing {
+        return Ok(user);
+    }
+    let user_id = Uuid::new_v4().to_string();
+    let created_at = now_iso();
+    let random_password = Uuid::new_v4().to_string();
+    conn.execute(
+        "INSERT INTO users (id, name, email, password_hash, target_role, created_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+        params![user_id, name, email, hash_password(&random_password), "", created_at],
+    )?;
+    Ok(UserPublic {
+        id: user_id,
+        name: name.to_string(),
+        email: email.to_string(),
+        target_role: String::new(),
+        created_at,
+    })
 }
 
 pub async fn signup(
@@ -148,7 +233,6 @@ pub async fn signup(
     }
 
     let user_id = Uuid::new_v4().to_string();
-    let token = Uuid::new_v4().to_string();
     let created_at = now_iso();
     let password_hash = hash_password(&password);
 
@@ -180,11 +264,8 @@ pub async fn signup(
     )
     .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
 
-    conn.execute(
-        "INSERT INTO sessions (token, user_id, created_at) VALUES (?1, ?2, ?3)",
-        params![token, user_id, created_at],
-    )
-    .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    let token = create_session(&conn, &user_id)
+        .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
 
     Ok((
         StatusCode::CREATED,
@@ -256,14 +337,8 @@ pub async fn login(
         ));
     }
 
-    let token = Uuid::new_v4().to_string();
-    let created_at = now_iso();
-
-    conn.execute(
-        "INSERT INTO sessions (token, user_id, created_at) VALUES (?1, ?2, ?3)",
-        params![token, user.id, created_at],
-    )
-    .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    let token = create_session(&conn, &user.id)
+        .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
 
     Ok(Json(AuthResponse { token, user }))
 }

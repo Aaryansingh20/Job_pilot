@@ -3,7 +3,7 @@
 import * as React from "react";
 import { cn } from "cn";
 
-export type ScrollRevealDirection = "up" | "down" | "left" | "right" | "scale";
+export type ScrollRevealDirection = "up" | "down" | "left" | "right" | "scale" | "pop";
 
 export interface ScrollRevealProps {
   children: React.ReactNode;
@@ -16,11 +16,12 @@ export interface ScrollRevealProps {
 }
 
 const HIDDEN_TRANSFORMS: Record<ScrollRevealDirection, string> = {
-  up: "translate3d(0, 32px, 0) scale(0.96)",
-  down: "translate3d(0, -32px, 0) scale(0.96)",
-  left: "translate3d(32px, 0, 0) scale(0.96)",
-  right: "translate3d(-32px, 0, 0) scale(0.96)",
-  scale: "translate3d(0, 24px, 0) scale(0.96)",
+  up: "translate3d(0, 28px, 0)",
+  down: "translate3d(0, -28px, 0)",
+  left: "translate3d(32px, 0, 0)",
+  right: "translate3d(-32px, 0, 0)",
+  scale: "translate3d(0, 16px, 0) scale(0.96)",
+  pop: "translate3d(0, 22px, 0) scale(0.84)",
 };
 
 function prefersReducedMotion(): boolean {
@@ -40,8 +41,8 @@ function clamp01(value: number): number {
 }
 
 /**
- * Spring intersection-driven entrance animation (`opacity`, `translate3d`, `scale`)
- * that disconnects its observer immediately once revealed and clears `willChange` after settling.
+ * Lightweight IntersectionObserver entrance animation using only opacity
+ * and transform (no blur filters). Disconnects once revealed.
  */
 export function ScrollReveal({
   children,
@@ -49,8 +50,8 @@ export function ScrollReveal({
   direction = "up",
   once = true,
   className,
-  duration = 600,
-  threshold = 0.15,
+  duration = 560,
+  threshold = 0.1,
 }: ScrollRevealProps) {
   const ref = React.useRef<HTMLDivElement>(null);
   const [isVisible, setIsVisible] = React.useState(false);
@@ -74,7 +75,7 @@ export function ScrollReveal({
       return () => window.cancelAnimationFrame(raf);
     }
 
-    const safeThreshold = Math.min(Math.max(threshold, 0.01), 0.25);
+    const safeThreshold = Math.min(Math.max(threshold, 0.01), 0.3);
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
@@ -90,10 +91,7 @@ export function ScrollReveal({
           }
         }
       },
-      {
-        threshold: safeThreshold,
-        rootMargin: "0px 0px -20px 0px",
-      }
+      { threshold: safeThreshold, rootMargin: "0px 0px -6% 0px" }
     );
 
     observer.observe(el);
@@ -112,10 +110,7 @@ export function ScrollReveal({
   const style: React.CSSProperties = reduced
     ? {}
     : isSettled
-      ? {
-          opacity: 1,
-          willChange: "auto",
-        }
+      ? { opacity: 1, willChange: "auto" }
       : {
           opacity: isVisible ? 1 : 0,
           transform: isVisible
@@ -124,7 +119,10 @@ export function ScrollReveal({
           transitionProperty: "opacity, transform",
           transitionDuration: `${duration}ms`,
           transitionDelay: `${delay}ms`,
-          transitionTimingFunction: "cubic-bezier(0.22, 1.24, 0.36, 1)",
+          transitionTimingFunction:
+            direction === "pop"
+              ? "cubic-bezier(0.34, 1.48, 0.64, 1)"
+              : "cubic-bezier(0.22, 1, 0.36, 1)",
           willChange: isVisible ? "transform, opacity" : "auto",
         };
 
@@ -135,22 +133,95 @@ export function ScrollReveal({
   );
 }
 
+export interface AnimatedBarProps {
+  value: number;
+  delay?: number;
+  className?: string;
+  barClassName?: string;
+}
+
+/** Progress bar that fills from 0 to `value`% when it scrolls into view. */
+export function AnimatedBar({
+  value,
+  delay = 0,
+  className,
+  barClassName,
+}: AnimatedBarProps) {
+  const ref = React.useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = React.useState(false);
+  const [reduced, setReduced] = React.useState(false);
+
+  React.useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    if (
+      prefersReducedMotion() ||
+      typeof IntersectionObserver === "undefined"
+    ) {
+      const raf = window.requestAnimationFrame(() => {
+        setReduced(true);
+        setVisible(true);
+      });
+      return () => window.cancelAnimationFrame(raf);
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            setVisible(true);
+            observer.disconnect();
+            break;
+          }
+        }
+      },
+      { threshold: 0.3 }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  const style: React.CSSProperties = {
+    width: visible ? `${Math.min(100, Math.max(0, value))}%` : "0%",
+    transition: reduced
+      ? "none"
+      : "width 900ms cubic-bezier(0.22, 1, 0.36, 1)",
+    transitionDelay: reduced ? "0ms" : `${delay}ms`,
+  };
+
+  return (
+    <div
+      ref={ref}
+      className={cn(
+        "h-2 w-full overflow-hidden rounded-full bg-[var(--landing-tint-strong)]",
+        className
+      )}
+    >
+      <div
+        className={cn(
+          "h-full rounded-full bg-[var(--accent,var(--primary))]",
+          barClassName
+        )}
+        style={style}
+      />
+    </div>
+  );
+}
+
 export interface AnimatedCounterProps {
   value: number;
   duration?: number;
   className?: string;
   suffix?: string;
+  prefix?: string;
 }
 
-/**
- * Counts smoothly from `0` to `value` via `requestAnimationFrame` once visible
- * in the viewport, or displays `value` immediately under `prefers-reduced-motion`.
- */
+/** Counts smoothly from 0 to `value` once visible in the viewport. */
 export function AnimatedCounter({
   value,
   duration = 900,
   className,
   suffix = "",
+  prefix = "",
 }: AnimatedCounterProps) {
   const ref = React.useRef<HTMLSpanElement>(null);
   const [displayValue, setDisplayValue] = React.useState(0);
@@ -159,32 +230,26 @@ export function AnimatedCounter({
   React.useEffect(() => {
     const el = ref.current;
     if (!el || typeof window === "undefined") return;
-
     let rafId = 0;
 
     const runCount = () => {
       if (hasAnimatedRef.current) return;
       hasAnimatedRef.current = true;
-
       if (prefersReducedMotion() || duration <= 0) {
         setDisplayValue(value);
         return;
       }
-
       const startTime = performance.now();
       const tick = (now: number) => {
-        const elapsed = now - startTime;
-        const progress = clamp01(elapsed / duration);
+        const progress = clamp01((now - startTime) / duration);
         const eased = 1 - Math.pow(1 - progress, 3);
         setDisplayValue(Math.round(value * eased));
-
         if (progress < 1) {
           rafId = window.requestAnimationFrame(tick);
         } else {
           setDisplayValue(value);
         }
       };
-
       rafId = window.requestAnimationFrame(tick);
     };
 
@@ -206,11 +271,10 @@ export function AnimatedCounter({
           }
         }
       },
-      { threshold: 0.15 }
+      { threshold: 0.3 }
     );
 
     observer.observe(el);
-
     return () => {
       observer.disconnect();
       if (rafId !== 0) window.cancelAnimationFrame(rafId);
@@ -219,7 +283,8 @@ export function AnimatedCounter({
 
   return (
     <span ref={ref} className={cn("tabular-nums", className)}>
-      {displayValue}
+      {prefix}
+      {displayValue.toLocaleString("en-US")}
       {suffix}
     </span>
   );
@@ -228,306 +293,79 @@ export function AnimatedCounter({
 export interface GlassSpotlightCardProps
   extends React.HTMLAttributes<HTMLDivElement> {
   children: React.ReactNode;
+  innerClassName?: string;
 }
 
 /**
- * High-craft matte surface card with an rAF-throttled cursor-following radial
- * spotlight (updating only while hovered via `pointermove`), subtle top-left
- * rim light, and `-4px` hover lift.
+ * Crisp card surface with a subtle cursor spotlight and hover lift.
+ * No backdrop blur filters, so scrolling stays smooth.
  */
 export function GlassSpotlightCard({
   children,
   className,
-  onPointerEnter,
+  innerClassName,
   onPointerMove,
   onPointerLeave,
   ...props
 }: GlassSpotlightCardProps) {
   const cardRef = React.useRef<HTMLDivElement>(null);
-  const rafRef = React.useRef<number>(0);
-  const isHoveredRef = React.useRef(false);
-  const reducedMotionRef = React.useRef(false);
-  const rectRef = React.useRef<{
-    left: number;
-    top: number;
-    scrollX: number;
-    scrollY: number;
-  } | null>(null);
-  const pointerRef = React.useRef<{ clientX: number; clientY: number } | null>(
-    null
-  );
-  const lastSpotRef = React.useRef<{ x: number; y: number } | null>(null);
+  const rafRef = React.useRef(0);
 
   React.useEffect(() => {
     return () => {
-      if (rafRef.current !== 0) {
-        window.cancelAnimationFrame(rafRef.current);
-      }
+      if (rafRef.current !== 0) window.cancelAnimationFrame(rafRef.current);
     };
   }, []);
 
-  const handlePointerEnter = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.pointerType === "mouse") {
-      reducedMotionRef.current = prefersReducedMotion();
-      isHoveredRef.current = !reducedMotionRef.current;
-      const el = cardRef.current;
-      if (el && isHoveredRef.current) {
-        const rect = el.getBoundingClientRect();
-        rectRef.current = {
-          left: rect.left,
-          top: rect.top,
-          scrollX: window.scrollX || 0,
-          scrollY: window.scrollY || 0,
-        };
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === "mouse" && cardRef.current) {
+      if (prefersReducedMotion()) {
+        onPointerMove?.(e);
+        return;
       }
+      if (rafRef.current !== 0) return;
+      const el = cardRef.current;
+      rafRef.current = window.requestAnimationFrame(() => {
+        rafRef.current = 0;
+        const rect = el.getBoundingClientRect();
+        el.style.setProperty("--spot-x", `${e.clientX - rect.left}px`);
+        el.style.setProperty("--spot-y", `${e.clientY - rect.top}px`);
+        el.style.setProperty("--spot-opacity", "1");
+      });
     }
-    onPointerEnter?.(e);
+    onPointerMove?.(e);
   };
 
   const handlePointerLeave = (e: React.PointerEvent<HTMLDivElement>) => {
-    isHoveredRef.current = false;
-    rectRef.current = null;
-    pointerRef.current = null;
-    lastSpotRef.current = null;
-    if (rafRef.current !== 0) {
-      window.cancelAnimationFrame(rafRef.current);
-      rafRef.current = 0;
+    if (cardRef.current) {
+      cardRef.current.style.setProperty("--spot-opacity", "0");
     }
     onPointerLeave?.(e);
-  };
-
-  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (
-      e.pointerType === "mouse" &&
-      isHoveredRef.current &&
-      !reducedMotionRef.current &&
-      cardRef.current
-    ) {
-      pointerRef.current = { clientX: e.clientX, clientY: e.clientY };
-      if (rafRef.current === 0) {
-        rafRef.current = window.requestAnimationFrame(() => {
-          rafRef.current = 0;
-          const target = cardRef.current;
-          const pt = pointerRef.current;
-          if (!target || !pt || !isHoveredRef.current) return;
-
-          let cached = rectRef.current;
-          if (!cached) {
-            const rect = target.getBoundingClientRect();
-            cached = {
-              left: rect.left,
-              top: rect.top,
-              scrollX: window.scrollX || 0,
-              scrollY: window.scrollY || 0,
-            };
-            rectRef.current = cached;
-          }
-
-          const x =
-            pt.clientX -
-            (cached.left - ((window.scrollX || 0) - cached.scrollX));
-          const y =
-            pt.clientY -
-            (cached.top - ((window.scrollY || 0) - cached.scrollY));
-          const prev = lastSpotRef.current;
-          if (prev && Math.abs(prev.x - x) < 1 && Math.abs(prev.y - y) < 1) {
-            return;
-          }
-
-          lastSpotRef.current = { x, y };
-          target.style.setProperty("--spot-x", `${x.toFixed(1)}px`);
-          target.style.setProperty("--spot-y", `${y.toFixed(1)}px`);
-        });
-      }
-    }
-    onPointerMove?.(e);
   };
 
   return (
     <div
       ref={cardRef}
-      onPointerEnter={handlePointerEnter}
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
       className={cn(
-        "group relative overflow-hidden rounded-[16px] border border-black/[0.09] bg-white/95 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_18px_42px_-20px_rgba(11,14,13,0.12)] transition-[transform,border-color,background-color,box-shadow] duration-300 ease-out hover:-translate-y-1 hover:border-black/[0.2] hover:bg-white motion-reduce:hover:translate-y-0 dark:border-white/[0.10] dark:border-t-white/[0.16] dark:border-l-white/[0.14] dark:bg-[#12141c]/95 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_20px_48px_-20px_rgba(0,0,0,0.55)] dark:hover:border-white/[0.24] dark:hover:bg-[#171a24]",
+        "group relative overflow-hidden rounded-2xl border border-[var(--landing-border)] bg-[var(--landing-card)] shadow-[0_18px_44px_-28px_rgba(15,23,42,0.16)] transition-[transform,border-color,box-shadow] duration-300 ease-out hover:-translate-y-1 hover:border-[var(--landing-border-strong)] hover:shadow-[0_24px_54px_-28px_rgba(15,23,42,0.24)]",
         className
       )}
       {...props}
     >
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 rounded-[inherit] opacity-0 transition-opacity duration-300 group-hover:opacity-100 motion-reduce:hidden"
+        className="pointer-events-none absolute inset-0 z-0 transition-opacity duration-300"
         style={{
+          opacity: "var(--spot-opacity, 0)",
           background:
-            "radial-gradient(300px circle at var(--spot-x, 50%) var(--spot-y, 50%), color-mix(in srgb, var(--glow-1, #B8F36B) 14%, transparent), color-mix(in srgb, var(--glow-2, #2DD4BF) 6%, transparent) 45%, transparent 75%)",
+            "radial-gradient(400px circle at var(--spot-x, 50%) var(--spot-y, 50%), color-mix(in srgb, var(--accent, var(--primary)) 10%, transparent), transparent 62%)",
         }}
       />
-      <div className="relative z-10 h-full">{children}</div>
+      <div className={cn("relative z-10 h-full", innerClassName)}>
+        {children}
+      </div>
     </div>
   );
-}
-
-export interface ScrollProgressBarProps {
-  className?: string;
-}
-
-/**
- * Fixed top scroll progress indicator driven via GPU `scaleX(progress)` inside
- * `requestAnimationFrame` with cached document height (zero layout reads during scroll).
- */
-export function ScrollProgressBar({ className }: ScrollProgressBarProps) {
-  const barRef = React.useRef<HTMLDivElement>(null);
-
-  React.useEffect(() => {
-    const bar = barRef.current;
-    if (!bar || typeof window === "undefined") return;
-
-    let rafId = 0;
-    let maxScroll = 0;
-
-    const measureMaxScroll = () => {
-      maxScroll = Math.max(
-        0,
-        document.documentElement.scrollHeight - window.innerHeight
-      );
-    };
-
-    const updateProgress = () => {
-      rafId = 0;
-      const scrollTop = window.scrollY || 0;
-      const next = maxScroll > 0 ? clamp01(scrollTop / maxScroll) : 0;
-      bar.style.transform = `scaleX(${next})`;
-    };
-
-    const scheduleUpdate = () => {
-      if (rafId !== 0) return;
-      rafId = window.requestAnimationFrame(updateProgress);
-    };
-
-    const handleResize = () => {
-      measureMaxScroll();
-      scheduleUpdate();
-    };
-
-    measureMaxScroll();
-    updateProgress();
-
-    window.addEventListener("scroll", scheduleUpdate, { passive: true });
-    window.addEventListener("resize", handleResize, { passive: true });
-
-    let resizeObserver: ResizeObserver | null = null;
-    if (typeof ResizeObserver !== "undefined") {
-      resizeObserver = new ResizeObserver(handleResize);
-      resizeObserver.observe(document.documentElement);
-    }
-
-    return () => {
-      if (rafId !== 0) window.cancelAnimationFrame(rafId);
-      window.removeEventListener("scroll", scheduleUpdate);
-      window.removeEventListener("resize", handleResize);
-      resizeObserver?.disconnect();
-    };
-  }, []);
-
-  return (
-    <div
-      aria-hidden="true"
-      className={cn(
-        "pointer-events-none fixed inset-x-0 top-0 z-50 h-[2px] bg-transparent",
-        className
-      )}
-    >
-      <div
-        ref={barRef}
-        className="h-full origin-left bg-[var(--accent,var(--primary))]"
-        style={{ transform: "scaleX(0)", willChange: "transform" }}
-      />
-    </div>
-  );
-}
-
-export type ElementScrollProgressMode = "enter-exit" | "hero" | "sticky-track";
-
-export interface UseElementScrollProgressOptions {
-  /**
-   * - `enter-exit`: 0 when element top enters viewport bottom, 1 when bottom leaves top.
-   * - `hero`: 0 at initial resting scroll position, 1 after scrolling past top focus zone.
-   * - `sticky-track`: 0 when element top aligns with `topOffset`, 1 at end of sticky track.
-   */
-  mode?: ElementScrollProgressMode;
-  /** Top offset in px used by `sticky-track` and `hero` modes (default: 96). */
-  topOffset?: number;
-  /** Optional explicit scroll distance in px for `hero` mode. */
-  rangePx?: number;
-  /** Keep stateful React progress synced (disable when driving DOM directly via `onProgress`). */
-  trackState?: boolean;
-  /** High-frequency rAF callback receiving `[0..1]` progress and reduced-motion flag. */
-  onProgress?: (progress: number, reducedMotion: boolean) => void;
-}
-
-/**
- * Backward-compatible no-layout-thrash hook returning settled progress (`1`)
- * without attaching per-frame scroll listeners or reading `getBoundingClientRect()`.
- */
-export function useElementScrollProgress<T extends HTMLElement = HTMLElement>(
-  ref: React.RefObject<T | null>,
-  options: UseElementScrollProgressOptions = {}
-): number {
-  const onProgressRef = React.useRef(options.onProgress);
-
-  React.useEffect(() => {
-    onProgressRef.current = options.onProgress;
-  }, [options.onProgress]);
-
-  React.useEffect(() => {
-    if (!ref.current || typeof window === "undefined") return;
-    onProgressRef.current?.(1, true);
-  }, [ref]);
-
-  return 1;
-}
-
-export interface ScrollPerspectiveProps {
-  children: React.ReactNode;
-  className?: string;
-  perspective?: number;
-  initialRotateX?: number;
-  initialScale?: number;
-  initialTranslateY?: number;
-  rangePx?: number;
-}
-
-/**
- * Backward-compatible pass-through wrapper (eliminates per-scroll layout reads
- * and continuous 3D transform repaints).
- */
-export function ScrollPerspective({
-  children,
-  className,
-}: ScrollPerspectiveProps) {
-  return <div className={cn("relative", className)}>{children}</div>;
-}
-
-export interface ScrollParallaxProps {
-  children: React.ReactNode;
-  className?: string;
-  axis?: "x" | "y";
-  mode?: ElementScrollProgressMode;
-  topOffset?: number;
-  rangePx?: number;
-  from?: number;
-  to?: number;
-  offset?: number;
-}
-
-/**
- * Backward-compatible pass-through wrapper (eliminates per-scroll
- * `getBoundingClientRect()` layout thrashing).
- */
-export function ScrollParallax({
-  children,
-  className,
-}: ScrollParallaxProps) {
-  return <div className={cn("relative", className)}>{children}</div>;
 }

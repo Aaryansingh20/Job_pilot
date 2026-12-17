@@ -122,6 +122,9 @@ pub fn init_db(db_path: &str) -> Result<Connection, rusqlite::Error> {
 
         CREATE INDEX IF NOT EXISTS idx_jobs_cache_cached_at
             ON jobs_cache (cached_at DESC);
+
+        CREATE INDEX IF NOT EXISTS idx_jobs_cache_source_cached_at
+            ON jobs_cache (source, cached_at DESC);
         ",
     )?;
 
