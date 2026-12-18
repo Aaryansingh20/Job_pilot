@@ -55,7 +55,7 @@ export const NAV_ITEMS: NavItem[] = [
   {
     title: "Settings",
     href: "/settings",
-    description: "Configure Gemini/Groq model, theme & base resume",
+    description: "Configure Gemini/Groq models, theme presets & display",
     iconName: "settings",
     group: "workspace",
   },
@@ -108,6 +108,18 @@ export function getNavItemByPath(pathname: string): NavItem {
   }
   if (pathname === "/job-tracker") {
     return findNavItemByHref("/applied");
+  }
+  if (
+    pathname === "/salary-insights" ||
+    pathname.startsWith("/salary-insights/")
+  ) {
+    return {
+      title: "Salary Insights",
+      href: "/salary-insights",
+      description: "Total compensation calculator & offer checklist",
+      iconName: "salary",
+      group: "tools",
+    };
   }
   return (
     NAV_ITEMS.find(

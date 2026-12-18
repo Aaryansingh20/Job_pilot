@@ -54,6 +54,7 @@ const PAGE_KEYWORDS: Record<string, string[]> = {
   "/profile": ["profile", "user", "account", "bio", "skills", "experience", "education", "import"],
   "/applied": ["applied", "applications", "tracker", "pipeline", "status", "saved"],
   "/history": ["history", "past", "runs", "documents", "previous", "logs"],
+  "/interview-prep": ["interview", "mock", "quiz", "star", "coach", "practice"],
   "/ats-scanner": ["ats", "scanner", "scan", "keywords", "score", "match"],
   "/settings": ["settings", "theme", "color", "rgb", "dark", "light", "model", "provider", "preferences"],
 };

@@ -121,6 +121,7 @@ export type AppliedJob = {
   tailored_resume: string;
   cover_letter: string;
   job_description: string;
+  notes?: string;
   saved_at: string;
   updated_at: string;
 };

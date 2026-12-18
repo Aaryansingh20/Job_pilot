@@ -635,6 +635,7 @@ export async function syncAppliedToBackend(
           tailored_resume: job.tailored_resume,
           cover_letter: job.cover_letter,
           job_description: job.job_description,
+          notes: job.notes ?? "",
           saved_at: job.saved_at,
           updated_at: job.updated_at,
         }),
@@ -663,6 +664,29 @@ export async function updateAppliedStatusOnBackend(
         body: JSON.stringify({ status }),
       },
       2000
+    );
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function updateAppliedNotesOnBackend(
+  apiBaseUrl: string,
+  token: string | null,
+  id: string,
+  notes: string
+): Promise<boolean> {
+  const base = normalizeBaseUrl(apiBaseUrl);
+  try {
+    const res = await fetchWithTimeout(
+      `${base}/api/applied/${encodeURIComponent(id)}`,
+      {
+        method: "PATCH",
+        headers: buildAuthHeaders(token),
+        body: JSON.stringify({ notes }),
+      },
+      2500
     );
     return res.ok;
   } catch {
@@ -805,6 +829,7 @@ export async function fetchAppliedFromBackend(
           tailored_resume: String(row.tailored_resume ?? ""),
           cover_letter: String(row.cover_letter ?? ""),
           job_description: String(row.job_description ?? ""),
+          notes: typeof row.notes === "string" ? row.notes : "",
           saved_at: String(row.saved_at ?? new Date().toISOString()),
           updated_at: String(row.updated_at ?? new Date().toISOString()),
         };

@@ -1,4 +1,4 @@
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use chrono::{DateTime, Utc};
@@ -214,7 +214,7 @@ const CORPUS_TTL_SECS: u64 = 600;
 
 struct CorpusCache {
     built_at: Instant,
-    jobs: Vec<JobItem>,
+    jobs: Arc<Vec<JobItem>>,
     sources_queried: Vec<String>,
 }
 
@@ -232,11 +232,11 @@ pub async fn warm_corpus(client: &reqwest::Client) {
     let _ = get_base_corpus(client).await;
 }
 
-pub async fn get_base_corpus(client: &reqwest::Client) -> (Vec<JobItem>, Vec<String>) {
+pub async fn get_base_corpus(client: &reqwest::Client) -> (Arc<Vec<JobItem>>, Vec<String>, bool) {
     if let Ok(guard) = corpus_cache().lock() {
         if let Some(entry) = guard.as_ref() {
             if entry.built_at.elapsed() < Duration::from_secs(CORPUS_TTL_SECS) {
-                return (entry.jobs.clone(), entry.sources_queried.clone());
+                return (Arc::clone(&entry.jobs), entry.sources_queried.clone(), false);
             }
         }
     }
@@ -246,21 +246,22 @@ pub async fn get_base_corpus(client: &reqwest::Client) -> (Vec<JobItem>, Vec<Str
     if let Ok(guard) = corpus_cache().lock() {
         if let Some(entry) = guard.as_ref() {
             if entry.built_at.elapsed() < Duration::from_secs(CORPUS_TTL_SECS) {
-                return (entry.jobs.clone(), entry.sources_queried.clone());
+                return (Arc::clone(&entry.jobs), entry.sources_queried.clone(), false);
             }
         }
     }
 
     let (jobs, sources_queried) = build_base_corpus(client).await;
     if !jobs.is_empty() {
+        let jobs_arc = Arc::new(jobs);
         if let Ok(mut guard) = corpus_cache().lock() {
             *guard = Some(CorpusCache {
                 built_at: Instant::now(),
-                jobs: jobs.clone(),
+                jobs: Arc::clone(&jobs_arc),
                 sources_queried: sources_queried.clone(),
             });
         }
-        return (jobs, sources_queried);
+        return (jobs_arc, sources_queried, true);
     }
 
     if let Ok(guard) = corpus_cache().lock() {
@@ -269,25 +270,24 @@ pub async fn get_base_corpus(client: &reqwest::Client) -> (Vec<JobItem>, Vec<Str
                 "Corpus refresh returned no jobs; serving cached corpus ({} jobs)",
                 entry.jobs.len()
             );
-            return (entry.jobs.clone(), entry.sources_queried.clone());
+            return (Arc::clone(&entry.jobs), entry.sources_queried.clone(), false);
         }
     }
 
-    (Vec::new(), Vec::new())
+    (Arc::new(Vec::new()), Vec::new(), false)
 }
 
-pub async fn fetch_jobs_for_filters(
+pub async fn fetch_jobs_for_filters_with_delta(
     client: &reqwest::Client,
     filters: &PipelineFilters,
-) -> (Vec<JobItem>, Vec<String>) {
-    let (base_jobs, base_sources) = get_base_corpus(client).await;
-    let mut jobs = base_jobs;
-    let mut sources = base_sources;
+) -> (Arc<Vec<JobItem>>, Vec<String>, Option<Arc<Vec<JobItem>>>) {
+    let (base_jobs, mut sources, refreshed) = get_base_corpus(client).await;
 
     let source_lower = filters.source.trim().to_lowercase();
     let linkedin_requested = source_lower.contains("linkedin");
     let has_query =
         !filters.q.trim().is_empty() || !filters.location.trim().is_empty() || linkedin_requested;
+    let mut extra_jobs: Vec<JobItem> = Vec::new();
     if has_query {
         let (aa_res, li_res, adzuna_res, jooble_res) = tokio::join!(
             fetch_arbeitsagentur(client, filters),
@@ -307,7 +307,7 @@ pub async fn fetch_jobs_for_filters(
                     if !sources.iter().any(|s| s == name) {
                         sources.push(name.to_string());
                     }
-                    jobs.extend(found);
+                    extra_jobs.extend(found);
                 }
                 Ok(_) => {}
                 Err(err) => eprintln!("Scraper source {name} failed: {err}"),
@@ -315,36 +315,88 @@ pub async fn fetch_jobs_for_filters(
         }
     }
 
-    (dedupe_jobs(jobs), sources)
+    if extra_jobs.is_empty() {
+        let to_cache = if refreshed {
+            Some(Arc::clone(&base_jobs))
+        } else {
+            None
+        };
+        return (base_jobs, sources, to_cache);
+    }
+
+    let extra_deduped = dedupe_jobs(extra_jobs);
+    let mut combined = Vec::with_capacity(base_jobs.len() + extra_deduped.len());
+    combined.extend(base_jobs.iter().cloned());
+    combined.extend(extra_deduped.iter().cloned());
+    let combined_arc = Arc::new(dedupe_jobs(combined));
+
+    let to_cache = if refreshed {
+        Some(Arc::clone(&combined_arc))
+    } else {
+        Some(Arc::new(extra_deduped))
+    };
+    (combined_arc, sources, to_cache)
+}
+
+pub async fn fetch_jobs_for_filters(
+    client: &reqwest::Client,
+    filters: &PipelineFilters,
+) -> (Arc<Vec<JobItem>>, Vec<String>) {
+    let (jobs, sources, _) = fetch_jobs_for_filters_with_delta(client, filters).await;
+    (jobs, sources)
 }
 
 async fn build_base_corpus(client: &reqwest::Client) -> (Vec<JobItem>, Vec<String>) {
     let mut tasks: tokio::task::JoinSet<(String, Result<Vec<JobItem>, String>)> =
         tokio::task::JoinSet::new();
+    // Cap concurrent upstream TLS/HTTP fetches to avoid memory/CPU spikes on 512 MB instances.
+    let sem = Arc::new(tokio::sync::Semaphore::new(20));
 
     {
         let c = client.clone();
-        tasks.spawn(async move { ("Remotive".to_string(), fetch_remotive(&c).await) });
-    }
-    {
-        let c = client.clone();
-        tasks.spawn(async move { ("Arbeitnow".to_string(), fetch_arbeitnow(&c).await) });
-    }
-    {
-        let c = client.clone();
-        tasks.spawn(async move { ("Jobicy".to_string(), fetch_jobicy(&c).await) });
-    }
-    {
-        let c = client.clone();
-        tasks.spawn(async move { ("Himalayas".to_string(), fetch_himalayas(&c).await) });
-    }
-    {
-        let c = client.clone();
-        tasks.spawn(async move { ("RemoteOK".to_string(), fetch_remoteok(&c).await) });
-    }
-    {
-        let c = client.clone();
+        let s = Arc::clone(&sem);
         tasks.spawn(async move {
+            let _permit = s.acquire_owned().await;
+            ("Remotive".to_string(), fetch_remotive(&c).await)
+        });
+    }
+    {
+        let c = client.clone();
+        let s = Arc::clone(&sem);
+        tasks.spawn(async move {
+            let _permit = s.acquire_owned().await;
+            ("Arbeitnow".to_string(), fetch_arbeitnow(&c).await)
+        });
+    }
+    {
+        let c = client.clone();
+        let s = Arc::clone(&sem);
+        tasks.spawn(async move {
+            let _permit = s.acquire_owned().await;
+            ("Jobicy".to_string(), fetch_jobicy(&c).await)
+        });
+    }
+    {
+        let c = client.clone();
+        let s = Arc::clone(&sem);
+        tasks.spawn(async move {
+            let _permit = s.acquire_owned().await;
+            ("Himalayas".to_string(), fetch_himalayas(&c).await)
+        });
+    }
+    {
+        let c = client.clone();
+        let s = Arc::clone(&sem);
+        tasks.spawn(async move {
+            let _permit = s.acquire_owned().await;
+            ("RemoteOK".to_string(), fetch_remoteok(&c).await)
+        });
+    }
+    {
+        let c = client.clone();
+        let s = Arc::clone(&sem);
+        tasks.spawn(async move {
+            let _permit = s.acquire_owned().await;
             (
                 "We Work Remotely".to_string(),
                 fetch_we_work_remotely(&c).await,
@@ -353,13 +405,17 @@ async fn build_base_corpus(client: &reqwest::Client) -> (Vec<JobItem>, Vec<Strin
     }
     {
         let c = client.clone();
+        let s = Arc::clone(&sem);
         tasks.spawn(async move {
+            let _permit = s.acquire_owned().await;
             ("SwissDevJobs".to_string(), fetch_swiss_dev_jobs(&c).await)
         });
     }
     {
         let c = client.clone();
+        let s = Arc::clone(&sem);
         tasks.spawn(async move {
+            let _permit = s.acquire_owned().await;
             (
                 "Berlin Startup Jobs".to_string(),
                 fetch_berlin_startup_jobs(&c).await,
@@ -368,7 +424,9 @@ async fn build_base_corpus(client: &reqwest::Client) -> (Vec<JobItem>, Vec<Strin
     }
     {
         let c = client.clone();
+        let s = Arc::clone(&sem);
         tasks.spawn(async move {
+            let _permit = s.acquire_owned().await;
             (
                 "Working Nomads".to_string(),
                 fetch_working_nomads(&c).await,
@@ -377,7 +435,9 @@ async fn build_base_corpus(client: &reqwest::Client) -> (Vec<JobItem>, Vec<Strin
     }
     {
         let c = client.clone();
+        let s = Arc::clone(&sem);
         tasks.spawn(async move {
+            let _permit = s.acquire_owned().await;
             (
                 "GermanTechJobs".to_string(),
                 fetch_german_tech_jobs(&c).await,
@@ -386,11 +446,17 @@ async fn build_base_corpus(client: &reqwest::Client) -> (Vec<JobItem>, Vec<Strin
     }
     {
         let c = client.clone();
-        tasks.spawn(async move { ("DevITjobs".to_string(), fetch_dev_it_jobs(&c).await) });
+        let s = Arc::clone(&sem);
+        tasks.spawn(async move {
+            let _permit = s.acquire_owned().await;
+            ("DevITjobs".to_string(), fetch_dev_it_jobs(&c).await)
+        });
     }
     {
         let c = client.clone();
+        let s = Arc::clone(&sem);
         tasks.spawn(async move {
+            let _permit = s.acquire_owned().await;
             (
                 "Arbeitsagentur".to_string(),
                 fetch_arbeitsagentur_base(&c).await,
@@ -399,15 +465,25 @@ async fn build_base_corpus(client: &reqwest::Client) -> (Vec<JobItem>, Vec<Strin
     }
     {
         let c = client.clone();
-        tasks.spawn(async move { ("Adzuna".to_string(), fetch_adzuna(&c, "", "").await) });
+        let s = Arc::clone(&sem);
+        tasks.spawn(async move {
+            let _permit = s.acquire_owned().await;
+            ("Adzuna".to_string(), fetch_adzuna(&c, "", "").await)
+        });
     }
     {
         let c = client.clone();
-        tasks.spawn(async move { ("Jooble".to_string(), fetch_jooble(&c, "", "").await) });
+        let s = Arc::clone(&sem);
+        tasks.spawn(async move {
+            let _permit = s.acquire_owned().await;
+            ("Jooble".to_string(), fetch_jooble(&c, "", "").await)
+        });
     }
     for slug in GREENHOUSE_BOARDS {
         let c = client.clone();
+        let s = Arc::clone(&sem);
         tasks.spawn(async move {
+            let _permit = s.acquire_owned().await;
             (
                 "Greenhouse".to_string(),
                 fetch_greenhouse_board(&c, slug).await,
@@ -416,15 +492,25 @@ async fn build_base_corpus(client: &reqwest::Client) -> (Vec<JobItem>, Vec<Strin
     }
     for slug in ASHBY_BOARDS {
         let c = client.clone();
-        tasks.spawn(async move { ("Ashby".to_string(), fetch_ashby_board(&c, slug).await) });
+        let s = Arc::clone(&sem);
+        tasks.spawn(async move {
+            let _permit = s.acquire_owned().await;
+            ("Ashby".to_string(), fetch_ashby_board(&c, slug).await)
+        });
     }
     for slug in LEVER_BOARDS {
         let c = client.clone();
-        tasks.spawn(async move { ("Lever".to_string(), fetch_lever_board(&c, slug).await) });
+        let s = Arc::clone(&sem);
+        tasks.spawn(async move {
+            let _permit = s.acquire_owned().await;
+            ("Lever".to_string(), fetch_lever_board(&c, slug).await)
+        });
     }
     for slug in RECRUITEE_BOARDS {
         let c = client.clone();
+        let s = Arc::clone(&sem);
         tasks.spawn(async move {
+            let _permit = s.acquire_owned().await;
             ("Recruitee".to_string(), fetch_recruitee_board(&c, slug).await)
         });
     }

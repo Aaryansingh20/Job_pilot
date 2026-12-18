@@ -119,7 +119,13 @@ async fn resolve_and_validate_url(url: &Url) -> Option<(String, SocketAddr)> {
         return None;
     }
     let port = url.port_or_known_default()?;
-    let addrs = tokio::net::lookup_host((host, port)).await.ok()?;
+    let addrs = tokio::time::timeout(
+        Duration::from_secs(3),
+        tokio::net::lookup_host((host, port)),
+    )
+    .await
+    .ok()?
+    .ok()?;
     let mut chosen: Option<SocketAddr> = None;
     for addr in addrs {
         if !is_globally_routable_ip(addr.ip()) {
@@ -174,15 +180,23 @@ fn get_cached_detail(url: &str) -> Option<HydratedJobDetail> {
 
 fn set_cached_detail(url: &str, data: &HydratedJobDetail) {
     if let Ok(mut guard) = detail_cache().lock() {
+        let now = Instant::now();
         if guard.len() >= MAX_CACHE_ENTRIES {
-            if let Some(oldest) = guard.keys().next().cloned() {
-                guard.remove(&oldest);
+            guard.retain(|_, entry| entry.expires_at > now);
+        }
+        if guard.len() >= MAX_CACHE_ENTRIES {
+            if let Some(oldest_key) = guard
+                .iter()
+                .min_by_key(|(_, entry)| entry.expires_at)
+                .map(|(k, _)| k.clone())
+            {
+                guard.remove(&oldest_key);
             }
         }
         guard.insert(
             url.to_string(),
             DetailCacheEntry {
-                expires_at: Instant::now() + Duration::from_secs(CACHE_TTL_SECS),
+                expires_at: now + Duration::from_secs(CACHE_TTL_SECS),
                 data: data.clone(),
             },
         );

@@ -2,7 +2,7 @@
 "use client";
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { AppIcon } from "@/components/app-icon";
 import {
   DEFAULT_AVATAR_PRESET,
@@ -1110,6 +1110,7 @@ export function ProfileOnboardingModal({
 }: {
   onOpenDrawer: () => void;
 }) {
+  const pathname = usePathname();
   const router = useRouter();
   const { userProfile, updateUserProfile, settings, user } = useJobPilot();
   const [visible, setVisible] = React.useState(false);
@@ -1124,6 +1125,9 @@ export function ProfileOnboardingModal({
   }, [userProfile]);
 
   React.useEffect(() => {
+    if (pathname === "/jobs") {
+      return;
+    }
     const timer = window.setTimeout(() => {
       try {
         if (window.localStorage.getItem(ONBOARDING_DISMISSED_KEY) === "true") {
@@ -1142,7 +1146,7 @@ export function ProfileOnboardingModal({
     }, 150);
 
     return () => window.clearTimeout(timer);
-  }, []);
+  }, [pathname]);
 
   const markDismissed = React.useCallback(() => {
     try {

@@ -11,7 +11,7 @@ use serde_json::Value;
 use std::{
     cmp::Ordering,
     collections::HashSet,
-    sync::{Mutex, OnceLock},
+    sync::{Arc, Mutex, OnceLock},
     time::{Duration, Instant},
 };
 
@@ -274,7 +274,7 @@ async fn fetch_direct_sources(
     (dedupe_jobs(live_jobs), sources_queried)
 }
 
-pub async fn fetch_all_live_jobs(client: &reqwest::Client, q: &str) -> (Vec<JobItem>, Vec<String>) {
+pub async fn fetch_all_live_jobs(client: &reqwest::Client, q: &str) -> (Arc<Vec<JobItem>>, Vec<String>) {
     let filters = PipelineFilters {
         q: q.to_string(),
         ..PipelineFilters::default()
@@ -289,30 +289,51 @@ pub async fn get_jobs(
     let filters = filters_from_query(raw_query);
     let now = Utc::now();
 
-    let (live_jobs, mut sources_queried) = fetch_jobs_for_filters(&state.http, &filters).await;
+    let (live_jobs, mut sources_queried, to_cache) =
+        corpus::fetch_jobs_for_filters_with_delta(&state.http, &filters).await;
 
-    let (pool_jobs, cached_fallback) = if !live_jobs.is_empty() {
-        let conn = state
-            .db
-            .lock()
-            .map_err(|_| api_error(StatusCode::INTERNAL_SERVER_ERROR, "Database lock poisoned."))?;
-        if let Err(err) = cache_jobs(&conn, &live_jobs) {
-            eprintln!("Warning: failed to cache scraped jobs: {err}");
+    // Persist newly refreshed corpus or query-specific jobs asynchronously off the Tokio worker
+    // thread and prune stale rows older than 7 days.
+    if let Some(jobs_to_cache) = to_cache {
+        if !jobs_to_cache.is_empty() {
+            let db = Arc::clone(&state.db);
+            let cutoff = (now - ChronoDuration::days(7)).to_rfc3339();
+            tokio::task::spawn_blocking(move || {
+                if let Ok(conn) = db.lock() {
+                    if let Err(err) = cache_jobs(&conn, &jobs_to_cache) {
+                        eprintln!("Warning: failed to cache scraped jobs: {err}");
+                    }
+                    let _ = conn.execute(
+                        "DELETE FROM jobs_cache WHERE cached_at < ?1",
+                        params![cutoff],
+                    );
+                }
+            });
         }
-        let mut combined = live_jobs;
-        // If LinkedIn was skipped, timed out, or in rate-limit cooldown, merge recent
-        // cached LinkedIn listings from SQLite so they stay searchable across restarts.
+    }
+
+    let (pool_jobs, cached_fallback): (Arc<Vec<JobItem>>, bool) = if !live_jobs.is_empty() {
         let has_live_linkedin = sources_queried.iter().any(|s| s == "LinkedIn");
         if !has_live_linkedin {
-            if let Ok(cached_li) = load_cached_jobs_by_source(&conn, "LinkedIn", now, 500) {
-                if !cached_li.is_empty() {
-                    combined.extend(cached_li);
-                    combined = dedupe_jobs(combined);
-                    sources_queried.push("LinkedIn".to_string());
-                }
+            let cached_li = {
+                let conn = state
+                    .db
+                    .lock()
+                    .map_err(|_| api_error(StatusCode::INTERNAL_SERVER_ERROR, "Internal server error."))?;
+                load_cached_jobs_by_source(&conn, "LinkedIn", now, 500).unwrap_or_default()
+            };
+            if !cached_li.is_empty() {
+                let mut combined = Vec::with_capacity(live_jobs.len() + cached_li.len());
+                combined.extend(live_jobs.iter().cloned());
+                combined.extend(cached_li);
+                sources_queried.push("LinkedIn".to_string());
+                (Arc::new(dedupe_jobs(combined)), false)
+            } else {
+                (live_jobs, false)
             }
+        } else {
+            (live_jobs, false)
         }
-        (combined, false)
     } else {
         let conn = state
             .db
@@ -320,12 +341,12 @@ pub async fn get_jobs(
             .map_err(|_| api_error(StatusCode::INTERNAL_SERVER_ERROR, "Internal server error."))?;
         let cached = load_cached_jobs(&conn, now)
             .map_err(|e| internal_db_error("get_jobs_load_cached", e))?;
-        (cached, true)
+        (Arc::new(cached), true)
     };
 
     let total_corpus = pool_jobs.len();
     let locations = compute_location_facets(&pool_jobs);
-    let ranked = rank_and_filter_jobs(pool_jobs.clone(), &filters, now);
+    let ranked = rank_and_filter_jobs(&pool_jobs, &filters, now);
     let relaxed = if ranked.0.is_empty() {
         compute_relaxed_suggestions(&pool_jobs, &filters, now)
     } else {
@@ -353,7 +374,7 @@ pub fn run_pipeline(
 ) -> PipelineResult {
     let total_corpus = pool_jobs.len();
     let locations = compute_location_facets(&pool_jobs);
-    let ranked = rank_and_filter_jobs(pool_jobs.clone(), filters, now);
+    let ranked = rank_and_filter_jobs(&pool_jobs, filters, now);
     let relaxed = if ranked.0.is_empty() {
         compute_relaxed_suggestions(&pool_jobs, filters, now)
     } else {
@@ -3095,8 +3116,8 @@ fn location_boost(job: &JobItem, parts: &[String], include_remote: bool) -> Opti
     None
 }
 
-struct RankedJob {
-    job: JobItem,
+struct RankedJob<'a> {
+    job: &'a JobItem,
     posted: Option<DateTime<Utc>>,
     salary: f64,
     relevance: f64,
@@ -3147,7 +3168,7 @@ fn refresh_posted_ago(job: &mut JobItem, posted: Option<DateTime<Utc>>, now: Dat
 }
 
 pub fn rank_and_filter_jobs(
-    jobs: Vec<JobItem>,
+    jobs: &[JobItem],
     filters: &PipelineFilters,
     now: DateTime<Utc>,
 ) -> (Vec<JobItem>, usize) {
@@ -3161,7 +3182,7 @@ pub fn rank_and_filter_jobs(
     let source_lower = filters.source.trim().to_lowercase();
     let filter_by_source = !source_lower.is_empty() && source_lower != "all";
 
-    let mut filtered: Vec<RankedJob> = Vec::new();
+    let mut filtered: Vec<RankedJob<'_>> = Vec::new();
     for job in jobs {
         if !mode_values.is_empty() && !mode_values.contains(&job.work_mode.to_lowercase()) {
             continue;
@@ -3243,9 +3264,10 @@ pub fn rank_and_filter_jobs(
         let jobs = filtered
             .into_iter()
             .take(filters.limit)
-            .map(|mut r| {
-                refresh_posted_ago(&mut r.job, r.posted, now);
-                r.job
+            .map(|r| {
+                let mut cloned = r.job.clone();
+                refresh_posted_ago(&mut cloned, r.posted, now);
+                cloned
             })
             .collect();
         return (jobs, total);
@@ -3261,7 +3283,7 @@ pub fn rank_and_filter_jobs(
         .filter(|(s, _)| !query_tokens.contains(s))
         .collect();
 
-    let mut scored: Vec<RankedJob> = Vec::new();
+    let mut scored: Vec<RankedJob<'_>> = Vec::new();
     for mut item in filtered {
         let title_l = item.job.title.to_lowercase();
         let tags_l = item.job.tags.join(" ").to_lowercase();
@@ -3395,9 +3417,10 @@ pub fn rank_and_filter_jobs(
     let jobs = scored
         .into_iter()
         .take(filters.limit)
-        .map(|mut r| {
-            refresh_posted_ago(&mut r.job, r.posted, now);
-            r.job
+        .map(|r| {
+            let mut cloned = r.job.clone();
+            refresh_posted_ago(&mut cloned, r.posted, now);
+            cloned
         })
         .collect();
     (jobs, total)
@@ -3458,7 +3481,7 @@ fn compute_relaxed_suggestions(
     let mut suggestions: Vec<RelaxedSuggestion> = Vec::new();
     for (label, key, value, mut relaxed) in candidates {
         relaxed.limit = 1;
-        let ranked = rank_and_filter_jobs(pool.to_vec(), &relaxed, now);
+        let ranked = rank_and_filter_jobs(pool, &relaxed, now);
         if ranked.1 > 0 {
             suggestions.push(RelaxedSuggestion {
                 label,
@@ -3840,7 +3863,7 @@ mod tests {
         filters.q = "werkstudent".to_string();
         filters.location = "Dresden, Saxony, Germany".to_string();
         filters.include_remote = false;
-        let (ranked, total) = rank_and_filter_jobs(jobs.clone(), &filters, now);
+        let (ranked, total) = rank_and_filter_jobs(&jobs, &filters, now);
         let ids: Vec<&str> = ranked.iter().map(|j| j.id.as_str()).collect();
         assert_eq!(total, 2);
         assert!(ids.contains(&"dresden"));
@@ -3849,7 +3872,7 @@ mod tests {
         assert!(!ids.contains(&"worldwide"));
 
         filters.include_remote = true;
-        let (ranked, total) = rank_and_filter_jobs(jobs.clone(), &filters, now);
+        let (ranked, total) = rank_and_filter_jobs(&jobs, &filters, now);
         assert_eq!(total, 3);
         assert!(ranked.iter().any(|j| j.id == "worldwide"));
         assert!(!ranked.iter().any(|j| j.id == "bonn"));

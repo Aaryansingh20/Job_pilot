@@ -117,6 +117,7 @@ export default function AppliedPage() {
     appliedJobs,
     saveToApplied,
     updateAppliedStatus,
+    updateAppliedNotes,
     deleteAppliedJob,
     setWorkspaceDraft,
     settings,
@@ -135,9 +136,12 @@ export default function AppliedPage() {
     null
   );
 
-  // Per-application notes persisted in localStorage
+  // Per-application notes (synced to backend when signed in + local fallback)
   const [notesMap, setNotesMap] = React.useState<Record<string, string>>({});
-  const [noteDraft, setNoteDraft] = React.useState("");
+  const [noteDraftOverride, setNoteDraftOverride] = React.useState<{
+    jobId: string;
+    text: string;
+  } | null>(null);
   const [noteSaved, setNoteSaved] = React.useState(false);
 
   // Add Application modal state
@@ -172,9 +176,22 @@ export default function AppliedPage() {
   const selectedJob: AppliedJob | undefined =
     filtered.find((j) => j.id === selectedId) ?? filtered[0];
 
+  const selectedJobId = selectedJob?.id ?? null;
+  const selectedJobStoredNote =
+    selectedJob?.notes !== undefined && selectedJob.notes !== ""
+      ? selectedJob.notes
+      : selectedJobId
+        ? (notesMap[selectedJobId] ?? selectedJob?.notes ?? "")
+        : "";
+
+  const noteDraft =
+    noteDraftOverride && noteDraftOverride.jobId === selectedJobId
+      ? noteDraftOverride.text
+      : selectedJobStoredNote;
+
   const handleSelectJob = (id: string) => {
     setSelectedId(id);
-    setNoteDraft(notesMap[id] ?? "");
+    setNoteDraftOverride(null);
     setNoteSaved(false);
     setConfirmDeleteId(null);
   };
@@ -190,9 +207,11 @@ export default function AppliedPage() {
 
   const handleSaveNote = () => {
     if (!selectedJob) return;
+    updateAppliedNotes(selectedJob.id, noteDraft);
     const next = { ...notesMap, [selectedJob.id]: noteDraft };
     setNotesMap(next);
     writeNotesMap(next);
+    setNoteDraftOverride(null);
     setNoteSaved(true);
     setTimeout(() => setNoteSaved(false), 1600);
   };
@@ -679,7 +698,12 @@ export default function AppliedPage() {
                       rows={6}
                       value={noteDraft}
                       onChange={(e) => {
-                        setNoteDraft(e.target.value);
+                        if (selectedJobId) {
+                          setNoteDraftOverride({
+                            jobId: selectedJobId,
+                            text: e.target.value,
+                          });
+                        }
                         setNoteSaved(false);
                       }}
                       placeholder="Add recruiter contacts, interview dates, follow-up reminders, or compensation notes..."
@@ -687,7 +711,7 @@ export default function AppliedPage() {
                     />
                     <div className="flex items-center justify-between gap-3">
                       <span className="text-xs text-muted-foreground">
-                        Saved locally per application in browser storage.
+                        Synced to your account when signed in, and saved locally in browser storage.
                       </span>
                       <Button
                         type="button"

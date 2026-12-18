@@ -24,6 +24,7 @@ import {
   syncDocumentToBackend,
   syncHistoryToBackend,
   syncProfileToBackend,
+  updateAppliedNotesOnBackend,
   updateAppliedStatusOnBackend,
 } from "@/lib/backend-client";
 import { DEFAULT_SETTINGS, DEFAULT_USER_PROFILE, storage } from "@/lib/storage";
@@ -237,6 +238,7 @@ type JobPilotContextValue = {
   appliedJobs: AppliedJob[];
   saveToApplied: (job: Omit<AppliedJob, "id" | "saved_at" | "updated_at">) => void;
   updateAppliedStatus: (id: string, status: ApplicationStatus) => void;
+  updateAppliedNotes: (id: string, notes: string) => void;
   deleteAppliedJob: (id: string) => void;
   selectedJob: JobListing | null;
   setSelectedJob: (job: JobListing | null) => void;
@@ -813,10 +815,12 @@ export function JobPilotProvider({ children }: { children: React.ReactNode }) {
         storage.saveHistory(next);
         return next;
       });
-      void syncHistoryToBackend(settings.apiBaseUrl, authToken, created);
+      if (user) {
+        void syncHistoryToBackend(settings.apiBaseUrl, authToken, created);
+      }
       return created;
     },
-    [authToken, settings.apiBaseUrl]
+    [authToken, settings.apiBaseUrl, user]
   );
 
   const deleteHistoryEntry = React.useCallback(
@@ -826,9 +830,11 @@ export function JobPilotProvider({ children }: { children: React.ReactNode }) {
         storage.saveHistory(next);
         return next;
       });
-      void deleteHistoryOnBackend(settings.apiBaseUrl, authToken, id);
+      if (user) {
+        void deleteHistoryOnBackend(settings.apiBaseUrl, authToken, id);
+      }
     },
-    [authToken, settings.apiBaseUrl]
+    [authToken, settings.apiBaseUrl, user]
   );
 
   const saveToApplied = React.useCallback(
@@ -845,9 +851,11 @@ export function JobPilotProvider({ children }: { children: React.ReactNode }) {
         storage.saveApplied(next);
         return next;
       });
-      void syncAppliedToBackend(settings.apiBaseUrl, authToken, created);
+      if (user) {
+        void syncAppliedToBackend(settings.apiBaseUrl, authToken, created);
+      }
     },
-    [authToken, settings.apiBaseUrl]
+    [authToken, settings.apiBaseUrl, user]
   );
 
   const updateAppliedStatus = React.useCallback(
@@ -860,14 +868,38 @@ export function JobPilotProvider({ children }: { children: React.ReactNode }) {
         storage.saveApplied(next);
         return next;
       });
-      void updateAppliedStatusOnBackend(
-        settings.apiBaseUrl,
-        authToken,
-        id,
-        status
-      );
+      if (user) {
+        void updateAppliedStatusOnBackend(
+          settings.apiBaseUrl,
+          authToken,
+          id,
+          status
+        );
+      }
     },
-    [authToken, settings.apiBaseUrl]
+    [authToken, settings.apiBaseUrl, user]
+  );
+
+  const updateAppliedNotes = React.useCallback(
+    (id: string, notes: string) => {
+      const now = new Date().toISOString();
+      setAppliedJobs((prev) => {
+        const next = prev.map((job) =>
+          job.id === id ? { ...job, notes, updated_at: now } : job
+        );
+        storage.saveApplied(next);
+        return next;
+      });
+      if (user) {
+        void updateAppliedNotesOnBackend(
+          settings.apiBaseUrl,
+          authToken,
+          id,
+          notes
+        );
+      }
+    },
+    [authToken, settings.apiBaseUrl, user]
   );
 
   const deleteAppliedJob = React.useCallback(
@@ -877,9 +909,11 @@ export function JobPilotProvider({ children }: { children: React.ReactNode }) {
         storage.saveApplied(next);
         return next;
       });
-      void deleteAppliedOnBackend(settings.apiBaseUrl, authToken, id);
+      if (user) {
+        void deleteAppliedOnBackend(settings.apiBaseUrl, authToken, id);
+      }
     },
-    [authToken, settings.apiBaseUrl]
+    [authToken, settings.apiBaseUrl, user]
   );
 
   const loadRunIntoWorkspace = React.useCallback((run: RunHistoryEntry) => {
@@ -916,6 +950,7 @@ export function JobPilotProvider({ children }: { children: React.ReactNode }) {
       appliedJobs,
       saveToApplied,
       updateAppliedStatus,
+      updateAppliedNotes,
       deleteAppliedJob,
       selectedJob,
       setSelectedJob,
@@ -948,6 +983,7 @@ export function JobPilotProvider({ children }: { children: React.ReactNode }) {
       appliedJobs,
       saveToApplied,
       updateAppliedStatus,
+      updateAppliedNotes,
       deleteAppliedJob,
       selectedJob,
       workspaceDraft,

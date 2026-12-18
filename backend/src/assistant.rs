@@ -1016,7 +1016,7 @@ async fn fetch_inline_jobs(
             filters.work_mode = vec!["remote".to_string()];
         }
         let now = chrono::Utc::now();
-        let (ranked, total) = rank_and_filter_jobs(jobs, &filters, now);
+        let (ranked, total) = rank_and_filter_jobs(&jobs, &filters, now);
         let mapped: Vec<Value> = ranked
             .into_iter()
             .take(6)

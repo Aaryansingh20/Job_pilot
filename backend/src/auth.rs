@@ -223,9 +223,10 @@ pub fn is_secure_request(headers: &HeaderMap) -> bool {
         .and_then(|v| v.to_str().ok())
     {
         if proto
-            .split(',')
-            .next()
-            .map(|p| p.trim().eq_ignore_ascii_case("https"))
+            .rsplit(',')
+            .map(str::trim)
+            .find(|p| !p.is_empty())
+            .map(|p| p.eq_ignore_ascii_case("https"))
             .unwrap_or(false)
         {
             return true;

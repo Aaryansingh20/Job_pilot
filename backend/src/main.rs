@@ -10,7 +10,7 @@ mod scraper;
 mod search;
 
 use axum::{
-    extract::{Path, RawQuery, State},
+    extract::{DefaultBodyLimit, Path, RawQuery, State},
     http::{header, HeaderMap, HeaderValue, Method, StatusCode},
     response::{IntoResponse, Response},
     routing::{delete, get, patch, post},
@@ -198,6 +198,15 @@ async fn main() {
 
     let cors = build_cors_layer();
 
+    let multipart_routes = Router::new()
+        .route("/api/pdf-links", post(ai_handlers::pdf_links))
+        .route("/api/ai/analyze", post(ai_handlers::analyze))
+        .route("/api/gemini/analyze", post(ai_handlers::analyze))
+        .route("/api/ai/create-resume", post(ai_handlers::create_resume))
+        .route("/api/gemini/create-resume", post(ai_handlers::create_resume))
+        .route("/api/ai/extract-profile", post(ai_handlers::extract_profile))
+        .layer(DefaultBodyLimit::max(10 * 1024 * 1024));
+
     let app = Router::new()
         .route("/health", get(health))
         .route("/api/health", get(health))
@@ -214,12 +223,6 @@ async fn main() {
         .route("/api/jobs", get(scraper::get_jobs))
         .route("/api/jobs/detail", get(get_job_detail))
         .route("/api/locations", get(locations::get_locations))
-        .route("/api/pdf-links", post(ai_handlers::pdf_links))
-        .route("/api/ai/analyze", post(ai_handlers::analyze))
-        .route("/api/gemini/analyze", post(ai_handlers::analyze))
-        .route("/api/ai/create-resume", post(ai_handlers::create_resume))
-        .route("/api/gemini/create-resume", post(ai_handlers::create_resume))
-        .route("/api/ai/extract-profile", post(ai_handlers::extract_profile))
         .route("/api/ai/interview-prep", post(ai_handlers::interview_prep))
         .route("/api/ai/assistant", post(assistant::assistant))
         .route("/search", get(search::search_free_jobs))
@@ -231,6 +234,7 @@ async fn main() {
         .route("/api/history", get(list_history).post(create_history))
         .route("/api/history/{id}", delete(delete_history))
         .route("/api/stats", get(stats))
+        .merge(multipart_routes)
         .layer(cors)
         .with_state(state);
 
@@ -242,8 +246,33 @@ async fn main() {
         .expect("Failed to bind TCP listener");
 
     axum::serve(listener, app)
+        .with_graceful_shutdown(shutdown_signal())
         .await
         .expect("Axum server exited unexpectedly");
+}
+
+async fn shutdown_signal() {
+    let ctrl_c = async {
+        let _ = tokio::signal::ctrl_c().await;
+    };
+
+    #[cfg(unix)]
+    let terminate = async {
+        if let Ok(mut sig) =
+            tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
+        {
+            sig.recv().await;
+        }
+    };
+
+    #[cfg(not(unix))]
+    let terminate = std::future::pending::<()>();
+
+    tokio::select! {
+        _ = ctrl_c => {},
+        _ = terminate => {},
+    }
+    println!("Shutdown signal received; draining connections...");
 }
 
 fn load_dotenv_if_present() {
@@ -288,6 +317,18 @@ fn build_cors_layer() -> CorsLayer {
             if let Ok(val) = HeaderValue::from_str(trimmed) {
                 if !origins.contains(&val) {
                     origins.push(val);
+                }
+            }
+        }
+    }
+    if let Ok(extra) = std::env::var("ALLOWED_ORIGINS") {
+        for raw in extra.split(',') {
+            let trimmed = raw.trim().trim_end_matches('/');
+            if !trimmed.is_empty() {
+                if let Ok(val) = HeaderValue::from_str(trimmed) {
+                    if !origins.contains(&val) {
+                        origins.push(val);
+                    }
                 }
             }
         }

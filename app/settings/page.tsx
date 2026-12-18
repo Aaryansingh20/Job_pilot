@@ -23,7 +23,7 @@ import {
   getProviderConfig,
 } from "@/lib/ai-providers";
 import { useJobPilot } from "@/lib/job-pilot-store";
-import { DEFAULT_SETTINGS } from "@/lib/storage";
+import { clearAllWorkspaceStorage, DEFAULT_SETTINGS } from "@/lib/storage";
 import {
   DARK_PRESETS,
   DEFAULT_CUSTOM_ACCENT_HEX,
@@ -185,9 +185,7 @@ export default function SettingsPage() {
     updateSettings,
     setWorkspaceDraft,
     history,
-    deleteHistoryEntry,
     appliedJobs,
-    deleteAppliedJob,
     user,
     logout,
   } = useJobPilot();
@@ -278,21 +276,16 @@ export default function SettingsPage() {
       setConfirmClearData(true);
       return;
     }
-    history.forEach((run) => deleteHistoryEntry(run.id));
-    appliedJobs.forEach((job) => deleteAppliedJob(job.id));
-    if (typeof window !== "undefined") {
-      try {
-        window.localStorage.removeItem("job_pilot_applied_notes_v1");
-        window.localStorage.removeItem("job_pilot_interview_xp_v1");
-        window.localStorage.removeItem("job_pilot_interview_prep_v1");
-        window.localStorage.removeItem("job_pilot_ai_copilot_chat_v1");
-        window.localStorage.removeItem("job_pilot_profile_links_v1");
-        window.localStorage.removeItem("job_pilot_salary_offers_v1");
-        window.localStorage.removeItem("job_pilot_salary_checklist_v1");
-      } catch {
-        // Ignore storage errors
-      }
-    }
+    clearAllWorkspaceStorage();
+    setWorkspaceDraft((prev) => ({
+      ...prev,
+      role: "",
+      company: "",
+      resumeText: "",
+      jobDescription: "",
+      messages: [],
+      result: null,
+    }));
     setConfirmClearData(false);
     setClearFeedback(true);
     setTimeout(() => setClearFeedback(false), 2000);
@@ -872,11 +865,14 @@ export default function SettingsPage() {
                   <AppIcon name="trash" size={16} />
                 )}
                 {clearFeedback
-                  ? "Workspace Cleared!"
+                  ? "Local Browser Cache Cleared!"
                   : confirmClearData
-                  ? "Confirm Clear History & Applied?"
-                  : `Clear Local Data (${history.length + appliedJobs.length})`}
+                  ? "Confirm Clear Local Browser Cache?"
+                  : `Clear Local Browser Cache (${history.length + appliedJobs.length})`}
               </Button>
+              <p className="text-[11px] leading-relaxed text-muted-foreground">
+                Clears local browser drafts, notes, and cached workspace data only. Signed-in account records stored on the server remain intact.
+              </p>
             </div>
           </CardContent>
         </Card>

@@ -171,6 +171,19 @@ pub fn init_db(db_path: &str) -> Result<Connection, rusqlite::Error> {
     ensure_column(&conn, "sessions", "expires_at TEXT");
     ensure_column(&conn, "applied_jobs", "notes TEXT NOT NULL DEFAULT ''");
 
+    // Index for OAuth lookups (created after migration ensures column exists).
+    let _ = conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_users_google_sub ON users (google_sub)",
+        [],
+    );
+
+    // Prune expired sessions on startup.
+    let now = now_iso();
+    let _ = conn.execute(
+        "DELETE FROM sessions WHERE expires_at IS NOT NULL AND expires_at != '' AND expires_at <= ?1",
+        rusqlite::params![now],
+    );
+
     Ok(conn)
 }
 
