@@ -17,22 +17,229 @@ import {
 import { useJobPilot } from "@/lib/job-pilot-store";
 import type { FitVerdict, ProviderId } from "@/types/job-pilot";
 
-const COMMON_SKILLS = [
-  "typescript",
-  "react",
-  "next.js",
-  "tailwind",
-  "node.js",
-  "graphql",
-  "rest",
-  "testing",
-  "accessibility",
-  "performance",
-  "ci/cd",
-  "observability",
+const JD_STOPWORDS = new Set([
+  "a", "about", "above", "across", "after", "again", "against", "all", "also",
+  "am", "an", "and", "any", "are", "as", "at", "be", "because", "been", "before",
+  "being", "below", "between", "both", "but", "by", "can", "could", "did", "do",
+  "does", "doing", "down", "during", "each", "either", "few", "for", "from",
+  "further", "had", "has", "have", "having", "he", "her", "here", "hers", "him",
+  "his", "how", "i", "if", "in", "into", "is", "it", "its", "just", "may", "me",
+  "might", "more", "most", "must", "my", "no", "nor", "not", "now", "of", "off",
+  "on", "once", "only", "or", "other", "our", "ours", "out", "over", "own",
+  "same", "she", "should", "so", "some", "such", "than", "that", "the", "their",
+  "theirs", "them", "then", "there", "these", "they", "this", "those", "through",
+  "to", "too", "under", "until", "up", "us", "very", "was", "we", "were", "what",
+  "when", "where", "which", "while", "who", "whom", "why", "will", "with",
+  "within", "without", "would", "you", "your", "yours",
+  // Common JD boilerplate words
+  "ability", "able", "apply", "application", "applying", "based", "benefits",
+  "build", "building", "candidate", "candidates", "career", "collaborate",
+  "collaborating", "collaboration", "company", "compensation", "competitive",
+  "contribute", "create", "creating", "culture", "daily", "day", "days",
+  "deliver", "delivering", "department", "description", "develop", "developing",
+  "different", "diverse", "diversity", "drive", "driving", "duties", "employee",
+  "employees", "employer", "employment", "end", "ensure", "ensuring",
+  "environment", "equal", "etc", "every", "excellent", "exciting", "existing",
+  "expected", "experience", "experienced", "fast", "full", "global", "good",
+  "great", "grow", "growing", "growth", "help", "helping", "high", "hiring",
+  "hybrid", "ideal", "impact", "implement", "improve", "improving", "include",
+  "including", "inclusive", "individual", "industry", "innovative", "internal",
+  "job", "join", "joining", "key", "knowledge", "large", "lead", "leading",
+  "learn", "learning", "level", "like", "location", "looking", "maintain",
+  "make", "making", "manage", "managing", "member", "members", "minimum",
+  "mission", "modern", "month", "months", "multiple", "need", "needed", "needs",
+  "new", "next", "office", "one", "onsite", "open", "opportunities",
+  "opportunity", "organization", "part", "partner", "passionate", "people",
+  "per", "perform", "person", "place", "plus", "position", "positions",
+  "preferred", "problem", "problems", "process", "processes", "projects",
+  "provide", "providing", "qualifications", "qualified", "quality", "range",
+  "related", "relevant", "remote", "required", "requirements", "responsibilities",
+  "responsibility", "responsible", "results", "role", "roles", "salary", "scale",
+  "seeking", "senior", "skills", "solutions", "solving", "status", "strong",
+  "success", "successful", "support", "supporting", "take", "team", "teams",
+  "technical", "technology", "technologies", "things", "time", "title", "today",
+  "together", "tools", "track", "two", "type", "understand", "understanding",
+  "use", "used", "using", "value", "values", "various", "want", "way", "well",
+  "work", "working", "workplace", "world", "year", "years", "plus", "least",
+]);
+
+const KNOWN_MULTIWORD_TERMS = [
   "system design",
-  "postgresql",
+  "machine learning",
+  "deep learning",
+  "natural language processing",
+  "computer vision",
+  "data engineering",
+  "data science",
+  "data analysis",
+  "data modeling",
+  "data pipelines",
+  "product management",
+  "product strategy",
+  "product roadmap",
+  "product design",
+  "user research",
+  "ux research",
+  "design systems",
+  "visual design",
+  "interaction design",
+  "project management",
+  "program management",
+  "agile",
+  "scrum",
+  "stakeholder management",
+  "cross-functional",
+  "go-to-market",
+  "digital marketing",
+  "content marketing",
+  "growth marketing",
+  "performance marketing",
+  "demand generation",
+  "paid acquisition",
+  "email marketing",
+  "social media",
+  "brand strategy",
+  "market research",
+  "account management",
+  "business development",
+  "enterprise sales",
+  "customer success",
+  "financial modeling",
+  "financial analysis",
+  "budget management",
+  "risk management",
+  "supply chain",
+  "quality assurance",
+  "test automation",
+  "unit testing",
+  "integration testing",
+  "end-to-end testing",
+  "cloud architecture",
+  "distributed systems",
+  "microservices",
+  "rest api",
+  "graphql",
+  "ci/cd",
+  "devops",
+  "site reliability",
+  "incident response",
+  "information security",
+  "access control",
+  "tailwind css",
+  "react native",
+  "next.js",
+  "node.js",
+  "vue.js",
+  "spring boot",
+  "ruby on rails",
+  "power bi",
+  "google analytics",
+  "a/b testing",
+  "conversion rate",
+  "sales operations",
+  "revenue operations",
+  "public speaking",
+  "technical writing",
 ];
+
+function escapeRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function textContainsTerm(haystackLower: string, termLower: string): boolean {
+  const escaped = escapeRegex(termLower);
+  const startsWord = /^[a-z0-9]/i.test(termLower);
+  const endsWord = /[a-z0-9]$/i.test(termLower);
+  const pattern = `${startsWord ? "(?<![a-z0-9])" : ""}${escaped}${endsWord ? "(?![a-z0-9])" : ""}`;
+  try {
+    return new RegExp(pattern, "i").test(haystackLower);
+  } catch {
+    return haystackLower.includes(termLower);
+  }
+}
+
+function extractJdKeywords(jd: string, maxKeywords = 18): string[] {
+  const normalized = jd.replace(/\r\n?/g, "\n");
+  const lower = normalized.toLowerCase();
+  const scored = new Map<string, { display: string; score: number }>();
+
+  const addCandidate = (rawDisplay: string, weight: number) => {
+    const key = rawDisplay.trim().toLowerCase();
+    if (!key || key.length < 2 || JD_STOPWORDS.has(key)) return;
+    if (/^\d+(?:\.\d+)?%?$/.test(key)) return;
+    const existing = scored.get(key);
+    if (existing) {
+      existing.score += weight;
+      // Prefer more readable casing (e.g., acronyms or capitalized terms)
+      if (
+        existing.display === existing.display.toLowerCase() &&
+        rawDisplay !== rawDisplay.toLowerCase()
+      ) {
+        existing.display = rawDisplay;
+      }
+    } else {
+      scored.set(key, { display: rawDisplay.trim(), score: weight });
+    }
+  };
+
+  // 1. Multi-word known domain/role phrases present in the JD
+  for (const phrase of KNOWN_MULTIWORD_TERMS) {
+    if (textContainsTerm(lower, phrase)) {
+      addCandidate(phrase, 6);
+    }
+  }
+
+  // 2. Special technical tokens with punctuation/symbols (C++, C#, .NET, CI/CD, Node.js, etc.)
+  const specialMatches =
+    normalized.match(
+      /\b(?:c\+\+|c#|f#|\.net|node\.js|next\.js|vue\.js|nuxt\.js|react\.js|ci\/cd|a\/b|b2b|b2c|ui\/ux|tcp\/ip|html5|css3|es6|k8s|mlops|devops|secops|finops)\b/gi
+    ) ?? [];
+  for (const token of specialMatches) {
+    addCandidate(token, 5);
+  }
+
+  // 3. Acronyms & mixed-case product/tool names (AWS, SQL, KPI, OKR, CRM, PyTorch, TypeScript, GraphQL)
+  const rawTokens =
+    normalized.match(/\b[A-Za-z][A-Za-z0-9+#./-]{1,28}\b/g) ?? [];
+  for (const raw of rawTokens) {
+    const cleaned = raw.replace(/^[./-]+|[./-]+$/g, "");
+    if (cleaned.length < 2) continue;
+    const tokenLower = cleaned.toLowerCase();
+    if (JD_STOPWORDS.has(tokenLower)) continue;
+
+    const isAcronym = /^[A-Z0-9]{2,6}$/.test(cleaned) && /[A-Z]/.test(cleaned);
+    const isCamelOrTech =
+      /[a-z][A-Z]/.test(cleaned) || /[+#./]/.test(cleaned);
+
+    if (isAcronym) {
+      addCandidate(cleaned, 4);
+    } else if (isCamelOrTech) {
+      addCandidate(cleaned, 4);
+    } else if (cleaned.length >= 4) {
+      addCandidate(tokenLower, 1.5);
+    }
+  }
+
+  // Deduplicate single words already covered by a higher-priority multi-word phrase
+  const ranked = Array.from(scored.entries())
+    .sort((a, b) => b[1].score - a[1].score || b[0].length - a[0].length);
+
+  const selected: string[] = [];
+  const selectedLower: string[] = [];
+  for (const [key, entry] of ranked) {
+    if (selected.length >= maxKeywords) break;
+    if (
+      !key.includes(" ") &&
+      selectedLower.some((existing) => existing.includes(" ") && existing.split(/\s+/).includes(key))
+    ) {
+      continue;
+    }
+    selected.push(entry.display);
+    selectedLower.push(key);
+  }
+
+  return selected;
+}
 
 // Calm translucent glass tokens matching `/` and `/jobs`
 const GLASS_SURFACE_CLASS =
@@ -69,15 +276,24 @@ type ScanResult = {
 
 function evaluateAts(resume: string, jd: string): ScanResult {
   const resumeLower = resume.toLowerCase();
-  const jdLower = jd.toLowerCase();
-  const jdSkills = COMMON_SKILLS.filter((skill) => jdLower.includes(skill));
-  const targetKeywords =
-    jdSkills.length > 0
-      ? jdSkills
-      : ["typescript", "react", "next.js", "tailwind", "performance", "testing"];
+  const targetKeywords = extractJdKeywords(jd);
 
-  const matched = targetKeywords.filter((kw) => resumeLower.includes(kw));
-  const missing = targetKeywords.filter((kw) => !resumeLower.includes(kw));
+  if (targetKeywords.length === 0) {
+    return {
+      score: 0,
+      fitVerdict: "Low Fit",
+      matched: [],
+      missing: [],
+      source: "instant",
+    };
+  }
+
+  const matched = targetKeywords.filter((kw) =>
+    textContainsTerm(resumeLower, kw.toLowerCase())
+  );
+  const missing = targetKeywords.filter(
+    (kw) => !textContainsTerm(resumeLower, kw.toLowerCase())
+  );
   const score = Math.round((matched.length / targetKeywords.length) * 100);
   const fitVerdict: FitVerdict =
     score >= 80
@@ -248,6 +464,13 @@ export default function AtsScannerPage() {
           ? data.extracted_resume_text
           : resumeText;
 
+      const resolvedModelUsed =
+        typeof data.model_used === "string" && data.model_used.trim()
+          ? data.model_used
+          : typeof data.provider_used === "string" && data.provider_used.trim()
+            ? data.provider_used
+            : modelId;
+
       if (resumeFile && extractedText) {
         setResumeText(extractedText);
         addDocument({
@@ -256,7 +479,7 @@ export default function AtsScannerPage() {
           mime_type: resumeFile.type || "application/pdf",
           size_bytes: resumeFile.size,
           extracted_text: extractedText,
-          provider_used: data.provider_used,
+          provider_used: resolvedModelUsed,
           created_at: new Date().toISOString(),
         });
       }
@@ -271,7 +494,7 @@ export default function AtsScannerPage() {
           ? data.resume_feedback
           : [],
         source: "ai",
-        modelUsed: data.provider_used,
+        modelUsed: resolvedModelUsed,
       };
       setResult(aiResult);
 
@@ -289,7 +512,7 @@ export default function AtsScannerPage() {
         role: `${role || "Target Role"} (AI ATS Scan)`,
         company: company || "Target Company",
         provider,
-        gemini_model: data.provider_used,
+        gemini_model: resolvedModelUsed,
         resume_text: extractedText,
         job_description: jdText,
         messages: [
@@ -305,7 +528,7 @@ export default function AtsScannerPage() {
           },
         ],
         result: {
-          provider_used: data.provider_used,
+          provider_used: resolvedModelUsed,
           reply: data.reply || `ATS Match: ${aiResult.score}/100`,
           fit_verdict: aiResult.fitVerdict,
           fit_reasoning: data.fit_reasoning || "",

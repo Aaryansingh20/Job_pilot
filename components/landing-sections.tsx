@@ -793,9 +793,9 @@ export function FeaturedRemoteJobsSection() {
       <div className="flex flex-col items-start justify-between gap-5 sm:flex-row sm:items-end">
         <SectionHeader
           align="left"
-          label="Live direct feeds"
-          title="Featured remote jobs"
-          description="Clean roles with clear work mode, transparent tags, and direct links to the source."
+          label="Sample role searches"
+          title="Popular remote search presets"
+          description="Click any sample search to query live postings across all 16 boards in real time."
         />
         <ScrollReveal delay={80}>
           <Button
@@ -895,31 +895,37 @@ export function FeaturedRemoteJobsSection() {
   );
 }
 
-/* S6. Testimonials (#testimonials) */
-const TESTIMONIALS = [
+/* S6. Workflow Highlights (#testimonials) */
+const WORKFLOW_HIGHLIGHTS: readonly {
+  id: string;
+  tag: string;
+  title: string;
+  icon: AppIconName;
+  detail: string;
+}[] = [
   {
-    id: "maya",
-    initials: "MC",
-    name: "Maya Chen",
-    role: "Staff Product Designer · Hired remote",
-    quote:
-      "Every other job board sent me through expired aggregator loops. Job Pilot linked straight to the team's live listing and showed the exact 3 system-design keywords missing from my PDF.",
+    id: "direct-source-links",
+    tag: "Direct Source Links",
+    title: "No expired aggregator loops",
+    icon: "satellite",
+    detail:
+      "Every search pulls from 16+ public job boards and ATS feeds, hydrates the full job spec on demand, and links straight to the original posting.",
   },
   {
-    id: "devon",
-    initials: "DK",
-    name: "Devon Kapoor",
-    role: "Senior Rust & Backend Engineer",
-    quote:
-      "I refuse to use AI tools that invent metrics I never shipped. Job Pilot kept every latency number and date intact while tightening my bullets from 61% to 91% match.",
+    id: "fact-locked-rewrites",
+    tag: "Fact-Locked Rewrites",
+    title: "Zero fabricated metrics or roles",
+    icon: "shield",
+    detail:
+      "Gemini and Groq prompts preserve your original dates, titles, employers, and numbers while surfacing missing keywords in a transparent diff.",
   },
   {
-    id: "elena",
-    initials: "ER",
-    name: "Elena Rostova",
-    role: "Full-Stack TypeScript Engineer",
-    quote:
-      "Having live feeds, dual ATS gauges, and my applied pipeline in one calm workspace cut my weekly application prep time in half.",
+    id: "unified-pipeline",
+    tag: "One Calm Workspace",
+    title: "Search, tailor, and track together",
+    icon: "applied",
+    detail:
+      "Move from live job discovery to dual-gauge ATS diagnostics, tailored resume export, interview prep, and application tracking without tab sprawl.",
   },
 ] as const;
 
@@ -927,47 +933,38 @@ export function TestimonialsSection() {
   return (
     <section id="testimonials" className="mt-24 sm:mt-32">
       <SectionHeader
-        label="Candidate stories"
-        icon="chat"
-        title="Trusted by calm, intentional applicants"
+        label="Built for clarity"
+        icon="sparkles"
+        title="Designed for calm, intentional applicants"
       />
 
       <div className="mt-10 grid grid-cols-1 gap-4 md:grid-cols-3">
-        {TESTIMONIALS.map((item, idx) => (
+        {WORKFLOW_HIGHLIGHTS.map((item, idx) => (
           <ScrollReveal key={item.id} delay={idx * 90} direction="up">
             <GlassSpotlightCard
               className="h-full p-6"
               innerClassName="flex h-full flex-col justify-between gap-6"
             >
-              <figure className="flex h-full flex-col justify-between gap-6">
+              <div className="flex h-full flex-col justify-between gap-6">
                 <div>
-                  <span
-                    aria-hidden="true"
-                    className="font-heading text-4xl leading-none text-[var(--accent,var(--primary))]/40"
+                  <div
+                    className={`${NEUTRAL_ICON_TILE_CLASS} size-10 rounded-xl`}
                   >
-                    &ldquo;
-                  </span>
-                  <blockquote className="mt-1 text-sm leading-relaxed text-foreground/90">
-                    {item.quote}
-                  </blockquote>
+                    <AppIcon name={item.icon} size={20} />
+                  </div>
+                  <h3 className="mt-4 font-heading text-base font-semibold tracking-tight text-foreground">
+                    {item.title}
+                  </h3>
+                  <p className="mt-2 text-sm leading-relaxed text-[var(--muted-foreground)]">
+                    {item.detail}
+                  </p>
                 </div>
 
-                <figcaption className="flex items-center gap-3 border-t border-[var(--landing-border)] pt-4">
-                  <div
-                    className={`${NEUTRAL_ICON_TILE_CLASS} size-10 shrink-0 rounded-full text-xs font-bold`}
-                  >
-                    {item.initials}
-                  </div>
-                  <div className="min-w-0">
-                    <div className="truncate font-heading text-sm font-semibold text-foreground">
-                      {item.name}
-                    </div>
-                    <div className="truncate text-xs text-[var(--muted-foreground)]">
-                      {item.role}
-                    </div>
-                  </div>
-                </figcaption>
-              </figure>
+                <div className="flex items-center gap-2 border-t border-[var(--landing-border)] pt-4 text-xs font-medium text-[var(--accent,var(--primary))]">
+                  <span className="size-1.5 rounded-full bg-[var(--accent,var(--primary))]" />
+                  <span>{item.tag}</span>
+                </div>
+              </div>
             </GlassSpotlightCard>
           </ScrollReveal>
         ))}

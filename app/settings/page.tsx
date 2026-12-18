@@ -283,7 +283,10 @@ export default function SettingsPage() {
     if (typeof window !== "undefined") {
       try {
         window.localStorage.removeItem("job_pilot_applied_notes_v1");
+        window.localStorage.removeItem("job_pilot_interview_xp_v1");
         window.localStorage.removeItem("job_pilot_interview_prep_v1");
+        window.localStorage.removeItem("job_pilot_ai_copilot_chat_v1");
+        window.localStorage.removeItem("job_pilot_profile_links_v1");
         window.localStorage.removeItem("job_pilot_salary_offers_v1");
         window.localStorage.removeItem("job_pilot_salary_checklist_v1");
       } catch {
@@ -761,7 +764,7 @@ export default function SettingsPage() {
                 <span className="font-semibold text-foreground">
                   Free-Tier Usage Limits Active:
                 </span>{" "}
-                Capped at 10 requests/minute, 80 requests/day, 2,500 output tokens max, and 8 MB max PDF uploads to prevent unexpected charges.
+                Capped at 10 requests/minute, 80 requests/day, 4,096 output tokens max, and 8 MB max PDF uploads to prevent unexpected charges.
               </div>
             </div>
           </CardContent>

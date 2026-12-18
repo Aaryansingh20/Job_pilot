@@ -6,7 +6,7 @@ use axum::{
 };
 use serde_json::{json, Value};
 
-use crate::auth::{create_session, upsert_oauth_user};
+use crate::auth::{create_session, session_cookie_header, upsert_oauth_user, OAuthUpsertError};
 use crate::db::AppState;
 
 fn is_missing_or_placeholder(value: &str) -> bool {
@@ -37,6 +37,15 @@ fn header_str<'a>(headers: &'a HeaderMap, key: &str) -> Option<&'a str> {
     headers.get(key).and_then(|v| v.to_str().ok())
 }
 
+fn is_allowed_host(host: &str) -> bool {
+    let lower = host.trim().to_lowercase();
+    let host_only = lower.split(':').next().unwrap_or("");
+    matches!(
+        host_only,
+        "localhost" | "127.0.0.1" | "[::1]" | "job-pilot-sand.vercel.app"
+    )
+}
+
 fn resolve_origin(headers: &HeaderMap) -> String {
     if let Some(configured) = std::env::var("NEXT_PUBLIC_APP_URL")
         .ok()
@@ -45,14 +54,15 @@ fn resolve_origin(headers: &HeaderMap) -> String {
     {
         return configured;
     }
+    // Only accept Host / X-Forwarded-Host when it matches our explicit allowlist.
     let host = header_str(headers, "x-forwarded-host")
-        .and_then(|v| v.split(',').next())
+        .and_then(|v| v.rsplit(',').next())
         .map(|s| s.trim().to_string())
-        .filter(|s| !s.is_empty())
+        .filter(|s| !s.is_empty() && is_allowed_host(s))
         .or_else(|| {
             header_str(headers, "host")
                 .map(|s| s.trim().to_string())
-                .filter(|s| !s.is_empty())
+                .filter(|s| !s.is_empty() && is_allowed_host(s))
         });
     if let Some(host) = host {
         let is_local = host.starts_with("localhost")
@@ -165,6 +175,7 @@ struct GoogleUserInfo {
     sub: Option<String>,
     name: Option<String>,
     email: Option<String>,
+    email_verified: Option<bool>,
 }
 
 pub async fn google_callback(
@@ -200,9 +211,7 @@ pub async fn google_callback(
     }
 
     let redirect_error = |code: &str, target: &str| -> Response {
-        let mut cookies = clear_oauth_cookies(secure);
-        cookies.push(String::new());
-        cookies.retain(|c| !c.is_empty());
+        let cookies = clear_oauth_cookies(secure);
         redirect_response(&format!("{origin}{target}?google_error={code}"), cookies)
     };
 
@@ -221,12 +230,18 @@ pub async fn google_callback(
     let code = params.get("code").cloned().unwrap_or_default();
     let state = params.get("state").cloned().unwrap_or_default();
     let stored_state = cookie_value(&headers, "jp_google_oauth_state").unwrap_or_default();
-    if !oauth_error.is_empty() || code.is_empty() || state.is_empty() || stored_state.is_empty() || state != stored_state {
+    if !oauth_error.is_empty()
+        || code.is_empty()
+        || state.is_empty()
+        || stored_state.is_empty()
+        || state != stored_state
+    {
         return redirect_error("oauth_failed", "/login");
     }
 
     let redirect_uri = format!("{origin}/api/auth/google/callback");
-    let client = reqwest::Client::new();
+    // Reuse shared HTTP client (with timeouts and connection pool).
+    let client = &app_state.http;
     let token_resp = client
         .post("https://oauth2.googleapis.com/token")
         .form(&[
@@ -264,10 +279,17 @@ pub async fn google_callback(
     let Ok(profile) = user_info_resp.json::<GoogleUserInfo>().await else {
         return redirect_error("oauth_failed", "/login");
     };
+    if profile.email_verified != Some(true) {
+        return redirect_error("oauth_failed", "/login");
+    }
     let (Some(sub), Some(email_raw)) = (profile.sub, profile.email) else {
         return redirect_error("oauth_failed", "/login");
     };
+    let sub = sub.trim().to_string();
     let email = email_raw.trim().to_lowercase();
+    if sub.is_empty() || email.is_empty() {
+        return redirect_error("oauth_failed", "/login");
+    }
     let display_name = profile
         .name
         .map(|s| s.trim().to_string())
@@ -278,18 +300,26 @@ pub async fn google_callback(
         let Ok(conn) = app_state.db.lock() else {
             return redirect_error("server_error", "/login");
         };
-        let Ok(user) = upsert_oauth_user(&conn, &display_name, &email) else {
-            return redirect_error("server_error", "/login");
+        let user = match upsert_oauth_user(&conn, &display_name, &email, &sub) {
+            Ok(u) => u,
+            Err(OAuthUpsertError::AccountExistsWithPassword) => {
+                return redirect_error("account_exists", "/login");
+            }
+            Err(OAuthUpsertError::Db(err)) => {
+                eprintln!("OAuth user upsert DB error: {err}");
+                return redirect_error("server_error", "/login");
+            }
         };
         let Ok(token) = create_session(&conn, &user.id) else {
             return redirect_error("server_error", "/login");
         };
         (token, user)
     };
-    let _ = sub;
 
+    // Pass only non-sensitive display info + sentinel in the JS-readable handoff cookie;
+    // the real session token is strictly stored in the HttpOnly `jp_session` cookie.
     let session_payload = json!({
-        "token": token,
+        "token": "cookie-session",
         "user": user,
     });
 
@@ -305,10 +335,13 @@ pub async fn google_callback(
             .as_bytes(),
     )
     .collect();
-    let mut cookies = vec![format!(
-        "jp_google_session={}; Path=/; Max-Age=120; SameSite=Lax{sec}",
-        encoded_payload
-    )];
+    let mut cookies = vec![
+        session_cookie_header(&token, secure),
+        format!(
+            "jp_google_session={}; Path=/; Max-Age=120; SameSite=Lax{sec}",
+            encoded_payload
+        ),
+    ];
     cookies.extend(clear_oauth_cookies(secure));
     redirect_response(&success_url, cookies)
 }

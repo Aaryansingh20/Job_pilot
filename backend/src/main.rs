@@ -11,7 +11,7 @@ mod search;
 
 use axum::{
     extract::{Path, RawQuery, State},
-    http::{HeaderMap, StatusCode},
+    http::{header, HeaderMap, HeaderValue, Method, StatusCode},
     response::{IntoResponse, Response},
     routing::{delete, get, patch, post},
     Json, Router,
@@ -24,12 +24,15 @@ use std::{
     path::Path as FsPath,
     sync::{Arc, Mutex},
 };
-use tower_http::cors::CorsLayer;
+use tower_http::cors::{AllowOrigin, CorsLayer};
 use uuid::Uuid;
 
 use crate::{
     auth::require_user_id,
-    db::{api_error, get_platform_stats, init_db, now_iso, ApiError, AppState, PlatformStats},
+    db::{
+        api_error, get_platform_stats, init_db, internal_db_error, now_iso, ApiError, AppState,
+        PlatformStats,
+    },
 };
 
 #[derive(Debug, Serialize)]
@@ -65,6 +68,7 @@ struct AppliedJobItem {
     tailored_resume: String,
     cover_letter: String,
     job_description: String,
+    notes: String,
     saved_at: String,
     updated_at: String,
 }
@@ -100,6 +104,8 @@ struct CreateAppliedJobRequest {
     #[serde(default)]
     job_description: Option<String>,
     #[serde(default)]
+    notes: Option<String>,
+    #[serde(default)]
     saved_at: Option<String>,
     #[serde(default)]
     updated_at: Option<String>,
@@ -117,6 +123,8 @@ struct UpdateAppliedJobRequest {
     tailored_resume: Option<String>,
     #[serde(default)]
     cover_letter: Option<String>,
+    #[serde(default)]
+    notes: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -188,10 +196,15 @@ async fn main() {
         scraper::warm_corpus(&warmup_client).await;
     });
 
+    let cors = build_cors_layer();
+
     let app = Router::new()
         .route("/health", get(health))
+        .route("/api/health", get(health))
         .route("/api/providers", get(get_providers))
-        .route("/api/documents", get(get_documents))
+        .route("/api/profile", get(get_profile).put(put_profile))
+        .route("/api/documents", get(get_documents).post(create_document))
+        .route("/api/documents/{id}", delete(delete_document))
         .route("/api/auth/signup", post(auth::signup))
         .route("/api/auth/login", post(auth::login))
         .route("/api/auth/me", get(auth::me))
@@ -218,7 +231,7 @@ async fn main() {
         .route("/api/history", get(list_history).post(create_history))
         .route("/api/history/{id}", delete(delete_history))
         .route("/api/stats", get(stats))
-        .layer(CorsLayer::permissive())
+        .layer(cors)
         .with_state(state);
 
     let addr = SocketAddr::from(([0, 0, 0, 0], port));
@@ -263,10 +276,51 @@ fn load_dotenv_if_present() {
     }
 }
 
+fn build_cors_layer() -> CorsLayer {
+    let mut origins: Vec<HeaderValue> = vec![
+        HeaderValue::from_static("http://localhost:3000"),
+        HeaderValue::from_static("http://127.0.0.1:3000"),
+        HeaderValue::from_static("https://job-pilot-sand.vercel.app"),
+    ];
+    if let Ok(app_url) = std::env::var("NEXT_PUBLIC_APP_URL") {
+        let trimmed = app_url.trim().trim_end_matches('/');
+        if !trimmed.is_empty() {
+            if let Ok(val) = HeaderValue::from_str(trimmed) {
+                if !origins.contains(&val) {
+                    origins.push(val);
+                }
+            }
+        }
+    }
+    CorsLayer::new()
+        .allow_origin(AllowOrigin::list(origins))
+        .allow_methods([
+            Method::GET,
+            Method::POST,
+            Method::PUT,
+            Method::PATCH,
+            Method::DELETE,
+            Method::OPTIONS,
+        ])
+        .allow_headers([
+            header::AUTHORIZATION,
+            header::CONTENT_TYPE,
+            header::ACCEPT,
+            header::COOKIE,
+        ])
+        .allow_credentials(true)
+}
+
 async fn get_job_detail(
     State(state): State<AppState>,
+    headers: HeaderMap,
     RawQuery(raw_query): RawQuery,
 ) -> Response {
+    let (_limit, is_authenticated) = match ai_handlers::rate_guard(&state, &headers) {
+        Ok(l) => l,
+        Err(resp) => return resp,
+    };
+
     let mut raw_url = String::new();
     if let Some(raw) = raw_query {
         for (k, v) in url::form_urlencoded::parse(raw.as_bytes()) {
@@ -286,7 +340,8 @@ async fn get_job_detail(
             .insert("cache-control", "no-store".parse().unwrap());
         return resp;
     }
-    let result = details::hydrate_live_job_detail(&state.http, &raw_url, None).await;
+    let result =
+        details::hydrate_live_job_detail(&state.http, &raw_url, None, is_authenticated).await;
     let mut resp = Json(result).into_response();
     resp.headers_mut()
         .insert("cache-control", "no-store".parse().unwrap());
@@ -294,10 +349,17 @@ async fn get_job_detail(
 }
 
 async fn health() -> Json<HealthResponse> {
+    let mut providers = Vec::new();
+    if ai::gemini_key().is_some() {
+        providers.push("gemini");
+    }
+    if ai::groq_key().is_some() {
+        providers.push("groq");
+    }
     Json(HealthResponse {
         status: "ok",
         db: "sqlite",
-        providers: vec!["gemini", "groq"],
+        providers,
     })
 }
 
@@ -307,29 +369,225 @@ async fn get_providers() -> Json<Vec<ProviderInfo>> {
             id: "gemini",
             name: "Gemini",
             model: "gemini-3.8-flash",
-            available: true,
+            available: ai::gemini_key().is_some(),
         },
         ProviderInfo {
             id: "groq",
             name: "Groq",
             model: "qwen/qwen3.8-27b",
-            available: true,
+            available: ai::groq_key().is_some(),
         },
     ])
 }
 
-async fn get_documents() -> Json<Vec<Value>> {
-    Json(Vec::new())
+async fn get_profile(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> Result<Json<Value>, ApiError> {
+    let conn = state
+        .db
+        .lock()
+        .map_err(|_| api_error(StatusCode::INTERNAL_SERVER_ERROR, "Internal server error."))?;
+    let user_id = require_user_id(&conn, &headers)?;
+
+    let row: Option<(String, String)> = conn
+        .query_row(
+            "SELECT profile_json, updated_at FROM user_profiles WHERE user_id = ?1",
+            params![user_id],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()
+        .map_err(|e| internal_db_error("get_profile", e))?;
+
+    match row {
+        Some((profile_json, updated_at)) => {
+            let profile: Value = serde_json::from_str(&profile_json).unwrap_or(Value::Null);
+            Ok(Json(json!({ "profile": profile, "updated_at": updated_at })))
+        }
+        None => Ok(Json(json!({ "profile": Value::Null, "updated_at": Value::Null }))),
+    }
+}
+
+async fn put_profile(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(payload): Json<Value>,
+) -> Result<Json<Value>, ApiError> {
+    let conn = state
+        .db
+        .lock()
+        .map_err(|_| api_error(StatusCode::INTERNAL_SERVER_ERROR, "Internal server error."))?;
+    let user_id = require_user_id(&conn, &headers)?;
+
+    let profile_val = match payload.get("profile") {
+        Some(inner) if inner.is_object() => inner.clone(),
+        _ if payload.is_object() => payload,
+        _ => {
+            return Err(api_error(
+                StatusCode::BAD_REQUEST,
+                "Profile payload must be a JSON object.",
+            ));
+        }
+    };
+    let profile_json = serde_json::to_string(&profile_val)
+        .map_err(|e| internal_db_error("put_profile_serialize", e))?;
+    let updated_at = now_iso();
+
+    conn.execute(
+        "INSERT INTO user_profiles (user_id, profile_json, updated_at)
+         VALUES (?1, ?2, ?3)
+         ON CONFLICT(user_id) DO UPDATE SET profile_json = excluded.profile_json, updated_at = excluded.updated_at",
+        params![user_id, profile_json, updated_at],
+    )
+    .map_err(|e| internal_db_error("put_profile_upsert", e))?;
+
+    Ok(Json(json!({ "profile": profile_val, "updated_at": updated_at })))
+}
+
+async fn get_documents(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> Result<Json<Vec<Value>>, ApiError> {
+    let conn = state
+        .db
+        .lock()
+        .map_err(|_| api_error(StatusCode::INTERNAL_SERVER_ERROR, "Internal server error."))?;
+    let user_id = require_user_id(&conn, &headers)?;
+
+    let mut stmt = conn
+        .prepare(
+            "SELECT id, doc_json, created_at
+             FROM user_documents
+             WHERE user_id = ?1
+             ORDER BY created_at DESC",
+        )
+        .map_err(|e| internal_db_error("get_documents_prepare", e))?;
+
+    let rows = stmt
+        .query_map(params![user_id], |row| {
+            let id: String = row.get(0)?;
+            let doc_json: String = row.get(1)?;
+            let created_at: String = row.get(2)?;
+            let mut val: Value = serde_json::from_str(&doc_json).unwrap_or_else(|_| json!({}));
+            if let Some(obj) = val.as_object_mut() {
+                obj.entry("id".to_string()).or_insert_with(|| json!(id));
+                obj.entry("created_at".to_string())
+                    .or_insert_with(|| json!(created_at));
+            }
+            Ok(val)
+        })
+        .map_err(|e| internal_db_error("get_documents_query", e))?;
+
+    let mut docs = Vec::new();
+    for row in rows {
+        docs.push(row.map_err(|e| internal_db_error("get_documents_row", e))?);
+    }
+    Ok(Json(docs))
+}
+
+async fn create_document(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(mut payload): Json<Value>,
+) -> Result<(StatusCode, Json<Value>), ApiError> {
+    if !payload.is_object() {
+        return Err(api_error(
+            StatusCode::BAD_REQUEST,
+            "Document payload must be a JSON object.",
+        ));
+    }
+
+    let conn = state
+        .db
+        .lock()
+        .map_err(|_| api_error(StatusCode::INTERNAL_SERVER_ERROR, "Internal server error."))?;
+    let user_id = require_user_id(&conn, &headers)?;
+
+    let requested_id = payload
+        .get("id")
+        .and_then(|v| v.as_str())
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty());
+
+    let id = match requested_id {
+        Some(candidate) => {
+            let owner: Option<String> = conn
+                .query_row(
+                    "SELECT user_id FROM user_documents WHERE id = ?1",
+                    params![candidate],
+                    |row| row.get(0),
+                )
+                .optional()
+                .map_err(|e| internal_db_error("create_document_owner", e))?;
+            match owner {
+                Some(existing_owner) if existing_owner != user_id => Uuid::new_v4().to_string(),
+                _ => candidate,
+            }
+        }
+        None => Uuid::new_v4().to_string(),
+    };
+
+    let created_at = payload
+        .get("created_at")
+        .and_then(|v| v.as_str())
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(now_iso);
+
+    if let Some(obj) = payload.as_object_mut() {
+        obj.insert("id".to_string(), json!(id));
+        obj.insert("created_at".to_string(), json!(created_at));
+    }
+
+    let doc_json = serde_json::to_string(&payload)
+        .map_err(|e| internal_db_error("create_document_serialize", e))?;
+
+    conn.execute(
+        "INSERT OR REPLACE INTO user_documents (id, user_id, doc_json, created_at)
+         VALUES (?1, ?2, ?3, ?4)",
+        params![id, user_id, doc_json, created_at],
+    )
+    .map_err(|e| internal_db_error("create_document_insert", e))?;
+
+    Ok((StatusCode::CREATED, Json(payload)))
+}
+
+async fn delete_document(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+) -> Result<Json<Value>, ApiError> {
+    let conn = state
+        .db
+        .lock()
+        .map_err(|_| api_error(StatusCode::INTERNAL_SERVER_ERROR, "Internal server error."))?;
+    let user_id = require_user_id(&conn, &headers)?;
+
+    let affected = conn
+        .execute(
+            "DELETE FROM user_documents WHERE id = ?1 AND user_id = ?2",
+            params![id, user_id],
+        )
+        .map_err(|e| internal_db_error("delete_document", e))?;
+
+    if affected == 0 {
+        return Err(api_error(
+            StatusCode::NOT_FOUND,
+            "Document not found for current user.",
+        ));
+    }
+
+    Ok(Json(json!({ "deleted": true, "id": id })))
 }
 
 async fn stats(State(state): State<AppState>) -> Result<Json<PlatformStats>, ApiError> {
     let conn = state
         .db
         .lock()
-        .map_err(|_| api_error(StatusCode::INTERNAL_SERVER_ERROR, "Database lock poisoned."))?;
+        .map_err(|_| api_error(StatusCode::INTERNAL_SERVER_ERROR, "Internal server error."))?;
 
-    let platform_stats = get_platform_stats(&conn)
-        .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    let platform_stats =
+        get_platform_stats(&conn).map_err(|e| internal_db_error("stats", e))?;
 
     Ok(Json(platform_stats))
 }
@@ -341,7 +599,7 @@ async fn list_applied(
     let conn = state
         .db
         .lock()
-        .map_err(|_| api_error(StatusCode::INTERNAL_SERVER_ERROR, "Database lock poisoned."))?;
+        .map_err(|_| api_error(StatusCode::INTERNAL_SERVER_ERROR, "Internal server error."))?;
 
     let user_id = require_user_id(&conn, &headers)?;
 
@@ -350,20 +608,20 @@ async fn list_applied(
             "SELECT id, user_id, role, company, location, salary_range, source_url,
                     status, fit_verdict, resume_quality_score, job_match_score,
                     matched_skills_json, missing_skills_json, tailored_resume,
-                    cover_letter, job_description, saved_at, updated_at
+                    cover_letter, job_description, notes, saved_at, updated_at
              FROM applied_jobs
              WHERE user_id = ?1
              ORDER BY updated_at DESC",
         )
-        .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+        .map_err(|e| internal_db_error("list_applied_prepare", e))?;
 
     let rows = stmt
         .query_map(params![user_id], row_to_applied_job)
-        .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+        .map_err(|e| internal_db_error("list_applied_query", e))?;
 
     let mut items = Vec::new();
     for row in rows {
-        items.push(row.map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?);
+        items.push(row.map_err(|e| internal_db_error("list_applied_row", e))?);
     }
 
     Ok(Json(items))
@@ -386,7 +644,7 @@ async fn create_applied(
     let conn = state
         .db
         .lock()
-        .map_err(|_| api_error(StatusCode::INTERNAL_SERVER_ERROR, "Database lock poisoned."))?;
+        .map_err(|_| api_error(StatusCode::INTERNAL_SERVER_ERROR, "Internal server error."))?;
 
     let user_id = require_user_id(&conn, &headers)?;
     let now = now_iso();
@@ -405,7 +663,7 @@ async fn create_applied(
                     |row| row.get(0),
                 )
                 .optional()
-                .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+                .map_err(|e| internal_db_error("create_applied_owner", e))?;
             match owner {
                 Some(existing_owner) if existing_owner != user_id => Uuid::new_v4().to_string(),
                 _ => candidate,
@@ -442,6 +700,7 @@ async fn create_applied(
         tailored_resume: payload.tailored_resume.unwrap_or_default(),
         cover_letter: payload.cover_letter.unwrap_or_default(),
         job_description: payload.job_description.unwrap_or_default(),
+        notes: payload.notes.unwrap_or_default(),
         saved_at: payload
             .saved_at
             .filter(|s| !s.trim().is_empty())
@@ -457,8 +716,8 @@ async fn create_applied(
             id, user_id, role, company, location, salary_range, source_url,
             status, fit_verdict, resume_quality_score, job_match_score,
             matched_skills_json, missing_skills_json, tailored_resume,
-            cover_letter, job_description, saved_at, updated_at
-         ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18)",
+            cover_letter, job_description, notes, saved_at, updated_at
+         ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19)",
         params![
             item.id,
             item.user_id,
@@ -476,11 +735,12 @@ async fn create_applied(
             item.tailored_resume,
             item.cover_letter,
             item.job_description,
+            item.notes,
             item.saved_at,
             item.updated_at,
         ],
     )
-    .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    .map_err(|e| internal_db_error("create_applied_insert", e))?;
 
     Ok((StatusCode::CREATED, Json(item)))
 }
@@ -494,7 +754,7 @@ async fn update_applied(
     let conn = state
         .db
         .lock()
-        .map_err(|_| api_error(StatusCode::INTERNAL_SERVER_ERROR, "Database lock poisoned."))?;
+        .map_err(|_| api_error(StatusCode::INTERNAL_SERVER_ERROR, "Internal server error."))?;
 
     let user_id = require_user_id(&conn, &headers)?;
 
@@ -503,14 +763,14 @@ async fn update_applied(
             "SELECT id, user_id, role, company, location, salary_range, source_url,
                     status, fit_verdict, resume_quality_score, job_match_score,
                     matched_skills_json, missing_skills_json, tailored_resume,
-                    cover_letter, job_description, saved_at, updated_at
+                    cover_letter, job_description, notes, saved_at, updated_at
              FROM applied_jobs
              WHERE id = ?1 AND user_id = ?2",
             params![id, user_id],
             row_to_applied_job,
         )
         .optional()
-        .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+        .map_err(|e| internal_db_error("update_applied_lookup", e))?;
 
     let mut item = existing.ok_or_else(|| {
         api_error(
@@ -534,25 +794,29 @@ async fn update_applied(
     if let Some(letter) = payload.cover_letter {
         item.cover_letter = letter;
     }
+    if let Some(notes) = payload.notes {
+        item.notes = notes;
+    }
     item.updated_at = now_iso();
 
     conn.execute(
         "UPDATE applied_jobs
          SET status = ?1, fit_verdict = ?2, source_url = ?3,
-             tailored_resume = ?4, cover_letter = ?5, updated_at = ?6
-         WHERE id = ?7 AND user_id = ?8",
+             tailored_resume = ?4, cover_letter = ?5, notes = ?6, updated_at = ?7
+         WHERE id = ?8 AND user_id = ?9",
         params![
             item.status,
             item.fit_verdict,
             item.source_url,
             item.tailored_resume,
             item.cover_letter,
+            item.notes,
             item.updated_at,
             item.id,
             item.user_id,
         ],
     )
-    .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    .map_err(|e| internal_db_error("update_applied_exec", e))?;
 
     Ok(Json(item))
 }
@@ -565,7 +829,7 @@ async fn delete_applied(
     let conn = state
         .db
         .lock()
-        .map_err(|_| api_error(StatusCode::INTERNAL_SERVER_ERROR, "Database lock poisoned."))?;
+        .map_err(|_| api_error(StatusCode::INTERNAL_SERVER_ERROR, "Internal server error."))?;
 
     let user_id = require_user_id(&conn, &headers)?;
 
@@ -574,7 +838,7 @@ async fn delete_applied(
             "DELETE FROM applied_jobs WHERE id = ?1 AND user_id = ?2",
             params![id, user_id],
         )
-        .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+        .map_err(|e| internal_db_error("delete_applied", e))?;
 
     if affected == 0 {
         return Err(api_error(
@@ -593,7 +857,7 @@ async fn list_history(
     let conn = state
         .db
         .lock()
-        .map_err(|_| api_error(StatusCode::INTERNAL_SERVER_ERROR, "Database lock poisoned."))?;
+        .map_err(|_| api_error(StatusCode::INTERNAL_SERVER_ERROR, "Internal server error."))?;
 
     let user_id = require_user_id(&conn, &headers)?;
 
@@ -605,7 +869,7 @@ async fn list_history(
              WHERE user_id = ?1
              ORDER BY created_at DESC",
         )
-        .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+        .map_err(|e| internal_db_error("list_history_prepare", e))?;
 
     let rows = stmt
         .query_map(params![user_id], |row| {
@@ -624,11 +888,11 @@ async fn list_history(
                 created_at: row.get(9)?,
             })
         })
-        .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+        .map_err(|e| internal_db_error("list_history_query", e))?;
 
     let mut items = Vec::new();
     for row in rows {
-        items.push(row.map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?);
+        items.push(row.map_err(|e| internal_db_error("list_history_row", e))?);
     }
 
     Ok(Json(items))
@@ -642,7 +906,7 @@ async fn create_history(
     let conn = state
         .db
         .lock()
-        .map_err(|_| api_error(StatusCode::INTERNAL_SERVER_ERROR, "Database lock poisoned."))?;
+        .map_err(|_| api_error(StatusCode::INTERNAL_SERVER_ERROR, "Internal server error."))?;
 
     let user_id = require_user_id(&conn, &headers)?;
 
@@ -660,7 +924,7 @@ async fn create_history(
                     |row| row.get(0),
                 )
                 .optional()
-                .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+                .map_err(|e| internal_db_error("create_history_owner", e))?;
             match owner {
                 Some(existing_owner) if existing_owner != user_id => Uuid::new_v4().to_string(),
                 _ => candidate,
@@ -712,7 +976,7 @@ async fn create_history(
             item.created_at,
         ],
     )
-    .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    .map_err(|e| internal_db_error("create_history_insert", e))?;
 
     Ok((StatusCode::CREATED, Json(item)))
 }
@@ -725,7 +989,7 @@ async fn delete_history(
     let conn = state
         .db
         .lock()
-        .map_err(|_| api_error(StatusCode::INTERNAL_SERVER_ERROR, "Database lock poisoned."))?;
+        .map_err(|_| api_error(StatusCode::INTERNAL_SERVER_ERROR, "Internal server error."))?;
 
     let user_id = require_user_id(&conn, &headers)?;
 
@@ -734,7 +998,7 @@ async fn delete_history(
             "DELETE FROM run_history WHERE id = ?1 AND user_id = ?2",
             params![id, user_id],
         )
-        .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+        .map_err(|e| internal_db_error("delete_history", e))?;
 
     if affected == 0 {
         return Err(api_error(
@@ -769,7 +1033,8 @@ fn row_to_applied_job(row: &rusqlite::Row<'_>) -> Result<AppliedJobItem, rusqlit
         tailored_resume: row.get(13)?,
         cover_letter: row.get(14)?,
         job_description: row.get(15)?,
-        saved_at: row.get(16)?,
-        updated_at: row.get(17)?,
+        notes: row.get(16)?,
+        saved_at: row.get(17)?,
+        updated_at: row.get(18)?,
     })
 }

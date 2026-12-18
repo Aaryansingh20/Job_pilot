@@ -169,7 +169,7 @@ function AppHeader({ onOpenProfile }: { onOpenProfile: () => void }) {
         group: "Search",
         title: `Ask AI Copilot about "${headerQuery.trim()}"`,
         subtitle: "Jump to AI Copilot workspace",
-        href: "/ai",
+        href: `/ai?q=${encodeURIComponent(headerQuery.trim())}`,
         icon: "robot",
       });
     }

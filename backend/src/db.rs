@@ -32,6 +32,21 @@ pub fn api_error(status: StatusCode, message: impl Into<String>) -> ApiError {
     (status, Json(json!({ "error": message.into() })))
 }
 
+pub fn internal_db_error(context: &str, err: impl std::fmt::Display) -> ApiError {
+    eprintln!("Database error ({context}): {err}");
+    api_error(StatusCode::INTERNAL_SERVER_ERROR, "Internal server error.")
+}
+
+fn ensure_column(conn: &Connection, table: &str, column_def: &str) {
+    let sql = format!("ALTER TABLE {table} ADD COLUMN {column_def}");
+    if let Err(err) = conn.execute(&sql, []) {
+        let msg = err.to_string().to_lowercase();
+        if !msg.contains("duplicate column") {
+            eprintln!("Warning: migration `{sql}` failed: {err}");
+        }
+    }
+}
+
 pub fn init_db(db_path: &str) -> Result<Connection, rusqlite::Error> {
     if let Some(parent) = Path::new(db_path).parent() {
         if !parent.as_os_str().is_empty() {
@@ -46,6 +61,8 @@ pub fn init_db(db_path: &str) -> Result<Connection, rusqlite::Error> {
     conn.execute_batch(
         "
         PRAGMA journal_mode = WAL;
+        PRAGMA synchronous = NORMAL;
+        PRAGMA busy_timeout = 5000;
         PRAGMA foreign_keys = ON;
 
         CREATE TABLE IF NOT EXISTS users (
@@ -54,13 +71,15 @@ pub fn init_db(db_path: &str) -> Result<Connection, rusqlite::Error> {
             email TEXT NOT NULL UNIQUE,
             password_hash TEXT NOT NULL,
             target_role TEXT NOT NULL DEFAULT '',
-            created_at TEXT NOT NULL
+            created_at TEXT NOT NULL,
+            google_sub TEXT
         );
 
         CREATE TABLE IF NOT EXISTS sessions (
             token TEXT PRIMARY KEY,
             user_id TEXT NOT NULL,
             created_at TEXT NOT NULL,
+            expires_at TEXT,
             FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
         );
 
@@ -81,6 +100,7 @@ pub fn init_db(db_path: &str) -> Result<Connection, rusqlite::Error> {
             tailored_resume TEXT NOT NULL DEFAULT '',
             cover_letter TEXT NOT NULL DEFAULT '',
             job_description TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '',
             saved_at TEXT NOT NULL,
             updated_at TEXT NOT NULL
         );
@@ -96,6 +116,21 @@ pub fn init_db(db_path: &str) -> Result<Connection, rusqlite::Error> {
             job_description TEXT NOT NULL DEFAULT '',
             result_json TEXT NOT NULL DEFAULT '{}',
             created_at TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS user_profiles (
+            user_id TEXT PRIMARY KEY,
+            profile_json TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        );
+
+        CREATE TABLE IF NOT EXISTS user_documents (
+            id TEXT PRIMARY KEY,
+            user_id TEXT NOT NULL,
+            doc_json TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
         );
 
         CREATE TABLE IF NOT EXISTS jobs_cache (
@@ -120,6 +155,9 @@ pub fn init_db(db_path: &str) -> Result<Connection, rusqlite::Error> {
         CREATE INDEX IF NOT EXISTS idx_run_history_user_created
             ON run_history (user_id, created_at DESC);
 
+        CREATE INDEX IF NOT EXISTS idx_user_documents_user_created
+            ON user_documents (user_id, created_at DESC);
+
         CREATE INDEX IF NOT EXISTS idx_jobs_cache_cached_at
             ON jobs_cache (cached_at DESC);
 
@@ -127,6 +165,11 @@ pub fn init_db(db_path: &str) -> Result<Connection, rusqlite::Error> {
             ON jobs_cache (source, cached_at DESC);
         ",
     )?;
+
+    // Safe forward migrations for existing SQLite databases.
+    ensure_column(&conn, "users", "google_sub TEXT");
+    ensure_column(&conn, "sessions", "expires_at TEXT");
+    ensure_column(&conn, "applied_jobs", "notes TEXT NOT NULL DEFAULT ''");
 
     Ok(conn)
 }

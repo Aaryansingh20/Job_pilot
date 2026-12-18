@@ -1241,9 +1241,13 @@ async function analyzeResumePdf(formData: FormData): Promise<AnalysisResult> {
     body: formData,
   });
 
-  const data = await res.json();
+  const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(data.error || `Analysis failed (${res.status})`);
+    const serverError =
+      typeof data?.error === "string" && data.error.trim()
+        ? data.error
+        : `Analysis failed (${res.status})`;
+    throw new Error(serverError);
   }
 
   return {

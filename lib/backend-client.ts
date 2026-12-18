@@ -2,10 +2,13 @@ import { searchJobsPreview } from "@/lib/job-catalog";
 import type {
   ApplicationStatus,
   AppliedJob,
+  ChatMessage,
   JobListing,
   PlatformStats,
   RunHistoryEntry,
+  StoredDocument,
   UserAccount,
+  UserProfile,
 } from "@/types/job-pilot";
 
 const ACCENT_PALETTE = [
@@ -17,8 +20,15 @@ const ACCENT_PALETTE = [
   "from-rose-500 to-pink-600",
 ];
 
-function normalizeBaseUrl(apiBaseUrl: string): string {
-  return (apiBaseUrl || "http://127.0.0.1:8080").trim().replace(/\/$/, "");
+function normalizeBaseUrl(apiBaseUrl?: string): string {
+  const trimmed = (apiBaseUrl || "").trim().replace(/\/$/, "");
+  if (
+    trimmed === "http://127.0.0.1:8080" ||
+    trimmed === "http://localhost:8080"
+  ) {
+    return "";
+  }
+  return trimmed;
 }
 
 async function fetchWithTimeout(
@@ -31,6 +41,7 @@ async function fetchWithTimeout(
   try {
     return await fetch(url, {
       ...init,
+      credentials: init.credentials ?? "include",
       signal: controller.signal,
     });
   } finally {
@@ -53,12 +64,17 @@ async function readErrorMessage(res: Response, fallback: string): Promise<string
   }
 }
 
+function isUsableBearerToken(token?: string | null): token is string {
+  const trimmed = token?.trim() ?? "";
+  return Boolean(trimmed && trimmed !== "cookie-session");
+}
+
 function buildAuthHeaders(token?: string | null): Record<string, string> {
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
   };
-  if (token) {
-    headers.Authorization = `Bearer ${token}`;
+  if (isUsableBearerToken(token)) {
+    headers.Authorization = `Bearer ${token.trim()}`;
   }
   return headers;
 }
@@ -260,17 +276,21 @@ export async function authLogin(
 
 export async function authMe(
   apiBaseUrl: string,
-  token: string
+  token?: string | null
 ): Promise<{ user: UserAccount | null; live: boolean; unauthorized?: boolean }> {
   const base = normalizeBaseUrl(apiBaseUrl);
   try {
+    const headers: Record<string, string> = {};
+    if (isUsableBearerToken(token)) {
+      headers.Authorization = `Bearer ${token.trim()}`;
+    }
     const res = await fetchWithTimeout(
       `${base}/api/auth/me`,
       {
         method: "GET",
-        headers: { Authorization: `Bearer ${token}` },
+        headers,
       },
-      2000
+      2500
     );
     if (res.status === 401) {
       return { user: null, live: true, unauthorized: true };
@@ -290,14 +310,17 @@ export async function authLogout(
   apiBaseUrl: string,
   token?: string | null
 ): Promise<void> {
-  if (!token) return;
   const base = normalizeBaseUrl(apiBaseUrl);
   try {
+    const headers: Record<string, string> = {};
+    if (isUsableBearerToken(token)) {
+      headers.Authorization = `Bearer ${token.trim()}`;
+    }
     await fetchWithTimeout(
       `${base}/api/auth/logout`,
       {
         method: "POST",
-        headers: { Authorization: `Bearer ${token}` },
+        headers,
       },
       1500
     );
@@ -495,40 +518,10 @@ export async function fetchLiveJobs(
   const qs = params.toString();
   const suffix = qs ? `?${qs}` : "";
 
-  // 1. Try Rust backend first if configured/reachable
+  // Query live jobs endpoint via same-origin /api/jobs rewrite (or explicit base)
   try {
     const res = await fetchWithTimeout(
       `${base}/api/jobs${suffix}`,
-      { method: "GET" },
-      20000
-    );
-    if (res.ok) {
-      const raw = (await res.json()) as JobsEndpointPayload;
-      const parsed = parseJobsPayload(raw);
-      if (parsed.items.length > 0) {
-        const jobs = parsed.items.map((item, idx) => normalizeJobRecord(item, idx));
-        return {
-          jobs,
-          total: parsed.total ?? jobs.length,
-          total_corpus: parsed.total_corpus ?? jobs.length,
-          locations: parsed.locations,
-          live: true,
-          origin: "live",
-          sources_queried: parsed.sources_queried,
-          cached_fallback: parsed.cached_fallback,
-          fetched_at: parsed.fetched_at,
-          relaxed_suggestions: parsed.relaxed_suggestions,
-        };
-      }
-    }
-  } catch {
-    // Rust backend unreachable; fall through to Next.js /api/jobs server pipeline
-  }
-
-  // 2. Try Next.js multi-source NLP pipeline
-  try {
-    const res = await fetchWithTimeout(
-      `/api/jobs${suffix}`,
       { method: "GET" },
       25000
     );
@@ -536,23 +529,21 @@ export async function fetchLiveJobs(
       const raw = (await res.json()) as JobsEndpointPayload;
       const parsed = parseJobsPayload(raw);
       const jobs = parsed.items.map((item, idx) => normalizeJobRecord(item, idx));
-      if (jobs.length > 0 || parsed.sources_queried.length > 0) {
-        return {
-          jobs,
-          total: parsed.total ?? jobs.length,
-          total_corpus: parsed.total_corpus ?? jobs.length,
-          locations: parsed.locations,
-          live: true,
-          origin: "live",
-          sources_queried: parsed.sources_queried,
-          cached_fallback: parsed.cached_fallback,
-          fetched_at: parsed.fetched_at,
-          relaxed_suggestions: parsed.relaxed_suggestions,
-        };
-      }
+      return {
+        jobs,
+        total: parsed.total ?? jobs.length,
+        total_corpus: parsed.total_corpus ?? jobs.length,
+        locations: parsed.locations,
+        live: true,
+        origin: "live",
+        sources_queried: parsed.sources_queried,
+        cached_fallback: parsed.cached_fallback,
+        fetched_at: parsed.fetched_at,
+        relaxed_suggestions: parsed.relaxed_suggestions,
+      };
     }
   } catch {
-    // Pipeline failed; fall back to offline preview catalog
+    // Backend unreachable; fall back to offline preview catalog
   }
 
   const effectiveIncludeRemote = includeRemote ?? location.length === 0;
@@ -720,6 +711,7 @@ export async function syncHistoryToBackend(
           model: entry.gemini_model ?? "",
           resume_text: entry.resume_text,
           job_description: entry.job_description,
+          messages: entry.messages,
           result: entry.result,
           created_at: entry.created_at,
         }),
@@ -757,7 +749,6 @@ export async function fetchAppliedFromBackend(
   apiBaseUrl: string,
   token: string | null
 ): Promise<AppliedJob[] | null> {
-  if (!token) return null;
   const base = normalizeBaseUrl(apiBaseUrl);
   try {
     const res = await fetchWithTimeout(
@@ -828,7 +819,6 @@ export async function fetchHistoryFromBackend(
   apiBaseUrl: string,
   token: string | null
 ): Promise<RunHistoryEntry[] | null> {
-  if (!token) return null;
   const base = normalizeBaseUrl(apiBaseUrl);
   try {
     const res = await fetchWithTimeout(
@@ -843,6 +833,21 @@ export async function fetchHistoryFromBackend(
       .map((row): RunHistoryEntry => {
         const provider = String(row.provider ?? "gemini");
         const result = (row.result ?? {}) as RunHistoryEntry["result"];
+        const rawMessages = Array.isArray(row.messages)
+          ? (row.messages as unknown[])
+              .filter(
+                (m): m is Record<string, unknown> =>
+                  Boolean(m) && typeof m === "object"
+              )
+              .map(
+                (m): ChatMessage => ({
+                  role: m.role === "assistant" ? "assistant" : "user",
+                  content: String(m.content ?? ""),
+                  timestamp:
+                    typeof m.timestamp === "string" ? m.timestamp : undefined,
+                })
+              )
+          : [];
         return {
           id: String(row.id ?? ""),
           role: String(row.role ?? ""),
@@ -851,7 +856,7 @@ export async function fetchHistoryFromBackend(
           gemini_model: String(row.model ?? "") || undefined,
           resume_text: String(row.resume_text ?? ""),
           job_description: String(row.job_description ?? ""),
-          messages: [],
+          messages: rawMessages,
           result,
           created_at: String(row.created_at ?? new Date().toISOString()),
         };
@@ -859,5 +864,118 @@ export async function fetchHistoryFromBackend(
       .filter((entry) => entry.id);
   } catch {
     return null;
+  }
+}
+
+export async function fetchProfileFromBackend(
+  apiBaseUrl: string,
+  token: string | null
+): Promise<Partial<UserProfile> | null> {
+  const base = normalizeBaseUrl(apiBaseUrl);
+  try {
+    const res = await fetchWithTimeout(
+      `${base}/api/profile`,
+      { method: "GET", headers: buildAuthHeaders(token) },
+      4000
+    );
+    if (!res.ok) return null;
+    const data = (await res.json()) as
+      | { profile?: Partial<UserProfile> | null }
+      | Partial<UserProfile>
+      | null;
+    if (!data || typeof data !== "object") return null;
+    if ("profile" in data) {
+      return data.profile && typeof data.profile === "object"
+        ? data.profile
+        : null;
+    }
+    return data as Partial<UserProfile>;
+  } catch {
+    return null;
+  }
+}
+
+export async function syncProfileToBackend(
+  apiBaseUrl: string,
+  token: string | null,
+  profile: UserProfile
+): Promise<boolean> {
+  const base = normalizeBaseUrl(apiBaseUrl);
+  try {
+    const res = await fetchWithTimeout(
+      `${base}/api/profile`,
+      {
+        method: "PUT",
+        headers: buildAuthHeaders(token),
+        body: JSON.stringify(profile),
+      },
+      3000
+    );
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function fetchDocumentsFromBackend(
+  apiBaseUrl: string,
+  token: string | null
+): Promise<StoredDocument[] | null> {
+  const base = normalizeBaseUrl(apiBaseUrl);
+  try {
+    const res = await fetchWithTimeout(
+      `${base}/api/documents`,
+      { method: "GET", headers: buildAuthHeaders(token) },
+      4000
+    );
+    if (!res.ok) return null;
+    const rows = (await res.json()) as StoredDocument[];
+    if (!Array.isArray(rows)) return null;
+    return rows.filter((doc) => Boolean(doc && typeof doc.id === "string"));
+  } catch {
+    return null;
+  }
+}
+
+export async function syncDocumentToBackend(
+  apiBaseUrl: string,
+  token: string | null,
+  doc: StoredDocument
+): Promise<boolean> {
+  const base = normalizeBaseUrl(apiBaseUrl);
+  try {
+    const res = await fetchWithTimeout(
+      `${base}/api/documents`,
+      {
+        method: "POST",
+        headers: buildAuthHeaders(token),
+        body: JSON.stringify(doc),
+      },
+      3000
+    );
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function deleteDocumentOnBackend(
+  apiBaseUrl: string,
+  token: string | null,
+  id: string
+): Promise<boolean> {
+  const base = normalizeBaseUrl(apiBaseUrl);
+  try {
+    const res = await fetchWithTimeout(
+      `${base}/api/documents/${encodeURIComponent(id)}`,
+      {
+        method: "DELETE",
+        headers: buildAuthHeaders(token),
+      },
+      2500
+    );
+    return res.ok;
+  } catch {
+    return false;
   }
 }

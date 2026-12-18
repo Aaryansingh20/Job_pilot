@@ -15,7 +15,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use crate::db::{api_error, now_iso, ApiError, AppState};
+use crate::db::{api_error, internal_db_error, now_iso, ApiError, AppState};
 
 pub const USER_AGENT: &str = "JobPilot/1.0 (+https://github.com/job-pilot)";
 pub const LINKEDIN_UA: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36";
@@ -24,6 +24,7 @@ pub use corpus::fetch_jobs_for_filters;
 pub use corpus::warm_corpus;
 
 pub const FETCH_TIMEOUT_SECS: u64 = 8;
+pub(crate) const MAX_FEED_BYTES: usize = 10 * 1024 * 1024;
 const MAX_JOBS_PER_SOURCE: usize = 250;
 const MAX_ATS_BOARD_JOBS: usize = 200;
 const MAX_FRESHNESS_DAYS: i64 = 45;
@@ -316,9 +317,9 @@ pub async fn get_jobs(
         let conn = state
             .db
             .lock()
-            .map_err(|_| api_error(StatusCode::INTERNAL_SERVER_ERROR, "Database lock poisoned."))?;
+            .map_err(|_| api_error(StatusCode::INTERNAL_SERVER_ERROR, "Internal server error."))?;
         let cached = load_cached_jobs(&conn, now)
-            .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+            .map_err(|e| internal_db_error("get_jobs_load_cached", e))?;
         (cached, true)
     };
 
@@ -400,6 +401,25 @@ fn compute_location_facets(jobs: &[JobItem]) -> Vec<LocationFacet> {
     list
 }
 
+pub(crate) async fn read_response_bytes_limited(
+    mut resp: reqwest::Response,
+    max_bytes: usize,
+    source: &str,
+) -> Result<Vec<u8>, String> {
+    let mut buf: Vec<u8> = Vec::new();
+    while let Some(chunk) = resp
+        .chunk()
+        .await
+        .map_err(|e| format!("{source} stream read failed: {}", e.without_url()))?
+    {
+        if buf.len().saturating_add(chunk.len()) > max_bytes {
+            return Err(format!("{source} response exceeded {} MB limit", max_bytes / (1024 * 1024)));
+        }
+        buf.extend_from_slice(&chunk);
+    }
+    Ok(buf)
+}
+
 async fn fetch_json(client: &reqwest::Client, source: &str, url: &str) -> Result<Value, String> {
     let resp = client
         .get(url)
@@ -408,14 +428,14 @@ async fn fetch_json(client: &reqwest::Client, source: &str, url: &str) -> Result
         .header("Accept", "application/json")
         .send()
         .await
-        .map_err(|e| format!("{source} request failed: {e}"))?;
+        .map_err(|e| format!("{source} request failed: {}", e.without_url()))?;
 
     if !resp.status().is_success() {
         return Err(format!("{source} HTTP {}", resp.status()));
     }
 
-    resp.json::<Value>()
-        .await
+    let bytes = read_response_bytes_limited(resp, MAX_FEED_BYTES, source).await?;
+    serde_json::from_slice::<Value>(&bytes)
         .map_err(|e| format!("{source} invalid JSON: {e}"))
 }
 
@@ -453,14 +473,13 @@ async fn fetch_html(client: &reqwest::Client, source: &str, url: &str, user_agen
         .header("Accept-Language", "en-US,en;q=0.9,de;q=0.8")
         .send()
         .await
-        .map_err(|e| format!("{source} request failed: {e}"))?;
+        .map_err(|e| format!("{source} request failed: {}", e.without_url()))?;
 
     if !resp.status().is_success() {
         return Err(format!("{source} HTTP {}", resp.status()));
     }
-    resp.text()
-        .await
-        .map_err(|e| format!("{source} invalid body: {e}"))
+    let bytes = read_response_bytes_limited(resp, MAX_FEED_BYTES, source).await?;
+    Ok(String::from_utf8_lossy(&bytes).into_owned())
 }
 
 fn verify_date_utc(raw: &str) -> Option<DateTime<Utc>> {
@@ -556,13 +575,12 @@ async fn fetch_arbeitsagentur_page(
         .header("User-Agent", USER_AGENT)
         .send()
         .await
-        .map_err(|e| format!("Arbeitsagentur request failed: {e}"))?;
+        .map_err(|e| format!("Arbeitsagentur request failed: {}", e.without_url()))?;
     if !resp.status().is_success() {
         return Err(format!("Arbeitsagentur HTTP {}", resp.status()));
     }
-    let body = resp
-        .json::<Value>()
-        .await
+    let bytes = read_response_bytes_limited(resp, MAX_FEED_BYTES, "Arbeitsagentur").await?;
+    let body = serde_json::from_slice::<Value>(&bytes)
         .map_err(|e| format!("Arbeitsagentur invalid JSON: {e}"))?;
     Ok(parse_arbeitsagentur_body(&body, Utc::now()))
 }

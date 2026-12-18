@@ -109,7 +109,7 @@ export function GoogleMissingEnvCallout() {
         Add <code className="font-mono font-semibold text-white">GOOGLE_CLIENT_ID</code>{" "}
         and{" "}
         <code className="font-mono font-semibold text-white">GOOGLE_CLIENT_SECRET</code> in{" "}
-        <code className="font-mono font-semibold text-white">.env.local</code> to activate
+        <code className="font-mono font-semibold text-white">backend/.env</code> to activate
         Google sign-in.
       </span>
     </div>
@@ -117,7 +117,7 @@ export function GoogleMissingEnvCallout() {
 }
 
 function readAndClearGoogleSessionCookie(): {
-  token: string;
+  token: string | null;
   user: UserAccount;
 } | null {
   if (typeof document === "undefined") return null;
@@ -137,9 +137,11 @@ function readAndClearGoogleSessionCookie(): {
       token?: unknown;
       user?: Partial<UserAccount>;
     };
+    const rawToken =
+      typeof parsed.token === "string" ? parsed.token.trim() : "";
+    const token =
+      rawToken && rawToken !== "cookie-session" ? rawToken : null;
     if (
-      typeof parsed.token === "string" &&
-      parsed.token &&
       parsed.user &&
       typeof parsed.user.id === "string" &&
       typeof parsed.user.name === "string" &&
@@ -147,7 +149,7 @@ function readAndClearGoogleSessionCookie(): {
       typeof parsed.user.created_at === "string"
     ) {
       return {
-        token: parsed.token,
+        token,
         user: parsed.user as UserAccount,
       };
     }

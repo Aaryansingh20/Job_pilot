@@ -28,6 +28,43 @@ const KEYS = {
   profile: "job_pilot_user_profile_v1",
 } as const;
 
+const WORKSPACE_LOCAL_STORAGE_KEYS = [
+  KEYS.applied,
+  KEYS.history,
+  KEYS.docs,
+  KEYS.profile,
+  "job_pilot_applied_notes_v1",
+  "job_pilot_profile_links_v1",
+  "job_pilot_jobs_ui_state_v1",
+  "job_pilot_interview_xp_v1",
+  "job_pilot_interview_prep_v1",
+  "job_pilot_salary_offers_v1",
+  "job_pilot_salary_checklist_v1",
+  "job_pilot_profile_onboarding_dismissed_v1",
+] as const;
+
+const WORKSPACE_SESSION_STORAGE_KEYS = [
+  "job_pilot_ai_copilot_chat_v1",
+] as const;
+
+export function clearAllWorkspaceStorage(): void {
+  if (typeof window === "undefined") return;
+  try {
+    for (const key of WORKSPACE_LOCAL_STORAGE_KEYS) {
+      window.localStorage.removeItem(key);
+    }
+  } catch {
+    // Ignore storage errors in private browsing
+  }
+  try {
+    for (const key of WORKSPACE_SESSION_STORAGE_KEYS) {
+      window.sessionStorage.removeItem(key);
+    }
+  } catch {
+    // Ignore sessionStorage errors in private browsing
+  }
+}
+
 export const DEFAULT_USER_PROFILE: UserProfile = {
   fullName: "",
   headline: "",
@@ -125,7 +162,7 @@ export const DEFAULT_SETTINGS: JobPilotSettings = {
   defaultProvider: "gemini",
   defaultModel: "gemini-3.8-flash",
   defaultGeminiModel: "gemini-3.8-flash",
-  apiBaseUrl: "http://127.0.0.1:8080",
+  apiBaseUrl: "",
   defaultResumeText: "",
   darkMode: true,
   themeMode: "dark",
@@ -167,6 +204,16 @@ export const storage = {
       ...DEFAULT_SETTINGS,
       ...loaded,
     };
+
+    const rawApiBase = (merged.apiBaseUrl || "").trim().replace(/\/$/, "");
+    if (
+      rawApiBase === "http://127.0.0.1:8080" ||
+      rawApiBase === "http://localhost:8080"
+    ) {
+      merged.apiBaseUrl = "";
+    } else {
+      merged.apiBaseUrl = rawApiBase;
+    }
 
     if (merged.defaultProvider !== "gemini" && merged.defaultProvider !== "groq") {
       merged.defaultProvider = "gemini";
@@ -305,4 +352,5 @@ export const storage = {
     };
   },
   saveProfile: (profile: UserProfile): void => writeJson(KEYS.profile, profile),
+  clearAllWorkspaceStorage,
 };

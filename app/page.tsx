@@ -367,7 +367,7 @@ function HeroStage() {
       >
         <span aria-hidden="true" className="h-px w-8 bg-[var(--landing-border-strong)]" />
         <p className="max-w-[170px] text-xs leading-relaxed text-[var(--landing-muted)]">
-          Trusted by 2,400+ candidates worldwide.
+          16+ live job boards · One focused workspace.
         </p>
         <div className="flex -space-x-2.5">
           {HERO_AVATARS.map((avatar) => (
@@ -688,7 +688,7 @@ export default function LandingPage() {
                 </span>
               ))}
             </div>
-            <span>Trusted by 2,400+ candidates</span>
+            <span>16+ live job boards · One focused workspace</span>
           </div>
 
           <HeroStage />

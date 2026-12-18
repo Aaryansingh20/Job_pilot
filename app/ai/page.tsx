@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { AppIcon, type AppIconName } from "@/components/app-icon";
 import { JobPilotMark } from "@/components/job-pilot-logo";
 
@@ -1783,6 +1783,21 @@ function AiOrbEmblem({ size = "md" }: { size?: "md" | "sm" }) {
   );
 }
 
+function AiQueryPrefill({ onQuery }: { onQuery: (q: string) => void }) {
+  const searchParams = useSearchParams();
+  const appliedQueryRef = React.useRef<string | null>(null);
+  const query = searchParams.get("q");
+
+  React.useEffect(() => {
+    const cleaned = query?.trim() ?? "";
+    if (!cleaned || appliedQueryRef.current === cleaned) return;
+    appliedQueryRef.current = cleaned;
+    onQuery(cleaned);
+  }, [onQuery, query]);
+
+  return null;
+}
+
 export default function AiCopilotPage() {
   const router = useRouter();
   const {
@@ -2813,6 +2828,13 @@ export default function AiCopilotPage() {
     []
   );
 
+  const handlePrefillQuery = React.useCallback((q: string) => {
+    setDraft(q);
+    window.setTimeout(() => {
+      textareaRef.current?.focus();
+    }, 0);
+  }, []);
+
   return (
     <div
       className={`relative flex w-full flex-col overflow-hidden bg-[var(--bg)] ${
@@ -2821,6 +2843,9 @@ export default function AiCopilotPage() {
           : "h-[calc(100dvh-3.5rem)] overflow-hidden"
       }`}
     >
+      <React.Suspense fallback={null}>
+        <AiQueryPrefill onQuery={handlePrefillQuery} />
+      </React.Suspense>
       {/* Hidden resume upload input shared across hero and active chat states */}
       <input
         ref={fileInputRef}

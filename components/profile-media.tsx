@@ -148,6 +148,32 @@ function resolveCoverPreset(presetId?: string): CoverBannerPreset {
   return COVER_PRESETS.find((item) => item.id === presetId) ?? COVER_PRESETS[0];
 }
 
+function sanitizeMediaSrc(rawUrl?: string): string {
+  const trimmed = rawUrl?.trim() ?? "";
+  if (!trimmed) return "";
+  if (trimmed.startsWith("/") && !trimmed.startsWith("//")) {
+    return trimmed;
+  }
+  const lower = trimmed.toLowerCase();
+  if (
+    lower.startsWith("data:image/jpeg;") ||
+    lower.startsWith("data:image/png;") ||
+    lower.startsWith("data:image/webp;") ||
+    lower.startsWith("data:image/gif;")
+  ) {
+    return trimmed;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+      return parsed.toString();
+    }
+  } catch {
+    return "";
+  }
+  return "";
+}
+
 export function ProfileAvatar({
   avatarPreset,
   avatarUrl,
@@ -161,7 +187,7 @@ export function ProfileAvatar({
   size?: "xs" | "sm" | "md" | "lg" | "xl";
   className?: string;
 }): React.JSX.Element {
-  const trimmedUrl = avatarUrl?.trim() ?? "";
+  const trimmedUrl = sanitizeMediaSrc(avatarUrl);
   const preset = resolveAvatarPreset(avatarPreset);
   const src = trimmedUrl || preset.imageSrc;
   const alt = name?.trim()
@@ -197,7 +223,7 @@ export function ProfileCoverBanner({
   coverUrl?: string;
   className?: string;
 }): React.JSX.Element {
-  const trimmedUrl = coverUrl?.trim() ?? "";
+  const trimmedUrl = sanitizeMediaSrc(coverUrl);
   const preset = resolveCoverPreset(coverPreset);
   const src = trimmedUrl || preset.imageSrc;
 

@@ -12,8 +12,9 @@ use super::{
     location_primary_part, make_summary, normalize_https_url, parse_arbeitnow_body,
     parse_arbeitsagentur_body, parse_himalayas_body, parse_jobicy_body, parse_remoteok_body,
     parse_remotive_body, parse_timestamp_str, parse_timestamp_utc, percent_encode_query,
-    str_field, string_array_field, strip_html_to_text, value_id, JobDraft, JobItem,
-    PipelineFilters, FETCH_TIMEOUT_SECS, MAX_ATS_BOARD_JOBS, MAX_JOBS_PER_SOURCE, USER_AGENT,
+    read_response_bytes_limited, str_field, string_array_field, strip_html_to_text, value_id,
+    JobDraft, JobItem, PipelineFilters, FETCH_TIMEOUT_SECS, MAX_ATS_BOARD_JOBS, MAX_FEED_BYTES,
+    MAX_JOBS_PER_SOURCE, USER_AGENT,
 };
 
 const MAX_JOBS_LIGHT: usize = 2500;
@@ -468,12 +469,12 @@ async fn fetch_json_timeout(
         .header("Accept", "application/json")
         .send()
         .await
-        .map_err(|e| format!("{source} request failed: {e}"))?;
+        .map_err(|e| format!("{source} request failed: {}", e.without_url()))?;
     if !resp.status().is_success() {
         return Err(format!("{source} HTTP {}", resp.status()));
     }
-    resp.json::<Value>()
-        .await
+    let bytes = read_response_bytes_limited(resp, MAX_FEED_BYTES, source).await?;
+    serde_json::from_slice::<Value>(&bytes)
         .map_err(|e| format!("{source} invalid JSON: {e}"))
 }
 
@@ -488,13 +489,12 @@ async fn fetch_text(
         .header("User-Agent", USER_AGENT)
         .send()
         .await
-        .map_err(|e| format!("{source} request failed: {e}"))?;
+        .map_err(|e| format!("{source} request failed: {}", e.without_url()))?;
     if !resp.status().is_success() {
         return Err(format!("{source} HTTP {}", resp.status()));
     }
-    resp.text()
-        .await
-        .map_err(|e| format!("{source} invalid body: {e}"))
+    let bytes = read_response_bytes_limited(resp, MAX_FEED_BYTES, source).await?;
+    Ok(String::from_utf8_lossy(&bytes).into_owned())
 }
 
 async fn fetch_remotive(client: &reqwest::Client) -> Result<Vec<JobItem>, String> {
@@ -637,13 +637,12 @@ async fn fetch_arbeitsagentur_base(
                     .header("User-Agent", USER_AGENT)
                     .send()
                     .await
-                    .map_err(|e| format!("Arbeitsagentur request failed: {e}"))?;
+                    .map_err(|e| format!("Arbeitsagentur request failed: {}", e.without_url()))?;
                 if !resp.status().is_success() {
                     return Err(format!("Arbeitsagentur HTTP {}", resp.status()));
                 }
-                let body = resp
-                    .json::<Value>()
-                    .await
+                let bytes = read_response_bytes_limited(resp, MAX_FEED_BYTES, "Arbeitsagentur").await?;
+                let body = serde_json::from_slice::<Value>(&bytes)
                     .map_err(|e| format!("Arbeitsagentur invalid JSON: {e}"))?;
                 Ok(parse_arbeitsagentur_body(&body, Utc::now()))
             });
@@ -841,13 +840,12 @@ async fn fetch_jooble(
         .json(&payload)
         .send()
         .await
-        .map_err(|e| format!("Jooble request failed: {e}"))?;
+        .map_err(|e| format!("Jooble request failed: {}", e.without_url()))?;
     if !resp.status().is_success() {
         return Err(format!("Jooble HTTP {}", resp.status()));
     }
-    let body = resp
-        .json::<Value>()
-        .await
+    let bytes = read_response_bytes_limited(resp, MAX_FEED_BYTES, "Jooble").await?;
+    let body = serde_json::from_slice::<Value>(&bytes)
         .map_err(|e| format!("Jooble invalid JSON: {e}"))?;
     Ok(parse_jooble_body(&body, Utc::now()))
 }

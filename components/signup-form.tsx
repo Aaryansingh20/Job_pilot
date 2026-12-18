@@ -76,7 +76,7 @@ export function SignupForm({
   const nameInvalid = Boolean(touched.name) && cleanName.length < 2;
   const emailInvalid =
     Boolean(touched.email) && (!cleanEmail || !EMAIL_PATTERN.test(cleanEmail));
-  const passwordInvalid = Boolean(touched.password) && password.length < 6;
+  const passwordInvalid = Boolean(touched.password) && password.length < 8;
   const confirmInvalid =
     Boolean(touched.confirm) &&
     (confirmPassword.length === 0 || password !== confirmPassword);
@@ -94,8 +94,8 @@ export function SignupForm({
       setErrorMsg("Please enter a valid email address.");
       return;
     }
-    if (password.length < 6) {
-      setErrorMsg("Password must be at least 6 characters long.");
+    if (password.length < 8) {
+      setErrorMsg("Password must be at least 8 characters long.");
       return;
     }
     if (password !== confirmPassword) {
@@ -258,7 +258,7 @@ export function SignupForm({
                         id="signup-password"
                         type={showPassword ? "text" : "password"}
                         autoComplete="new-password"
-                        placeholder="6+ characters"
+                        placeholder="8+ characters"
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         onBlur={() =>
@@ -281,7 +281,7 @@ export function SignupForm({
                     </div>
                     {passwordInvalid && (
                       <FieldError className="text-red-300">
-                        Use at least 6 characters.
+                        Use at least 8 characters.
                       </FieldError>
                     )}
                   </Field>
@@ -315,7 +315,7 @@ export function SignupForm({
                   </Field>
                 </div>
                 <FieldDescription className="text-[11px] text-white/45">
-                  Must be at least 6 characters long.
+                  Must be at least 8 characters long.
                 </FieldDescription>
               </div>
 

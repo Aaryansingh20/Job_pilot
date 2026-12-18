@@ -121,9 +121,31 @@ function hasCareerShowcaseContent(profile: UserProfile): boolean {
 
 function normalizeExternalUrl(raw: string): string {
   const trimmed = raw.trim();
-  if (!trimmed) return "";
-  if (/^https?:\/\//i.test(trimmed)) return trimmed;
-  return `https://${trimmed}`;
+  if (!trimmed || /\s/.test(trimmed)) return "";
+  const lower = trimmed.toLowerCase();
+  if (
+    lower.startsWith("javascript:") ||
+    lower.startsWith("data:") ||
+    lower.startsWith("vbscript:") ||
+    lower.startsWith("mailto:")
+  ) {
+    return "";
+  }
+  const candidate = /^https?:\/\//i.test(trimmed)
+    ? trimmed
+    : /^[a-z0-9.-]+\.[a-z]{2,}(\/|$)/i.test(trimmed)
+      ? `https://${trimmed}`
+      : "";
+  if (!candidate) return "";
+  try {
+    const parsed = new URL(candidate);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      return "";
+    }
+    return parsed.toString();
+  } catch {
+    return "";
+  }
 }
 
 function formatTooltipUrl(raw: string): string {
@@ -346,11 +368,14 @@ function ProfileDrawerContent({ onClose }: { onClose: () => void }) {
   const linkedinUrl = userProfile.linkedinUrl.trim();
   const githubUrl = userProfile.githubUrl.trim();
   const portfolioUrl = userProfile.portfolioUrl.trim();
+  const safeLinkedinUrl = normalizeExternalUrl(linkedinUrl);
+  const safeGithubUrl = normalizeExternalUrl(githubUrl);
+  const safePortfolioUrl = normalizeExternalUrl(portfolioUrl);
 
   const profilePopulated = !isProfileEmpty(userProfile);
   const hasCareerDetails = hasCareerShowcaseContent(userProfile);
   const hasAnyContact = Boolean(
-    linkedinUrl || githubUrl || portfolioUrl || emailValue || phoneValue
+    safeLinkedinUrl || safeGithubUrl || safePortfolioUrl || emailValue || phoneValue
   );
 
   const metadataItems = React.useMemo(() => {
@@ -515,10 +540,10 @@ function ProfileDrawerContent({ onClose }: { onClose: () => void }) {
             <div className="mt-4 flex flex-wrap items-center gap-2.5">
               {hasAnyContact ? (
                 <>
-                  {linkedinUrl && (
+                  {safeLinkedinUrl && (
                     <div className="group relative">
                       <a
-                        href={normalizeExternalUrl(linkedinUrl)}
+                        href={safeLinkedinUrl}
                         target="_blank"
                         rel="noopener noreferrer"
                         title={linkedinUrl}
@@ -542,10 +567,10 @@ function ProfileDrawerContent({ onClose }: { onClose: () => void }) {
                     </div>
                   )}
 
-                  {githubUrl && (
+                  {safeGithubUrl && (
                     <div className="group relative">
                       <a
-                        href={normalizeExternalUrl(githubUrl)}
+                        href={safeGithubUrl}
                         target="_blank"
                         rel="noopener noreferrer"
                         title={githubUrl}
@@ -575,10 +600,10 @@ function ProfileDrawerContent({ onClose }: { onClose: () => void }) {
                     </div>
                   )}
 
-                  {portfolioUrl && (
+                  {safePortfolioUrl && (
                     <div className="group relative">
                       <a
-                        href={normalizeExternalUrl(portfolioUrl)}
+                        href={safePortfolioUrl}
                         target="_blank"
                         rel="noopener noreferrer"
                         title={portfolioUrl}
@@ -926,6 +951,7 @@ function ProfileDrawerContent({ onClose }: { onClose: () => void }) {
                   <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
                     {userProfile.projects.map((proj) => {
                       const link = proj.link?.trim() || "";
+                      const safeLink = normalizeExternalUrl(link);
                       return (
                         <div
                           key={proj.id}
@@ -943,10 +969,10 @@ function ProfileDrawerContent({ onClose }: { onClose: () => void }) {
                               )}
                             </div>
 
-                            {link && (
+                            {safeLink && (
                               <div className="group relative shrink-0">
                                 <a
-                                  href={normalizeExternalUrl(link)}
+                                  href={safeLink}
                                   target="_blank"
                                   rel="noopener noreferrer"
                                   title={link}

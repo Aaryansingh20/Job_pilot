@@ -13,8 +13,12 @@ use serde_json::{json, Value};
 pub const MAX_INPUT_CHARS: usize = 18_000;
 pub const MAX_OUTPUT_TOKENS: u32 = 4096;
 pub const MAX_FILE_BYTES: usize = 8 * 1024 * 1024;
-const MAX_PER_MINUTE: usize = 10;
-const MAX_PER_DAY: u32 = 80;
+const MAX_INFLATED_STREAM_BYTES: u64 = 4 * 1024 * 1024;
+const MAX_INFLATED_PDF_TOTAL_BYTES: usize = 16 * 1024 * 1024;
+const AUTH_MAX_PER_MINUTE: usize = 10;
+const AUTH_MAX_PER_DAY: u32 = 80;
+const GUEST_MAX_PER_MINUTE: usize = 4;
+const GUEST_MAX_PER_DAY: u32 = 20;
 const UPSTREAM_TIMEOUT_SECS: u64 = 20;
 const TRANSCRIPTION_TIMEOUT_SECS: u64 = 15;
 const MIN_LOCAL_PDF_TEXT_CHARS: usize = 120;
@@ -134,12 +138,27 @@ fn rate_buckets() -> &'static Mutex<HashMap<String, Bucket>> {
     BUCKETS.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
-pub fn check_rate_limit(client_id: &str) -> RateLimitResult {
+pub fn check_rate_limit_tiered(client_id: &str, is_authenticated: bool) -> RateLimitResult {
+    let max_per_minute = if is_authenticated {
+        AUTH_MAX_PER_MINUTE
+    } else {
+        GUEST_MAX_PER_MINUTE
+    };
+    let max_per_day = if is_authenticated {
+        AUTH_MAX_PER_DAY
+    } else {
+        GUEST_MAX_PER_DAY
+    };
+
     let now = now_ms();
     let one_minute_ago = now - 60_000;
     let one_day_ms: i64 = 24 * 60 * 60_000;
 
     let mut guard = rate_buckets().lock().unwrap_or_else(|e| e.into_inner());
+    if guard.len() > 2000 {
+        guard.retain(|_, b| now - b.day_start < one_day_ms);
+    }
+
     let bucket = guard.entry(client_id.to_string()).or_insert(Bucket {
         minute_timestamps: Vec::new(),
         day_count: 0,
@@ -152,7 +171,7 @@ pub fn check_rate_limit(client_id: &str) -> RateLimitResult {
     }
     bucket.minute_timestamps.retain(|ts| *ts > one_minute_ago);
 
-    if bucket.day_count >= MAX_PER_DAY {
+    if bucket.day_count >= max_per_day {
         let retry = ((bucket.day_start + one_day_ms - now) as f64 / 1000.0).ceil().max(1.0) as u64;
         return RateLimitResult {
             allowed: false,
@@ -160,21 +179,21 @@ pub fn check_rate_limit(client_id: &str) -> RateLimitResult {
             remaining_day: 0,
             retry_after_seconds: Some(retry),
             reason: Some(format!(
-                "Daily free-tier safety limit reached ({MAX_PER_DAY} requests/day) to protect your API quota."
+                "Daily free-tier safety limit reached ({max_per_day} requests/day) to protect API quota."
             )),
         };
     }
 
-    if bucket.minute_timestamps.len() >= MAX_PER_MINUTE {
+    if bucket.minute_timestamps.len() >= max_per_minute {
         let oldest = bucket.minute_timestamps.first().copied().unwrap_or(now);
         let retry = ((oldest + 60_000 - now) as f64 / 1000.0).ceil().max(1.0) as u64;
         return RateLimitResult {
             allowed: false,
             remaining_minute: 0,
-            remaining_day: MAX_PER_DAY.saturating_sub(bucket.day_count),
+            remaining_day: max_per_day.saturating_sub(bucket.day_count),
             retry_after_seconds: Some(retry),
             reason: Some(format!(
-                "Rate limit reached ({MAX_PER_MINUTE} requests/minute). Please wait {retry}s."
+                "Rate limit reached ({max_per_minute} requests/minute). Please wait {retry}s."
             )),
         };
     }
@@ -184,8 +203,8 @@ pub fn check_rate_limit(client_id: &str) -> RateLimitResult {
 
     RateLimitResult {
         allowed: true,
-        remaining_minute: MAX_PER_MINUTE.saturating_sub(bucket.minute_timestamps.len()),
-        remaining_day: MAX_PER_DAY.saturating_sub(bucket.day_count),
+        remaining_minute: max_per_minute.saturating_sub(bucket.minute_timestamps.len()),
+        remaining_day: max_per_day.saturating_sub(bucket.day_count),
         retry_after_seconds: None,
         reason: None,
     }
@@ -750,19 +769,27 @@ fn collect_pdf_uri_matches(source: &str, out: &mut Vec<String>, seen: &mut HashS
     }
 }
 
-fn inflate_stream(raw: &[u8]) -> Option<String> {
-    let mut zlib = ZlibDecoder::new(raw);
-    let mut text = String::new();
-    if zlib.read_to_string(&mut text).is_ok() {
-        return Some(text);
+fn inflate_stream(raw: &[u8], remaining_budget: usize) -> Option<String> {
+    if remaining_budget == 0 {
+        return None;
     }
-    let mut deflate = DeflateDecoder::new(raw);
-    let mut text = String::new();
-    if deflate.read_to_string(&mut text).is_ok() {
-        return Some(text);
+    let limit = (remaining_budget as u64).min(MAX_INFLATED_STREAM_BYTES);
+
+    let mut zlib_buf = Vec::new();
+    let mut zlib = ZlibDecoder::new(raw).take(limit);
+    if zlib.read_to_end(&mut zlib_buf).is_ok() && !zlib_buf.is_empty() {
+        return Some(String::from_utf8_lossy(&zlib_buf).into_owned());
     }
-    // Raw deflate sometimes needs a fallback windowBits; lossy latin1 fallback.
-    let lossy = String::from_utf8_lossy(raw).to_string();
+
+    let mut deflate_buf = Vec::new();
+    let mut deflate = DeflateDecoder::new(raw).take(limit);
+    if deflate.read_to_end(&mut deflate_buf).is_ok() && !deflate_buf.is_empty() {
+        return Some(String::from_utf8_lossy(&deflate_buf).into_owned());
+    }
+
+    // Raw deflate sometimes needs a fallback windowBits; bounded lossy fallback.
+    let capped_raw = &raw[..raw.len().min(limit as usize)];
+    let lossy = String::from_utf8_lossy(capped_raw).to_string();
     if lossy.contains('(') || lossy.contains("BT") {
         Some(lossy)
     } else {
@@ -779,18 +806,29 @@ pub fn extract_pdf_text_and_links(bytes: &[u8]) -> (String, Vec<String>) {
     let mut seen_links: HashSet<String> = HashSet::new();
     collect_pdf_uri_matches(&latin1, &mut links, &mut seen_links);
 
-    let stream_re = Regex::new(r"stream(?:\r\n|\n|\r)([\s\S]*?)(?:\r\n|\n|\r)?endstream").unwrap();
+    static STREAM_RE: OnceLock<Regex> = OnceLock::new();
+    let stream_re = STREAM_RE.get_or_init(|| {
+        Regex::new(r"stream(?:\r\n|\n|\r)([\s\S]*?)(?:\r\n|\n|\r)?endstream").unwrap()
+    });
     let mut operator_texts: Vec<String> = Vec::new();
     let mut fallback_texts: Vec<String> = Vec::new();
+    let mut total_inflated_bytes: usize = 0;
 
     for cap in stream_re.captures_iter(&latin1) {
+        if total_inflated_bytes >= MAX_INFLATED_PDF_TOTAL_BYTES {
+            break;
+        }
         let raw_stream = cap.get(1).map(|m| m.as_str()).unwrap_or("");
         if raw_stream.is_empty() {
             continue;
         }
         let raw_bytes: Vec<u8> = raw_stream.chars().map(|c| c as u8).collect();
-        let (decoded, was_inflated) = match inflate_stream(&raw_bytes) {
-            Some(text) => (text, true),
+        let remaining = MAX_INFLATED_PDF_TOTAL_BYTES.saturating_sub(total_inflated_bytes);
+        let (decoded, was_inflated) = match inflate_stream(&raw_bytes, remaining) {
+            Some(text) => {
+                total_inflated_bytes = total_inflated_bytes.saturating_add(text.len());
+                (text, true)
+            }
             None => (raw_stream.to_string(), false),
         };
         if was_inflated {
@@ -1058,13 +1096,20 @@ async fn gemini_call(
 ) -> Result<String, AiError> {
     let model_id = normalize_gemini_model(model);
     let url = format!(
-        "https://generativelanguage.googleapis.com/v1beta/models/{model_id}:generateContent?key={api_key}"
+        "https://generativelanguage.googleapis.com/v1beta/models/{model_id}:generateContent"
     );
     let body = gemini_generate_content_body(prompt, inline, json_mode);
-    let fut = http.post(&url).json(&body).send();
+    let fut = http
+        .post(&url)
+        .header("x-goog-api-key", api_key)
+        .json(&body)
+        .send();
     let resp = match tokio::time::timeout(Duration::from_secs(timeout_secs), fut).await {
         Ok(Ok(r)) => r,
-        Ok(Err(e)) => return Err(AiError::new(500, format!("Gemini request failed: {e}"))),
+        Ok(Err(e)) => {
+            eprintln!("Gemini upstream request failed (model={model_id}): {}", e.without_url());
+            return Err(AiError::new(502, "Gemini upstream request failed."));
+        }
         Err(_) => {
             return Err(AiError::new(
                 504,
@@ -1229,7 +1274,10 @@ async fn run_provider_attempt(
             .send();
         let resp = match tokio::time::timeout(Duration::from_secs(UPSTREAM_TIMEOUT_SECS), fut).await {
             Ok(Ok(r)) => r,
-            Ok(Err(e)) => return Err(AiError::new(500, format!("Groq request failed: {e}"))),
+            Ok(Err(e)) => {
+                eprintln!("Groq upstream request failed (model={requested_model}): {}", e.without_url());
+                return Err(AiError::new(502, "Groq upstream request failed."));
+            }
             Err(_) => return Err(AiError::new(504, "Groq request timed out.")),
         };
         let status = resp.status();

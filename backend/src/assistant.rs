@@ -1087,7 +1087,7 @@ pub async fn assistant(
     headers: HeaderMap,
     request: Request,
 ) -> Response {
-    let limit = match rate_guard(&headers) {
+    let (limit, is_authenticated) = match rate_guard(&state, &headers) {
         Ok(l) => l,
         Err(resp) => return resp,
     };
@@ -1180,7 +1180,7 @@ pub async fn assistant(
                     .or_else(|| chosen.get("fullDescription").and_then(|v| v.as_str()))
                     .unwrap_or("")
                     .to_string();
-                let hydrated = hydrate_live_job_detail(&state.http, &url, Some(&fallback)).await;
+                let hydrated = hydrate_live_job_detail(&state.http, &url, Some(&fallback), is_authenticated).await;
 
                 let full_description = if !hydrated.full_description.is_empty() {
                     hydrated.full_description.clone()
@@ -1292,7 +1292,7 @@ pub async fn assistant(
                         let title = job.get("title").and_then(|v| v.as_str()).unwrap_or("").to_string();
                         let company = job.get("company").and_then(|v| v.as_str()).unwrap_or("").to_string();
                         let fallback = job.get("summary").and_then(|v| v.as_str()).unwrap_or("").to_string();
-                        let hydrated = hydrate_live_job_detail(&state.http, &source_url, Some(&fallback)).await;
+                        let hydrated = hydrate_live_job_detail(&state.http, &source_url, Some(&fallback), is_authenticated).await;
                         let mut updated = job.clone();
                         let full = if !hydrated.full_description.is_empty() {
                             hydrated.full_description

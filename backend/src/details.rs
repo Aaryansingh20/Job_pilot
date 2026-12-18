@@ -1,5 +1,6 @@
 use std::{
     collections::HashMap,
+    net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
     sync::{Mutex, OnceLock},
     time::{Duration, Instant},
 };
@@ -18,6 +19,8 @@ const CACHE_TTL_SECS: u64 = 30 * 60;
 const MAX_CACHE_ENTRIES: usize = 500;
 const FETCH_TIMEOUT_SECS: u64 = 10;
 const MAX_DESCRIPTION_CHARS: usize = 12_000;
+const MAX_HTML_BYTES: usize = 2 * 1024 * 1024;
+const MAX_REDIRECT_HOPS: usize = 4;
 const BROWSER_USER_AGENT: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -43,6 +46,50 @@ fn empty_failure() -> HydratedJobDetail {
     }
 }
 
+fn is_globally_routable_v4(v4: Ipv4Addr) -> bool {
+    let o = v4.octets();
+    let is_cgnat = o[0] == 100 && (o[1] & 0b1100_0000) == 64; // 100.64.0.0/10
+    let is_this_net = o[0] == 0; // 0.0.0.0/8
+    let is_benchmark = o[0] == 198 && (o[1] == 18 || o[1] == 19); // 198.18.0.0/15
+    let is_reserved = o[0] >= 240; // 240.0.0.0/4
+    !(v4.is_loopback()
+        || v4.is_private()
+        || v4.is_link_local()
+        || v4.is_unspecified()
+        || v4.is_broadcast()
+        || v4.is_multicast()
+        || v4.is_documentation()
+        || is_cgnat
+        || is_this_net
+        || is_benchmark
+        || is_reserved)
+}
+
+fn is_globally_routable_v6(v6: Ipv6Addr) -> bool {
+    if let Some(mapped) = v6.to_ipv4_mapped() {
+        return is_globally_routable_v4(mapped);
+    }
+    let segs = v6.segments();
+    let is_ula = (segs[0] & 0xfe00) == 0xfc00; // fc00::/7
+    let is_link_local = (segs[0] & 0xffc0) == 0xfe80; // fe80::/10
+    let is_site_local = (segs[0] & 0xffc0) == 0xfec0; // fec0::/10
+    let is_doc = segs[0] == 0x2001 && segs[1] == 0x0db8; // 2001:db8::/32
+    !(v6.is_loopback()
+        || v6.is_unspecified()
+        || v6.is_multicast()
+        || is_ula
+        || is_link_local
+        || is_site_local
+        || is_doc)
+}
+
+fn is_globally_routable_ip(ip: IpAddr) -> bool {
+    match ip {
+        IpAddr::V4(v4) => is_globally_routable_v4(v4),
+        IpAddr::V6(v6) => is_globally_routable_v6(v6),
+    }
+}
+
 fn is_disallowed_hostname(raw_host: &str) -> bool {
     let normalized = raw_host.to_lowercase();
     let trimmed = normalized.trim_end_matches('.');
@@ -57,33 +104,32 @@ fn is_disallowed_hostname(raw_host: &str) -> bool {
     {
         return true;
     }
-    if host == "::1"
-        || host == "::"
-        || host == "0:0:0:0:0:0:0:1"
-        || host.starts_with("fe80:")
-        || host.starts_with("fc")
-        || host.starts_with("fd")
-        || host.starts_with("::ffff:")
-    {
-        return true;
-    }
-    if let Ok(ip) = host.parse::<std::net::IpAddr>() {
-        match ip {
-            std::net::IpAddr::V4(v4) => {
-                return v4.is_loopback()
-                    || v4.is_private()
-                    || v4.is_link_local()
-                    || v4.is_unspecified();
-            }
-            std::net::IpAddr::V6(v6) => {
-                return v6.is_loopback() || v6.is_unspecified();
-            }
-        }
+    if let Ok(ip) = host.parse::<IpAddr>() {
+        return !is_globally_routable_ip(ip);
     }
     if !host.contains('.') && !host.contains(':') {
         return true;
     }
     false
+}
+
+async fn resolve_and_validate_url(url: &Url) -> Option<(String, SocketAddr)> {
+    let host = url.host_str()?;
+    if is_disallowed_hostname(host) {
+        return None;
+    }
+    let port = url.port_or_known_default()?;
+    let addrs = tokio::net::lookup_host((host, port)).await.ok()?;
+    let mut chosen: Option<SocketAddr> = None;
+    for addr in addrs {
+        if !is_globally_routable_ip(addr.ip()) {
+            return None;
+        }
+        if chosen.is_none() {
+            chosen = Some(addr);
+        }
+    }
+    chosen.map(|addr| (host.to_string(), addr))
 }
 
 pub fn is_safe_external_url(raw_url: &str) -> Option<Url> {
@@ -195,7 +241,10 @@ fn json_ld_field_to_text(value: Option<&Value>) -> String {
 }
 
 fn extract_json_ld_job_text(html: &str) -> String {
-    let re = Regex::new(r#"(?is)<script\b[^>]*type=["']application/ld\+json["'][^>]*>([\s\S]*?)</script>"#).unwrap();
+    static JSON_LD_RE: OnceLock<Regex> = OnceLock::new();
+    let re = JSON_LD_RE.get_or_init(|| {
+        Regex::new(r#"(?is)<script\b[^>]*type=["']application/ld\+json["'][^>]*>([\s\S]*?)</script>"#).unwrap()
+    });
     for cap in re.captures_iter(html) {
         let raw = cap.get(1).map(|m| m.as_str().trim()).unwrap_or("");
         if raw.is_empty() {
@@ -306,7 +355,8 @@ fn extract_longest_json_string_field(script_bodies: &[String], field_names: &[&s
 }
 
 fn extract_embedded_script_job_text(html: &str) -> String {
-    let re = Regex::new(r"(?is)<script\b[^>]*>([\s\S]*?)</script>").unwrap();
+    static SCRIPT_RE: OnceLock<Regex> = OnceLock::new();
+    let re = SCRIPT_RE.get_or_init(|| Regex::new(r"(?is)<script\b[^>]*>([\s\S]*?)</script>").unwrap());
     let mut script_bodies: Vec<String> = Vec::new();
     for cap in re.captures_iter(html) {
         let body = cap.get(1).map(|m| m.as_str()).unwrap_or("");
@@ -356,12 +406,16 @@ fn extract_embedded_script_job_text(html: &str) -> String {
 }
 
 fn extract_html_job_text(html: &str) -> String {
+    static TAG_REGEXES: OnceLock<Vec<Regex>> = OnceLock::new();
+    let regexes = TAG_REGEXES.get_or_init(|| {
+        ["script", "style", "noscript", "svg", "nav", "header", "footer", "dialog"]
+            .iter()
+            .filter_map(|tag| Regex::new(&format!(r"(?is)<{tag}\b[^>]*>[\s\S]*?</{tag}>")).ok())
+            .collect()
+    });
     let mut cleaned = html.to_string();
-    for tag in ["script", "style", "noscript", "svg", "nav", "header", "footer", "dialog"] {
-        let pattern = format!(r"(?is)<{tag}\b[^>]*>[\s\S]*?</{tag}>");
-        if let Ok(re) = Regex::new(&pattern) {
-            cleaned = re.replace_all(&cleaned, " ").to_string();
-        }
+    for re in regexes {
+        cleaned = re.replace_all(&cleaned, " ").to_string();
     }
     strip_html_to_text(&cleaned)
 }
@@ -371,8 +425,9 @@ fn detect_non_english_language(text: &str) -> Option<&'static str> {
     if sample.trim().is_empty() {
         return None;
     }
-    let words: Vec<String> = Regex::new(r"[^\p{L}]+")
-        .unwrap()
+    static WORD_SPLIT_RE: OnceLock<Regex> = OnceLock::new();
+    let split_re = WORD_SPLIT_RE.get_or_init(|| Regex::new(r"[^\p{L}]+").unwrap());
+    let words: Vec<String> = split_re
         .split(&sample.to_lowercase())
         .filter(|w| !w.is_empty())
         .map(|w| w.to_string())
@@ -472,6 +527,7 @@ async fn build_structured_and_translated_detail(
     http: &reqwest::Client,
     raw_text: &str,
     fetched: bool,
+    allow_translation: bool,
 ) -> HydratedJobDetail {
     let full_description: String = raw_text.chars().take(MAX_DESCRIPTION_CHARS).collect::<String>().trim().to_string();
     if full_description.is_empty() {
@@ -487,83 +543,116 @@ async fn build_structured_and_translated_detail(
         translated_from: None,
     };
 
-    if let Some(lang) = detect_non_english_language(&full_description) {
-        if let Ok(mut translated) = translate_job_detail_to_english(
-            http,
-            lang,
-            &result.full_description,
-            &result.responsibilities,
-            &result.requirements,
-            &result.benefits,
-        )
-        .await
-        {
-            let (tr_resp, tr_req, tr_ben) = extract_job_sections(&translated.full_description);
-            if translated.responsibilities.is_empty() {
-                translated.responsibilities = tr_resp;
+    if allow_translation {
+        if let Some(lang) = detect_non_english_language(&full_description) {
+            if let Ok(mut translated) = translate_job_detail_to_english(
+                http,
+                lang,
+                &result.full_description,
+                &result.responsibilities,
+                &result.requirements,
+                &result.benefits,
+            )
+            .await
+            {
+                let (tr_resp, tr_req, tr_ben) = extract_job_sections(&translated.full_description);
+                if translated.responsibilities.is_empty() {
+                    translated.responsibilities = tr_resp;
+                }
+                if translated.requirements.is_empty() {
+                    translated.requirements = tr_req;
+                }
+                if translated.benefits.is_empty() {
+                    translated.benefits = tr_ben;
+                }
+                translated.fetched = fetched;
+                translated.translated_from = Some(lang.to_string());
+                result = translated;
             }
-            if translated.requirements.is_empty() {
-                translated.requirements = tr_req;
-            }
-            if translated.benefits.is_empty() {
-                translated.benefits = tr_ben;
-            }
-            translated.fetched = fetched;
-            translated.translated_from = Some(lang.to_string());
-            result = translated;
         }
     }
     result
 }
 
-async fn hydrate_from_fallback(http: &reqwest::Client, fallback_description: Option<&str>) -> HydratedJobDetail {
+async fn hydrate_from_fallback(
+    http: &reqwest::Client,
+    fallback_description: Option<&str>,
+    allow_translation: bool,
+) -> HydratedJobDetail {
     let cleaned = fallback_description.unwrap_or("").trim().to_string();
     if cleaned.is_empty() {
         return empty_failure();
     }
-    let mut detail = build_structured_and_translated_detail(http, &cleaned, false).await;
+    let mut detail =
+        build_structured_and_translated_detail(http, &cleaned, false, allow_translation).await;
     detail.fetched = false;
     detail
+}
+
+async fn fetch_safe_html_with_redirects(initial_url: Url) -> Option<String> {
+    let mut current_url = initial_url;
+    for _hop in 0..=MAX_REDIRECT_HOPS {
+        let (host, pinned_addr) = resolve_and_validate_url(&current_url).await?;
+        let client = reqwest::Client::builder()
+            .timeout(Duration::from_secs(FETCH_TIMEOUT_SECS))
+            .redirect(reqwest::redirect::Policy::none())
+            .resolve(&host, pinned_addr)
+            .build()
+            .ok()?;
+
+        let mut resp = client
+            .get(current_url.as_str())
+            .header("User-Agent", BROWSER_USER_AGENT)
+            .header(
+                "Accept",
+                "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            )
+            .header("Accept-Language", "en,de")
+            .send()
+            .await
+            .ok()?;
+
+        let status = resp.status();
+        if status.is_redirection() {
+            let loc = resp.headers().get(reqwest::header::LOCATION)?.to_str().ok()?;
+            let next_url = current_url.join(loc).ok()?;
+            current_url = is_safe_external_url(next_url.as_str())?;
+            continue;
+        }
+
+        if !status.is_success() {
+            return None;
+        }
+
+        let mut buf: Vec<u8> = Vec::new();
+        while let Some(chunk) = resp.chunk().await.ok()? {
+            if buf.len().saturating_add(chunk.len()) > MAX_HTML_BYTES {
+                buf.extend_from_slice(&chunk[..MAX_HTML_BYTES.saturating_sub(buf.len())]);
+                break;
+            }
+            buf.extend_from_slice(&chunk);
+        }
+        return Some(String::from_utf8_lossy(&buf).into_owned());
+    }
+    None
 }
 
 pub async fn hydrate_live_job_detail(
     http: &reqwest::Client,
     url: &str,
     fallback_description: Option<&str>,
+    allow_translation: bool,
 ) -> HydratedJobDetail {
     let Some(safe_url) = is_safe_external_url(url) else {
-        return hydrate_from_fallback(http, fallback_description).await;
+        return hydrate_from_fallback(http, fallback_description, allow_translation).await;
     };
-    let cache_key = safe_url.to_string();
+    let cache_key = format!("{}|tr={}", safe_url, allow_translation);
     if let Some(cached) = get_cached_detail(&cache_key) {
         return cached;
     }
 
-    let fetched = async {
-        let client = reqwest::Client::builder()
-            .timeout(Duration::from_secs(FETCH_TIMEOUT_SECS))
-            .build()
-            .ok()?;
-        let resp = client
-            .get(&cache_key)
-            .header("User-Agent", BROWSER_USER_AGENT)
-            .header("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
-            .header("Accept-Language", "en,de")
-            .send()
-            .await
-            .ok()?;
-        if !resp.status().is_success() {
-            return None;
-        }
-        if is_safe_external_url(resp.url().as_str()).is_none() {
-            return None;
-        }
-        Some(resp.text().await.ok()?)
-    }
-    .await;
-
-    let Some(html) = fetched else {
-        return hydrate_from_fallback(http, fallback_description).await;
+    let Some(html) = fetch_safe_html_with_redirects(safe_url).await else {
+        return hydrate_from_fallback(http, fallback_description, allow_translation).await;
     };
 
     let mut extracted = extract_json_ld_job_text(&html);
@@ -574,12 +663,16 @@ pub async fn hydrate_live_job_detail(
         extracted = extract_html_job_text(&html);
     }
     let full_description: String = extracted.chars().take(MAX_DESCRIPTION_CHARS).collect::<String>().trim().to_string();
-    let almost_ready = Regex::new(r"(?is)almost ready[\s\S]{0,60}please refresh").unwrap();
+    static ALMOST_READY_RE: OnceLock<Regex> = OnceLock::new();
+    let almost_ready = ALMOST_READY_RE
+        .get_or_init(|| Regex::new(r"(?is)almost ready[\s\S]{0,60}please refresh").unwrap());
     if full_description.is_empty() || almost_ready.is_match(&full_description) {
-        return hydrate_from_fallback(http, fallback_description).await;
+        return hydrate_from_fallback(http, fallback_description, allow_translation).await;
     }
 
-    let result = build_structured_and_translated_detail(http, &full_description, true).await;
+    let result =
+        build_structured_and_translated_detail(http, &full_description, true, allow_translation)
+            .await;
     set_cached_detail(&cache_key, &result);
     result
 }
