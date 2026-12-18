@@ -632,11 +632,15 @@ fn extract_pdf_operators_text(stream_text: &str) -> String {
 }
 
 fn extract_readable_text_runs(raw: &str) -> String {
-    let re = Regex::new(r"[\x20-\x7e\n\r\t]{4,}").unwrap();
-    let junk = Regex::new(
-        r"(?i)^(?:obj|endobj|stream|endstream|xref|trailer|startxref|BT|ET|Tf|Td|TD|Tm|Tj|TJ)$",
-    )
-    .unwrap();
+    static READABLE_RE: OnceLock<Regex> = OnceLock::new();
+    static JUNK_RE: OnceLock<Regex> = OnceLock::new();
+    let re = READABLE_RE.get_or_init(|| Regex::new(r"[\x20-\x7e\n\r\t]{4,}").unwrap());
+    let junk = JUNK_RE.get_or_init(|| {
+        Regex::new(
+            r"(?i)^(?:obj|endobj|stream|endstream|xref|trailer|startxref|BT|ET|Tf|Td|TD|Tm|Tj|TJ)$",
+        )
+        .unwrap()
+    });
     re.find_iter(raw)
         .map(|m| m.as_str().trim())
         .filter(|seg| !seg.is_empty() && !junk.is_match(seg))
@@ -860,10 +864,12 @@ pub fn extract_pdf_text_and_links(bytes: &[u8]) -> (String, Vec<String>) {
 }
 
 fn normalize_pdf_text(input: &str) -> String {
+    static RE_SPACES: OnceLock<Regex> = OnceLock::new();
+    static RE_NEWLINES: OnceLock<Regex> = OnceLock::new();
     let mut out = input.replace("\r\n", "\n").replace([' ', '\t'], " ");
-    let re_spaces = Regex::new(r"[ \t]+").unwrap();
+    let re_spaces = RE_SPACES.get_or_init(|| Regex::new(r"[ \t]+").unwrap());
     out = re_spaces.replace_all(&out, " ").to_string();
-    let re_newlines = Regex::new(r"\n{3,}").unwrap();
+    let re_newlines = RE_NEWLINES.get_or_init(|| Regex::new(r"\n{3,}").unwrap());
     out = re_newlines.replace_all(&out, "\n\n").to_string();
     out.trim().to_string()
 }
@@ -893,10 +899,13 @@ pub fn extract_text_from_pdf_base64(b64: &str) -> String {
 // ---------------------------------------------------------------------------
 
 pub fn parse_json_with_repair(raw: &str) -> Result<Value, AiError> {
-    let think_re = Regex::new(r"(?is)<think>[\s\S]*?</think>").unwrap();
+    static THINK_RE: OnceLock<Regex> = OnceLock::new();
+    static FENCE_RE: OnceLock<Regex> = OnceLock::new();
+    let think_re = THINK_RE.get_or_init(|| Regex::new(r"(?is)<think>[\s\S]*?</think>").unwrap());
     let cleaned = think_re.replace_all(raw, "").trim().to_string();
 
-    let fence_re = Regex::new(r"(?is)```(?:json)?\s*([\s\S]*?)```").unwrap();
+    let fence_re =
+        FENCE_RE.get_or_init(|| Regex::new(r"(?is)```(?:json)?\s*([\s\S]*?)```").unwrap());
     let unfenced = if let Some(cap) = fence_re.captures(&cleaned) {
         cap.get(1).map(|m| m.as_str().trim().to_string()).unwrap_or_default()
     } else {

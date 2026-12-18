@@ -284,7 +284,7 @@ export function BentoFeaturesSection() {
                   <AppIcon name="satellite" size={20} />
                 </div>
                 <h3 className="mt-4 font-heading text-xl font-semibold tracking-tight text-foreground">
-                  <AnimatedCounter value={21500} suffix="+" /> live jobs, one search
+                  <AnimatedCounter value={15000} suffix="+" /> live jobs, one search
                 </h3>
                 <p className="mt-2 max-w-md text-sm leading-relaxed text-[var(--muted-foreground)]">
                   Aggregated from 16 live boards, ATS feeds, and startup job
@@ -463,7 +463,7 @@ const HOW_IT_WORKS_STEPS: readonly {
     step: "01",
     title: "Discover live roles",
     description:
-      "Search 21,000+ jobs from 16 live boards. Filter by city, remote mode, role, or source and apply on the real listing.",
+      "Search 15,000+ jobs from 16 live boards. Filter by city, remote mode, role, or source and apply on the real listing.",
     iconName: "satellite",
     href: "/jobs",
     cta: "Explore live jobs",
@@ -1090,7 +1090,7 @@ export function FinalCtaSection() {
               Ready for your next remote offer?
             </h2>
             <p className="mx-auto mt-4 max-w-lg text-pretty text-sm leading-relaxed text-[var(--muted-foreground)] sm:text-base">
-              Search 21,000+ live roles, run a truthful PDF fit audit, and
+              Search 15,000+ live roles, run a truthful PDF fit audit, and
               tailor your resume in minutes.
             </p>
 

@@ -20,7 +20,7 @@ export async function checkBackendHealth(apiBaseUrl = ""): Promise<boolean> {
   try {
     const base = normalizeApiBase(apiBaseUrl);
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 2000);
+    const timer = setTimeout(() => controller.abort(), 10000);
     const res = await fetch(`${base}/health`, {
       credentials: "include",
       signal: controller.signal,

@@ -723,12 +723,17 @@ pub async fn create_resume(
 
         let extracted_links: Vec<String> = match &inline_file {
             Some(f) if f.mime_type == "application/pdf" => {
-                let bytes = base64::Engine::decode(
-                    &base64::engine::general_purpose::STANDARD,
-                    &f.base64_data,
-                )
-                .unwrap_or_default();
-                extract_links_from_pdf_bytes(&bytes)
+                let b64 = f.base64_data.clone();
+                tokio::task::spawn_blocking(move || {
+                    let bytes = base64::Engine::decode(
+                        &base64::engine::general_purpose::STANDARD,
+                        &b64,
+                    )
+                    .unwrap_or_default();
+                    extract_links_from_pdf_bytes(&bytes)
+                })
+                .await
+                .unwrap_or_default()
             }
             _ => Vec::new(),
         };
@@ -1232,14 +1237,20 @@ pub async fn extract_profile(
         let mut embedded_pdf_links: Vec<String> = Vec::new();
         if let Some(f) = &inline_file {
             if f.mime_type == "application/pdf" {
-                let bytes = base64::Engine::decode(
-                    &base64::engine::general_purpose::STANDARD,
-                    &f.base64_data,
-                )
-                .unwrap_or_default();
-                let (text, links) = extract_pdf_text_and_links(&bytes);
-                local_pdf_text = text;
-                embedded_pdf_links = links;
+                let b64 = f.base64_data.clone();
+                if let Ok((text, links)) = tokio::task::spawn_blocking(move || {
+                    let bytes = base64::Engine::decode(
+                        &base64::engine::general_purpose::STANDARD,
+                        &b64,
+                    )
+                    .unwrap_or_default();
+                    extract_pdf_text_and_links(&bytes)
+                })
+                .await
+                {
+                    local_pdf_text = text;
+                    embedded_pdf_links = links;
+                }
             }
         }
 

@@ -289,51 +289,63 @@ pub async fn get_jobs(
     let filters = filters_from_query(raw_query);
     let now = Utc::now();
 
-    let (live_jobs, mut sources_queried, to_cache) =
-        corpus::fetch_jobs_for_filters_with_delta(&state.http, &filters).await;
+    let fetched = corpus::fetch_jobs_for_filters_with_delta(&state.http, &filters).await;
+    let mut sources_queried = fetched.sources_queried;
 
     // Persist newly refreshed corpus or query-specific jobs asynchronously off the Tokio worker
     // thread and prune stale rows older than 7 days.
-    if let Some(jobs_to_cache) = to_cache {
-        if !jobs_to_cache.is_empty() {
-            let db = Arc::clone(&state.db);
-            let cutoff = (now - ChronoDuration::days(7)).to_rfc3339();
-            tokio::task::spawn_blocking(move || {
-                if let Ok(conn) = db.lock() {
-                    if let Err(err) = cache_jobs(&conn, &jobs_to_cache) {
+    if !fetched.to_cache.is_empty() {
+        let batches = fetched.to_cache;
+        let db = Arc::clone(&state.db);
+        let cutoff = (now - ChronoDuration::days(7)).to_rfc3339();
+        tokio::task::spawn_blocking(move || {
+            if let Ok(conn) = db.lock() {
+                for batch in batches {
+                    if let Err(err) = cache_jobs(&conn, &batch) {
                         eprintln!("Warning: failed to cache scraped jobs: {err}");
                     }
-                    let _ = conn.execute(
-                        "DELETE FROM jobs_cache WHERE cached_at < ?1",
-                        params![cutoff],
-                    );
                 }
-            });
-        }
+                let _ = conn.execute(
+                    "DELETE FROM jobs_cache WHERE cached_at < ?1",
+                    params![cutoff],
+                );
+            }
+        });
     }
 
-    let (pool_jobs, cached_fallback): (Arc<Vec<JobItem>>, bool) = if !live_jobs.is_empty() {
+    let has_live = !fetched.base.is_empty() || !fetched.extra.is_empty();
+    let (cached_li, fallback_cached, cached_fallback) = if has_live {
         let has_live_linkedin = sources_queried.iter().any(|s| s == "LinkedIn");
-        if !has_live_linkedin {
-            let cached_li = {
+        let li = if !has_live_linkedin {
+            let loaded = {
                 let conn = state
                     .db
                     .lock()
                     .map_err(|_| api_error(StatusCode::INTERNAL_SERVER_ERROR, "Internal server error."))?;
                 load_cached_jobs_by_source(&conn, "LinkedIn", now, 500).unwrap_or_default()
             };
-            if !cached_li.is_empty() {
-                let mut combined = Vec::with_capacity(live_jobs.len() + cached_li.len());
-                combined.extend(live_jobs.iter().cloned());
-                combined.extend(cached_li);
-                sources_queried.push("LinkedIn".to_string());
-                (Arc::new(dedupe_jobs(combined)), false)
+            if !loaded.is_empty() {
+                let existing_ids: HashSet<&str> = fetched
+                    .base
+                    .iter()
+                    .chain(fetched.extra.iter())
+                    .map(|j| j.id.as_str())
+                    .collect();
+                let unique: Vec<JobItem> = loaded
+                    .into_iter()
+                    .filter(|j| !existing_ids.contains(j.id.as_str()))
+                    .collect();
+                if !unique.is_empty() {
+                    sources_queried.push("LinkedIn".to_string());
+                }
+                unique
             } else {
-                (live_jobs, false)
+                Vec::new()
             }
         } else {
-            (live_jobs, false)
-        }
+            Vec::new()
+        };
+        (li, Vec::new(), false)
     } else {
         let conn = state
             .db
@@ -341,14 +353,20 @@ pub async fn get_jobs(
             .map_err(|_| api_error(StatusCode::INTERNAL_SERVER_ERROR, "Internal server error."))?;
         let cached = load_cached_jobs(&conn, now)
             .map_err(|e| internal_db_error("get_jobs_load_cached", e))?;
-        (Arc::new(cached), true)
+        (Vec::new(), cached, true)
     };
 
-    let total_corpus = pool_jobs.len();
-    let locations = compute_location_facets(&pool_jobs);
-    let ranked = rank_and_filter_jobs(&pool_jobs, &filters, now);
+    let slices: Vec<&[JobItem]> = if cached_fallback {
+        vec![&fallback_cached]
+    } else {
+        vec![&fetched.base, &fetched.extra, &cached_li]
+    };
+
+    let total_corpus: usize = slices.iter().map(|s| s.len()).sum();
+    let locations = compute_location_facets_slices(&slices);
+    let ranked = rank_and_filter_slices(&slices, &filters, now);
     let relaxed = if ranked.0.is_empty() {
-        compute_relaxed_suggestions(&pool_jobs, &filters, now)
+        compute_relaxed_suggestions_slices(&slices, &filters, now)
     } else {
         Vec::new()
     };
@@ -391,9 +409,9 @@ pub fn run_pipeline(
     }
 }
 
-fn compute_location_facets(jobs: &[JobItem]) -> Vec<LocationFacet> {
+fn compute_location_facets_slices(slices: &[&[JobItem]]) -> Vec<LocationFacet> {
     let mut counts: HashMap<String, usize> = HashMap::new();
-    for job in jobs {
+    for job in slices.iter().flat_map(|s| s.iter()) {
         let raw = job.location.trim();
         if raw.is_empty() || raw.eq_ignore_ascii_case("location not specified") {
             continue;
@@ -420,6 +438,11 @@ fn compute_location_facets(jobs: &[JobItem]) -> Vec<LocationFacet> {
     list.sort_by(|a, b| b.count.cmp(&a.count).then_with(|| a.label.cmp(&b.label)));
     list.truncate(20);
     list
+}
+
+#[allow(dead_code)]
+fn compute_location_facets(jobs: &[JobItem]) -> Vec<LocationFacet> {
+    compute_location_facets_slices(&[jobs])
 }
 
 pub(crate) async fn read_response_bytes_limited(
@@ -505,10 +528,8 @@ async fn fetch_html(client: &reqwest::Client, source: &str, url: &str, user_agen
 
 fn verify_date_utc(raw: &str) -> Option<DateTime<Utc>> {
     let trimmed = raw.trim();
-    if trimmed.len() < 10 {
-        return None;
-    }
-    let date = NaiveDate::parse_from_str(&trimmed[..10], "%Y-%m-%d").ok()?;
+    let prefix = trimmed.get(..10)?;
+    let date = NaiveDate::parse_from_str(prefix, "%Y-%m-%d").ok()?;
     let naive = date.and_hms_opt(0, 0, 0)?;
     Some(DateTime::from_naive_utc_and_offset(naive, Utc))
 }
@@ -981,8 +1002,10 @@ fn html_after_class(html: &str, marker: &str, closing: &str) -> Option<String> {
 pub fn parse_linkedin_html(html: &str, now: DateTime<Utc>) -> Vec<JobItem> {
     let cached_at = now_iso();
     let mut out = Vec::new();
-    let urn_re = regex::Regex::new(r#"urn:li:jobPosting:(\d+)"#).unwrap();
-    let time_re = regex::Regex::new(r#"datetime="(\d{4}-\d{2}-\d{2})""#).unwrap();
+    static URN_RE: OnceLock<regex::Regex> = OnceLock::new();
+    static TIME_RE: OnceLock<regex::Regex> = OnceLock::new();
+    let urn_re = URN_RE.get_or_init(|| regex::Regex::new(r#"urn:li:jobPosting:(\d+)"#).unwrap());
+    let time_re = TIME_RE.get_or_init(|| regex::Regex::new(r#"datetime="(\d{4}-\d{2}-\d{2})""#).unwrap());
     for chunk in html.split("<li").skip(1).take(30) {
         let Some(caps) = urn_re.captures(chunk) else {
             continue;
@@ -2819,7 +2842,7 @@ fn contains_word_boundary(haystack: &str, term: &str) -> bool {
         if before_ok && after_ok {
             return true;
         }
-        start = idx + 1;
+        start = idx + term.chars().next().map(|c| c.len_utf8()).unwrap_or(1);
         if start >= haystack.len() {
             break;
         }
@@ -3172,6 +3195,14 @@ pub fn rank_and_filter_jobs(
     filters: &PipelineFilters,
     now: DateTime<Utc>,
 ) -> (Vec<JobItem>, usize) {
+    rank_and_filter_slices(&[jobs], filters, now)
+}
+
+pub fn rank_and_filter_slices(
+    slices: &[&[JobItem]],
+    filters: &PipelineFilters,
+    now: DateTime<Utc>,
+) -> (Vec<JobItem>, usize) {
     let mode_values = &filters.work_mode;
     let loc_lower = filters.location.trim().to_lowercase();
     let loc_parts: Vec<String> = loc_lower
@@ -3183,7 +3214,7 @@ pub fn rank_and_filter_jobs(
     let filter_by_source = !source_lower.is_empty() && source_lower != "all";
 
     let mut filtered: Vec<RankedJob<'_>> = Vec::new();
-    for job in jobs {
+    for job in slices.iter().flat_map(|s| s.iter()) {
         if !mode_values.is_empty() && !mode_values.contains(&job.work_mode.to_lowercase()) {
             continue;
         }
@@ -3426,8 +3457,17 @@ pub fn rank_and_filter_jobs(
     (jobs, total)
 }
 
+#[allow(dead_code)]
 fn compute_relaxed_suggestions(
     pool: &[JobItem],
+    filters: &PipelineFilters,
+    now: DateTime<Utc>,
+) -> Vec<RelaxedSuggestion> {
+    compute_relaxed_suggestions_slices(&[pool], filters, now)
+}
+
+fn compute_relaxed_suggestions_slices(
+    slices: &[&[JobItem]],
     filters: &PipelineFilters,
     now: DateTime<Utc>,
 ) -> Vec<RelaxedSuggestion> {
@@ -3481,7 +3521,7 @@ fn compute_relaxed_suggestions(
     let mut suggestions: Vec<RelaxedSuggestion> = Vec::new();
     for (label, key, value, mut relaxed) in candidates {
         relaxed.limit = 1;
-        let ranked = rank_and_filter_jobs(pool, &relaxed, now);
+        let ranked = rank_and_filter_slices(slices, &relaxed, now);
         if ranked.1 > 0 {
             suggestions.push(RelaxedSuggestion {
                 label,
@@ -3876,6 +3916,14 @@ mod tests {
         assert_eq!(total, 3);
         assert!(ranked.iter().any(|j| j.id == "worldwide"));
         assert!(!ranked.iter().any(|j| j.id == "bonn"));
+    }
+
+    #[test]
+    fn handles_non_ascii_utf8_boundaries_without_panicking() {
+        assert!(!contains_word_boundary("fachärztin", "ärztin"));
+        assert!(contains_word_boundary("stelle als ärztin (m/w/d)", "ärztin"));
+        assert!(verify_date_utc("Veröffentlicht").is_none());
+        assert!(verify_date_utc("2026-12-17T00:00:00Z").is_some());
     }
 
     #[tokio::test]

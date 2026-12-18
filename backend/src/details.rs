@@ -119,9 +119,10 @@ async fn resolve_and_validate_url(url: &Url) -> Option<(String, SocketAddr)> {
         return None;
     }
     let port = url.port_or_known_default()?;
+    let lookup_target = host.trim_start_matches('[').trim_end_matches(']');
     let addrs = tokio::time::timeout(
         Duration::from_secs(3),
-        tokio::net::lookup_host((host, port)),
+        tokio::net::lookup_host((lookup_target, port)),
     )
     .await
     .ok()?
@@ -135,7 +136,7 @@ async fn resolve_and_validate_url(url: &Url) -> Option<(String, SocketAddr)> {
             chosen = Some(addr);
         }
     }
-    chosen.map(|addr| (host.to_string(), addr))
+    chosen.map(|addr| (lookup_target.to_string(), addr))
 }
 
 pub fn is_safe_external_url(raw_url: &str) -> Option<Url> {

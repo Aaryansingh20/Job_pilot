@@ -15,6 +15,7 @@ import {
   getDefaultModelForProvider,
   getProviderConfig,
 } from "@/lib/ai-providers";
+import { apiFetch } from "@/lib/backend-client";
 import { useJobPilot } from "@/lib/job-pilot-store";
 import type { ProviderId } from "@/types/job-pilot";
 
@@ -529,7 +530,7 @@ export default function InterviewPrepPage() {
       setLessonError(null);
 
       try {
-        const response = await fetch("/api/ai/interview-prep", {
+        const response = await apiFetch("/api/ai/interview-prep", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -609,7 +610,7 @@ export default function InterviewPrepPage() {
     setChatError(null);
 
     try {
-      const response = await fetch("/api/ai/interview-prep", {
+      const response = await apiFetch("/api/ai/interview-prep", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -770,7 +771,7 @@ export default function InterviewPrepPage() {
     setLessonError(null);
 
     try {
-      const response = await fetch("/api/ai/interview-prep", {
+      const response = await apiFetch("/api/ai/interview-prep", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -978,7 +979,7 @@ export default function InterviewPrepPage() {
     isUserNearBottomRef.current = true;
 
     try {
-      const response = await fetch("/api/ai/interview-prep", {
+      const response = await apiFetch("/api/ai/interview-prep", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

@@ -245,6 +245,8 @@ export function ProfileCoverBanner({
   );
 }
 
+const MAX_IMAGE_UPLOAD_BYTES = 10 * 1024 * 1024;
+
 export function compressImageToDataUrl(
   file: File,
   maxWidth: number,
@@ -256,63 +258,55 @@ export function compressImageToDataUrl(
       reject(new Error("Please select a valid image file (PNG, JPG, or WEBP)."));
       return;
     }
+    if (file.size > MAX_IMAGE_UPLOAD_BYTES) {
+      reject(new Error("Image exceeds the 10 MB upload limit. Please choose a smaller image."));
+      return;
+    }
 
     const clampedQuality = Math.min(1, Math.max(0.1, quality));
     const safeMaxWidth = Math.max(1, Math.round(maxWidth));
     const safeMaxHeight = Math.max(1, Math.round(maxHeight));
 
-    const reader = new FileReader();
-
-    reader.onerror = () => {
-      reject(new Error("Unable to read the selected image file."));
-    };
-
-    reader.onload = () => {
-      const sourceDataUrl =
-        typeof reader.result === "string" ? reader.result : "";
-      if (!sourceDataUrl) {
-        reject(new Error("Image file could not be decoded."));
-        return;
-      }
-
+    const decodeAndCompress = (sourceUrl: string, revokeAfter?: () => void) => {
       const image = new Image();
 
       image.onerror = () => {
+        revokeAfter?.();
         reject(new Error("The selected file is not a supported image."));
       };
 
       image.onload = () => {
-        const naturalWidth = image.naturalWidth || image.width;
-        const naturalHeight = image.naturalHeight || image.height;
-
-        if (!naturalWidth || !naturalHeight) {
-          reject(new Error("Image has invalid dimensions."));
-          return;
-        }
-
-        const scale = Math.min(
-          1,
-          safeMaxWidth / naturalWidth,
-          safeMaxHeight / naturalHeight
-        );
-        const targetWidth = Math.max(1, Math.round(naturalWidth * scale));
-        const targetHeight = Math.max(1, Math.round(naturalHeight * scale));
-
-        const canvas = document.createElement("canvas");
-        canvas.width = targetWidth;
-        canvas.height = targetHeight;
-
-        const ctx = canvas.getContext("2d");
-        if (!ctx) {
-          reject(new Error("Canvas image processing is unavailable."));
-          return;
-        }
-
-        ctx.imageSmoothingEnabled = true;
-        ctx.imageSmoothingQuality = "high";
-        ctx.drawImage(image, 0, 0, targetWidth, targetHeight);
-
         try {
+          const naturalWidth = image.naturalWidth || image.width;
+          const naturalHeight = image.naturalHeight || image.height;
+
+          if (!naturalWidth || !naturalHeight) {
+            reject(new Error("Image has invalid dimensions."));
+            return;
+          }
+
+          const scale = Math.min(
+            1,
+            safeMaxWidth / naturalWidth,
+            safeMaxHeight / naturalHeight
+          );
+          const targetWidth = Math.max(1, Math.round(naturalWidth * scale));
+          const targetHeight = Math.max(1, Math.round(naturalHeight * scale));
+
+          const canvas = document.createElement("canvas");
+          canvas.width = targetWidth;
+          canvas.height = targetHeight;
+
+          const ctx = canvas.getContext("2d");
+          if (!ctx) {
+            reject(new Error("Canvas image processing is unavailable."));
+            return;
+          }
+
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = "high";
+          ctx.drawImage(image, 0, 0, targetWidth, targetHeight);
+
           const jpegUrl = canvas.toDataURL("image/jpeg", clampedQuality);
           if (jpegUrl.startsWith("data:image/jpeg")) {
             resolve(jpegUrl);
@@ -326,12 +320,33 @@ export function compressImageToDataUrl(
           reject(new Error("Failed to encode the resized image."));
         } catch {
           reject(new Error("Unable to compress the selected image."));
+        } finally {
+          revokeAfter?.();
         }
       };
 
-      image.src = sourceDataUrl;
+      image.src = sourceUrl;
     };
 
+    if (typeof URL !== "undefined" && typeof URL.createObjectURL === "function") {
+      const objectUrl = URL.createObjectURL(file);
+      decodeAndCompress(objectUrl, () => URL.revokeObjectURL(objectUrl));
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onerror = () => {
+      reject(new Error("Unable to read the selected image file."));
+    };
+    reader.onload = () => {
+      const sourceDataUrl =
+        typeof reader.result === "string" ? reader.result : "";
+      if (!sourceDataUrl) {
+        reject(new Error("Image file could not be decoded."));
+        return;
+      }
+      decodeAndCompress(sourceDataUrl);
+    };
     reader.readAsDataURL(file);
   });
 }

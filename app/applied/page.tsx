@@ -121,6 +121,7 @@ export default function AppliedPage() {
     deleteAppliedJob,
     setWorkspaceDraft,
     settings,
+    user,
   } = useJobPilot();
 
   const [filter, setFilter] = React.useState<"All" | ApplicationStatus>("All");
@@ -297,6 +298,24 @@ export default function AppliedPage() {
 
   return (
     <div className="flex flex-col gap-6">
+      {!user && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--surface-border)] bg-[var(--surface-card)] px-4 py-3 text-xs sm:text-sm"
+        >
+          <div className="flex items-center gap-2 text-muted-foreground">
+            <AppIcon name="info" size={16} className="shrink-0" />
+            <span>Guest mode — saved in this browser only.</span>
+          </div>
+          <Link
+            href="/login"
+            className="font-semibold text-[var(--accent,var(--primary))] underline-offset-4 hover:underline"
+          >
+            Sign in to sync →
+          </Link>
+        </div>
+      )}
+
       <div className={`${GLASS_SURFACE_CLASS} flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center sm:p-6`}>
         <div className="space-y-1">
           <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">

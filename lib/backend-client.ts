@@ -69,6 +69,39 @@ function isUsableBearerToken(token?: string | null): token is string {
   return Boolean(trimmed && trimmed !== "cookie-session");
 }
 
+function readStoredBearerToken(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem("job_pilot_auth_token_v1");
+    if (!raw) return null;
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed === "string" && isUsableBearerToken(parsed)) {
+      return parsed.trim();
+    }
+  } catch {
+    // Ignore malformed or restricted storage
+  }
+  return null;
+}
+
+export async function apiFetch(
+  input: RequestInfo | URL,
+  init: RequestInit = {}
+): Promise<Response> {
+  const headers = new Headers(init.headers);
+  if (!headers.has("Authorization")) {
+    const token = readStoredBearerToken();
+    if (token) {
+      headers.set("Authorization", `Bearer ${token}`);
+    }
+  }
+  return fetch(input, {
+    ...init,
+    headers,
+    credentials: init.credentials ?? "include",
+  });
+}
+
 function buildAuthHeaders(token?: string | null): Record<string, string> {
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
@@ -230,7 +263,7 @@ export async function authSignup(
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       },
-      8000
+      45000
     );
     if (!res.ok) {
       const msg = await readErrorMessage(res, `Signup failed (${res.status})`);
@@ -257,7 +290,7 @@ export async function authLogin(
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       },
-      8000
+      45000
     );
     if (!res.ok) {
       const msg = await readErrorMessage(
@@ -321,8 +354,9 @@ export async function authLogout(
       {
         method: "POST",
         headers,
+        keepalive: true,
       },
-      1500
+      4000
     );
   } catch {
     // Ignore network failures during logout
@@ -523,7 +557,7 @@ export async function fetchLiveJobs(
     const res = await fetchWithTimeout(
       `${base}/api/jobs${suffix}`,
       { method: "GET" },
-      25000
+      55000
     );
     if (res.ok) {
       const raw = (await res.json()) as JobsEndpointPayload;

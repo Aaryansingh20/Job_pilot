@@ -100,10 +100,10 @@ export default function SalaryInsightsPage() {
     return () => window.clearTimeout(timer);
   }, []);
 
-  const baseNum = Number(base) || 0;
-  const bonusNum = Number(bonusPct) || 0;
-  const equityNum = Number(equityAnnual) || 0;
-  const signOnNum = Number(signOn) || 0;
+  const baseNum = Math.max(0, Number(base) || 0);
+  const bonusNum = Math.max(0, Number(bonusPct) || 0);
+  const equityNum = Math.max(0, Number(equityAnnual) || 0);
+  const signOnNum = Math.max(0, Number(signOn) || 0);
 
   const bonusAmount = Math.round((baseNum * bonusNum) / 100);
   const recurringTc = baseNum + bonusAmount + equityNum;

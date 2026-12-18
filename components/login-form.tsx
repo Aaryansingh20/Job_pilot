@@ -99,6 +99,7 @@ export function GoogleContinueButton({ from }: { from: "/login" | "/signup" }) {
 }
 
 export function GoogleMissingEnvCallout() {
+  const isProd = process.env.NODE_ENV === "production";
   return (
     <div
       role="status"
@@ -106,11 +107,17 @@ export function GoogleMissingEnvCallout() {
     >
       <AppIcon name="info" size={16} className="mt-0.5 shrink-0 text-amber-300" />
       <span className="min-w-0 break-words">
-        Add <code className="font-mono font-semibold text-white">GOOGLE_CLIENT_ID</code>{" "}
-        and{" "}
-        <code className="font-mono font-semibold text-white">GOOGLE_CLIENT_SECRET</code> in{" "}
-        <code className="font-mono font-semibold text-white">backend/.env</code> to activate
-        Google sign-in.
+        {isProd ? (
+          "Google sign-in is temporarily unavailable. Please continue with email."
+        ) : (
+          <>
+            Add <code className="font-mono font-semibold text-white">GOOGLE_CLIENT_ID</code>{" "}
+            and{" "}
+            <code className="font-mono font-semibold text-white">GOOGLE_CLIENT_SECRET</code> in{" "}
+            <code className="font-mono font-semibold text-white">backend/.env</code> to activate
+            Google sign-in.
+          </>
+        )}
       </span>
     </div>
   );

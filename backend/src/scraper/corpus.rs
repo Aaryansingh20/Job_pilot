@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
@@ -277,10 +278,17 @@ pub async fn get_base_corpus(client: &reqwest::Client) -> (Arc<Vec<JobItem>>, Ve
     (Arc::new(Vec::new()), Vec::new(), false)
 }
 
+pub struct CorpusFetchResult {
+    pub base: Arc<Vec<JobItem>>,
+    pub extra: Vec<JobItem>,
+    pub sources_queried: Vec<String>,
+    pub to_cache: Vec<Arc<Vec<JobItem>>>,
+}
+
 pub async fn fetch_jobs_for_filters_with_delta(
     client: &reqwest::Client,
     filters: &PipelineFilters,
-) -> (Arc<Vec<JobItem>>, Vec<String>, Option<Arc<Vec<JobItem>>>) {
+) -> CorpusFetchResult {
     let (base_jobs, mut sources, refreshed) = get_base_corpus(client).await;
 
     let source_lower = filters.source.trim().to_lowercase();
@@ -315,35 +323,59 @@ pub async fn fetch_jobs_for_filters_with_delta(
         }
     }
 
-    if extra_jobs.is_empty() {
-        let to_cache = if refreshed {
-            Some(Arc::clone(&base_jobs))
-        } else {
-            None
-        };
-        return (base_jobs, sources, to_cache);
+    let mut to_cache: Vec<Arc<Vec<JobItem>>> = Vec::new();
+    if refreshed && !base_jobs.is_empty() {
+        to_cache.push(Arc::clone(&base_jobs));
     }
 
-    let extra_deduped = dedupe_jobs(extra_jobs);
-    let mut combined = Vec::with_capacity(base_jobs.len() + extra_deduped.len());
-    combined.extend(base_jobs.iter().cloned());
-    combined.extend(extra_deduped.iter().cloned());
-    let combined_arc = Arc::new(dedupe_jobs(combined));
+    if extra_jobs.is_empty() {
+        return CorpusFetchResult {
+            base: base_jobs,
+            extra: Vec::new(),
+            sources_queried: sources,
+            to_cache,
+        };
+    }
 
-    let to_cache = if refreshed {
-        Some(Arc::clone(&combined_arc))
-    } else {
-        Some(Arc::new(extra_deduped))
-    };
-    (combined_arc, sources, to_cache)
+    // Deduplicate extra_jobs against base_jobs IDs/URLs without cloning base_jobs.
+    let base_ids: HashSet<&str> = base_jobs.iter().map(|j| j.id.as_str()).collect();
+    let base_urls: HashSet<&str> = base_jobs
+        .iter()
+        .map(|j| j.source_url.as_str())
+        .filter(|u| !u.is_empty())
+        .collect();
+    let extra_unique: Vec<JobItem> = dedupe_jobs(extra_jobs)
+        .into_iter()
+        .filter(|j| {
+            !base_ids.contains(j.id.as_str())
+                && (j.source_url.is_empty() || !base_urls.contains(j.source_url.as_str()))
+        })
+        .collect();
+
+    if !extra_unique.is_empty() {
+        to_cache.push(Arc::new(extra_unique.clone()));
+    }
+
+    CorpusFetchResult {
+        base: base_jobs,
+        extra: extra_unique,
+        sources_queried: sources,
+        to_cache,
+    }
 }
 
 pub async fn fetch_jobs_for_filters(
     client: &reqwest::Client,
     filters: &PipelineFilters,
 ) -> (Arc<Vec<JobItem>>, Vec<String>) {
-    let (jobs, sources, _) = fetch_jobs_for_filters_with_delta(client, filters).await;
-    (jobs, sources)
+    let res = fetch_jobs_for_filters_with_delta(client, filters).await;
+    if res.extra.is_empty() {
+        return (res.base, res.sources_queried);
+    }
+    let mut combined = Vec::with_capacity(res.base.len() + res.extra.len());
+    combined.extend(res.base.iter().cloned());
+    combined.extend(res.extra);
+    (Arc::new(combined), res.sources_queried)
 }
 
 async fn build_base_corpus(client: &reqwest::Client) -> (Vec<JobItem>, Vec<String>) {

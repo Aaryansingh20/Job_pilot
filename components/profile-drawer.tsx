@@ -12,6 +12,7 @@ import {
   ProfileCoverBanner,
 } from "@/components/profile-media";
 import { getDefaultModelForProvider } from "@/lib/ai-providers";
+import { apiFetch } from "@/lib/backend-client";
 import { useJobPilot } from "@/lib/job-pilot-store";
 import { storage } from "@/lib/storage";
 import { cn } from "@/lib/utils";
@@ -175,12 +176,12 @@ async function extractProfileFromResume(params: {
       if (resumeText?.trim()) {
         formData.append("resumeText", resumeText.trim());
       }
-      response = await fetch("/api/ai/extract-profile", {
+      response = await apiFetch("/api/ai/extract-profile", {
         method: "POST",
         body: formData,
       });
     } else {
-      response = await fetch("/api/ai/extract-profile", {
+      response = await apiFetch("/api/ai/extract-profile", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

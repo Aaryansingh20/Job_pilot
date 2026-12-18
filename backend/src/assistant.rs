@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::{collections::HashSet, sync::OnceLock};
 
 use axum::{
     extract::{Request, State},
@@ -791,14 +791,20 @@ fn recommend_template_for_job(target_job: Option<&Value>, profile: Option<&Value
         .map(|v| sanitize_line(Some(v), 60).to_lowercase())
         .unwrap_or_default();
 
-    let re_exec = regex::Regex::new(r"(?i)\b(vp|vice president|director|head of|chief|cto|ceo|principal|staff|executive)\b").unwrap();
+    static RE_EXEC: OnceLock<regex::Regex> = OnceLock::new();
+    let re_exec = RE_EXEC.get_or_init(|| {
+        regex::Regex::new(r"(?i)\b(vp|vice president|director|head of|chief|cto|ceo|principal|staff|executive)\b").unwrap()
+    });
     if re_exec.is_match(&title) || level.contains("lead") || level.contains("staff") {
         return (
             "Executive Impact".to_string(),
             "It highlights leadership scope, strategic outcomes, and high-level impact cleanly for senior and leadership roles.".to_string(),
         );
     }
-    let re_grad = regex::Regex::new(r"(?i)\b(intern|junior|entry|graduate|new grad|trainee|working student)\b").unwrap();
+    static RE_GRAD: OnceLock<regex::Regex> = OnceLock::new();
+    let re_grad = RE_GRAD.get_or_init(|| {
+        regex::Regex::new(r"(?i)\b(intern|junior|entry|graduate|new grad|trainee|working student)\b").unwrap()
+    });
     if re_grad.is_match(&title) || level.contains("junior") {
         return (
             "Graduate / Entry ATS".to_string(),
@@ -811,14 +817,20 @@ fn recommend_template_for_job(target_job: Option<&Value>, profile: Option<&Value
             "It emphasizes distributed collaboration, ownership, and measurable deliverables tailored for remote-first teams.".to_string(),
         );
     }
-    let re_tech = regex::Regex::new(r"(?i)\b(distributed|systems|machine learning|ml|ai|backend|infrastructure|platform|algorithms|compiler)\b").unwrap();
+    static RE_TECH: OnceLock<regex::Regex> = OnceLock::new();
+    let re_tech = RE_TECH.get_or_init(|| {
+        regex::Regex::new(r"(?i)\b(distributed|systems|machine learning|ml|ai|backend|infrastructure|platform|algorithms|compiler)\b").unwrap()
+    });
     if re_tech.is_match(&title) {
         return (
             "FAANG Single-Column".to_string(),
             "Its dense, single-column technical layout maximizes ATS keyword parsing and keeps engineering achievements scannable.".to_string(),
         );
     }
-    let re_eng = regex::Regex::new(r"(?i)\b(software|engineer|developer|frontend|full[- ]?stack|devops|cloud|data|mobile|qa|sre|security)\b").unwrap();
+    static RE_ENG: OnceLock<regex::Regex> = OnceLock::new();
+    let re_eng = RE_ENG.get_or_init(|| {
+        regex::Regex::new(r"(?i)\b(software|engineer|developer|frontend|full[- ]?stack|devops|cloud|data|mobile|qa|sre|security)\b").unwrap()
+    });
     if re_eng.is_match(&title) {
         return (
             "Modern Tech ATS".to_string(),

@@ -14,6 +14,7 @@ import {
   getDefaultModelForProvider,
   getProviderConfig,
 } from "@/lib/ai-providers";
+import { apiFetch } from "@/lib/backend-client";
 import { useJobPilot } from "@/lib/job-pilot-store";
 import type { FitVerdict, ProviderId } from "@/types/job-pilot";
 
@@ -425,12 +426,12 @@ export default function AtsScannerPage() {
           formData.append("resumeText", resumeText);
         }
         formData.append("file", resumeFile);
-        res = await fetch("/api/ai/analyze", {
+        res = await apiFetch("/api/ai/analyze", {
           method: "POST",
           body: formData,
         });
       } else {
-        res = await fetch("/api/ai/analyze", {
+        res = await apiFetch("/api/ai/analyze", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({

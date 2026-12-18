@@ -2,6 +2,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { AppIcon, type AppIconName } from "@/components/app-icon";
@@ -25,6 +26,7 @@ import {
   getDefaultModelForProvider,
   getProviderConfig,
 } from "@/lib/ai-providers";
+import { apiFetch } from "@/lib/backend-client";
 import { useJobPilot } from "@/lib/job-pilot-store";
 import type {
   ProfileEducationItem,
@@ -551,6 +553,7 @@ function ChipEditor({
 export default function UserProfilePage() {
   const router = useRouter();
   const {
+    user,
     settings,
     updateSettings,
     userProfile,
@@ -898,12 +901,12 @@ export default function UserProfilePage() {
         formData.append("file", selectedFile);
         formData.append("provider", activeProvider);
         formData.append("model", activeModel);
-        response = await fetch("/api/ai/extract-profile", {
+        response = await apiFetch("/api/ai/extract-profile", {
           method: "POST",
           body: formData,
         });
       } else {
-        response = await fetch("/api/ai/extract-profile", {
+        response = await apiFetch("/api/ai/extract-profile", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -1201,6 +1204,24 @@ export default function UserProfilePage() {
         onChange={handleCoverUpload}
         className="hidden"
       />
+
+      {!user && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--surface-border)] bg-[var(--surface-card)] px-4 py-2.5 text-xs text-muted-foreground"
+        >
+          <span className="inline-flex items-center gap-2">
+            <AppIcon name="info" size={15} className="shrink-0 text-foreground/75" />
+            <span>Guest mode — saved in this browser only.</span>
+          </span>
+          <Link
+            href="/login"
+            className="font-semibold text-[var(--accent,var(--primary))] underline-offset-4 hover:underline"
+          >
+            Sign in to sync →
+          </Link>
+        </div>
+      )}
 
       {/* ================================================================= */}
       {/* 1. HERO COVER BANNER + OVERLAPPING AVATAR STUDIO CARD             */}

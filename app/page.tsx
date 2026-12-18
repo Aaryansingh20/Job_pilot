@@ -227,7 +227,7 @@ function CircularBadge() {
 
 function HeroStage() {
   return (
-    <div className="relative mx-auto mt-8 h-[470px] max-w-6xl sm:mt-10 sm:h-[540px] lg:h-[580px]">
+    <div className="relative mx-auto mt-8 flex max-w-6xl flex-col items-center gap-3 sm:mt-10 sm:block sm:h-[540px] lg:h-[580px]">
       {/* Curved connector lines */}
       <svg
         aria-hidden="true"
@@ -263,19 +263,19 @@ function HeroStage() {
       </svg>
 
       {/* Center globe: one search across the whole earth */}
-      <div className="hero-globe-sway absolute left-1/2 top-[48%] size-[250px] -translate-x-1/2 -translate-y-1/2 sm:size-[340px] lg:size-[400px]">
+      <div className="hero-globe-sway relative my-2 size-[230px] shrink-0 sm:absolute sm:left-1/2 sm:top-[48%] sm:my-0 sm:size-[340px] sm:-translate-x-1/2 sm:-translate-y-1/2 lg:size-[400px]">
         <LandingGlobe />
       </div>
 
-      {/* Card A: Focus (top-left) */}
+      {/* Card A: Focus (stacked on mobile, top-left orbital on sm+) */}
       <ScrollReveal
         direction="pop"
         delay={100}
         duration={620}
         threshold={0.12}
-        className="absolute left-[2%] top-[4%] z-10 w-[166px] sm:left-[6%] sm:top-[7%] sm:w-[220px] lg:left-[6%] lg:top-[8%]"
+        className="z-10 w-full max-w-[320px] sm:absolute sm:left-[6%] sm:top-[7%] sm:w-[220px] sm:max-w-none lg:left-[6%] lg:top-[8%]"
       >
-        <div className="-rotate-[3deg] rounded-2xl border border-[var(--landing-border)] bg-[var(--landing-card)] p-3.5 text-left shadow-[0_24px_50px_-28px_rgba(23,21,15,0.4)] transition-transform duration-300 ease-out hover:-translate-y-1 hover:rotate-0 sm:p-4">
+        <div className="rounded-2xl border border-[var(--landing-border)] bg-[var(--landing-card)] p-3.5 text-left shadow-[0_24px_50px_-28px_rgba(23,21,15,0.4)] transition-transform duration-300 ease-out hover:-translate-y-1 hover:rotate-0 sm:-rotate-[3deg] sm:p-4">
           <div className="flex items-center gap-2.5">
             <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#D9F99D] text-[#1A1916]">
               <AppIcon name="briefcase" size={17} />
@@ -292,15 +292,15 @@ function HeroStage() {
         </div>
       </ScrollReveal>
 
-      {/* Card B: Tailor (top-right) */}
+      {/* Card B: Tailor (stacked on mobile, top-right orbital on sm+) */}
       <ScrollReveal
         direction="pop"
         delay={210}
         duration={620}
         threshold={0.12}
-        className="absolute right-[2%] top-[14%] z-10 w-[168px] sm:right-[5%] sm:top-[16%] sm:w-[235px] lg:right-[4%] lg:top-[22%]"
+        className="z-10 w-full max-w-[320px] sm:absolute sm:right-[5%] sm:top-[16%] sm:w-[235px] sm:max-w-none lg:right-[4%] lg:top-[22%]"
       >
-        <div className="rotate-[3deg] rounded-2xl border border-[var(--landing-border)] bg-[var(--landing-card)] p-3.5 text-left shadow-[0_24px_50px_-28px_rgba(23,21,15,0.4)] transition-transform duration-300 ease-out hover:-translate-y-1 hover:rotate-0 sm:p-4">
+        <div className="rounded-2xl border border-[var(--landing-border)] bg-[var(--landing-card)] p-3.5 text-left shadow-[0_24px_50px_-28px_rgba(23,21,15,0.4)] transition-transform duration-300 ease-out hover:-translate-y-1 hover:rotate-0 sm:rotate-[3deg] sm:p-4">
           <div className="flex items-center gap-2.5">
             <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#FED7AA] text-[#9A3412]">
               <AppIcon name="sparkles" size={17} />
@@ -317,10 +317,10 @@ function HeroStage() {
         </div>
       </ScrollReveal>
 
-      {/* Card C: Live role (bottom-center) */}
-      <div className="absolute bottom-[4%] left-1/2 z-10 w-[224px] -translate-x-1/2 sm:bottom-[6%] sm:w-[280px]">
+      {/* Card C: Live role (stacked on mobile, bottom-center orbital on sm+) */}
+      <div className="z-10 w-full max-w-[320px] sm:absolute sm:bottom-[6%] sm:left-1/2 sm:w-[280px] sm:max-w-none sm:-translate-x-1/2">
         <ScrollReveal direction="pop" delay={320} duration={640} threshold={0.12}>
-          <div className="-rotate-[1.5deg] rounded-2xl border border-[var(--landing-border)] bg-[var(--landing-card)] p-3.5 text-left shadow-[0_24px_50px_-28px_rgba(23,21,15,0.4)] transition-transform duration-300 ease-out hover:-translate-y-1 hover:rotate-0 sm:p-4">
+          <div className="rounded-2xl border border-[var(--landing-border)] bg-[var(--landing-card)] p-3.5 text-left shadow-[0_24px_50px_-28px_rgba(23,21,15,0.4)] transition-transform duration-300 ease-out hover:-translate-y-1 hover:rotate-0 sm:-rotate-[1.5deg] sm:p-4">
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <div className="truncate font-heading text-xs font-semibold text-[var(--landing-ink)] sm:text-sm">
@@ -644,7 +644,7 @@ export default function LandingPage() {
           </h1>
 
           <p className="mx-auto mt-6 max-w-xl text-pretty text-sm leading-relaxed text-[var(--landing-muted)] sm:text-base">
-            Job Pilot gathers 21,500+ live roles from 16 job boards, checks
+            Job Pilot gathers 15,000+ live roles from 16 job boards, checks
             honest ATS fit, and helps you tailor every application — all in one
             calm space.
           </p>

@@ -309,7 +309,7 @@ export function JobPilotProvider({ children }: { children: React.ReactNode }) {
       } else {
         setHealth({
           status: "demo",
-          message: "Gemini API Live · Scraper UI",
+          message: "Offline preview mode",
         });
       }
     },
@@ -460,21 +460,40 @@ export function JobPilotProvider({ children }: { children: React.ReactNode }) {
                 storage.saveLocalDocs(remoteDocs);
               }
               if (!cancelled && remoteProfile) {
-                const mergedRemote: UserProfile = {
-                  ...DEFAULT_USER_PROFILE,
-                  ...remoteProfile,
-                  fullName:
-                    remoteProfile.fullName || resolvedUser.name || "",
-                  email:
-                    remoteProfile.email || resolvedUser.email || "",
-                  targetRole:
-                    remoteProfile.targetRole ||
-                    resolvedUser.target_role ||
-                    "",
-                };
-                userProfileRef.current = mergedRemote;
-                setUserProfile(mergedRemote);
-                storage.saveProfile(mergedRemote);
+                const localUpdatedAt = savedProfile.updatedAt || "";
+                const remoteUpdatedAt =
+                  typeof remoteProfile.updatedAt === "string"
+                    ? remoteProfile.updatedAt
+                    : "";
+                const localHasContent = Boolean(
+                  savedProfile.fullName.trim() ||
+                    savedProfile.summary.trim() ||
+                    savedProfile.skills.length > 0 ||
+                    savedProfile.experiences.length > 0 ||
+                    savedProfile.rawResumeText.trim()
+                );
+                const shouldApplyRemote =
+                  !localHasContent ||
+                  !localUpdatedAt ||
+                  (Boolean(remoteUpdatedAt) &&
+                    remoteUpdatedAt >= localUpdatedAt);
+                if (shouldApplyRemote) {
+                  const mergedRemote: UserProfile = {
+                    ...DEFAULT_USER_PROFILE,
+                    ...remoteProfile,
+                    fullName:
+                      remoteProfile.fullName || resolvedUser.name || "",
+                    email:
+                      remoteProfile.email || resolvedUser.email || "",
+                    targetRole:
+                      remoteProfile.targetRole ||
+                      resolvedUser.target_role ||
+                      "",
+                  };
+                  userProfileRef.current = mergedRemote;
+                  setUserProfile(mergedRemote);
+                  storage.saveProfile(mergedRemote);
+                }
               }
             }
           }
@@ -482,7 +501,7 @@ export function JobPilotProvider({ children }: { children: React.ReactNode }) {
       } else {
         setHealth({
           status: "demo",
-          message: "Gemini API Live · Scraper UI",
+          message: "Offline preview mode",
         });
       }
     }
@@ -717,7 +736,7 @@ export function JobPilotProvider({ children }: { children: React.ReactNode }) {
       return {
         ok: false,
         error:
-          "Cannot reach the Rust backend. Start it with `cargo run` in the backend folder.",
+          "The server is waking up or temporarily unreachable. Please wait a few seconds and try again.",
         mode: "demo",
       };
     },
@@ -758,7 +777,7 @@ export function JobPilotProvider({ children }: { children: React.ReactNode }) {
       return {
         ok: false,
         error:
-          "Cannot reach the Rust backend. Start it with `cargo run` in the backend folder.",
+          "The server is waking up or temporarily unreachable. Please wait a few seconds and try again.",
         mode: "demo",
       };
     },

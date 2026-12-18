@@ -35,6 +35,11 @@ use crate::{
     },
 };
 
+const MAX_PROFILE_JSON_BYTES: usize = 4 * 1024 * 1024;
+const MAX_USER_DOCUMENTS: i64 = 100;
+const MAX_USER_APPLIED_JOBS: i64 = 500;
+const MAX_USER_HISTORY_ITEMS: i64 = 500;
+
 #[derive(Debug, Serialize)]
 struct HealthResponse {
     status: &'static str,
@@ -207,11 +212,14 @@ async fn main() {
         .route("/api/ai/extract-profile", post(ai_handlers::extract_profile))
         .layer(DefaultBodyLimit::max(10 * 1024 * 1024));
 
+    let profile_routes = Router::new()
+        .route("/api/profile", get(get_profile).put(put_profile))
+        .layer(DefaultBodyLimit::max(MAX_PROFILE_JSON_BYTES));
+
     let app = Router::new()
         .route("/health", get(health))
         .route("/api/health", get(health))
         .route("/api/providers", get(get_providers))
-        .route("/api/profile", get(get_profile).put(put_profile))
         .route("/api/documents", get(get_documents).post(create_document))
         .route("/api/documents/{id}", delete(delete_document))
         .route("/api/auth/signup", post(auth::signup))
@@ -234,6 +242,7 @@ async fn main() {
         .route("/api/history", get(list_history).post(create_history))
         .route("/api/history/{id}", delete(delete_history))
         .route("/api/stats", get(stats))
+        .merge(profile_routes)
         .merge(multipart_routes)
         .layer(cors)
         .with_state(state);
@@ -472,6 +481,12 @@ async fn put_profile(
     };
     let profile_json = serde_json::to_string(&profile_val)
         .map_err(|e| internal_db_error("put_profile_serialize", e))?;
+    if profile_json.len() > MAX_PROFILE_JSON_BYTES {
+        return Err(api_error(
+            StatusCode::BAD_REQUEST,
+            "Profile payload exceeds the 4 MB maximum size.",
+        ));
+    }
     let updated_at = now_iso();
 
     conn.execute(
@@ -550,7 +565,7 @@ async fn create_document(
         .map(|s| s.trim().to_string())
         .filter(|s| !s.is_empty());
 
-    let id = match requested_id {
+    let (id, is_update) = match requested_id {
         Some(candidate) => {
             let owner: Option<String> = conn
                 .query_row(
@@ -561,12 +576,29 @@ async fn create_document(
                 .optional()
                 .map_err(|e| internal_db_error("create_document_owner", e))?;
             match owner {
-                Some(existing_owner) if existing_owner != user_id => Uuid::new_v4().to_string(),
-                _ => candidate,
+                Some(existing_owner) if existing_owner == user_id => (candidate, true),
+                Some(_) => (Uuid::new_v4().to_string(), false),
+                None => (candidate, false),
             }
         }
-        None => Uuid::new_v4().to_string(),
+        None => (Uuid::new_v4().to_string(), false),
     };
+
+    if !is_update {
+        let count: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM user_documents WHERE user_id = ?1",
+                params![user_id],
+                |row| row.get(0),
+            )
+            .map_err(|e| internal_db_error("create_document_count", e))?;
+        if count >= MAX_USER_DOCUMENTS {
+            return Err(api_error(
+                StatusCode::BAD_REQUEST,
+                format!("Document limit reached ({MAX_USER_DOCUMENTS} max per account). Delete an older document first."),
+            ));
+        }
+    }
 
     let created_at = payload
         .get("created_at")
@@ -695,7 +727,7 @@ async fn create_applied(
         .map(|s| s.trim().to_string())
         .filter(|s| !s.is_empty());
 
-    let id = match requested_id {
+    let (id, is_update) = match requested_id {
         Some(candidate) => {
             let owner: Option<String> = conn
                 .query_row(
@@ -706,12 +738,29 @@ async fn create_applied(
                 .optional()
                 .map_err(|e| internal_db_error("create_applied_owner", e))?;
             match owner {
-                Some(existing_owner) if existing_owner != user_id => Uuid::new_v4().to_string(),
-                _ => candidate,
+                Some(existing_owner) if existing_owner == user_id => (candidate, true),
+                Some(_) => (Uuid::new_v4().to_string(), false),
+                None => (candidate, false),
             }
         }
-        None => Uuid::new_v4().to_string(),
+        None => (Uuid::new_v4().to_string(), false),
     };
+
+    if !is_update {
+        let count: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM applied_jobs WHERE user_id = ?1",
+                params![user_id],
+                |row| row.get(0),
+            )
+            .map_err(|e| internal_db_error("create_applied_count", e))?;
+        if count >= MAX_USER_APPLIED_JOBS {
+            return Err(api_error(
+                StatusCode::BAD_REQUEST,
+                format!("Applied jobs limit reached ({MAX_USER_APPLIED_JOBS} max per account). Remove an older entry first."),
+            ));
+        }
+    }
 
     let matched_skills = payload.matched_skills.unwrap_or_default();
     let missing_skills = payload.missing_skills.unwrap_or_default();
@@ -956,7 +1005,7 @@ async fn create_history(
         .map(|s| s.trim().to_string())
         .filter(|s| !s.is_empty());
 
-    let id = match requested_id {
+    let (id, is_update) = match requested_id {
         Some(candidate) => {
             let owner: Option<String> = conn
                 .query_row(
@@ -967,12 +1016,29 @@ async fn create_history(
                 .optional()
                 .map_err(|e| internal_db_error("create_history_owner", e))?;
             match owner {
-                Some(existing_owner) if existing_owner != user_id => Uuid::new_v4().to_string(),
-                _ => candidate,
+                Some(existing_owner) if existing_owner == user_id => (candidate, true),
+                Some(_) => (Uuid::new_v4().to_string(), false),
+                None => (candidate, false),
             }
         }
-        None => Uuid::new_v4().to_string(),
+        None => (Uuid::new_v4().to_string(), false),
     };
+
+    if !is_update {
+        let count: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM run_history WHERE user_id = ?1",
+                params![user_id],
+                |row| row.get(0),
+            )
+            .map_err(|e| internal_db_error("create_history_count", e))?;
+        if count >= MAX_USER_HISTORY_ITEMS {
+            return Err(api_error(
+                StatusCode::BAD_REQUEST,
+                format!("Run history limit reached ({MAX_USER_HISTORY_ITEMS} max per account). Delete an older run first."),
+            ));
+        }
+    }
 
     let result_val = if let Some(val) = payload.result {
         val

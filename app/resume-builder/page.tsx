@@ -16,6 +16,7 @@ import {
   getDefaultModelForProvider,
   getProviderConfig,
 } from "@/lib/ai-providers";
+import { apiFetch } from "@/lib/backend-client";
 import { useJobPilot } from "@/lib/job-pilot-store";
 import {
   getResumeTemplateById,
@@ -1340,8 +1341,8 @@ function buildPrintableResumeHtml(
   <title>${escapeHtml(title)}</title>
   <style>
     @page {
-      size: letter;
-      margin: 0.55in 0.65in;
+      size: auto;
+      margin: 10mm;
     }
     * {
       box-sizing: border-box;
@@ -5721,7 +5722,7 @@ function ResumeBuilderWorkspace() {
       try {
         const formData = new FormData();
         formData.append("file", file);
-        const res = await fetch("/api/pdf-links", {
+        const res = await apiFetch("/api/pdf-links", {
           method: "POST",
           body: formData,
         });
@@ -6197,12 +6198,12 @@ function ResumeBuilderWorkspace() {
         if (oldResumeText.trim()) {
           formData.append("oldResumeText", oldResumeText);
         }
-        res = await fetch("/api/ai/create-resume", {
+        res = await apiFetch("/api/ai/create-resume", {
           method: "POST",
           body: formData,
         });
       } else {
-        res = await fetch("/api/ai/create-resume", {
+        res = await apiFetch("/api/ai/create-resume", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -6402,7 +6403,7 @@ function ResumeBuilderWorkspace() {
         );
       }
 
-      const res = await fetch("/api/ai/create-resume", {
+      const res = await apiFetch("/api/ai/create-resume", {
         method: "POST",
         body: formData,
       });

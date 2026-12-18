@@ -40,19 +40,35 @@ fn header_str<'a>(headers: &'a HeaderMap, key: &str) -> Option<&'a str> {
 fn is_allowed_host(host: &str) -> bool {
     let lower = host.trim().to_lowercase();
     let host_only = lower.split(':').next().unwrap_or("");
-    matches!(
+    if matches!(
         host_only,
         "localhost" | "127.0.0.1" | "[::1]" | "job-pilot-sand.vercel.app"
-    )
+    ) {
+        return true;
+    }
+    if let Ok(extra) = std::env::var("ALLOWED_ORIGINS") {
+        for raw in extra.split(',') {
+            if let Ok(parsed) = url::Url::parse(raw.trim()) {
+                if let Some(allowed_host) = parsed.host_str() {
+                    if allowed_host.eq_ignore_ascii_case(host_only) {
+                        return true;
+                    }
+                }
+            }
+        }
+    }
+    false
 }
 
 fn resolve_origin(headers: &HeaderMap) -> String {
-    if let Some(configured) = std::env::var("NEXT_PUBLIC_APP_URL")
-        .ok()
-        .map(|s| s.trim().trim_end_matches('/').to_string())
-        .filter(|s| !s.is_empty())
-    {
-        return configured;
+    for key in ["APP_URL", "NEXT_PUBLIC_APP_URL"] {
+        if let Some(configured) = std::env::var(key)
+            .ok()
+            .map(|s| s.trim().trim_end_matches('/').to_string())
+            .filter(|s| !s.is_empty())
+        {
+            return configured;
+        }
     }
     // Only accept Host / X-Forwarded-Host when it matches our explicit allowlist.
     let host = header_str(headers, "x-forwarded-host")

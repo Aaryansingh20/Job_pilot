@@ -89,15 +89,43 @@ fn auth_rate_buckets() -> &'static Mutex<HashMap<String, AuthRateBucket>> {
 }
 
 pub fn trusted_client_ip(headers: &HeaderMap) -> String {
-    // Use the rightmost non-empty X-Forwarded-For entry (appended by the trusted reverse proxy)
-    // rather than the leftmost entry which clients can trivially spoof.
-    if let Some(fwd) = headers.get("x-forwarded-for").and_then(|v| v.to_str().ok()) {
-        if let Some(last) = fwd
+    // 1. Prefer Vercel's dedicated forwarded-for header when routed via Vercel rewrites -> Render.
+    if let Some(vercel_fwd) = headers
+        .get("x-vercel-forwarded-for")
+        .and_then(|v| v.to_str().ok())
+    {
+        if let Some(ip) = vercel_fwd
             .rsplit(',')
             .map(str::trim)
             .find(|s| !s.is_empty())
         {
-            return last.to_string();
+            return ip.to_string();
+        }
+    }
+    // 2. Single-IP edge headers set by Cloudflare / CDN proxies.
+    for key in ["cf-connecting-ip", "true-client-ip"] {
+        if let Some(val) = headers.get(key).and_then(|v| v.to_str().ok()) {
+            let trimmed = val.trim();
+            if !trimmed.is_empty() {
+                return trimmed.to_string();
+            }
+        }
+    }
+    // 3. X-Forwarded-For indexed from the right by TRUSTED_PROXY_HOPS (default 1; set 2 for Vercel->Render).
+    if let Some(fwd) = headers.get("x-forwarded-for").and_then(|v| v.to_str().ok()) {
+        let hops: usize = std::env::var("TRUSTED_PROXY_HOPS")
+            .ok()
+            .and_then(|v| v.trim().parse().ok())
+            .filter(|&n| n >= 1)
+            .unwrap_or(1);
+        let parts: Vec<&str> = fwd
+            .split(',')
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .collect();
+        if !parts.is_empty() {
+            let idx = parts.len().saturating_sub(hops);
+            return parts[idx].to_string();
         }
     }
     if let Some(real) = headers.get("x-real-ip").and_then(|v| v.to_str().ok()) {

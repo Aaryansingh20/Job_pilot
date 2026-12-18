@@ -16,7 +16,7 @@
 
 **Job Pilot** brings the entire job search workflow into a single fast, theme-adaptive workspace powered by a **Next.js 16 frontend** and a **Rust (Axum 0.8 + SQLite) backend**:
 
-- **Discover 21,000+ live roles** aggregated across 16+ public job boards and ATS feeds (Arbeitsagentur, Arbeitnow, Greenhouse, Ashby, Lever, Recruitee, Remotive, RemoteOK, Himalayas, Jobicy, We Work Remotely, SwissDevJobs, GermanTechJobs, DevITjobs, Berlin Startup Jobs, Working Nomads, plus optional Adzuna & Jooble).
+- **Discover 15,000+ live roles** aggregated across 16+ public job boards and ATS feeds (Arbeitsagentur, Arbeitnow, Greenhouse, Ashby, Lever, Recruitee, Remotive, RemoteOK, Himalayas, Jobicy, We Work Remotely, SwissDevJobs, GermanTechJobs, DevITjobs, Berlin Startup Jobs, Working Nomads, plus optional Adzuna & Jooble).
 - **Chat with AI Copilot** to search live jobs inline, extract details from uploaded PDF resumes, update your career profile in one click, and tailor applications.
 - **Build ATS-ready resumes & cover letters** from scratch or from an uploaded PDF with drag-and-drop section ordering, live diff previews, and PDF export.
 - **Manage your Career Profile** with a 6-pillar completeness meter, AI auto-fill, and live recruiter preview.
@@ -42,7 +42,7 @@ job_pilot/
 │   ├── applied/                  # Application Tracker (/applied) (+ /job-tracker alias)
 │   ├── salary-insights/          # Salary insights view (/salary-insights)
 │   ├── history/                  # Past AI runs & ingested documents (/history)
-│   ├── settings/                 # Theme, typography, AI provider & base resume settings (/settings)
+│   ├── settings/                 # Theme, typography & AI provider settings (/settings)
 │   └── login/ & signup/          # Auth pages with video background & Google OAuth
 ├── components/                   # Shared UI chrome, sidebar, landing sections, auth forms, theme picker
 │   └── ui/                       # shadcn / Base UI primitives

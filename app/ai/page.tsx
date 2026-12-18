@@ -14,6 +14,7 @@ import {
   getProviderConfig,
   isAllowedProviderAndModel,
 } from "@/lib/ai-providers";
+import { apiFetch } from "@/lib/backend-client";
 import { useJobPilot } from "@/lib/job-pilot-store";
 import {
   getDarkPreset,
@@ -2355,7 +2356,7 @@ export default function AiCopilotPage() {
       setIsSending(true);
 
       try {
-        const response = await fetch("/api/ai/assistant", {
+        const response = await apiFetch("/api/ai/assistant", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -2539,7 +2540,7 @@ export default function AiCopilotPage() {
       formData.append("provider", provider);
       formData.append("model", model);
 
-      const response = await fetch("/api/ai/extract-profile", {
+      const response = await apiFetch("/api/ai/extract-profile", {
         method: "POST",
         body: formData,
       });

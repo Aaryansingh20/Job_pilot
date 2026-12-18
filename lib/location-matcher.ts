@@ -1,5 +1,3 @@
-import { City, Country, State } from "country-state-city";
-
 export interface ParsedLocationQuery {
   rawQuery: string;
   cities: string[];
@@ -344,24 +342,28 @@ for (const [canonical, aliases] of Object.entries(LOCATION_AREA_GROUPS)) {
 let geoLookupCache: GeoLookupIndex | null = null;
 
 /**
- * Lazily builds and caches the global Country/State/City lookup index
- * from `country-state-city` for both server and client callers.
+ * Lazily builds and caches a lightweight Country/State/City lookup index
+ * from built-in alias/exonym groups for instant client-side filtering.
+ * Full global geo resolution & autocomplete run server-side via `/api/jobs` and `/api/locations`.
  */
 export function getGeoLookupIndex(): GeoLookupIndex {
   if (geoLookupCache) return geoLookupCache;
 
   const countryByLower = new Map<string, { name: string; isoCode: string }>();
   const countryNameByCode = new Map<string, string>();
-  for (const c of Country.getAllCountries()) {
-    const entry = { name: c.name, isoCode: c.isoCode };
-    countryNameByCode.set(c.isoCode, c.name);
-    const nameLower = c.name.toLowerCase();
-    countryByLower.set(nameLower, entry);
-    const folded = stripDiacritics(nameLower);
-    if (folded !== nameLower && !countryByLower.has(folded)) {
-      countryByLower.set(folded, entry);
+  for (const group of COUNTRY_ALIAS_GROUPS) {
+    const canonical = group[0] ?? "";
+    const iso = group.find((item) => /^[a-z]{2}$/i.test(item))?.toUpperCase() ?? canonical.slice(0, 2).toUpperCase();
+    const entry = { name: canonical, isoCode: iso };
+    countryNameByCode.set(iso, canonical);
+    for (const alias of group) {
+      const lower = alias.toLowerCase();
+      countryByLower.set(lower, entry);
+      const folded = stripDiacritics(lower);
+      if (folded !== lower && !countryByLower.has(folded)) {
+        countryByLower.set(folded, entry);
+      }
     }
-    countryByLower.set(c.isoCode.toLowerCase(), entry);
   }
 
   const stateByCodeKey = new Map<string, { name: string; isoCode: string }>();
@@ -369,22 +371,20 @@ export function getGeoLookupIndex(): GeoLookupIndex {
     string,
     { name: string; isoCode: string; countryCode: string }[]
   >();
-  for (const s of State.getAllStates()) {
-    stateByCodeKey.set(`${s.countryCode}:${s.isoCode}`, {
-      name: s.name,
-      isoCode: s.isoCode,
-    });
-    const entry = { name: s.name, isoCode: s.isoCode, countryCode: s.countryCode };
-    const key = s.name.toLowerCase();
-    const list = statesByLower.get(key) ?? [];
-    list.push(entry);
-    statesByLower.set(key, list);
-
-    const folded = stripDiacritics(key);
-    if (folded !== key) {
-      const foldedList = statesByLower.get(folded) ?? [];
-      foldedList.push(entry);
-      statesByLower.set(folded, foldedList);
+  for (const group of STATE_ALIAS_GROUPS) {
+    const canonical = group[0] ?? "";
+    const entry = { name: canonical, isoCode: canonical.slice(0, 2).toUpperCase(), countryCode: "DE" };
+    for (const alias of group) {
+      const key = alias.toLowerCase();
+      const list = statesByLower.get(key) ?? [];
+      list.push(entry);
+      statesByLower.set(key, list);
+      const folded = stripDiacritics(key);
+      if (folded !== key) {
+        const foldedList = statesByLower.get(folded) ?? [];
+        foldedList.push(entry);
+        statesByLower.set(folded, foldedList);
+      }
     }
   }
 
@@ -392,22 +392,20 @@ export function getGeoLookupIndex(): GeoLookupIndex {
     string,
     { name: string; stateCode: string; countryCode: string }[]
   >();
-  for (const city of City.getAllCities()) {
-    const entry = {
-      name: city.name,
-      stateCode: city.stateCode,
-      countryCode: city.countryCode,
-    };
-    const key = city.name.toLowerCase();
-    const list = citiesByLower.get(key) ?? [];
-    list.push(entry);
-    citiesByLower.set(key, list);
-
-    const folded = stripDiacritics(key);
-    if (folded !== key) {
-      const foldedList = citiesByLower.get(folded) ?? [];
-      foldedList.push(entry);
-      citiesByLower.set(folded, foldedList);
+  for (const group of CITY_EXONYM_GROUPS) {
+    const canonical = group[0] ?? "";
+    const entry = { name: canonical, stateCode: "", countryCode: "" };
+    for (const alias of group) {
+      const key = alias.toLowerCase();
+      const list = citiesByLower.get(key) ?? [];
+      list.push(entry);
+      citiesByLower.set(key, list);
+      const folded = stripDiacritics(key);
+      if (folded !== key) {
+        const foldedList = citiesByLower.get(folded) ?? [];
+        foldedList.push(entry);
+        citiesByLower.set(folded, foldedList);
+      }
     }
   }
 

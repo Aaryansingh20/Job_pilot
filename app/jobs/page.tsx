@@ -15,7 +15,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { getProviderConfig } from "@/lib/ai-providers";
-import { fetchLiveJobs } from "@/lib/backend-client";
+import { apiFetch, fetchLiveJobs } from "@/lib/backend-client";
 import { useJobPilot } from "@/lib/job-pilot-store";
 import { matchesLocationFilter as matchesUniversalLocationFilter } from "@/lib/location-matcher";
 import type { ChatResponse, FitVerdict, JobListing } from "@/types/job-pilot";
@@ -867,7 +867,7 @@ async function fetchGlobalLocationSuggestions(
   const q = query.trim();
   if (q.length < 2) return [];
   try {
-    const res = await fetch(
+    const res = await apiFetch(
       `/api/locations?q=${encodeURIComponent(q)}`,
       { signal }
     );
@@ -1236,7 +1236,7 @@ async function fetchJobs(
 }
 
 async function analyzeResumePdf(formData: FormData): Promise<AnalysisResult> {
-  const res = await fetch("/api/ai/analyze", {
+  const res = await apiFetch("/api/ai/analyze", {
     method: "POST",
     body: formData,
   });
@@ -1335,6 +1335,18 @@ function JobsWorkspace() {
   >([]);
   const [isLoadingJobs, setIsLoadingJobs] = React.useState(true);
   const [searchBatchKey, setSearchBatchKey] = React.useState(0);
+  const [slowLoadingBatch, setSlowLoadingBatch] = React.useState<number | null>(
+    null
+  );
+  const isSlowLoading = isLoadingJobs && slowLoadingBatch === searchBatchKey;
+
+  React.useEffect(() => {
+    if (!isLoadingJobs) return;
+    const timer = window.setTimeout(() => {
+      setSlowLoadingBatch(searchBatchKey);
+    }, 4000);
+    return () => window.clearTimeout(timer);
+  }, [isLoadingJobs, searchBatchKey]);
   const [workModeFilter, setWorkModeFilter] = React.useState<string[]>([]);
   const [isFiltersOpen, setIsFiltersOpen] = React.useState(false);
   const [datePostedFilter, setDatePostedFilter] =
@@ -2171,16 +2183,28 @@ function JobsWorkspace() {
 
     const controller = new AbortController();
     let cancelled = false;
+    const timeoutId = window.setTimeout(() => controller.abort(), 15_000);
 
     const hydrateDetail = async () => {
       setHydratingDetailUrl(applyUrl);
       try {
-        const response = await fetch(
+        const response = await apiFetch(
           `/api/jobs/detail?url=${encodeURIComponent(applyUrl)}`,
           { signal: controller.signal }
         );
+        if (response.status === 400) {
+          // Permanently disallowed URL — safe to cache negative result
+          jobDetailCacheRef.current.set(applyUrl, {
+            fetched: false,
+            fullDescription: "",
+            responsibilities: [],
+            requirements: [],
+          });
+          return;
+        }
         if (!response.ok) {
-          throw new Error(`HTTP ${response.status}`);
+          // Do not cache transient 429 / 5xx failures
+          return;
         }
         const payload = (await response.json()) as Partial<JobDetailHydrationResponse>;
         if (cancelled) return;
@@ -2220,20 +2244,10 @@ function JobsWorkspace() {
         if (normalized.fetched) {
           applyHydratedResponse(selectedJob, normalized);
         }
-      } catch (err: unknown) {
-        if (
-          cancelled ||
-          (err instanceof DOMException && err.name === "AbortError")
-        ) {
-          return;
-        }
-        jobDetailCacheRef.current.set(applyUrl, {
-          fetched: false,
-          fullDescription: "",
-          responsibilities: [],
-          requirements: [],
-        });
+      } catch {
+        // Do not cache transient network / timeout / abort errors
       } finally {
+        window.clearTimeout(timeoutId);
         if (!cancelled) {
           setHydratingDetailUrl((prev) => (prev === applyUrl ? null : prev));
         }
@@ -2244,6 +2258,7 @@ function JobsWorkspace() {
 
     return () => {
       cancelled = true;
+      window.clearTimeout(timeoutId);
       controller.abort();
     };
   }, [selectedJob, setSelectedJob, setWorkspaceDraft]);
@@ -2505,6 +2520,7 @@ function JobsWorkspace() {
     experienceFilter,
     includeRemoteFilter,
     jobs,
+    jobsOrigin,
     locationInput,
     relaxedSuggestions,
     salaryOnlyFilter,
@@ -3222,9 +3238,16 @@ function JobsWorkspace() {
       {isLoadingJobs && jobs.length === 0 ? (
         <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(270px,330px)_minmax(0,1fr)] xl:grid-cols-[340px_minmax(0,1fr)]">
           <div className="flex min-w-0 flex-col gap-3">
-            <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              <span className="inline-block size-4 animate-spin rounded-full border-2 border-primary border-r-transparent" />
-              Fetching up-to-date job postings...
+            <div className="flex flex-col gap-1 text-sm text-muted-foreground">
+              <div className="flex items-center gap-2">
+                <span className="inline-block size-4 animate-spin rounded-full border-2 border-primary border-r-transparent" />
+                <span>Fetching up-to-date job postings...</span>
+              </div>
+              {isSlowLoading && (
+                <p className="pl-6 text-xs text-muted-foreground/85">
+                  Waking up the server (up to ~30s on first visit)...
+                </p>
+              )}
             </div>
             <Skeleton className="h-36 w-full rounded-xl" />
             <Skeleton className="h-36 w-full rounded-xl" />
@@ -3234,6 +3257,59 @@ function JobsWorkspace() {
             <Skeleton className="h-[540px] w-full rounded-xl" />
           </div>
         </div>
+      ) : jobs.length === 0 &&
+        (activeFilterCount > 0 ||
+          searchInput.trim().length > 0 ||
+          sourceFilter !== "All Sources") ? (
+        <Card
+          className={`${GLASS_SURFACE_CLASS} flex flex-col items-center justify-center gap-4 border-dashed px-6 py-14 text-center`}
+        >
+          <AppIcon name="mag" size={44} />
+          <div className="space-y-1.5">
+            <h2 className="font-heading text-lg font-semibold text-foreground">
+              No matching jobs found
+            </h2>
+            <p className="mx-auto max-w-md text-sm leading-relaxed text-muted-foreground">
+              {sourceFilter === "LinkedIn"
+                ? "LinkedIn occasionally rate-limits automated queries from cloud servers. Try switching to All Sources or retrying in a moment."
+                : "Try broadening your search terms, clearing active filters, or retrying the live feed."}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-2.5">
+            {sourceFilter === "LinkedIn" && (
+              <Button
+                type="button"
+                className={`h-9 px-4 text-xs font-semibold sm:text-sm ${PRIMARY_SHIMMER_CLASS}`}
+                onClick={() => {
+                  setSourceFilter("All Sources");
+                  void handleSearchJobs(undefined, { source: "All Sources" });
+                }}
+              >
+                Switch to All Sources
+              </Button>
+            )}
+            <Button
+              type="button"
+              variant="outline"
+              className={`h-9 px-4 text-xs sm:text-sm ${GLASS_CONTROL_CLASS}`}
+              onClick={() => {
+                setSearchInput("");
+                handleClearAllFilters();
+              }}
+            >
+              Reset all filters
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              className={`h-9 px-4 text-xs sm:text-sm ${GLASS_CONTROL_CLASS}`}
+              onClick={() => void handleSearchJobs()}
+            >
+              <AppIcon name="refresh" size={15} />
+              Retry
+            </Button>
+          </div>
+        </Card>
       ) : jobs.length === 0 ? (
         /* Pre-Search / Empty Fallback Ghost State */
         <div className="grid min-w-0 gap-5 md:grid-cols-3 animate-in fade-in slide-in-from-bottom-2 duration-500">
