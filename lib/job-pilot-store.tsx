@@ -403,8 +403,26 @@ export function JobPilotProvider({ children }: { children: React.ReactNode }) {
               writeAuthStorage(AUTH_STORAGE_KEYS.user, null);
               setAppliedJobs([]);
               setHistory([]);
+              setDocuments([]);
+              userProfileRef.current = DEFAULT_USER_PROFILE;
+              setUserProfile(DEFAULT_USER_PROFILE);
+              setWorkspaceDraft(INITIAL_DRAFT);
+              setSelectedJob(null);
               storage.saveApplied([]);
               storage.saveHistory([]);
+              storage.saveLocalDocs([]);
+              storage.saveProfile(DEFAULT_USER_PROFILE);
+              setSettings((prev) => {
+                const cleared: JobPilotSettings = {
+                  ...prev,
+                  name: "",
+                  email: "",
+                  targetRole: "",
+                  defaultResumeText: "",
+                };
+                storage.saveSettings(cleared);
+                return cleared;
+              });
             } else if (meRes.user) {
               setUser(meRes.user);
               writeAuthStorage(AUTH_STORAGE_KEYS.user, meRes.user);
@@ -676,8 +694,26 @@ export function JobPilotProvider({ children }: { children: React.ReactNode }) {
     setUser(null);
     setAppliedJobs([]);
     setHistory([]);
+    setDocuments([]);
+    userProfileRef.current = DEFAULT_USER_PROFILE;
+    setUserProfile(DEFAULT_USER_PROFILE);
+    setWorkspaceDraft(INITIAL_DRAFT);
+    setSelectedJob(null);
     storage.saveApplied([]);
     storage.saveHistory([]);
+    storage.saveLocalDocs([]);
+    storage.saveProfile(DEFAULT_USER_PROFILE);
+    setSettings((prev) => {
+      const cleared: JobPilotSettings = {
+        ...prev,
+        name: "",
+        email: "",
+        targetRole: "",
+        defaultResumeText: "",
+      };
+      storage.saveSettings(cleared);
+      return cleared;
+    });
     writeAuthStorage(AUTH_STORAGE_KEYS.token, null);
     writeAuthStorage(AUTH_STORAGE_KEYS.user, null);
     if (tokenToRevoke) {
