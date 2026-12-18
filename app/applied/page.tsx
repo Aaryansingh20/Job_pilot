@@ -253,7 +253,7 @@ export default function AppliedPage() {
       resumeText: job.tailored_resume || settings.defaultResumeText || prev.resumeText,
       jobDescription: job.job_description,
     }));
-    router.push("/resume-builder");
+    router.push("/resume-builder?tailor=1");
   };
 
   const handleCreateApplication = (e: React.FormEvent) => {

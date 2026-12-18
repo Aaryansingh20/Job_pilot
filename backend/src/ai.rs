@@ -1162,7 +1162,7 @@ pub fn categorize_pdf_link(raw_url: &str) -> CategorizedPdfLink {
         };
     }
 
-    // 3. Project demo / hosting platforms
+    // 3. Project demo / hosting platforms (unless subdomain explicitly says "portfolio")
     let project_suffixes = [
         ".streamlit.app",
         ".vercel.app",
@@ -1176,15 +1176,29 @@ pub fn categorize_pdf_link(raw_url: &str) -> CategorizedPdfLink {
         ".firebaseapp.com",
         ".hf.space",
     ];
-    if project_suffixes.iter().any(|s| bare_host.ends_with(s))
-        || (bare_host.ends_with(".github.io") && !segments.is_empty())
+    if project_suffixes.iter().any(|s| bare_host.ends_with(s)) {
+        let subdomain = bare_host.split('.').next().unwrap_or("");
+        if subdomain.contains("portfolio") {
+            return CategorizedPdfLink {
+                url: raw_url.to_string(),
+                label: "Portfolio".to_string(),
+                category: "profile",
+            };
+        }
+        let name = if subdomain.is_empty() { "Project" } else { subdomain };
+        return CategorizedPdfLink {
+            url: raw_url.to_string(),
+            label: format!("{name} (Live)"),
+            category: "project",
+        };
+    }
+    if (bare_host.ends_with(".github.io") && !segments.is_empty())
         || (bare_host == "huggingface.co" && segments.first().copied() == Some("spaces"))
     {
-        let subdomain = bare_host.split('.').next().unwrap_or("Project");
         let name = if bare_host.ends_with(".github.io") && !segments.is_empty() {
-            segments[0].to_string()
+            segments[0]
         } else {
-            subdomain.to_string()
+            segments.get(1).copied().unwrap_or("Project")
         };
         return CategorizedPdfLink {
             url: raw_url.to_string(),
@@ -1251,6 +1265,17 @@ pub fn categorize_pdf_link(raw_url: &str) -> CategorizedPdfLink {
 
 pub fn categorize_pdf_links(links: &[String]) -> Vec<CategorizedPdfLink> {
     links.iter().map(|u| categorize_pdf_link(u)).collect()
+}
+
+pub fn is_project_or_publication_url(raw_url: &str) -> bool {
+    let trimmed = raw_url.trim();
+    if trimmed.is_empty() {
+        return false;
+    }
+    matches!(
+        categorize_pdf_link(trimmed).category,
+        "project" | "publication"
+    )
 }
 
 pub fn extract_links_from_pdf_bytes(bytes: &[u8]) -> Vec<String> {
@@ -1842,5 +1867,28 @@ mod tests {
         assert_eq!(cat[3].category, "project");
         assert_eq!(cat[4].category, "project");
         assert_eq!(cat[5].category, "publication");
+    }
+
+    #[test]
+    fn never_misclassifies_project_or_publication_urls_as_portfolio() {
+        let project_and_pub = [
+            ("https://buyme-aaryan-singhs-projects-337163f4.vercel.app/", "project"),
+            ("https://github.com/Aaryansingh20/BuyME", "project"),
+            ("https://rag-chat-jiris.streamlit.app/", "project"),
+            ("https://i-phone-website-olive.vercel.app/", "project"),
+            (
+                "https://ijsrem.com/download/gen-ai-based-chatbot-on-top-of-llama-for-ssr-documents",
+                "publication",
+            ),
+        ];
+        for (url, expected_cat) in project_and_pub {
+            assert_eq!(categorize_pdf_link(url).category, expected_cat, "url={url}");
+            assert!(is_project_or_publication_url(url), "expected true for {url}");
+        }
+
+        assert_eq!(categorize_pdf_link("https://github.com/Aaryansingh20").category, "profile");
+        assert!(!is_project_or_publication_url("https://github.com/Aaryansingh20"));
+        assert_eq!(categorize_pdf_link("https://aryan-portfolio.vercel.app/").category, "profile");
+        assert!(!is_project_or_publication_url("https://aryan-portfolio.vercel.app/"));
     }
 }

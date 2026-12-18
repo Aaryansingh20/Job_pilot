@@ -421,6 +421,12 @@ type ExtraProfileLink = {
   label: string;
   url: string;
 };
+type ProjectLinkEntry = {
+  id: string;
+  name: string;
+  liveUrl: string;
+  githubUrl: string;
+};
 type CustomResumeSection = {
   id: string;
   title: string;
@@ -1047,6 +1053,9 @@ function classifyResumeLink(rawUrl: string): CategorizedLink | null {
     const matchedDemoSuffix = projectDemoSuffixes.find((s) => host.endsWith(s));
     if (matchedDemoSuffix) {
       const sub = host.slice(0, host.length - matchedDemoSuffix.length);
+      if (/\bportfolio\b/i.test(sub.replace(/[-_.]+/g, " "))) {
+        return { url: href, label: "Portfolio", category: "profile" };
+      }
       return {
         url: href,
         label: formatRepoOrHostLabel(sub, "Live"),
@@ -1305,6 +1314,206 @@ function mergeExtractedUrlsIntoProfile(
   };
 }
 
+function isGitRepoHref(href: string): boolean {
+  try {
+    const parsed = new URL(href);
+    const host = parsed.hostname.toLowerCase().replace(/^www\./, "");
+    const segments = parsed.pathname.split("/").filter(Boolean);
+    return (
+      (host === "github.com" ||
+        host === "gitlab.com" ||
+        host === "bitbucket.org") &&
+      segments.length >= 2
+    );
+  } catch {
+    return false;
+  }
+}
+
+function extractProjectMatchMeta(
+  href: string,
+  fallbackLabel: string
+): { compactKey: string; tokens: string[]; cleanName: string; isRepo: boolean } {
+  const isRepo = isGitRepoHref(href);
+  try {
+    const parsed = new URL(href);
+    const host = parsed.hostname.toLowerCase().replace(/^www\./, "");
+    const segments = parsed.pathname.split("/").filter(Boolean);
+
+    if (isRepo && segments.length >= 2) {
+      const repoName = segments[1].replace(/\.git$/i, "");
+      const compactKey = repoName.toLowerCase().replace(/[^a-z0-9]/g, "");
+      const tokens = repoName
+        .toLowerCase()
+        .split(/[^a-z0-9]+/)
+        .filter((t) => t.length >= 2);
+      return { compactKey, tokens, cleanName: repoName, isRepo: true };
+    }
+
+    const rawSub = host.split(".")[0] || fallbackLabel;
+    // Strip common deployment hash/noise suffixes (e.g. "-aaryan-singhs-projects-337163f4", "-olive", "-jiris")
+    const parts = rawSub
+      .toLowerCase()
+      .split(/[-_]+/)
+      .filter(
+        (p) =>
+          p.length >= 2 &&
+          !/^[0-9a-f]{6,}$/i.test(p) &&
+          p !== "projects" &&
+          p !== "project" &&
+          p !== "app" &&
+          p !== "web" &&
+          p !== "demo"
+      );
+    const compactKey = parts.join("").replace(/[^a-z0-9]/g, "");
+    const cleanName =
+      parts
+        .slice(0, 3)
+        .map((p) => p[0].toUpperCase() + p.slice(1))
+        .join(" ") ||
+      fallbackLabel.replace(/\s*\((?:GitHub|Live|GitLab|Bitbucket)\)\s*$/i, "").trim() ||
+      "Project";
+    return { compactKey, tokens: parts, cleanName, isRepo: false };
+  } catch {
+    const clean = fallbackLabel
+      .replace(/\s*\((?:GitHub|Live|GitLab|Bitbucket)\)\s*$/i, "")
+      .trim();
+    return {
+      compactKey: clean.toLowerCase().replace(/[^a-z0-9]/g, ""),
+      tokens: clean
+        .toLowerCase()
+        .split(/[^a-z0-9]+/)
+        .filter((t) => t.length >= 2),
+      cleanName: clean || "Project",
+      isRepo,
+    };
+  }
+}
+
+function projectKeysMatch(
+  a: { compactKey: string; tokens: string[] },
+  b: { compactKey: string; tokens: string[] }
+): boolean {
+  if (!a.compactKey || !b.compactKey) return false;
+  if (a.compactKey === b.compactKey) return true;
+  if (
+    a.compactKey.length >= 4 &&
+    b.compactKey.length >= 4 &&
+    (a.compactKey.includes(b.compactKey) || b.compactKey.includes(a.compactKey))
+  ) {
+    return true;
+  }
+  const shared = a.tokens.filter((t) => t.length >= 3 && b.tokens.includes(t));
+  if (shared.length >= 2) return true;
+  if (shared.length === 1 && (a.tokens.length === 1 || b.tokens.length === 1)) {
+    return true;
+  }
+  return false;
+}
+
+function mergeProjectItemsIntoEntries(
+  prev: ProjectLinkEntry[],
+  items: CategorizedLink[]
+): ProjectLinkEntry[] {
+  const next = prev.map((entry) => ({ ...entry }));
+  const seenUrls = new Set<string>();
+  for (const entry of next) {
+    const nLive = normalizeLinkForComparison(entry.liveUrl);
+    const nGit = normalizeLinkForComparison(entry.githubUrl);
+    if (nLive) seenUrls.add(nLive);
+    if (nGit) seenUrls.add(nGit);
+  }
+
+  let lastAddedIndex = -1;
+  for (const item of items) {
+    const norm = normalizeLinkForComparison(item.url);
+    if (!norm || seenUrls.has(norm)) continue;
+    seenUrls.add(norm);
+
+    const incomingMeta = extractProjectMatchMeta(item.url, item.label);
+
+    // 1. Try matching an existing row missing this side (Live vs GitHub) by slug/token similarity
+    let matchIdx = next.findIndex((row) => {
+      if (incomingMeta.isRepo && row.githubUrl.trim()) return false;
+      if (!incomingMeta.isRepo && row.liveUrl.trim()) return false;
+      const existingUrl = incomingMeta.isRepo ? row.liveUrl : row.githubUrl;
+      const existingMeta = existingUrl
+        ? extractProjectMatchMeta(existingUrl, row.name)
+        : {
+            compactKey: row.name.toLowerCase().replace(/[^a-z0-9]/g, ""),
+            tokens: row.name
+              .toLowerCase()
+              .split(/[^a-z0-9]+/)
+              .filter((t) => t.length >= 2),
+          };
+      return projectKeysMatch(incomingMeta, existingMeta);
+    });
+
+    // 2. Fallback: pair adjacent Live + GitHub links extracted consecutively from the PDF
+    if (matchIdx === -1 && lastAddedIndex >= 0 && lastAddedIndex < next.length) {
+      const candidate = next[lastAddedIndex];
+      const complementary =
+        (incomingMeta.isRepo && candidate.liveUrl && !candidate.githubUrl) ||
+        (!incomingMeta.isRepo && candidate.githubUrl && !candidate.liveUrl);
+      if (complementary) {
+        matchIdx = lastAddedIndex;
+      }
+    }
+
+    if (matchIdx >= 0) {
+      const existing = next[matchIdx];
+      if (incomingMeta.isRepo) {
+        next[matchIdx] = {
+          ...existing,
+          name: incomingMeta.cleanName || existing.name,
+          githubUrl: item.url,
+        };
+      } else {
+        next[matchIdx] = {
+          ...existing,
+          name: existing.name || incomingMeta.cleanName,
+          liveUrl: item.url,
+        };
+      }
+      lastAddedIndex = -1;
+    } else {
+      next.push({
+        id: `proj-link-${crypto.randomUUID()}`,
+        name: incomingMeta.cleanName,
+        liveUrl: incomingMeta.isRepo ? "" : item.url,
+        githubUrl: incomingMeta.isRepo ? item.url : "",
+      });
+      lastAddedIndex = next.length - 1;
+    }
+  }
+
+  return next;
+}
+
+function flattenProjectEntriesToLinks(
+  entries: ProjectLinkEntry[]
+): ExtraProfileLink[] {
+  const flat: ExtraProfileLink[] = [];
+  for (const entry of entries) {
+    const baseName = entry.name.trim() || "Project";
+    if (entry.liveUrl.trim()) {
+      flat.push({
+        id: `${entry.id}-live`,
+        label: `${baseName} (Live)`,
+        url: entry.liveUrl.trim(),
+      });
+    }
+    if (entry.githubUrl.trim()) {
+      flat.push({
+        id: `${entry.id}-github`,
+        label: `${baseName} (GitHub)`,
+        url: entry.githubUrl.trim(),
+      });
+    }
+  }
+  return flat;
+}
+
 function collectClickableLinks(
   resumeText: string,
   profileLinks: ProfileLinks,
@@ -1542,11 +1751,52 @@ function isSectionHeading(line: string): boolean {
   return trimmed === trimmed.toUpperCase() && !trimmed.endsWith(".");
 }
 
+function splitProjectHeaderLine(
+  rawLine: string
+): { title: string; separator: string; rest: string } | null {
+  const trimmed = rawLine.trim();
+  if (!trimmed || /^[•\-*]\s+/.test(trimmed)) return null;
+
+  const stripBold = (s: string) => s.replace(/\*\*/g, "").trim();
+
+  // Case 1: Pipe-delimited project header (e.g. "**BuyME** | [Live](...) | [GitHub](...)" or "3D Product Showcase | Live | GitHub")
+  const pipeIdx = trimmed.indexOf("|");
+  if (pipeIdx > 0) {
+    const title = stripBold(trimmed.slice(0, pipeIdx));
+    const rest = stripBold(trimmed.slice(pipeIdx + 1));
+    if (title && title.length <= 90 && !/^https?:\/\//i.test(title)) {
+      return { title, separator: " | ", rest };
+    }
+  }
+
+  // Case 2: Colon-delimited project header (e.g. "3D Product Showcase: Interactive WebGL Concept | [Live](...)")
+  const colonIdx = trimmed.indexOf(":");
+  if (colonIdx > 0 && !/^https?:\/\//i.test(trimmed)) {
+    const title = stripBold(trimmed.slice(0, colonIdx));
+    const rest = stripBold(trimmed.slice(colonIdx + 1));
+    if (title && title.length <= 75) {
+      return { title, separator: ": ", rest };
+    }
+  }
+
+  // Case 3: Short standalone project title line (not a full sentence)
+  const cleanTitle = stripBold(trimmed);
+  const looksLikeSentence =
+    cleanTitle.length > 80 ||
+    (cleanTitle.endsWith(".") && !/\b(?:Inc|Corp|Ltd|Co)\.$/.test(cleanTitle));
+  if (!looksLikeSentence && cleanTitle.length >= 2) {
+    return { title: cleanTitle, separator: "", rest: "" };
+  }
+
+  return null;
+}
+
 function buildPrintableResumeHtml(
   content: string,
   docKind: "resume" | "cover",
   title: string,
-  template: ResumeTemplate
+  template: ResumeTemplate,
+  fitOnePage = true
 ): string {
   const isCenteredHeader =
     TEMPLATE_PAPER_STYLES[template.id].headerAlign === "center";
@@ -1580,6 +1830,7 @@ function buildPrintableResumeHtml(
   } else {
     let headerLineCount = 0;
     let passedFirstSection = false;
+    let currentSection = "";
 
     for (const rawLine of lines) {
       const trimmed = rawLine.trim();
@@ -1591,14 +1842,15 @@ function buildPrintableResumeHtml(
       if (isSectionHeading(trimmed) && headerLineCount > 0) {
         closeList();
         passedFirstSection = true;
-        blocks.push(`<h2>${escapeHtml(trimmed)}</h2>`);
+        currentSection = trimmed.replace(/^#{1,3}\s+/, "").replace(/:$/, "").trim();
+        blocks.push(`<h2>${escapeHtml(currentSection)}</h2>`);
         continue;
       }
 
       if (!passedFirstSection && headerLineCount < 3) {
         closeList();
         if (headerLineCount === 0) {
-          blocks.push(`<h1 class="candidate-name">${escapeHtml(trimmed)}</h1>`);
+          blocks.push(`<h1 class="candidate-name">${escapeHtml(trimmed.replace(/\*\*/g, ""))}</h1>`);
         } else {
           blocks.push(
             `<p class="contact-line">${linkifyEscapedHtml(escapeHtml(trimmed), { compactUrlDisplay: true })}</p>`
@@ -1617,17 +1869,145 @@ function buildPrintableResumeHtml(
         blocks.push(`<li>${linkifyEscapedHtml(escapeHtml(bulletBody))}</li>`);
       } else {
         closeList();
+        const isProjectsSection = /PROJECT/i.test(currentSection);
+        const projectParts = isProjectsSection
+          ? splitProjectHeaderLine(trimmed)
+          : null;
+        if (projectParts) {
+          const restHtml = projectParts.rest
+            ? `<span class="project-sep">${escapeHtml(projectParts.separator)}</span>${linkifyEscapedHtml(escapeHtml(projectParts.rest))}`
+            : "";
+          blocks.push(
+            `<p class="project-line"><strong class="project-title">${escapeHtml(projectParts.title)}</strong>${restHtml}</p>`
+          );
+          continue;
+        }
+        const cleanLine = trimmed.replace(/\*\*/g, "");
         const looksLikeRoleLine =
-          trimmed.includes("|") ||
-          /\b(19|20)\d{2}\b/.test(trimmed) ||
-          /Present/i.test(trimmed);
+          cleanLine.includes("|") ||
+          /\b(19|20)\d{2}\b/.test(cleanLine) ||
+          /Present/i.test(cleanLine);
         blocks.push(
-          `<p class="${looksLikeRoleLine ? "role-line" : "body-line"}">${linkifyEscapedHtml(escapeHtml(trimmed))}</p>`
+          `<p class="${looksLikeRoleLine ? "role-line" : "body-line"}">${linkifyEscapedHtml(escapeHtml(cleanLine))}</p>`
         );
       }
     }
     closeList();
   }
+
+  const shouldFitOnePage = fitOnePage && docKind === "resume";
+
+  const fitOnePageScript = shouldFitOnePage
+    ? `<script>
+    (function () {
+      function fitToOneA4Page() {
+        var sheet = document.querySelector(".sheet");
+        if (!sheet) return;
+        var root = document.documentElement;
+        var TARGET_MAX = 1045;
+        var SPARSE_MIN = Math.round(TARGET_MAX * 0.78);
+        var SPARSE_IDEAL = Math.round(TARGET_MAX * 0.91);
+
+        var setVars = function (fontPt, lh, secGap, roleGap, bulletGap, namePt, headPt) {
+          root.style.setProperty("--pdf-font-size", fontPt.toFixed(2) + "pt");
+          root.style.setProperty("--pdf-line-height", lh.toFixed(2));
+          root.style.setProperty("--pdf-section-gap", secGap.toFixed(1) + "px");
+          root.style.setProperty("--pdf-role-gap", roleGap.toFixed(1) + "px");
+          root.style.setProperty("--pdf-bullet-gap", bulletGap.toFixed(1) + "px");
+          root.style.setProperty("--pdf-name-size", namePt.toFixed(2) + "pt");
+          root.style.setProperty("--pdf-heading-size", headPt.toFixed(2) + "pt");
+        };
+
+        var measureHeight = function () {
+          var cs = window.getComputedStyle(sheet);
+          var padY = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+          return Math.max(0, sheet.scrollHeight - padY);
+        };
+
+        sheet.style.zoom = "";
+        sheet.style.transform = "";
+        setVars(10.0, 1.38, 14, 7, 3.5, 17.5, 10.0);
+
+        var h = measureHeight();
+        if (h > TARGET_MAX) {
+          var compressSteps = 10;
+          for (var i = 1; i <= compressSteps; i++) {
+            var t = i / compressSteps;
+            setVars(
+              10.0 - 1.6 * t,
+              1.38 - 0.20 * t,
+              14 - 7 * t,
+              7 - 3.5 * t,
+              3.5 - 1.7 * t,
+              17.5 - 2.5 * t,
+              10.0 - 1.2 * t
+            );
+            h = measureHeight();
+            if (h <= TARGET_MAX) break;
+          }
+          if (h > TARGET_MAX) {
+            var scale = Math.max(0.76, Math.floor((1038 / h) * 1000) / 1000);
+            if ("zoom" in sheet.style) {
+              sheet.style.zoom = String(scale);
+            } else {
+              sheet.style.transformOrigin = "top center";
+              sheet.style.transform = "scale(" + scale + ")";
+            }
+          }
+        } else if (h > 120 && h < SPARSE_MIN) {
+          var relaxSteps = 8;
+          var lastGood = 0;
+          for (var j = 1; j <= relaxSteps; j++) {
+            var u = j / relaxSteps;
+            setVars(
+              10.0 + 1.0 * u,
+              1.38 + 0.16 * u,
+              14 + 8 * u,
+              7 + 4 * u,
+              3.5 + 3.5 * u,
+              17.5 + 1.5 * u,
+              10.0 + 0.8 * u
+            );
+            h = measureHeight();
+            if (h > TARGET_MAX) {
+              var back = lastGood / relaxSteps;
+              setVars(
+                10.0 + 1.0 * back,
+                1.38 + 0.16 * back,
+                14 + 8 * back,
+                7 + 4 * back,
+                3.5 + 3.5 * back,
+                17.5 + 1.5 * back,
+                10.0 + 0.8 * back
+              );
+              break;
+            }
+            lastGood = j;
+            if (h >= SPARSE_IDEAL) break;
+          }
+        }
+      }
+
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", fitToOneA4Page);
+      } else {
+        fitToOneA4Page();
+      }
+      window.addEventListener("beforeprint", fitToOneA4Page);
+      window.addEventListener("load", function () {
+        fitToOneA4Page();
+        setTimeout(function () {
+          fitToOneA4Page();
+          window.print();
+        }, 220);
+      });
+    })();
+  </script>`
+    : `<script>
+    window.addEventListener("load", function () {
+      setTimeout(function () { window.print(); }, 220);
+    });
+  </script>`;
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -1636,8 +2016,17 @@ function buildPrintableResumeHtml(
   <title>${escapeHtml(title)}</title>
   <style>
     @page {
-      size: auto;
-      margin: 10mm;
+      size: A4 portrait;
+      margin: 8mm 10mm;
+    }
+    :root {
+      --pdf-font-size: 10pt;
+      --pdf-line-height: 1.38;
+      --pdf-section-gap: 14px;
+      --pdf-role-gap: 7px;
+      --pdf-bullet-gap: 3.5px;
+      --pdf-name-size: 17.5pt;
+      --pdf-heading-size: 10pt;
     }
     * {
       box-sizing: border-box;
@@ -1648,8 +2037,8 @@ function buildPrintableResumeHtml(
       background: #f3f4f6;
       color: #111827;
       font-family: ${fontStack};
-      font-size: 10.5pt;
-      line-height: 1.42;
+      font-size: var(--pdf-font-size);
+      line-height: var(--pdf-line-height);
       -webkit-print-color-adjust: exact;
       print-color-adjust: exact;
     }
@@ -1678,15 +2067,16 @@ function buildPrintableResumeHtml(
       color: #ffffff;
     }
     .sheet {
-      max-width: 8.5in;
+      width: 190mm;
+      max-width: 190mm;
       margin: 20px auto;
       background: #ffffff;
-      padding: 0.55in 0.65in;
+      padding: 8mm 10mm;
       box-shadow: 0 8px 30px rgba(0, 0, 0, 0.08);
     }
     h1.candidate-name {
       margin: 0 0 4px 0;
-      font-size: 18pt;
+      font-size: var(--pdf-name-size);
       font-weight: 700;
       letter-spacing: 0.02em;
       text-align: ${isCenteredHeader ? "center" : "left"};
@@ -1694,16 +2084,16 @@ function buildPrintableResumeHtml(
     }
     p.contact-line {
       margin: 0 0 3px 0;
-      font-size: 10.5px;
-      line-height: 1.4;
+      font-size: 9.5pt;
+      line-height: 1.35;
       text-align: ${isCenteredHeader ? "center" : "left"};
       color: #374151;
     }
     h2 {
-      margin: 13px 0 6px 0;
+      margin: var(--pdf-section-gap) 0 5px 0;
       padding-bottom: 3px;
       border-bottom: 1.25px solid #1f2937;
-      font-size: 10.5pt;
+      font-size: var(--pdf-heading-size);
       font-weight: 700;
       letter-spacing: 0.06em;
       text-transform: uppercase;
@@ -1711,13 +2101,25 @@ function buildPrintableResumeHtml(
       page-break-after: avoid;
     }
     p.role-line {
-      margin: 8px 0 3px 0;
+      margin: var(--pdf-role-gap) 0 2.5px 0;
       font-weight: 600;
       color: #111827;
       page-break-after: avoid;
     }
+    p.project-line {
+      margin: var(--pdf-role-gap) 0 2.5px 0;
+      color: #1f2937;
+      page-break-after: avoid;
+    }
+    strong.project-title {
+      font-weight: 700;
+      color: #0f172a;
+    }
+    span.project-sep {
+      color: #64748b;
+    }
     p.body-line {
-      margin: 3px 0 5px 0;
+      margin: 2.5px 0 4px 0;
       color: #1f2937;
     }
     p.cover-p {
@@ -1743,11 +2145,11 @@ function buildPrintableResumeHtml(
       height: 6px;
     }
     ul {
-      margin: 3px 0 7px 0;
+      margin: 2.5px 0 6px 0;
       padding-left: 18px;
     }
     li {
-      margin: 2.5px 0;
+      margin: var(--pdf-bullet-gap) 0;
       color: #1f2937;
     }
     @media print {
@@ -1758,10 +2160,11 @@ function buildPrintableResumeHtml(
         display: none !important;
       }
       .sheet {
+        width: 100%;
+        max-width: 100%;
         margin: 0;
         padding: 0;
         box-shadow: none;
-        max-width: 100%;
       }
       a.pdf-link {
         color: #1d4ed8;
@@ -1773,17 +2176,13 @@ function buildPrintableResumeHtml(
 </head>
 <body>
   <div class="toolbar">
-    <span>ATS Single-Column Sheet · ${escapeHtml(template.name)} (${escapeHtml(template.atsScore)})</span>
+    <span>ATS Single-Column Sheet · ${escapeHtml(template.name)} (${escapeHtml(template.atsScore)})${shouldFitOnePage ? " · 1-Page A4 Portrait" : " · A4 Portrait"}</span>
     <button onclick="window.print()">Print / Save as PDF</button>
   </div>
   <main class="sheet">
     ${blocks.join("\n    ")}
   </main>
-  <script>
-    window.addEventListener("load", function () {
-      setTimeout(function () { window.print(); }, 220);
-    });
-  </script>
+  ${fitOnePageScript}
 </body>
 </html>`;
 }
@@ -1792,6 +2191,7 @@ type PaperBlock =
   | { kind: "name"; text: string; subtitle?: string }
   | { kind: "contact"; text: string }
   | { kind: "heading"; text: string }
+  | { kind: "project-title"; title: string; separator: string; rest: string }
   | { kind: "role"; text: string }
   | { kind: "skills"; label: string; rest: string }
   | { kind: "bullet"; text: string }
@@ -1864,6 +2264,20 @@ function parseResumeToBlocks(
       continue;
     }
 
+    const isProjectsSection = /PROJECT/i.test(currentSection);
+    if (isProjectsSection) {
+      const projectParts = splitProjectHeaderLine(trimmed);
+      if (projectParts) {
+        blocks.push({
+          kind: "project-title",
+          title: projectParts.title,
+          separator: projectParts.separator,
+          rest: projectParts.rest,
+        });
+        continue;
+      }
+    }
+
     const skillMatch = /^([A-Za-z][A-Za-z0-9 &/+\-]{1,32}):\s+(.+)$/.exec(
       trimmed
     );
@@ -1913,12 +2327,16 @@ const WhitePdfPaperSheet = React.memo(function WhitePdfPaperSheet({
   blocks,
   template,
   docKind = "resume",
+  fitOnePage = true,
   onEditSectionTitle,
+  onDeleteSectionTitle,
 }: {
   blocks: PaperBlock[];
   template: ResumeTemplate;
   docKind?: "resume" | "cover";
+  fitOnePage?: boolean;
   onEditSectionTitle?: (heading: string) => void;
+  onDeleteSectionTitle?: (heading: string) => void;
 }) {
   const style = TEMPLATE_PAPER_STYLES[template.id];
   const isCenteredHeader = style.headerAlign === "center";
@@ -1927,10 +2345,153 @@ const WhitePdfPaperSheet = React.memo(function WhitePdfPaperSheet({
       ? 'Georgia, "Times New Roman", Times, serif'
       : 'var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif';
 
+  const shouldFitOnePage = fitOnePage && docKind === "resume";
+  const sheetRef = React.useRef<HTMLDivElement | null>(null);
+  const contentRef = React.useRef<HTMLDivElement | null>(null);
+
+  React.useLayoutEffect(() => {
+    const sheetEl = sheetRef.current;
+    const contentEl = contentRef.current;
+    if (!sheetEl || !contentEl) return;
+
+    const resetVars = () => {
+      contentEl.style.removeProperty("--sheet-font-size");
+      contentEl.style.removeProperty("--sheet-line-height");
+      contentEl.style.removeProperty("--sheet-section-gap");
+      contentEl.style.removeProperty("--sheet-role-gap");
+      contentEl.style.removeProperty("--sheet-bullet-gap");
+      contentEl.style.removeProperty("--sheet-name-size");
+      contentEl.style.removeProperty("--sheet-heading-size");
+      contentEl.style.zoom = "";
+      sheetEl.style.minHeight = "";
+    };
+
+    if (!shouldFitOnePage) {
+      resetVars();
+      return;
+    }
+
+    const fit = () => {
+      const sheetWidth = sheetEl.clientWidth;
+      if (sheetWidth < 260) return;
+      const cs = window.getComputedStyle(sheetEl);
+      const padX =
+        (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+      const padY =
+        (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+      const innerWidth = Math.max(220, sheetWidth - padX);
+      // A4 portrait ratio (210mm x 297mm); printable box (190mm x 281mm)
+      const a4FullHeight = Math.round(sheetWidth * (297 / 210));
+      sheetEl.style.minHeight = `${a4FullHeight}px`;
+
+      const targetMax = Math.max(
+        420,
+        Math.round(innerWidth * (281 / 190)) - Math.round(padY * 0.15)
+      );
+      const sparseMin = Math.round(targetMax * 0.78);
+      const sparseIdeal = Math.round(targetMax * 0.91);
+
+      const setVars = (
+        fontPx: number,
+        lh: number,
+        secGap: number,
+        roleGap: number,
+        bulletGap: number,
+        namePx: number,
+        headPx: number
+      ) => {
+        contentEl.style.setProperty("--sheet-font-size", `${fontPx.toFixed(2)}px`);
+        contentEl.style.setProperty("--sheet-line-height", lh.toFixed(2));
+        contentEl.style.setProperty("--sheet-section-gap", `${secGap.toFixed(1)}px`);
+        contentEl.style.setProperty("--sheet-role-gap", `${roleGap.toFixed(1)}px`);
+        contentEl.style.setProperty(
+          "--sheet-bullet-gap",
+          `${bulletGap.toFixed(1)}px`
+        );
+        contentEl.style.setProperty("--sheet-name-size", `${namePx.toFixed(2)}px`);
+        contentEl.style.setProperty(
+          "--sheet-heading-size",
+          `${headPx.toFixed(2)}px`
+        );
+      };
+
+      contentEl.style.zoom = "";
+      setVars(12.5, 1.42, 16, 6, 3, 20, 12);
+
+      let h = contentEl.scrollHeight;
+      if (h > targetMax) {
+        const steps = 10;
+        for (let i = 1; i <= steps; i++) {
+          const t = i / steps;
+          setVars(
+            12.5 - 2.3 * t,
+            1.42 - 0.22 * t,
+            16 - 9 * t,
+            6 - 3 * t,
+            3 - 1.5 * t,
+            20 - 3 * t,
+            12 - 1.5 * t
+          );
+          h = contentEl.scrollHeight;
+          if (h <= targetMax) break;
+        }
+        if (h > targetMax) {
+          const scale = Math.max(
+            0.76,
+            Math.floor(((targetMax - 6) / h) * 1000) / 1000
+          );
+          contentEl.style.zoom = String(scale);
+        }
+      } else if (h > 140 && h < sparseMin) {
+        const steps = 8;
+        let lastGood = 0;
+        for (let j = 1; j <= steps; j++) {
+          const u = j / steps;
+          setVars(
+            12.5 + 1.3 * u,
+            1.42 + 0.16 * u,
+            16 + 8 * u,
+            6 + 4 * u,
+            3 + 3.5 * u,
+            20 + 2 * u,
+            12 + 1 * u
+          );
+          h = contentEl.scrollHeight;
+          if (h > targetMax) {
+            const back = lastGood / steps;
+            setVars(
+              12.5 + 1.3 * back,
+              1.42 + 0.16 * back,
+              16 + 8 * back,
+              6 + 4 * back,
+              3 + 3.5 * back,
+              20 + 2 * back,
+              12 + 1 * back
+            );
+            break;
+          }
+          lastGood = j;
+          if (h >= sparseIdeal) break;
+        }
+      }
+    };
+
+    fit();
+    const ro =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(() => fit())
+        : null;
+    ro?.observe(sheetEl);
+    return () => {
+      ro?.disconnect();
+    };
+  }, [blocks, shouldFitOnePage, template.id]);
+
   return (
     <div
+      ref={sheetRef}
       data-testid="white-pdf-paper-sheet"
-      className="mx-auto w-full max-w-[760px] rounded-md p-4 shadow-[0_18px_45px_-16px_rgba(0,0,0,0.45)] sm:p-6"
+      className="relative mx-auto w-full max-w-[760px] rounded-md p-4 shadow-[0_18px_45px_-16px_rgba(0,0,0,0.45)] sm:p-6"
       style={{
         backgroundColor: "#ffffff",
         color: "#111827",
@@ -1939,8 +2500,17 @@ const WhitePdfPaperSheet = React.memo(function WhitePdfPaperSheet({
         fontFamily: paperFontFamily,
       }}
     >
+      {shouldFitOnePage && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute top-2 right-2.5 z-10 hidden items-center gap-1 rounded-full border border-slate-200/90 bg-slate-50/90 px-2 py-0.5 text-[9.5px] font-medium text-slate-500 sm:inline-flex"
+        >
+          <span>1-Page A4 Portrait</span>
+        </div>
+      )}
       {docKind === "cover" ? (
         <div
+          ref={contentRef}
           className="space-y-3 text-[13.5px] leading-relaxed"
           style={{ color: "#1f2937" }}
         >
@@ -1955,7 +2525,14 @@ const WhitePdfPaperSheet = React.memo(function WhitePdfPaperSheet({
           )}
         </div>
       ) : (
-        <div className="space-y-1.5" style={{ color: "#111827" }}>
+        <div
+          ref={contentRef}
+          style={{
+            color: "#111827",
+            fontSize: "var(--sheet-font-size, 12.5px)",
+            lineHeight: "var(--sheet-line-height, 1.42)",
+          }}
+        >
           {blocks.map((block, index) => {
             if (block.kind === "name") {
               return (
@@ -1964,8 +2541,13 @@ const WhitePdfPaperSheet = React.memo(function WhitePdfPaperSheet({
                   className={isCenteredHeader ? "text-center" : "text-left"}
                 >
                   <h3
-                    className="text-lg font-bold tracking-[0.03em] sm:text-xl"
-                    style={{ color: "#0f172a", fontFamily: paperFontFamily }}
+                    className="font-bold tracking-[0.03em]"
+                    style={{
+                      color: "#0f172a",
+                      fontFamily: paperFontFamily,
+                      fontSize: "var(--sheet-name-size, 20px)",
+                      lineHeight: 1.2,
+                    }}
                   >
                     {renderClickableText(block.text)}
                   </h3>
@@ -1985,7 +2567,7 @@ const WhitePdfPaperSheet = React.memo(function WhitePdfPaperSheet({
               return (
                 <p
                   key={index}
-                  className={`max-w-full text-[9px] leading-snug tracking-[-0.015em] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:overflow-x-auto sm:text-[9.5px] sm:whitespace-nowrap ${isLastContact ? "mb-1 pb-2.5" : "pb-0.5"} ${
+                  className={`max-w-full text-[9px] leading-snug tracking-[-0.015em] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:overflow-x-auto sm:text-[9.5px] sm:whitespace-nowrap ${isLastContact ? "mb-1 pb-2" : "pb-0.5"} ${
                     isCenteredHeader ? "text-center" : "text-left"
                   }`}
                   style={{
@@ -2001,39 +2583,87 @@ const WhitePdfPaperSheet = React.memo(function WhitePdfPaperSheet({
               return (
                 <div
                   key={index}
-                  className="group/sec mt-4 flex items-center justify-between gap-2 pb-1"
+                  className="group/sec flex items-center justify-between gap-2 pb-1"
                   style={{
+                    marginTop: "var(--sheet-section-gap, 16px)",
+                    marginBottom: "4px",
                     borderBottom: "1.5px solid #1f2937",
                   }}
                 >
                   <h4
-                    className="text-[11.5px] font-bold tracking-[0.08em] uppercase sm:text-xs"
+                    className="font-bold tracking-[0.08em] uppercase"
                     style={{
                       color: "#0f172a",
                       fontFamily: paperFontFamily,
+                      fontSize: "var(--sheet-heading-size, 12px)",
+                      lineHeight: 1.25,
                     }}
                   >
                     {block.text}
                   </h4>
-                  {onEditSectionTitle && (
-                    <button
-                      type="button"
-                      onClick={() => onEditSectionTitle(block.text)}
-                      className="inline-flex items-center gap-1 rounded-full border border-slate-300 bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-700 opacity-0 transition-opacity hover:bg-slate-200 focus-visible:opacity-100 group-hover/sec:opacity-100"
-                    >
-                      <AppIcon name="edit" size={11} />
-                      <span>Edit</span>
-                    </button>
+                  {(onEditSectionTitle || onDeleteSectionTitle) && (
+                    <div className="flex items-center gap-1 opacity-0 transition-opacity focus-within:opacity-100 group-hover/sec:opacity-100">
+                      {onEditSectionTitle && (
+                        <button
+                          type="button"
+                          onClick={() => onEditSectionTitle(block.text)}
+                          className="inline-flex items-center gap-1 rounded-full border border-slate-300 bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-700 hover:bg-slate-200"
+                        >
+                          <AppIcon name="edit" size={11} />
+                          <span>Edit</span>
+                        </button>
+                      )}
+                      {onDeleteSectionTitle && (
+                        <button
+                          type="button"
+                          onClick={() => onDeleteSectionTitle(block.text)}
+                          aria-label={`Delete ${block.text} section`}
+                          className="inline-flex items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-[10px] font-semibold text-rose-700 hover:bg-rose-100"
+                        >
+                          <AppIcon name="trash" size={11} />
+                          <span>Delete</span>
+                        </button>
+                      )}
+                    </div>
                   )}
                 </div>
+              );
+            }
+            if (block.kind === "project-title") {
+              return (
+                <p
+                  key={index}
+                  style={{
+                    color: "#1f2937",
+                    paddingTop: "var(--sheet-role-gap, 6px)",
+                  }}
+                >
+                  <strong
+                    className="font-bold"
+                    style={{ color: "#0f172a" }}
+                  >
+                    {block.title}
+                  </strong>
+                  {block.rest ? (
+                    <>
+                      <span style={{ color: "#64748b" }}>{block.separator}</span>
+                      <span style={{ color: "#1f2937", fontWeight: 400 }}>
+                        {renderClickableText(block.rest)}
+                      </span>
+                    </>
+                  ) : null}
+                </p>
               );
             }
             if (block.kind === "role") {
               return (
                 <p
                   key={index}
-                  className="pt-1.5 text-[13px] font-semibold"
-                  style={{ color: "#1f2937" }}
+                  className="font-semibold"
+                  style={{
+                    color: "#1f2937",
+                    paddingTop: "var(--sheet-role-gap, 6px)",
+                  }}
                 >
                   {renderClickableText(block.text)}
                 </p>
@@ -2043,8 +2673,10 @@ const WhitePdfPaperSheet = React.memo(function WhitePdfPaperSheet({
               return (
                 <p
                   key={index}
-                  className="text-[12.5px] leading-relaxed"
-                  style={{ color: "#1f2937" }}
+                  style={{
+                    color: "#1f2937",
+                    marginTop: "var(--sheet-bullet-gap, 3px)",
+                  }}
                 >
                   <span style={{ color: "#0f172a", fontWeight: 600 }}>
                     {block.label}:
@@ -2059,8 +2691,11 @@ const WhitePdfPaperSheet = React.memo(function WhitePdfPaperSheet({
               return (
                 <div
                   key={index}
-                  className="flex items-start gap-2 pl-2 text-[12.5px] leading-relaxed"
-                  style={{ color: "#1f2937" }}
+                  className="flex items-start gap-2 pl-2"
+                  style={{
+                    color: "#1f2937",
+                    marginTop: "var(--sheet-bullet-gap, 3px)",
+                  }}
                 >
                   <span
                     aria-hidden="true"
@@ -2079,8 +2714,10 @@ const WhitePdfPaperSheet = React.memo(function WhitePdfPaperSheet({
               return (
                 <p
                   key={index}
-                  className="text-[12.5px] leading-relaxed"
-                  style={{ color: "#1f2937" }}
+                  style={{
+                    color: "#1f2937",
+                    marginTop: "var(--sheet-bullet-gap, 3px)",
+                  }}
                 >
                   {renderClickableText(block.text)}
                 </p>
@@ -2407,11 +3044,11 @@ type CreateFormPaneProps = {
   onRemoveEducationLink: (id: string) => void;
   projects: string;
   onProjectsChange: (val: string) => void;
-  projectLinks: ExtraProfileLink[];
+  projectLinks: ProjectLinkEntry[];
   onAddProjectLink: () => void;
   onUpdateProjectLink: (
     id: string,
-    field: "label" | "url",
+    field: "name" | "liveUrl" | "githubUrl",
     value: string
   ) => void;
   onRemoveProjectLink: (id: string) => void;
@@ -2694,6 +3331,91 @@ function EntryLinksList({
             size="icon"
             aria-label={removeAriaLabel}
             onClick={() => onRemove(link.id)}
+            className="h-9 w-9 shrink-0 rounded-xl border border-[var(--surface-border)] bg-[var(--surface-pill)] text-muted-foreground hover:border-rose-500/30 hover:bg-rose-500/10 hover:text-rose-600 dark:hover:border-rose-500/30 dark:hover:bg-[var(--surface-pill-hover)] dark:hover:text-rose-400"
+          >
+            <AppIcon name="trash" size={16} />
+          </Button>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function ProjectLinksList({
+  projects,
+  onUpdate,
+  onRemove,
+}: {
+  projects: ProjectLinkEntry[];
+  onUpdate: (
+    id: string,
+    field: "name" | "liveUrl" | "githubUrl",
+    value: string
+  ) => void;
+  onRemove: (id: string) => void;
+}) {
+  if (projects.length === 0) return null;
+  return (
+    <div className="space-y-2.5 pt-1">
+      <div className="text-[11px] font-medium text-muted-foreground">
+        Project Links (1 row per project · Live + GitHub)
+      </div>
+      {projects.map((proj) => (
+        <div
+          key={proj.id}
+          className="grid items-end gap-2 rounded-xl border border-[var(--surface-border)] bg-[var(--surface-card)]/60 p-2.5 sm:grid-cols-[minmax(0,0.85fr)_minmax(0,1fr)_minmax(0,1fr)_auto]"
+        >
+          <div className="space-y-1">
+            <Label
+              htmlFor={`rb-proj-name-${proj.id}`}
+              className="text-[11px] font-medium text-muted-foreground"
+            >
+              Project Name
+            </Label>
+            <Input
+              id={`rb-proj-name-${proj.id}`}
+              className={GLASS_INPUT_CLASS}
+              value={proj.name}
+              onChange={(e) => onUpdate(proj.id, "name", e.target.value)}
+              placeholder="e.g. BuyME"
+            />
+          </div>
+          <div className="space-y-1">
+            <Label
+              htmlFor={`rb-proj-live-${proj.id}`}
+              className="text-[11px] font-medium text-muted-foreground"
+            >
+              Live URL
+            </Label>
+            <Input
+              id={`rb-proj-live-${proj.id}`}
+              className={GLASS_INPUT_CLASS}
+              value={proj.liveUrl}
+              onChange={(e) => onUpdate(proj.id, "liveUrl", e.target.value)}
+              placeholder="https://app.vercel.app"
+            />
+          </div>
+          <div className="space-y-1">
+            <Label
+              htmlFor={`rb-proj-gh-${proj.id}`}
+              className="text-[11px] font-medium text-muted-foreground"
+            >
+              GitHub URL
+            </Label>
+            <Input
+              id={`rb-proj-gh-${proj.id}`}
+              className={GLASS_INPUT_CLASS}
+              value={proj.githubUrl}
+              onChange={(e) => onUpdate(proj.id, "githubUrl", e.target.value)}
+              placeholder="https://github.com/you/repo"
+            />
+          </div>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label={`Remove ${proj.name || "project"} links`}
+            onClick={() => onRemove(proj.id)}
             className="h-9 w-9 shrink-0 rounded-xl border border-[var(--surface-border)] bg-[var(--surface-pill)] text-muted-foreground hover:border-rose-500/30 hover:bg-rose-500/10 hover:text-rose-600 dark:hover:border-rose-500/30 dark:hover:bg-[var(--surface-pill-hover)] dark:hover:text-rose-400"
           >
             <AppIcon name="trash" size={16} />
@@ -3529,10 +4251,18 @@ const CreateFormPane = React.memo(function CreateFormPane({
                     draggedSectionKey !== sectionKey
                   }
                   headerAction={headerAction}
-                  canRemove={Boolean(customSec)}
+                  canRemove={sectionOrder.length > 1}
                   onRemove={
-                    customSec
-                      ? () => onRemoveCustomSection(customSec.id)
+                    sectionOrder.length > 1
+                      ? () => {
+                          if (customSec) {
+                            onRemoveCustomSection(customSec.id);
+                          } else {
+                            onSectionOrderChange(
+                              sectionOrder.filter((k) => k !== sectionKey)
+                            );
+                          }
+                        }
                       : undefined
                   }
                   onMoveOffset={moveSectionByOffset}
@@ -3622,15 +4352,8 @@ const CreateFormPane = React.memo(function CreateFormPane({
                         onChange={(e) => onProjectsChange(e.target.value)}
                         placeholder="Notable builds or links..."
                       />
-                      <EntryLinksList
-                        heading="Project Links (GitHub / Live)"
-                        labelTitle="Project Name"
-                        labelPlaceholder="e.g. JobPilot AI"
-                        urlTitle="GitHub / Live URL"
-                        urlPlaceholder="https://github.com/you/project"
-                        removeAriaLabel="Remove project link"
-                        idPrefix="rb-proj-link"
-                        links={projectLinks}
+                      <ProjectLinksList
+                        projects={projectLinks}
                         onUpdate={onUpdateProjectLink}
                         onRemove={onRemoveProjectLink}
                       />
@@ -3650,6 +4373,31 @@ const CreateFormPane = React.memo(function CreateFormPane({
               );
             })}
           </div>
+
+          {/* Restore any removed built-in sections in 1 click */}
+          {(() => {
+            const removedBuiltIns = DEFAULT_SECTION_ORDER.filter(
+              (key) => !sectionOrder.includes(key)
+            );
+            if (removedBuiltIns.length === 0) return null;
+            return (
+              <div className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-dashed border-[var(--surface-border)] bg-black/[0.015] px-3.5 py-2.5 dark:bg-[var(--surface-subcard,#101115)]">
+                <span className="mr-1 text-[11px] font-medium text-muted-foreground">
+                  Add back section:
+                </span>
+                {removedBuiltIns.map((key) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => onSectionOrderChange([...sectionOrder, key])}
+                    className="inline-flex h-7 items-center rounded-full border border-[var(--surface-border)] bg-[var(--surface-pill)] px-2.5 text-[11px] font-medium text-foreground transition-colors hover:bg-[var(--surface-pill-hover)]"
+                  >
+                    + {getShortSectionLabel(key, customSections)}
+                  </button>
+                ))}
+              </div>
+            );
+          })()}
 
           {/* Add Custom Section Bar */}
           <CustomSectionsAdderCard onAddCustomSection={onAddCustomSection} />
@@ -4300,6 +5048,8 @@ type LivePreviewSheetProps = {
   customSections: CustomResumeSection[];
   copiedKey: string | null;
   savedApplied: boolean;
+  fitOnePage: boolean;
+  onToggleFitOnePage: () => void;
   onCopy: (kind: "resume" | "cover") => void;
   onDownload: (kind: "resume" | "cover") => void;
   onSaveToApplied: () => void;
@@ -4322,6 +5072,8 @@ const LivePreviewSheet = React.memo(function LivePreviewSheet({
   customSections,
   copiedKey,
   savedApplied,
+  fitOnePage,
+  onToggleFitOnePage,
   onCopy,
   onDownload,
   onSaveToApplied,
@@ -4500,6 +5252,30 @@ const LivePreviewSheet = React.memo(function LivePreviewSheet({
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
+            {previewKind === "resume" && (
+              <button
+                type="button"
+                role="switch"
+                aria-checked={fitOnePage}
+                onClick={onToggleFitOnePage}
+                title="Automatically size typography and spacing to fit strictly on 1 A4 Portrait page"
+                className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors ${
+                  fitOnePage
+                    ? "border-[var(--accent,var(--primary))]/40 bg-[var(--accent,var(--primary))]/12 text-[var(--accent,var(--primary))]"
+                    : "border-[var(--surface-border)] bg-[var(--surface-pill)] text-muted-foreground hover:bg-[var(--surface-pill-hover)] hover:text-foreground"
+                }`}
+              >
+                <span
+                  aria-hidden="true"
+                  className={`size-1.5 rounded-full ${
+                    fitOnePage
+                      ? "bg-[var(--accent,var(--primary))]"
+                      : "bg-muted-foreground/50"
+                  }`}
+                />
+                <span>1-Page Fit</span>
+              </button>
+            )}
             <Button
               type="button"
               variant="ghost"
@@ -4600,6 +5376,7 @@ const LivePreviewSheet = React.memo(function LivePreviewSheet({
             blocks={displayedBlocks}
             template={selectedTemplate}
             docKind={previewKind}
+            fitOnePage={fitOnePage}
           />
         </div>
       </div>
@@ -4908,6 +5685,162 @@ function serializeEditableSections(sections: EditableResumeSection[]): string {
   return blocks.join("\n\n");
 }
 
+function classifyTemplateSectionLabel(
+  label: string
+): ("summary" | "skills" | "experience" | "education" | "projects")[] {
+  const lower = label.trim().toLowerCase();
+  if (!lower || /^header\b/.test(lower)) return [];
+  if (/summary|profile|objective|research interests/.test(lower)) {
+    return ["summary"];
+  }
+  if (/projects?\s*&\s*internships?/.test(lower)) {
+    return ["projects", "experience"];
+  }
+  if (
+    /project|architecture|highlight|launch|case stud|models?\s*&\s*pipeline|remote outcome|zero-to-one/.test(
+      lower
+    )
+  ) {
+    return ["projects"];
+  }
+  if (/experience|employment|work history|internship/.test(lower)) {
+    return ["experience"];
+  }
+  if (/skill|competenc|stack|capabilit|tool|leadership area/.test(lower)) {
+    return ["skills"];
+  }
+  if (/education|coursework|academic/.test(lower)) {
+    return ["education"];
+  }
+  return [];
+}
+
+function matchesCustomSectionTitle(
+  templateLabel: string,
+  customTitle: string
+): boolean {
+  const a = templateLabel.trim().toLowerCase();
+  const b = customTitle.trim().toLowerCase();
+  if (!a || !b) return false;
+  if (a.includes(b) || b.includes(a)) return true;
+  const tokensA = a
+    .split(/[^a-z0-9]+/)
+    .filter((w) => w.length >= 4 && w !== "and" && w !== "core" && w !== "selected");
+  const tokensB = b
+    .split(/[^a-z0-9]+/)
+    .filter((w) => w.length >= 4 && w !== "and" && w !== "core" && w !== "selected");
+  return tokensA.some((t) =>
+    tokensB.some((u) => u.startsWith(t.slice(0, 5)) || t.startsWith(u.slice(0, 5)))
+  );
+}
+
+function buildSectionOrderForTemplate(
+  template: ResumeTemplate,
+  customSections: CustomResumeSection[]
+): string[] {
+  const ordered: string[] = [];
+  const pushUnique = (key: string) => {
+    if (!ordered.includes(key)) ordered.push(key);
+  };
+
+  for (const label of template.sectionOrder) {
+    const mappedBuiltins = classifyTemplateSectionLabel(label);
+    for (const key of mappedBuiltins) {
+      pushUnique(key);
+    }
+    if (mappedBuiltins.length === 0) {
+      for (const sec of customSections) {
+        if (matchesCustomSectionTitle(label, sec.title)) {
+          pushUnique(`custom:${sec.id}`);
+        }
+      }
+    }
+  }
+
+  // Keep core non-summary sections accessible even if a template doesn't name them explicitly,
+  // while intentionally omitting "summary" when the selected template drops Summary (e.g. FAANG).
+  const coreFallbackKeys = ["skills", "experience", "education", "projects"];
+  for (const key of coreFallbackKeys) {
+    pushUnique(key);
+  }
+
+  for (const sec of customSections) {
+    pushUnique(`custom:${sec.id}`);
+  }
+
+  return ordered.length > 0 ? ordered : DEFAULT_SECTION_ORDER;
+}
+
+function reorderGeneratedResumeForTemplate(
+  markdown: string,
+  template: ResumeTemplate
+): string {
+  if (!markdown.trim()) return markdown;
+  const sections = parseResumeIntoEditableSections(markdown);
+  if (sections.length <= 2) return markdown;
+
+  const headers = sections.filter((s) => s.isHeader);
+  const bodySections = sections.filter((s) => !s.isHeader);
+  if (bodySections.length <= 1) return markdown;
+
+  const templateHasSummary = template.sectionOrder.some((label) =>
+    classifyTemplateSectionLabel(label).includes("summary")
+  );
+
+  // Build ordered slot index for canonical built-in buckets & template custom labels
+  const bucketRank = new Map<string, number>();
+  const customLabels: { label: string; rank: number }[] = [];
+  template.sectionOrder.forEach((label, idx) => {
+    const buckets = classifyTemplateSectionLabel(label);
+    if (buckets.length > 0) {
+      for (const b of buckets) {
+        if (!bucketRank.has(b)) bucketRank.set(b, idx);
+      }
+    } else if (!/^header\b/i.test(label.trim())) {
+      customLabels.push({ label, rank: idx });
+    }
+  });
+
+  const filteredWithRank = bodySections
+    .map((sec, originalIdx) => {
+      const buckets = classifyTemplateSectionLabel(sec.title);
+      const primaryBucket = buckets[0] ?? null;
+      if (!templateHasSummary && primaryBucket === "summary") {
+        return null;
+      }
+      let rank = 1000 + originalIdx;
+      if (primaryBucket && bucketRank.has(primaryBucket)) {
+        rank = bucketRank.get(primaryBucket)!;
+      } else {
+        const customMatch = customLabels.find((c) =>
+          matchesCustomSectionTitle(c.label, sec.title)
+        );
+        if (customMatch) {
+          rank = customMatch.rank;
+        }
+      }
+      return { sec, rank, originalIdx };
+    })
+    .filter(
+      (
+        item
+      ): item is {
+        sec: EditableResumeSection;
+        rank: number;
+        originalIdx: number;
+      } => item !== null
+    );
+
+  filteredWithRank.sort((a, b) =>
+    a.rank !== b.rank ? a.rank - b.rank : a.originalIdx - b.originalIdx
+  );
+
+  return serializeEditableSections([
+    ...headers,
+    ...filteredWithRank.map((item) => item.sec),
+  ]);
+}
+
 type CreateResultsPaneProps = {
   result: BuilderResult | null;
   isBuilding: boolean;
@@ -4924,6 +5857,8 @@ type CreateResultsPaneProps = {
   clickableLinks: { label: string; url: string }[];
   copiedKey: string | null;
   savedApplied: boolean;
+  fitOnePage: boolean;
+  onToggleFitOnePage: () => void;
   activeExportLabel: string;
   onBackToForm: () => void;
   onCopy: () => void;
@@ -4950,6 +5885,8 @@ const CreateResultsPane = React.memo(function CreateResultsPane({
   clickableLinks,
   copiedKey,
   savedApplied,
+  fitOnePage,
+  onToggleFitOnePage,
   activeExportLabel,
   onBackToForm,
   onCopy,
@@ -4991,6 +5928,28 @@ const CreateResultsPane = React.memo(function CreateResultsPane({
     [editableSections, onUpdateGeneratedResume]
   );
 
+  const handleDeleteSectionByIndex = React.useCallback(
+    (index: number) => {
+      const next = editableSections.filter((_, idx) => idx !== index);
+      onUpdateGeneratedResume(serializeEditableSections(next));
+      setFocusedSectionTitle(null);
+    },
+    [editableSections, onUpdateGeneratedResume]
+  );
+
+  const handleDeleteSectionByTitle = React.useCallback(
+    (heading: string) => {
+      const target = heading.trim().toLowerCase();
+      const idx = editableSections.findIndex(
+        (sec) => !sec.isHeader && sec.title.trim().toLowerCase() === target
+      );
+      if (idx >= 0) {
+        handleDeleteSectionByIndex(idx);
+      }
+    },
+    [editableSections, handleDeleteSectionByIndex]
+  );
+
   const diffSummary = React.useMemo(
     () =>
       computeLineDiff(
@@ -5018,6 +5977,30 @@ const CreateResultsPane = React.memo(function CreateResultsPane({
         </Button>
 
         <div className="flex flex-wrap items-center gap-1.5">
+          {resultTab === "resume" && (
+            <button
+              type="button"
+              role="switch"
+              aria-checked={fitOnePage}
+              onClick={onToggleFitOnePage}
+              title="Automatically size typography and spacing to fit strictly on 1 A4 Portrait page"
+              className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors ${
+                fitOnePage
+                  ? "border-[var(--accent,var(--primary))]/40 bg-[var(--accent,var(--primary))]/12 text-[var(--accent,var(--primary))]"
+                  : "border-[var(--surface-border)] bg-[var(--surface-pill)] text-muted-foreground hover:bg-[var(--surface-pill-hover)] hover:text-foreground"
+              }`}
+            >
+              <span
+                aria-hidden="true"
+                className={`size-1.5 rounded-full ${
+                  fitOnePage
+                    ? "bg-[var(--accent,var(--primary))]"
+                    : "bg-muted-foreground/50"
+                }`}
+              />
+              <span>1-Page Fit</span>
+            </button>
+          )}
           {canExportDocument && resultTab === "resume" && (
             <Button
               type="button"
@@ -5297,14 +6280,26 @@ const CreateResultsPane = React.memo(function CreateResultsPane({
                                 Header &amp; Contact
                               </div>
                             ) : (
-                              <Input
-                                value={sec.title}
-                                onChange={(e) =>
-                                  handleSectionChange(idx, "title", e.target.value)
-                                }
-                                aria-label={`Section title ${sec.title}`}
-                                className={`${GLASS_INPUT_CLASS} h-8 text-xs font-semibold uppercase tracking-wider`}
-                              />
+                              <div className="flex items-center gap-2">
+                                <Input
+                                  value={sec.title}
+                                  onChange={(e) =>
+                                    handleSectionChange(idx, "title", e.target.value)
+                                  }
+                                  aria-label={`Section title ${sec.title}`}
+                                  className={`${GLASS_INPUT_CLASS} h-8 flex-1 text-xs font-semibold uppercase tracking-wider`}
+                                />
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon"
+                                  aria-label={`Delete ${sec.title} section`}
+                                  onClick={() => handleDeleteSectionByIndex(idx)}
+                                  className="h-8 w-8 shrink-0 rounded-lg border border-[var(--surface-border)] bg-[var(--surface-pill)] text-muted-foreground hover:border-rose-500/30 hover:bg-rose-500/10 hover:text-rose-600 dark:hover:text-rose-400"
+                                >
+                                  <AppIcon name="trash" size={14} />
+                                </Button>
+                              </div>
                             )}
                             <Textarea
                               rows={Math.min(
@@ -5331,8 +6326,12 @@ const CreateResultsPane = React.memo(function CreateResultsPane({
                     blocks={resumeBlocks}
                     template={sheetTemplate}
                     docKind="resume"
+                    fitOnePage={fitOnePage}
                     onEditSectionTitle={
                       result ? handleEditSectionFromPreview : undefined
+                    }
+                    onDeleteSectionTitle={
+                      result ? handleDeleteSectionByTitle : undefined
                     }
                   />
                 </div>
@@ -5733,17 +6732,28 @@ function buildDraftResumeText({
   experience: string;
   experienceLinks?: ExtraProfileLink[];
   projects: string;
-  projectLinks?: ExtraProfileLink[];
+  projectLinks?: ProjectLinkEntry[];
   education: string;
   educationLinks?: ExtraProfileLink[];
   customSections?: CustomResumeSection[];
   sectionOrder?: string[];
   template: ResumeTemplate;
 }): { text: string; isUserDraft: boolean } {
-  const validExtraLinks = extraLinks.filter((l) => l.url.trim());
+  const validExtraLinks = extraLinks.filter((l) => {
+    if (!l.url.trim()) return false;
+    const cat = classifyResumeLink(l.url)?.category;
+    return !cat || cat === "profile";
+  });
+  const safePortfolioUrl =
+    portfolioUrl.trim() &&
+    classifyResumeLink(portfolioUrl)?.category === "profile"
+      ? portfolioUrl.trim()
+      : "";
   const validExperienceLinks = experienceLinks.filter((l) => l.url.trim());
   const validEducationLinks = educationLinks.filter((l) => l.url.trim());
-  const validProjectLinks = projectLinks.filter((l) => l.url.trim());
+  const validProjectLinks = projectLinks.filter(
+    (p) => p.liveUrl.trim() || p.githubUrl.trim()
+  );
   const validCustomSections = customSections.filter(
     (s) =>
       s.title.trim() ||
@@ -5797,7 +6807,7 @@ function buildDraftResumeText({
     phone.trim(),
     linkedinUrl.trim() ? formatMarkdownLink("LinkedIn", linkedinUrl) : "",
     githubUrl.trim() ? formatMarkdownLink("GitHub", githubUrl) : "",
-    portfolioUrl.trim() ? formatMarkdownLink("Portfolio", portfolioUrl) : "",
+    safePortfolioUrl ? formatMarkdownLink("Portfolio", safePortfolioUrl) : "",
     ...validExtraLinks.map((l) =>
       formatMarkdownLink(l.label.trim() || "Link", l.url)
     ),
@@ -5842,10 +6852,18 @@ function buildDraftResumeText({
         if (projects.trim()) {
           lines.push(projects.trim());
         }
-        for (const link of validProjectLinks) {
-          lines.push(
-            `- ${formatMarkdownLink(link.label.trim() || "Link", link.url)}`
-          );
+        for (const proj of validProjectLinks) {
+          const parts: string[] = [];
+          if (proj.liveUrl.trim()) {
+            parts.push(formatMarkdownLink("Live", proj.liveUrl));
+          }
+          if (proj.githubUrl.trim()) {
+            parts.push(formatMarkdownLink("GitHub", proj.githubUrl));
+          }
+          if (parts.length > 0) {
+            const namePrefix = proj.name.trim() ? `${proj.name.trim()}: ` : "";
+            lines.push(`- ${namePrefix}${parts.join(" | ")}`);
+          }
         }
       }
       return;
@@ -6067,6 +7085,8 @@ function ResumeBuilderWorkspace() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const modeParam = searchParams.get("mode");
+  const isExplicitTailorHandoff =
+    modeParam === "create" || searchParams.get("tailor") === "1";
 
   const {
     settings,
@@ -6114,13 +7134,17 @@ function ResumeBuilderWorkspace() {
   );
 
   const [jobTitle, setJobTitle] = React.useState(
-    selectedJob?.title || workspaceDraft.role || ""
+    isExplicitTailorHandoff ? selectedJob?.title || workspaceDraft.role || "" : ""
   );
   const [company, setCompany] = React.useState(
-    selectedJob?.company || workspaceDraft.company || ""
+    isExplicitTailorHandoff
+      ? selectedJob?.company || workspaceDraft.company || ""
+      : ""
   );
   const [jobDescription, setJobDescription] = React.useState(
-    selectedJob?.fullDescription || workspaceDraft.jobDescription || ""
+    isExplicitTailorHandoff
+      ? selectedJob?.fullDescription || workspaceDraft.jobDescription || ""
+      : ""
   );
   const [provider, setProvider] = React.useState<ProviderId>(
     workspaceDraft.provider
@@ -6152,7 +7176,7 @@ function ResumeBuilderWorkspace() {
     ExtraProfileLink[]
   >([]);
   const [projects, setProjects] = React.useState("");
-  const [projectLinks, setProjectLinks] = React.useState<ExtraProfileLink[]>(
+  const [projectLinks, setProjectLinks] = React.useState<ProjectLinkEntry[]>(
     []
   );
   const [education, setEducation] = React.useState("");
@@ -6179,56 +7203,6 @@ function ResumeBuilderWorkspace() {
   const [resultTab, setResultTab] = React.useState<ResultTab>("resume");
   const [copiedKey, setCopiedKey] = React.useState<string | null>(null);
   const [savedApplied, setSavedApplied] = React.useState(false);
-
-  // Hydrate persistent profile links from localStorage after mount
-  React.useEffect(() => {
-    let cancelled = false;
-    Promise.resolve().then(() => {
-      if (cancelled) return;
-      try {
-        const raw = window.localStorage.getItem(PROFILE_LINKS_STORAGE_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw) as Partial<ProfileLinks>;
-          if (typeof parsed.linkedinUrl === "string" && parsed.linkedinUrl.trim()) {
-            setLinkedinUrl((prev) => prev || parsed.linkedinUrl!.trim());
-          }
-          if (typeof parsed.githubUrl === "string" && parsed.githubUrl.trim()) {
-            setGithubUrl((prev) => prev || parsed.githubUrl!.trim());
-          }
-          if (typeof parsed.portfolioUrl === "string" && parsed.portfolioUrl.trim()) {
-            setPortfolioUrl((prev) => prev || parsed.portfolioUrl!.trim());
-          }
-          if (Array.isArray(parsed.extraLinks)) {
-            const sanitized = parsed.extraLinks
-              .filter(
-                (item): item is ExtraProfileLink =>
-                  Boolean(item) &&
-                  typeof item.label === "string" &&
-                  typeof item.url === "string"
-              )
-              .map((item) => ({
-                id:
-                  typeof item.id === "string" && item.id
-                    ? item.id
-                    : `link-${crypto.randomUUID()}`,
-                label: item.label,
-                url: item.url,
-              }));
-            if (sanitized.length > 0) {
-              setExtraLinks((prev) => (prev.length > 0 ? prev : sanitized));
-            }
-          }
-        }
-      } catch {
-        // Ignore malformed localStorage data
-      } finally {
-        setLinksHydrated(true);
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   // Persist profile links whenever updated
   React.useEffect(() => {
@@ -6359,28 +7333,12 @@ function ResumeBuilderWorkspace() {
         }
       }
 
-      // 2. Project links -> Projects section
+      // 2. Project links -> Projects section (auto-paired 1 row per project: Live + GitHub)
       const projectItems = normalizedList.filter(
         (item) => item.category === "project"
       );
       if (projectItems.length > 0) {
-        setProjectLinks((prev) => {
-          const existing = new Set(
-            prev.map((l) => normalizeLinkForComparison(l.url)).filter(Boolean)
-          );
-          const toAdd: ExtraProfileLink[] = [];
-          for (const item of projectItems) {
-            const norm = normalizeLinkForComparison(item.url);
-            if (!norm || existing.has(norm)) continue;
-            existing.add(norm);
-            toAdd.push({
-              id: `proj-link-${crypto.randomUUID()}`,
-              label: item.label,
-              url: item.url,
-            });
-          }
-          return toAdd.length > 0 ? [...prev, ...toAdd] : prev;
-        });
+        setProjectLinks((prev) => mergeProjectItemsIntoEntries(prev, projectItems));
       }
 
       // 3. Experience links -> Work Experience section
@@ -6512,6 +7470,95 @@ function ResumeBuilderWorkspace() {
     },
     []
   );
+
+  // Hydrate & auto-migrate persistent profile links from localStorage after mount.
+  // Any stale project/publication URLs previously saved in portfolioUrl/extraLinks
+  // are stripped from Profile Links and routed to Projects / Publications.
+  React.useEffect(() => {
+    let cancelled = false;
+    Promise.resolve().then(() => {
+      if (cancelled) return;
+      try {
+        const raw = window.localStorage.getItem(PROFILE_LINKS_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw) as Partial<ProfileLinks>;
+          const misplacedUrls: string[] = [];
+
+          if (typeof parsed.linkedinUrl === "string" && parsed.linkedinUrl.trim()) {
+            const li = parsed.linkedinUrl.trim();
+            const cat = classifyResumeLink(li)?.category;
+            if (!cat || cat === "profile") {
+              setLinkedinUrl((prev) => prev || li);
+            } else {
+              misplacedUrls.push(li);
+            }
+          }
+
+          if (typeof parsed.githubUrl === "string" && parsed.githubUrl.trim()) {
+            const gh = parsed.githubUrl.trim();
+            const cat = classifyResumeLink(gh)?.category;
+            if (!cat || cat === "profile") {
+              setGithubUrl((prev) => prev || gh);
+            } else {
+              misplacedUrls.push(gh);
+            }
+          }
+
+          if (typeof parsed.portfolioUrl === "string" && parsed.portfolioUrl.trim()) {
+            const pf = parsed.portfolioUrl.trim();
+            const cat = classifyResumeLink(pf)?.category;
+            if (cat === "profile") {
+              setPortfolioUrl((prev) => prev || pf);
+            } else if (cat) {
+              misplacedUrls.push(pf);
+            }
+          }
+
+          if (Array.isArray(parsed.extraLinks)) {
+            const keptProfileExtras: ExtraProfileLink[] = [];
+            for (const item of parsed.extraLinks) {
+              if (
+                !item ||
+                typeof item.label !== "string" ||
+                typeof item.url !== "string"
+              ) {
+                continue;
+              }
+              const trimmedUrl = item.url.trim();
+              if (!trimmedUrl) continue;
+              const cat = classifyResumeLink(trimmedUrl)?.category;
+              if (cat === "profile") {
+                keptProfileExtras.push({
+                  id:
+                    typeof item.id === "string" && item.id
+                      ? item.id
+                      : `link-${crypto.randomUUID()}`,
+                  label: item.label,
+                  url: trimmedUrl,
+                });
+              } else if (cat) {
+                misplacedUrls.push(trimmedUrl);
+              }
+            }
+            if (keptProfileExtras.length > 0) {
+              setExtraLinks((prev) => (prev.length > 0 ? prev : keptProfileExtras));
+            }
+          }
+
+          if (misplacedUrls.length > 0) {
+            mergeExtractedUrlsIntoProfileLinks(misplacedUrls);
+          }
+        }
+      } catch {
+        // Ignore malformed localStorage data
+      } finally {
+        setLinksHydrated(true);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [mergeExtractedUrlsIntoProfileLinks]);
 
   const handleOldResumeFileChange = React.useCallback(
     async (file: File | null) => {
@@ -6672,12 +7719,12 @@ function ResumeBuilderWorkspace() {
   const handleAddProjectLink = React.useCallback(() => {
     setProjectLinks((prev) => [
       ...prev,
-      { id: `proj-link-${crypto.randomUUID()}`, label: "", url: "" },
+      { id: `proj-link-${crypto.randomUUID()}`, name: "", liveUrl: "", githubUrl: "" },
     ]);
   }, []);
 
   const handleUpdateProjectLink = React.useCallback(
-    (id: string, field: "label" | "url", value: string) => {
+    (id: string, field: "name" | "liveUrl" | "githubUrl", value: string) => {
       setProjectLinks((prev) =>
         prev.map((item) =>
           item.id === id ? { ...item, [field]: value } : item
@@ -6797,13 +7844,18 @@ function ResumeBuilderWorkspace() {
     }
   }
 
-  // Sync external job/draft updates when navigated back via Next.js <Activity>
-  const incomingRole = selectedJob?.title || workspaceDraft.role || "";
-  const incomingCompany = selectedJob?.company || workspaceDraft.company || "";
-  const incomingJd =
-    selectedJob?.fullDescription || workspaceDraft.jobDescription || "";
+  // Sync external job/draft updates ONLY on explicit Tailor handoff (?mode=create or ?tailor=1)
+  const incomingRole = isExplicitTailorHandoff
+    ? selectedJob?.title || workspaceDraft.role || ""
+    : "";
+  const incomingCompany = isExplicitTailorHandoff
+    ? selectedJob?.company || workspaceDraft.company || ""
+    : "";
+  const incomingJd = isExplicitTailorHandoff
+    ? selectedJob?.fullDescription || workspaceDraft.jobDescription || ""
+    : "";
   const incomingResume = workspaceDraft.resumeText || "";
-  const externalSyncKey = `${selectedJob?.id ?? ""}|${incomingRole}|${incomingCompany}|${incomingJd.length}|${incomingResume.length}`;
+  const externalSyncKey = `${isExplicitTailorHandoff ? "1" : "0"}|${selectedJob?.id ?? ""}|${incomingRole}|${incomingCompany}|${incomingJd.length}|${incomingResume.length}`;
   const [prevExternalSyncKey, setPrevExternalSyncKey] =
     React.useState(externalSyncKey);
   if (externalSyncKey !== prevExternalSyncKey) {
@@ -6918,13 +7970,28 @@ function ResumeBuilderWorkspace() {
     }
   }, [modeParam, router]);
 
+  const applyTemplateSelection = React.useCallback((tplId: ResumeTemplateId) => {
+    setSelectedTemplateId(tplId);
+    const tpl = getResumeTemplateById(tplId);
+    const templateHasSummary = tpl.sectionOrder.some((label) =>
+      /summary|profile|objective/i.test(label)
+    );
+    if (!templateHasSummary) {
+      setSectionOrder((prev) => {
+        const filtered = prev.filter((k) => k !== "summary");
+        return filtered.length > 0 ? filtered : prev;
+      });
+    }
+  }, []);
+
   const handleUseSelectedTemplate = React.useCallback(() => {
+    applyTemplateSelection(selectedTemplateId);
     setStudioView("create");
     setShowResultsView(false);
     if (modeParam) {
       router.replace("/resume-builder", { scroll: false });
     }
-  }, [modeParam, router]);
+  }, [applyTemplateSelection, modeParam, router, selectedTemplateId]);
 
   const handleOpenPreview = React.useCallback(
     (kind?: "resume" | "cover") => {
@@ -7007,14 +8074,26 @@ function ResumeBuilderWorkspace() {
       .join(" ");
 
     const trimmedLinkedin = linkedinUrl.trim();
-    const trimmedGithub = githubUrl.trim();
-    const trimmedPortfolio = portfolioUrl.trim();
+    const rawGithub = githubUrl.trim();
+    const trimmedGithub =
+      rawGithub && classifyResumeLink(rawGithub)?.category === "profile"
+        ? rawGithub
+        : "";
+    const rawPortfolio = portfolioUrl.trim();
+    const trimmedPortfolio =
+      rawPortfolio && classifyResumeLink(rawPortfolio)?.category === "profile"
+        ? rawPortfolio
+        : "";
     const validExtraLinks = extraLinks
       .map((item) => ({
         label: item.label.trim(),
         url: item.url.trim(),
       }))
-      .filter((item) => Boolean(item.url));
+      .filter(
+        (item) =>
+          Boolean(item.url) &&
+          classifyResumeLink(item.url)?.category === "profile"
+      );
     const validExperienceLinks = experienceLinks
       .map((item) => ({
         name: item.label.trim(),
@@ -7027,12 +8106,12 @@ function ResumeBuilderWorkspace() {
         url: item.url.trim(),
       }))
       .filter((item) => Boolean(item.url));
-    const validProjectLinks = projectLinks
-      .map((item) => ({
+    const validProjectLinks = flattenProjectEntriesToLinks(projectLinks).map(
+      (item) => ({
         name: item.label.trim(),
         url: item.url.trim(),
-      }))
-      .filter((item) => Boolean(item.url));
+      })
+    );
     const validCustomSections = customSections
       .map((section) => {
         const secLinks = (section.links ?? [])
@@ -7055,6 +8134,9 @@ function ResumeBuilderWorkspace() {
         return validCustomSections.some((s) => s.id === id);
       })
       .map((key) => getSectionLabel(key, validCustomSections));
+    const excludedSections = DEFAULT_SECTION_ORDER.filter(
+      (key) => !sectionOrder.includes(key)
+    ).map((key) => getSectionLabel(key, validCustomSections));
 
     try {
       let res: Response;
@@ -7071,6 +8153,9 @@ function ResumeBuilderWorkspace() {
         formData.append("templateId", selectedTemplate.id);
         formData.append("templateRules", selectedTemplate.formattingRules);
         formData.append("templateGuidance", selectedTemplate.formattingRules);
+        if (excludedSections.length > 0) {
+          formData.append("excludedSections", JSON.stringify(excludedSections));
+        }
         if (trimmedLinkedin) {
           formData.append("linkedinUrl", trimmedLinkedin);
           formData.append("linkedin", trimmedLinkedin);
@@ -7133,6 +8218,8 @@ function ResumeBuilderWorkspace() {
                 resolvedSectionOrder.length > 0
                   ? resolvedSectionOrder
                   : undefined,
+              excludedSections:
+                excludedSections.length > 0 ? excludedSections : undefined,
             })
           );
         }
@@ -7187,6 +8274,7 @@ function ResumeBuilderWorkspace() {
               educationLinks: validEducationLinks,
               customSections: validCustomSections,
               sectionOrder: resolvedSectionOrder,
+              excludedSections,
             },
           }),
         });
@@ -7760,7 +8848,7 @@ function ResumeBuilderWorkspace() {
         [
           ...experienceLinks,
           ...educationLinks,
-          ...projectLinks,
+          ...flattenProjectEntriesToLinks(projectLinks),
           ...customSections.flatMap((s) => s.links ?? []),
         ]
       ),
@@ -8086,7 +9174,7 @@ function ResumeBuilderWorkspace() {
         isOpen={isTemplateGalleryOpen}
         initialTemplateId={selectedTemplateId}
         onClose={() => setIsTemplateGalleryOpen(false)}
-        onUseTemplate={setSelectedTemplateId}
+        onUseTemplate={applyTemplateSelection}
         onPrintTemplate={handlePrintTemplate}
       />
     </div>

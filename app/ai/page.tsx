@@ -2810,7 +2810,7 @@ export default function AiCopilotPage() {
           cover_letter: generatedResume.coverLetter || "",
         },
       }));
-      router.push("/resume-builder");
+      router.push("/resume-builder?tailor=1");
     },
     [model, provider, resumeText, router, setSelectedJob, setWorkspaceDraft]
   );
