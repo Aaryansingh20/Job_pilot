@@ -84,6 +84,119 @@ type ParsedResumeFormFields = {
   projects: string;
 };
 
+function cleanExtractedPdfText(raw: string): string {
+  if (!raw) return "";
+  let text = raw.replace(/\r\n?/g, "\n");
+
+  // Map stray Windows-1252 / PDFDocEncoding control chars to clean Unicode
+  text = text
+    .replace(/\u0085/g, "...")
+    .replace(/[\u0091\u0092]/g, "'")
+    .replace(/[\u0093\u0094]/g, '"')
+    .replace(/\u0095/g, "•")
+    .replace(/\u0096/g, "–")
+    .replace(/\u0097/g, "—")
+    .replace(/\u00A0/g, " ");
+
+  // Clean replacement characters (U+FFFD / ) from PDF WinAnsi bytes
+  text = text
+    .replace(/^[ \t]*\uFFFD+[ \t]*/gm, "• ")
+    .replace(/[ \t]*\uFFFD+[ \t]*/g, " – ");
+
+  // Rejoin broken hyphenated words split across newlines (e.g. Gen\n-\nAI, Pillow\n-\nConnect, real\n-\ntime)
+  text = text
+    .replace(/([A-Za-z0-9])[ \t]*\n[ \t]*[-–—][ \t]*\n[ \t]*([A-Za-z0-9])/g, "$1-$2")
+    .replace(/([A-Za-z0-9])-[ \t]*\n[ \t]*([A-Za-z0-9])/g, "$1-$2")
+    .replace(/([A-Za-z0-9])[ \t]*\n[ \t]*-([A-Za-z0-9])/g, "$1-$2");
+
+  // Rejoin split date ranges like "Aug 2024\n\nDec 2024" or "Aug 2024\n–\nDec 2024"
+  const monthPat =
+    "(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)";
+  const dateRangeRe = new RegExp(
+    `(\\b${monthPat}\\s+(?:19|20)\\d{2})[ \\t]*\\n(?:[ \\t]*[–—-]?[ \\t]*\\n)*[ \\t]*(${monthPat}\\s+(?:19|20)\\d{2}|Present|Current)\\b`,
+    "gi"
+  );
+  text = text.replace(dateRangeRe, "$1 – $2");
+
+  // Reconstruct shattered short lines into cohesive ATS lines while preserving headings, bullets & header lines
+  const rawLines = text.split("\n").map((l) => l.replace(/[ \t]+/g, " ").trim());
+  const merged: string[] = [];
+
+  const looksLikeHeading = (line: string): boolean => {
+    if (!line || line.length > 65) return false;
+    const stripped = line.replace(/^#+\s*/, "").replace(/:$/, "").trim();
+    if (/^(PROFESSIONAL SUMMARY|SUMMARY|PROFILE|OBJECTIVE|CORE COMPETENCIES|TECHNICAL SKILLS|SKILLS|WORK EXPERIENCE|PROFESSIONAL EXPERIENCE|EXPERIENCE|EDUCATION|PROJECTS|KEY PROJECTS|PUBLICATIONS|CERTIFICATIONS|AWARDS|HONORS|LANGUAGES|VOLUNTEER|INTERESTS)$/i.test(stripped)) {
+      return true;
+    }
+    const alpha = stripped.replace(/[^A-Za-z]/g, "");
+    return alpha.length >= 3 && stripped === stripped.toUpperCase() && !stripped.endsWith(".");
+  };
+
+  const looksLikeBullet = (line: string): boolean => /^[•\-*▪▸◦]\s*/.test(line);
+  const looksLikeDateOrRole = (line: string): boolean =>
+    line.includes("|") ||
+    line.includes(" — ") ||
+    /\b(?:19|20)\d{2}\s*[–\-—]\s*(?:(?:19|20)\d{2}|Present|Current)\b/i.test(line);
+
+  let seenHeading = false;
+  for (let i = 0; i < rawLines.length; i += 1) {
+    const line = rawLines[i];
+    if (!line) {
+      if (merged.length > 0 && merged[merged.length - 1] !== "") {
+        merged.push("");
+      }
+      continue;
+    }
+
+    if (looksLikeHeading(line)) {
+      seenHeading = true;
+      merged.push(line);
+      continue;
+    }
+
+    // Preserve first 3 header/contact lines before first heading
+    if (!seenHeading && merged.filter(Boolean).length < 3) {
+      merged.push(line);
+      continue;
+    }
+
+    // Standalone bullet marker on its own line: attach to next non-empty line
+    if (/^[•\-*▪▸◦]$/.test(line)) {
+      let nextIdx = i + 1;
+      while (nextIdx < rawLines.length && !rawLines[nextIdx]) nextIdx += 1;
+      if (nextIdx < rawLines.length) {
+        merged.push(`• ${rawLines[nextIdx]}`);
+        i = nextIdx;
+        continue;
+      }
+    }
+
+    const prev = merged.length > 0 ? merged[merged.length - 1] : "";
+    const shouldJoinWithPrev =
+      Boolean(prev) &&
+      !looksLikeHeading(prev) &&
+      !looksLikeBullet(line) &&
+      !looksLikeDateOrRole(line) &&
+      !prev.endsWith(".") &&
+      !prev.endsWith(":") &&
+      !prev.endsWith("!") &&
+      !prev.endsWith("?") &&
+      (/^[a-z,;)\]]/.test(line) || (prev.length < 48 && !looksLikeDateOrRole(prev)));
+
+    if (shouldJoinWithPrev) {
+      const joiner = prev.endsWith("-") || line.startsWith("-") ? "" : " ";
+      merged[merged.length - 1] = `${prev}${joiner}${line}`.replace(/\s+([,.;:!?])/g, "$1");
+    } else {
+      merged.push(line.replace(/^[▪▸◦]\s*/, "• "));
+    }
+  }
+
+  return merged
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
 function parseResumeTextToFormFields(text: string): ParsedResumeFormFields {
   const empty: ParsedResumeFormFields = {
     fullName: "",
@@ -96,7 +209,7 @@ function parseResumeTextToFormFields(text: string): ParsedResumeFormFields {
     education: "",
     projects: "",
   };
-  const normalized = text.replace(/\r\n?/g, "\n").trim();
+  const normalized = cleanExtractedPdfText(text);
   if (!normalized) return empty;
 
   const lines = normalized.split("\n").map((line) => line.replace(/\s+$/g, ""));
@@ -312,6 +425,13 @@ type CustomResumeSection = {
   id: string;
   title: string;
   content: string;
+  links?: ExtraProfileLink[];
+};
+type LinkCategory = "profile" | "project" | "publication" | "experience";
+type CategorizedLink = {
+  url: string;
+  label: string;
+  category: LinkCategory;
 };
 type ProfileLinks = {
   linkedinUrl: string;
@@ -799,6 +919,187 @@ function normalizeLinkForComparison(url: string): string {
     .replace(/\/+$/, "");
 }
 
+function formatRepoOrHostLabel(rawSlug: string, suffix: string): string {
+  const cleaned = rawSlug
+    .replace(/\.git$/i, "")
+    .replace(/[-_]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!cleaned) return suffix;
+  const titled = cleaned
+    .split(" ")
+    .slice(0, 4)
+    .map((w) => (w.length > 0 ? w[0].toUpperCase() + w.slice(1) : w))
+    .join(" ");
+  return `${titled} (${suffix})`;
+}
+
+function classifyResumeLink(rawUrl: string): CategorizedLink | null {
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return null;
+  const href = buildSafeHrefFromRawToken(trimmed);
+  if (!href || href.startsWith("mailto:")) return null;
+
+  try {
+    const parsed = new URL(href);
+    const host = parsed.hostname.toLowerCase().replace(/^www\./, "");
+    const pathSegments = parsed.pathname
+      .split("/")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const pathLower = parsed.pathname.toLowerCase();
+
+    // 1. Publications & academic papers
+    const publicationHosts = [
+      "ijsrem.com",
+      "arxiv.org",
+      "doi.org",
+      "ieee.org",
+      "ieeexplore.ieee.org",
+      "springer.com",
+      "link.springer.com",
+      "acm.org",
+      "dl.acm.org",
+      "researchgate.net",
+      "scholar.google.com",
+      "ssrn.com",
+      "sciencedirect.com",
+      "nature.com",
+      "mdpi.com",
+      "semanticscholar.org",
+      "medium.com",
+      "substack.com",
+    ];
+    const isPublicationHost = publicationHosts.some(
+      (h) => host === h || host.endsWith(`.${h}`)
+    );
+    const isPublicationPath =
+      /\/(paper|papers|publication|publications|article|journal|preprint)\b/i.test(
+        pathLower
+      ) ||
+      (pathLower.includes("/download/") && pathSegments.length >= 2);
+
+    if (isPublicationHost || isPublicationPath) {
+      let label = "Publication";
+      if (host.includes("ijsrem")) label = "IJSREM Publication";
+      else if (host.includes("arxiv")) label = "arXiv Paper";
+      else if (host.includes("ieee")) label = "IEEE Paper";
+      else if (host.includes("springer")) label = "Springer Paper";
+      else if (host.includes("acm.org")) label = "ACM Paper";
+      else if (host.includes("researchgate")) label = "ResearchGate";
+      else if (host.includes("scholar.google")) label = "Google Scholar";
+      else if (host.includes("doi.org")) label = "DOI Paper";
+      else if (host.includes("medium.com")) label = "Medium Article";
+      else if (host.includes("substack.com")) label = "Substack";
+      return { url: href, label, category: "publication" };
+    }
+
+    // 2. LinkedIn profile
+    if (host === "linkedin.com" || host.endsWith(".linkedin.com")) {
+      if (pathSegments[0]?.toLowerCase() === "company") {
+        return {
+          url: href,
+          label: formatRepoOrHostLabel(pathSegments[1] || "Company", "LinkedIn"),
+          category: "experience",
+        };
+      }
+      return { url: href, label: "LinkedIn", category: "profile" };
+    }
+
+    // 3. GitHub / GitLab / Bitbucket: 1 segment = user profile, >=2 segments = project repo
+    if (host === "github.com" || host === "gitlab.com" || host === "bitbucket.org") {
+      const platform =
+        host === "github.com"
+          ? "GitHub"
+          : host === "gitlab.com"
+            ? "GitLab"
+            : "Bitbucket";
+      if (pathSegments.length >= 2) {
+        const repoSlug = pathSegments[1];
+        return {
+          url: href,
+          label: `${repoSlug} (${platform})`,
+          category: "project",
+        };
+      }
+      if (pathSegments.length === 1) {
+        return { url: href, label: platform, category: "profile" };
+      }
+      return null;
+    }
+
+    // 4. Project demo / deployment hosts (NEVER put these in Profile Links / Portfolio!)
+    const projectDemoSuffixes = [
+      ".streamlit.app",
+      ".vercel.app",
+      ".netlify.app",
+      ".onrender.com",
+      ".herokuapp.com",
+      ".railway.app",
+      ".fly.dev",
+      ".pages.dev",
+      ".web.app",
+      ".firebaseapp.com",
+      ".surge.sh",
+      ".replit.app",
+      ".hf.space",
+    ];
+    const matchedDemoSuffix = projectDemoSuffixes.find((s) => host.endsWith(s));
+    if (matchedDemoSuffix) {
+      const sub = host.slice(0, host.length - matchedDemoSuffix.length);
+      return {
+        url: href,
+        label: formatRepoOrHostLabel(sub, "Live"),
+        category: "project",
+      };
+    }
+    if (host.endsWith(".github.io")) {
+      if (pathSegments.length >= 1) {
+        return {
+          url: href,
+          label: formatRepoOrHostLabel(pathSegments[0], "Live"),
+          category: "project",
+        };
+      }
+      return { url: href, label: "Portfolio", category: "profile" };
+    }
+
+    // 5. Personal developer / social profiles
+    const profilePlatformMap: Array<[string, string]> = [
+      ["leetcode.com", "LeetCode"],
+      ["hackerrank.com", "HackerRank"],
+      ["codeforces.com", "Codeforces"],
+      ["codechef.com", "CodeChef"],
+      ["kaggle.com", "Kaggle"],
+      ["huggingface.co", "Hugging Face"],
+      ["orcid.org", "ORCID"],
+      ["behance.net", "Behance"],
+      ["dribbble.com", "Dribbble"],
+      ["codepen.io", "CodePen"],
+      ["stackoverflow.com", "Stack Overflow"],
+      ["x.com", "X"],
+      ["twitter.com", "X"],
+    ];
+    for (const [domain, label] of profilePlatformMap) {
+      if (host === domain || host.endsWith(`.${domain}`)) {
+        return { url: href, label, category: "profile" };
+      }
+    }
+
+    // 6. Root personal portfolio domain (shallow path) vs company/experience URL
+    if (pathSegments.length <= 1) {
+      return { url: href, label: "Portfolio", category: "profile" };
+    }
+    return {
+      url: href,
+      label: deriveLinkLabelFromUrl(href),
+      category: "project",
+    };
+  } catch {
+    return null;
+  }
+}
+
 function extractProfileLinksFromText(text: string): ProfileLinks {
   const extracted: ProfileLinks = {
     linkedinUrl: "",
@@ -822,7 +1123,6 @@ function extractProfileLinksFromText(text: string): ProfileLinks {
     if (nonEmptySeen >= 3) break;
   }
 
-  let fallbackGithub = "";
   let explicitPortfolioUrl = "";
   let headerBarePortfolioUrl = "";
   const regex = new RegExp(LINK_SCANNER_PATTERN.source, "gi");
@@ -837,9 +1137,10 @@ function extractProfileLinksFromText(text: string): ProfileLinks {
     const { core } = splitTrailingPunctuation(rawMatch);
     if (!core) continue;
 
-    const href = buildSafeHrefFromRawToken(core);
-    if (!href || href.startsWith("mailto:")) continue;
+    const classified = classifyResumeLink(core);
+    if (!classified || classified.category !== "profile") continue;
 
+    const href = classified.url;
     try {
       const parsed = new URL(href);
       const host = parsed.hostname.toLowerCase().replace(/^www\./, "");
@@ -853,32 +1154,27 @@ function extractProfileLinksFromText(text: string): ProfileLinks {
       }
 
       if (host === "github.com") {
-        if (pathname.length > 1) {
-          const isProfileRoot = /^\/[^/]+$/.test(pathname);
-          if (isProfileRoot && !extracted.githubUrl) {
-            extracted.githubUrl = href;
-          } else if (!fallbackGithub) {
-            fallbackGithub = href;
-          }
+        // Strictly user profile root (`github.com/<user>`) only — never repos!
+        if (/^\/[^/]+$/.test(pathname) && !extracted.githubUrl) {
+          extracted.githubUrl = href;
         }
         continue;
       }
 
-      const hasExplicitProtocol = /^https?:\/\//i.test(core);
-      const inHeader = start <= headerCharLimit;
-      if (hasExplicitProtocol && !explicitPortfolioUrl) {
-        explicitPortfolioUrl = href;
-      } else if (inHeader && !headerBarePortfolioUrl) {
-        headerBarePortfolioUrl = href;
+      if (classified.label === "Portfolio") {
+        const hasExplicitProtocol = /^https?:\/\//i.test(core);
+        const inHeader = start <= headerCharLimit;
+        if (hasExplicitProtocol && !explicitPortfolioUrl) {
+          explicitPortfolioUrl = href;
+        } else if (inHeader && !headerBarePortfolioUrl) {
+          headerBarePortfolioUrl = href;
+        }
       }
     } catch {
       // Ignore unparseable URL
     }
   }
 
-  if (!extracted.githubUrl && fallbackGithub) {
-    extracted.githubUrl = fallbackGithub;
-  }
   extracted.portfolioUrl = explicitPortfolioUrl || headerBarePortfolioUrl;
 
   return extracted;
@@ -957,11 +1253,10 @@ function mergeExtractedUrlsIntoProfile(
   }
 
   for (const raw of urls) {
-    const trimmed = raw.trim();
-    if (!trimmed) continue;
-    const href = buildSafeHrefFromRawToken(trimmed);
-    if (!href || href.startsWith("mailto:")) continue;
+    const classified = classifyResumeLink(raw);
+    if (!classified || classified.category !== "profile") continue;
 
+    const href = classified.url;
     const norm = normalizeLinkForComparison(href);
     if (!norm || seen.has(norm)) continue;
 
@@ -979,13 +1274,13 @@ function mergeExtractedUrlsIntoProfile(
           seen.add(norm);
           continue;
         }
-      } else if (host === "github.com" && pathname.length > 1) {
+      } else if (host === "github.com" && /^\/[^/]+$/.test(pathname)) {
         if (!nextGithub.trim()) {
           nextGithub = href;
           seen.add(norm);
           continue;
         }
-      } else if (!nextPortfolio.trim()) {
+      } else if (classified.label === "Portfolio" && !nextPortfolio.trim()) {
         nextPortfolio = href;
         seen.add(norm);
         continue;
@@ -993,7 +1288,7 @@ function mergeExtractedUrlsIntoProfile(
 
       nextExtra.push({
         id: `extra-link-${crypto.randomUUID()}`,
-        label: deriveLinkLabelFromUrl(href),
+        label: classified.label || deriveLinkLabelFromUrl(href),
         url: href,
       });
       seen.add(norm);
@@ -1618,10 +1913,12 @@ const WhitePdfPaperSheet = React.memo(function WhitePdfPaperSheet({
   blocks,
   template,
   docKind = "resume",
+  onEditSectionTitle,
 }: {
   blocks: PaperBlock[];
   template: ResumeTemplate;
   docKind?: "resume" | "cover";
+  onEditSectionTitle?: (heading: string) => void;
 }) {
   const style = TEMPLATE_PAPER_STYLES[template.id];
   const isCenteredHeader = style.headerAlign === "center";
@@ -1702,17 +1999,33 @@ const WhitePdfPaperSheet = React.memo(function WhitePdfPaperSheet({
             }
             if (block.kind === "heading") {
               return (
-                <h4
+                <div
                   key={index}
-                  className="mt-4 pb-1 text-[11.5px] font-bold tracking-[0.08em] uppercase sm:text-xs"
+                  className="group/sec mt-4 flex items-center justify-between gap-2 pb-1"
                   style={{
-                    color: "#0f172a",
                     borderBottom: "1.5px solid #1f2937",
-                    fontFamily: paperFontFamily,
                   }}
                 >
-                  {block.text}
-                </h4>
+                  <h4
+                    className="text-[11.5px] font-bold tracking-[0.08em] uppercase sm:text-xs"
+                    style={{
+                      color: "#0f172a",
+                      fontFamily: paperFontFamily,
+                    }}
+                  >
+                    {block.text}
+                  </h4>
+                  {onEditSectionTitle && (
+                    <button
+                      type="button"
+                      onClick={() => onEditSectionTitle(block.text)}
+                      className="inline-flex items-center gap-1 rounded-full border border-slate-300 bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-700 opacity-0 transition-opacity hover:bg-slate-200 focus-visible:opacity-100 group-hover/sec:opacity-100"
+                    >
+                      <AppIcon name="edit" size={11} />
+                      <span>Edit</span>
+                    </button>
+                  )}
+                </div>
               );
             }
             if (block.kind === "role") {
@@ -2084,6 +2397,14 @@ type CreateFormPaneProps = {
   onRemoveExperienceLink: (id: string) => void;
   education: string;
   onEducationChange: (val: string) => void;
+  educationLinks: ExtraProfileLink[];
+  onAddEducationLink: () => void;
+  onUpdateEducationLink: (
+    id: string,
+    field: "label" | "url",
+    value: string
+  ) => void;
+  onRemoveEducationLink: (id: string) => void;
   projects: string;
   onProjectsChange: (val: string) => void;
   projectLinks: ExtraProfileLink[];
@@ -2101,6 +2422,14 @@ type CreateFormPaneProps = {
     field: "title" | "content",
     value: string
   ) => void;
+  onAddCustomSectionLink: (sectionId: string) => void;
+  onUpdateCustomSectionLink: (
+    sectionId: string,
+    linkId: string,
+    field: "label" | "url",
+    value: string
+  ) => void;
+  onRemoveCustomSectionLink: (sectionId: string, linkId: string) => void;
   onRemoveCustomSection: (id: string) => void;
   sectionOrder: string[];
   onSectionOrderChange: (nextOrder: string[]) => void;
@@ -2379,11 +2708,21 @@ function CustomSectionFields({
   section,
   idPrefix = "rb-custom-sec",
   onUpdate,
+  onUpdateLink,
+  onRemoveLink,
 }: {
   section: CustomResumeSection;
   idPrefix?: string;
   onUpdate: (id: string, field: "title" | "content", value: string) => void;
+  onUpdateLink: (
+    sectionId: string,
+    linkId: string,
+    field: "label" | "url",
+    value: string
+  ) => void;
+  onRemoveLink: (sectionId: string, linkId: string) => void;
 }) {
+  const sectionLinks = section.links ?? [];
   return (
     <div className="space-y-2">
       <div className="space-y-1">
@@ -2417,6 +2756,20 @@ function CustomSectionFields({
           placeholder="• Item or bullet point..."
         />
       </div>
+      <EntryLinksList
+        heading={`${section.title.trim() || "Section"} Links`}
+        labelTitle="Link Label"
+        labelPlaceholder="e.g. Paper / Certificate / Demo"
+        urlTitle="URL"
+        urlPlaceholder="https://..."
+        removeAriaLabel="Remove section link"
+        idPrefix={`${idPrefix}-link-${section.id}`}
+        links={sectionLinks}
+        onUpdate={(linkId, field, value) =>
+          onUpdateLink(section.id, linkId, field, value)
+        }
+        onRemove={(linkId) => onRemoveLink(section.id, linkId)}
+      />
     </div>
   );
 }
@@ -2628,6 +2981,10 @@ const CreateFormPane = React.memo(function CreateFormPane({
   onRemoveExperienceLink,
   education,
   onEducationChange,
+  educationLinks,
+  onAddEducationLink,
+  onUpdateEducationLink,
+  onRemoveEducationLink,
   projects,
   onProjectsChange,
   projectLinks,
@@ -2637,6 +2994,9 @@ const CreateFormPane = React.memo(function CreateFormPane({
   customSections,
   onAddCustomSection,
   onUpdateCustomSection,
+  onAddCustomSectionLink,
+  onUpdateCustomSectionLink,
+  onRemoveCustomSectionLink,
   onRemoveCustomSection,
   sectionOrder,
   onSectionOrderChange,
@@ -3088,9 +3448,9 @@ const CreateFormPane = React.memo(function CreateFormPane({
                     : sectionKey === "experience"
                       ? "Work Experience & Achievements *"
                       : sectionKey === "education"
-                        ? "Education (Optional)"
+                        ? "Education"
                         : sectionKey === "projects"
-                          ? "Projects (Optional)"
+                          ? "Projects"
                           : customSec?.title.trim() || "Custom Section";
 
               const labelHtmlFor =
@@ -3120,6 +3480,17 @@ const CreateFormPane = React.memo(function CreateFormPane({
                     <AppIcon name="plus" size={14} className="mr-1" />
                     Add Company / Org Link
                   </Button>
+                ) : sectionKey === "education" ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={onAddEducationLink}
+                    className="mr-1 h-7 rounded-full border border-[var(--surface-border)] bg-[var(--surface-pill)] px-2.5 text-[11px] font-medium text-foreground shadow-sm hover:bg-[var(--surface-pill-hover)] dark:shadow-none"
+                  >
+                    <AppIcon name="plus" size={14} className="mr-1" />
+                    Add Link
+                  </Button>
                 ) : sectionKey === "projects" ? (
                   <Button
                     type="button"
@@ -3130,6 +3501,17 @@ const CreateFormPane = React.memo(function CreateFormPane({
                   >
                     <AppIcon name="plus" size={14} className="mr-1" />
                     Add Project Link (GitHub / Live)
+                  </Button>
+                ) : customSec ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => onAddCustomSectionLink(customSec.id)}
+                    className="mr-1 h-7 rounded-full border border-[var(--surface-border)] bg-[var(--surface-pill)] px-2.5 text-[11px] font-medium text-foreground shadow-sm hover:bg-[var(--surface-pill-hover)] dark:shadow-none"
+                  >
+                    <AppIcon name="plus" size={14} className="mr-1" />
+                    Add Link
                   </Button>
                 ) : undefined;
 
@@ -3206,14 +3588,28 @@ const CreateFormPane = React.memo(function CreateFormPane({
                   )}
 
                   {sectionKey === "education" && (
-                    <Textarea
-                      id="rb-edu"
-                      rows={2}
-                      className={`${GLASS_TEXTAREA_CLASS} min-h-[68px] max-h-[120px]`}
-                      value={education}
-                      onChange={(e) => onEducationChange(e.target.value)}
-                      placeholder="Degree, University, Year..."
-                    />
+                    <>
+                      <Textarea
+                        id="rb-edu"
+                        rows={2}
+                        className={`${GLASS_TEXTAREA_CLASS} min-h-[68px] max-h-[120px]`}
+                        value={education}
+                        onChange={(e) => onEducationChange(e.target.value)}
+                        placeholder="Degree, University, Year..."
+                      />
+                      <EntryLinksList
+                        heading="Education Links"
+                        labelTitle="Label"
+                        labelPlaceholder="e.g. Thesis / Transcript / University"
+                        urlTitle="URL"
+                        urlPlaceholder="https://..."
+                        removeAriaLabel="Remove education link"
+                        idPrefix="rb-edu-link"
+                        links={educationLinks}
+                        onUpdate={onUpdateEducationLink}
+                        onRemove={onRemoveEducationLink}
+                      />
+                    </>
                   )}
 
                   {sectionKey === "projects" && (
@@ -3246,6 +3642,8 @@ const CreateFormPane = React.memo(function CreateFormPane({
                       section={customSec}
                       idPrefix="rb-custom-sec"
                       onUpdate={onUpdateCustomSection}
+                      onUpdateLink={onUpdateCustomSectionLink}
+                      onRemoveLink={onRemoveCustomSectionLink}
                     />
                   )}
                 </ReorderableSectionCard>
@@ -4435,6 +4833,81 @@ const TemplateGalleryModal = React.memo(function TemplateGalleryModal({
   );
 });
 
+type EditableResumeSection = {
+  id: string;
+  title: string;
+  content: string;
+  isHeader?: boolean;
+};
+
+function parseResumeIntoEditableSections(
+  markdown: string
+): EditableResumeSection[] {
+  const lines = markdown.replace(/\r\n?/g, "\n").split("\n");
+  const sections: EditableResumeSection[] = [];
+  let current: EditableResumeSection = {
+    id: "header",
+    title: "Header & Contact",
+    content: "",
+    isHeader: true,
+  };
+  let buffer: string[] = [];
+
+  const flush = () => {
+    current.content = buffer.join("\n").trim();
+    if (current.isHeader || current.title.trim() || current.content) {
+      sections.push(current);
+    }
+    buffer = [];
+  };
+
+  let seenNonEmpty = 0;
+  for (const rawLine of lines) {
+    const cleaned = rawLine.replace(/^#{1,3}\s+/, "").trim();
+    const unwrapped = /^\*\*(.+)\*\*$/.test(cleaned)
+      ? cleaned.slice(2, -2).trim()
+      : cleaned;
+    if (seenNonEmpty > 0 && unwrapped && isSectionHeading(unwrapped)) {
+      flush();
+      const heading = unwrapped.replace(/:$/, "").trim();
+      current = {
+        id: `sec-${sections.length}-${heading.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
+        title: heading,
+        content: "",
+      };
+      continue;
+    }
+    if (cleaned) seenNonEmpty += 1;
+    buffer.push(rawLine);
+  }
+  flush();
+
+  return sections;
+}
+
+function serializeEditableSections(sections: EditableResumeSection[]): string {
+  const blocks: string[] = [];
+  for (const sec of sections) {
+    if (sec.isHeader) {
+      if (sec.content.trim()) {
+        blocks.push(sec.content.trim());
+      }
+      continue;
+    }
+    const title = sec.title.trim();
+    const content = sec.content.trim();
+    if (!title && !content) continue;
+    if (title && content) {
+      blocks.push(`${title.toUpperCase()}\n${content}`);
+    } else if (title) {
+      blocks.push(title.toUpperCase());
+    } else {
+      blocks.push(content);
+    }
+  }
+  return blocks.join("\n\n");
+}
+
 type CreateResultsPaneProps = {
   result: BuilderResult | null;
   isBuilding: boolean;
@@ -4457,6 +4930,8 @@ type CreateResultsPaneProps = {
   onDownload: () => void;
   onSaveToApplied: () => void;
   onPrintPdf: () => void;
+  onUpdateGeneratedResume: (nextText: string) => void;
+  onUpdateGeneratedCoverLetter: (nextText: string) => void;
 };
 
 const CreateResultsPane = React.memo(function CreateResultsPane({
@@ -4481,9 +4956,41 @@ const CreateResultsPane = React.memo(function CreateResultsPane({
   onDownload,
   onSaveToApplied,
   onPrintPdf,
+  onUpdateGeneratedResume,
+  onUpdateGeneratedCoverLetter,
 }: CreateResultsPaneProps) {
   const sheetTemplate = selectedTemplate;
   const canExportDocument = Boolean(result);
+  const [isEditingResume, setIsEditingResume] = React.useState(false);
+  const [resumeEditorMode, setResumeEditorMode] = React.useState<
+    "sections" | "markdown"
+  >("sections");
+  const [focusedSectionTitle, setFocusedSectionTitle] = React.useState<
+    string | null
+  >(null);
+  const [isEditingCover, setIsEditingCover] = React.useState(false);
+
+  const editableSections = React.useMemo(
+    () => parseResumeIntoEditableSections(result?.tailored_resume ?? ""),
+    [result?.tailored_resume]
+  );
+
+  const handleEditSectionFromPreview = React.useCallback((heading: string) => {
+    setIsEditingResume(true);
+    setResumeEditorMode("sections");
+    setFocusedSectionTitle(heading);
+  }, []);
+
+  const handleSectionChange = React.useCallback(
+    (index: number, field: "title" | "content", value: string) => {
+      const next = editableSections.map((sec, idx) =>
+        idx === index ? { ...sec, [field]: value } : sec
+      );
+      onUpdateGeneratedResume(serializeEditableSections(next));
+    },
+    [editableSections, onUpdateGeneratedResume]
+  );
+
   const diffSummary = React.useMemo(
     () =>
       computeLineDiff(
@@ -4511,6 +5018,39 @@ const CreateResultsPane = React.memo(function CreateResultsPane({
         </Button>
 
         <div className="flex flex-wrap items-center gap-1.5">
+          {canExportDocument && resultTab === "resume" && (
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => {
+                setIsEditingResume((prev) => !prev);
+                setFocusedSectionTitle(null);
+              }}
+              className={`${GLASS_PILL_BUTTON_CLASS} h-8 px-3 ${
+                isEditingResume
+                  ? "border-[var(--accent,var(--primary))]/40 bg-[var(--accent,var(--primary))]/12 text-[var(--accent,var(--primary))]"
+                  : ""
+              }`}
+            >
+              <AppIcon name={isEditingResume ? "eye" : "edit"} size={15} />
+              <span>{isEditingResume ? "Preview" : "Edit Resume"}</span>
+            </Button>
+          )}
+          {canExportDocument && resultTab === "cover" && (
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => setIsEditingCover((prev) => !prev)}
+              className={`${GLASS_PILL_BUTTON_CLASS} h-8 px-3 ${
+                isEditingCover
+                  ? "border-[var(--accent,var(--primary))]/40 bg-[var(--accent,var(--primary))]/12 text-[var(--accent,var(--primary))]"
+                  : ""
+              }`}
+            >
+              <AppIcon name={isEditingCover ? "eye" : "edit"} size={15} />
+              <span>{isEditingCover ? "Preview" : "Edit Cover Letter"}</span>
+            </Button>
+          )}
           <Button
             type="button"
             variant="ghost"
@@ -4696,13 +5236,107 @@ const CreateResultsPane = React.memo(function CreateResultsPane({
                   </span>
                 </div>
               )}
-              <div className="max-h-[680px] overflow-y-auto rounded-xl border border-[var(--surface-border)] bg-[var(--surface-field)] p-2 sm:p-3">
-                <WhitePdfPaperSheet
-                  blocks={resumeBlocks}
-                  template={sheetTemplate}
-                  docKind="resume"
-                />
-              </div>
+              {isEditingResume && result ? (
+                <div className="space-y-3 rounded-xl border border-[var(--surface-border)] bg-[var(--surface-field)] p-3 sm:p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="inline-flex rounded-full border border-[var(--surface-border)] bg-[var(--surface-pill)] p-0.5">
+                      <button
+                        type="button"
+                        onClick={() => setResumeEditorMode("sections")}
+                        className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+                          resumeEditorMode === "sections"
+                            ? "bg-[var(--accent,var(--primary))] text-[var(--accent-ink,var(--primary-foreground))]"
+                            : "text-muted-foreground hover:text-foreground"
+                        }`}
+                      >
+                        Section Editor
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setResumeEditorMode("markdown")}
+                        className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+                          resumeEditorMode === "markdown"
+                            ? "bg-[var(--accent,var(--primary))] text-[var(--accent-ink,var(--primary-foreground))]"
+                            : "text-muted-foreground hover:text-foreground"
+                        }`}
+                      >
+                        Full Markdown
+                      </button>
+                    </div>
+                    <span className="text-[11px] text-muted-foreground">
+                      Edits sync immediately to Preview, Copy, Download, Save &amp; PDF export.
+                    </span>
+                  </div>
+
+                  {resumeEditorMode === "markdown" ? (
+                    <Textarea
+                      rows={22}
+                      value={result.tailored_resume}
+                      onChange={(e) => onUpdateGeneratedResume(e.target.value)}
+                      aria-label="Full resume markdown editor"
+                      className={`${GLASS_TEXTAREA_CLASS} min-h-[460px] font-mono text-xs leading-relaxed`}
+                    />
+                  ) : (
+                    <div className="max-h-[640px] space-y-3 overflow-y-auto pr-1">
+                      {editableSections.map((sec, idx) => {
+                        const isFocused =
+                          Boolean(focusedSectionTitle) &&
+                          sec.title.toLowerCase() ===
+                            focusedSectionTitle?.toLowerCase();
+                        return (
+                          <div
+                            key={sec.id}
+                            className={`space-y-2 rounded-xl border bg-[var(--surface-card)] p-3.5 transition-colors ${
+                              isFocused
+                                ? "border-[var(--accent,var(--primary))] ring-2 ring-[var(--accent,var(--primary))]/25"
+                                : "border-[var(--surface-border)]"
+                            }`}
+                          >
+                            {sec.isHeader ? (
+                              <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                                Header &amp; Contact
+                              </div>
+                            ) : (
+                              <Input
+                                value={sec.title}
+                                onChange={(e) =>
+                                  handleSectionChange(idx, "title", e.target.value)
+                                }
+                                aria-label={`Section title ${sec.title}`}
+                                className={`${GLASS_INPUT_CLASS} h-8 text-xs font-semibold uppercase tracking-wider`}
+                              />
+                            )}
+                            <Textarea
+                              rows={Math.min(
+                                12,
+                                Math.max(3, sec.content.split("\n").length + 1)
+                              )}
+                              autoFocus={isFocused}
+                              value={sec.content}
+                              onChange={(e) =>
+                                handleSectionChange(idx, "content", e.target.value)
+                              }
+                              aria-label={`Edit ${sec.title} content`}
+                              className={`${GLASS_TEXTAREA_CLASS} font-mono text-xs leading-relaxed`}
+                            />
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="max-h-[680px] overflow-y-auto rounded-xl border border-[var(--surface-border)] bg-[var(--surface-field)] p-2 sm:p-3">
+                  <WhitePdfPaperSheet
+                    blocks={resumeBlocks}
+                    template={sheetTemplate}
+                    docKind="resume"
+                    onEditSectionTitle={
+                      result ? handleEditSectionFromPreview : undefined
+                    }
+                  />
+                </div>
+              )}
             </div>
           )}
         </TabsContent>
@@ -4733,13 +5367,35 @@ const CreateResultsPane = React.memo(function CreateResultsPane({
                   <span>Ready to tailor on generate</span>
                 </div>
               )}
-              <div className="max-h-[680px] overflow-y-auto rounded-xl border border-[var(--surface-border)] bg-[var(--surface-field)] p-2 sm:p-3">
-                <WhitePdfPaperSheet
-                  blocks={coverBlocks}
-                  template={sheetTemplate}
-                  docKind="cover"
-                />
-              </div>
+              {isEditingCover && result ? (
+                <div className="space-y-2 rounded-xl border border-[var(--surface-border)] bg-[var(--surface-field)] p-3 sm:p-4">
+                  <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                    <span className="font-semibold text-foreground">
+                      Edit Cover Letter
+                    </span>
+                    <span>
+                      Edits sync immediately to Preview, Copy, Download, Save &amp; PDF export.
+                    </span>
+                  </div>
+                  <Textarea
+                    rows={18}
+                    value={result.cover_letter}
+                    onChange={(e) =>
+                      onUpdateGeneratedCoverLetter(e.target.value)
+                    }
+                    aria-label="Edit generated cover letter"
+                    className={`${GLASS_TEXTAREA_CLASS} min-h-[380px] text-sm leading-relaxed`}
+                  />
+                </div>
+              ) : (
+                <div className="max-h-[680px] overflow-y-auto rounded-xl border border-[var(--surface-border)] bg-[var(--surface-field)] p-2 sm:p-3">
+                  <WhitePdfPaperSheet
+                    blocks={coverBlocks}
+                    template={sheetTemplate}
+                    docKind="cover"
+                  />
+                </div>
+              )}
             </div>
           )}
         </TabsContent>
@@ -5058,6 +5714,7 @@ function buildDraftResumeText({
   projects,
   projectLinks = [],
   education,
+  educationLinks = [],
   customSections = [],
   sectionOrder = DEFAULT_SECTION_ORDER,
   template,
@@ -5078,15 +5735,20 @@ function buildDraftResumeText({
   projects: string;
   projectLinks?: ExtraProfileLink[];
   education: string;
+  educationLinks?: ExtraProfileLink[];
   customSections?: CustomResumeSection[];
   sectionOrder?: string[];
   template: ResumeTemplate;
 }): { text: string; isUserDraft: boolean } {
   const validExtraLinks = extraLinks.filter((l) => l.url.trim());
   const validExperienceLinks = experienceLinks.filter((l) => l.url.trim());
+  const validEducationLinks = educationLinks.filter((l) => l.url.trim());
   const validProjectLinks = projectLinks.filter((l) => l.url.trim());
   const validCustomSections = customSections.filter(
-    (s) => s.title.trim() || s.content.trim()
+    (s) =>
+      s.title.trim() ||
+      s.content.trim() ||
+      (Array.isArray(s.links) && s.links.some((l) => l.url.trim()))
   );
 
   const hasStructuredContent = Boolean(
@@ -5098,11 +5760,12 @@ function buildDraftResumeText({
       projects.trim() ||
       validProjectLinks.length > 0 ||
       education.trim() ||
+      validEducationLinks.length > 0 ||
       validCustomSections.length > 0
   );
 
   if (!hasStructuredContent) {
-    const cleaned = oldResumeText.trim();
+    const cleaned = cleanExtractedPdfText(oldResumeText);
     if (cleaned) {
       return {
         text: appendMissingProfileLinksToResume(cleaned, {
@@ -5188,8 +5851,16 @@ function buildDraftResumeText({
       return;
     }
     if (key === "education") {
-      if (education.trim()) {
-        lines.push("EDUCATION", education.trim());
+      if (education.trim() || validEducationLinks.length > 0) {
+        lines.push("EDUCATION");
+        if (education.trim()) {
+          lines.push(education.trim());
+        }
+        for (const link of validEducationLinks) {
+          lines.push(
+            `- ${formatMarkdownLink(link.label.trim() || "Link", link.url)}`
+          );
+        }
       }
       return;
     }
@@ -5199,10 +5870,14 @@ function buildDraftResumeText({
       if (!section) return;
       renderedCustomIds.add(section.id);
       const heading = (section.title.trim() || "CUSTOM SECTION").toUpperCase();
+      lines.push(heading);
       if (section.content.trim()) {
-        lines.push(heading, section.content.trim());
-      } else {
-        lines.push(heading);
+        lines.push(section.content.trim());
+      }
+      for (const link of (section.links ?? []).filter((l) => l.url.trim())) {
+        lines.push(
+          `- ${formatMarkdownLink(link.label.trim() || "Link", link.url)}`
+        );
       }
     }
   };
@@ -5213,10 +5888,14 @@ function buildDraftResumeText({
   for (const section of validCustomSections) {
     if (!renderedCustomIds.has(section.id)) {
       const heading = (section.title.trim() || "CUSTOM SECTION").toUpperCase();
+      lines.push(heading);
       if (section.content.trim()) {
-        lines.push(heading, section.content.trim());
-      } else {
-        lines.push(heading);
+        lines.push(section.content.trim());
+      }
+      for (const link of (section.links ?? []).filter((l) => l.url.trim())) {
+        lines.push(
+          `- ${formatMarkdownLink(link.label.trim() || "Link", link.url)}`
+        );
       }
     }
   }
@@ -5477,6 +6156,9 @@ function ResumeBuilderWorkspace() {
     []
   );
   const [education, setEducation] = React.useState("");
+  const [educationLinks, setEducationLinks] = React.useState<
+    ExtraProfileLink[]
+  >([]);
   const [customSections, setCustomSections] = React.useState<
     CustomResumeSection[]
   >([]);
@@ -5608,25 +6290,182 @@ function ResumeBuilderWorkspace() {
   }, [linkedinUrl, githubUrl, portfolioUrl, extraLinks]);
 
   const mergeExtractedUrlsIntoProfileLinks = React.useCallback(
-    (urls: string[]) => {
-      if (!Array.isArray(urls) || urls.length === 0) return;
-      const merged = mergeExtractedUrlsIntoProfile(
-        urls,
-        profileLinksRef.current
+    (urls: string[], categorizedLinks?: CategorizedLink[]) => {
+      const normalizedList: CategorizedLink[] = [];
+      const seenAll = new Set<string>();
+
+      const pushClassified = (item: CategorizedLink | null) => {
+        if (!item) return;
+        const norm = normalizeLinkForComparison(item.url);
+        if (!norm || seenAll.has(norm)) return;
+        seenAll.add(norm);
+        normalizedList.push(item);
+      };
+
+      if (Array.isArray(categorizedLinks) && categorizedLinks.length > 0) {
+        for (const entry of categorizedLinks) {
+          if (!entry || typeof entry.url !== "string") continue;
+          const href = buildSafeHrefFromRawToken(entry.url.trim());
+          if (!href || href.startsWith("mailto:")) continue;
+          const validCat: LinkCategory =
+            entry.category === "profile" ||
+            entry.category === "project" ||
+            entry.category === "publication" ||
+            entry.category === "experience"
+              ? entry.category
+              : (classifyResumeLink(href)?.category ?? "project");
+          pushClassified({
+            url: href,
+            label:
+              (typeof entry.label === "string" && entry.label.trim()) ||
+              classifyResumeLink(href)?.label ||
+              deriveLinkLabelFromUrl(href),
+            category: validCat,
+          });
+        }
+      }
+
+      if (Array.isArray(urls)) {
+        for (const raw of urls) {
+          if (typeof raw !== "string" || !raw.trim()) continue;
+          pushClassified(classifyResumeLink(raw));
+        }
+      }
+
+      if (normalizedList.length === 0) return;
+
+      // 1. Profile links -> Profile Links card ONLY
+      const profileUrls = normalizedList
+        .filter((item) => item.category === "profile")
+        .map((item) => item.url);
+      if (profileUrls.length > 0) {
+        const merged = mergeExtractedUrlsIntoProfile(
+          profileUrls,
+          profileLinksRef.current
+        );
+        if (merged.linkedinUrl !== profileLinksRef.current.linkedinUrl) {
+          setLinkedinUrl(merged.linkedinUrl);
+        }
+        if (merged.githubUrl !== profileLinksRef.current.githubUrl) {
+          setGithubUrl(merged.githubUrl);
+        }
+        if (merged.portfolioUrl !== profileLinksRef.current.portfolioUrl) {
+          setPortfolioUrl(merged.portfolioUrl);
+        }
+        if (
+          merged.extraLinks.length !== profileLinksRef.current.extraLinks.length
+        ) {
+          setExtraLinks(merged.extraLinks);
+        }
+      }
+
+      // 2. Project links -> Projects section
+      const projectItems = normalizedList.filter(
+        (item) => item.category === "project"
       );
-      if (merged.linkedinUrl !== profileLinksRef.current.linkedinUrl) {
-        setLinkedinUrl(merged.linkedinUrl);
+      if (projectItems.length > 0) {
+        setProjectLinks((prev) => {
+          const existing = new Set(
+            prev.map((l) => normalizeLinkForComparison(l.url)).filter(Boolean)
+          );
+          const toAdd: ExtraProfileLink[] = [];
+          for (const item of projectItems) {
+            const norm = normalizeLinkForComparison(item.url);
+            if (!norm || existing.has(norm)) continue;
+            existing.add(norm);
+            toAdd.push({
+              id: `proj-link-${crypto.randomUUID()}`,
+              label: item.label,
+              url: item.url,
+            });
+          }
+          return toAdd.length > 0 ? [...prev, ...toAdd] : prev;
+        });
       }
-      if (merged.githubUrl !== profileLinksRef.current.githubUrl) {
-        setGithubUrl(merged.githubUrl);
+
+      // 3. Experience links -> Work Experience section
+      const expItems = normalizedList.filter(
+        (item) => item.category === "experience"
+      );
+      if (expItems.length > 0) {
+        setExperienceLinks((prev) => {
+          const existing = new Set(
+            prev.map((l) => normalizeLinkForComparison(l.url)).filter(Boolean)
+          );
+          const toAdd: ExtraProfileLink[] = [];
+          for (const item of expItems) {
+            const norm = normalizeLinkForComparison(item.url);
+            if (!norm || existing.has(norm)) continue;
+            existing.add(norm);
+            toAdd.push({
+              id: `exp-link-${crypto.randomUUID()}`,
+              label: item.label,
+              url: item.url,
+            });
+          }
+          return toAdd.length > 0 ? [...prev, ...toAdd] : prev;
+        });
       }
-      if (merged.portfolioUrl !== profileLinksRef.current.portfolioUrl) {
-        setPortfolioUrl(merged.portfolioUrl);
-      }
-      if (
-        merged.extraLinks.length !== profileLinksRef.current.extraLinks.length
-      ) {
-        setExtraLinks(merged.extraLinks);
+
+      // 4. Publication links -> Publications custom section (auto-created if absent)
+      const pubItems = normalizedList.filter(
+        (item) => item.category === "publication"
+      );
+      if (pubItems.length > 0) {
+        let createdSectionId: string | null = null;
+        setCustomSections((prev) => {
+          const existingIdx = prev.findIndex((sec) =>
+            /publication|paper/i.test(sec.title)
+          );
+          if (existingIdx >= 0) {
+            const target = prev[existingIdx];
+            const currentLinks = target.links ?? [];
+            const seenPub = new Set(
+              currentLinks
+                .map((l) => normalizeLinkForComparison(l.url))
+                .filter(Boolean)
+            );
+            const toAdd: ExtraProfileLink[] = [];
+            for (const item of pubItems) {
+              const norm = normalizeLinkForComparison(item.url);
+              if (!norm || seenPub.has(norm)) continue;
+              seenPub.add(norm);
+              toAdd.push({
+                id: `pub-link-${crypto.randomUUID()}`,
+                label: item.label,
+                url: item.url,
+              });
+            }
+            if (toAdd.length === 0) return prev;
+            const next = [...prev];
+            next[existingIdx] = {
+              ...target,
+              links: [...currentLinks, ...toAdd],
+            };
+            return next;
+          }
+
+          createdSectionId = `sec-pub-${crypto.randomUUID()}`;
+          return [
+            ...prev,
+            {
+              id: createdSectionId,
+              title: "Publications",
+              content: "",
+              links: pubItems.map((item) => ({
+                id: `pub-link-${crypto.randomUUID()}`,
+                label: item.label,
+                url: item.url,
+              })),
+            },
+          ];
+        });
+        if (createdSectionId) {
+          const keyToAdd = `custom:${createdSectionId}`;
+          setSectionOrder((prev) =>
+            prev.includes(keyToAdd) ? prev : [...prev, keyToAdd]
+          );
+        }
       }
     },
     []
@@ -5733,6 +6572,7 @@ function ResumeBuilderWorkspace() {
         }
         const data = (await res.json().catch(() => ({}))) as {
           links?: unknown;
+          categorized_links?: unknown;
           text?: unknown;
         };
         if (reqId !== pdfLinksReqIdRef.current) return;
@@ -5742,14 +6582,20 @@ function ResumeBuilderWorkspace() {
                 typeof item === "string" && item.trim().length > 0
             )
           : [];
-        if (links.length > 0) {
-          mergeExtractedUrlsIntoProfileLinks(links);
+        const categorizedLinks = Array.isArray(data?.categorized_links)
+          ? (data.categorized_links as CategorizedLink[])
+          : undefined;
+        if (links.length > 0 || (categorizedLinks && categorizedLinks.length > 0)) {
+          mergeExtractedUrlsIntoProfileLinks(links, categorizedLinks);
         }
         if (typeof data?.text === "string" && data.text.trim()) {
-          setOldResumeText(data.text);
-          autoFillFromResumeText(data.text, false);
+          const cleanedText = cleanExtractedPdfText(data.text);
+          setOldResumeText(cleanedText);
+          autoFillFromResumeText(cleanedText, false);
         }
-        setPdfLinksCount(links.length);
+        setPdfLinksCount(
+          Math.max(links.length, categorizedLinks?.length ?? 0)
+        );
         setPdfLinksStatus("done");
       } catch {
         if (reqId === pdfLinksReqIdRef.current) {
@@ -5765,8 +6611,9 @@ function ResumeBuilderWorkspace() {
       setOldResumeFile(null);
       setPdfLinksStatus("idle");
       setPdfLinksCount(0);
-      setOldResumeText(doc.extracted_text);
-      autoFillFromResumeText(doc.extracted_text, false);
+      const cleaned = cleanExtractedPdfText(doc.extracted_text);
+      setOldResumeText(cleaned);
+      autoFillFromResumeText(cleaned, false);
     },
     [autoFillFromResumeText]
   );
@@ -5798,6 +6645,28 @@ function ResumeBuilderWorkspace() {
 
   const handleRemoveExperienceLink = React.useCallback((id: string) => {
     setExperienceLinks((prev) => prev.filter((item) => item.id !== id));
+  }, []);
+
+  const handleAddEducationLink = React.useCallback(() => {
+    setEducationLinks((prev) => [
+      ...prev,
+      { id: `edu-link-${crypto.randomUUID()}`, label: "", url: "" },
+    ]);
+  }, []);
+
+  const handleUpdateEducationLink = React.useCallback(
+    (id: string, field: "label" | "url", value: string) => {
+      setEducationLinks((prev) =>
+        prev.map((item) =>
+          item.id === id ? { ...item, [field]: value } : item
+        )
+      );
+    },
+    []
+  );
+
+  const handleRemoveEducationLink = React.useCallback((id: string) => {
+    setEducationLinks((prev) => prev.filter((item) => item.id !== id));
   }, []);
 
   const handleAddProjectLink = React.useCallback(() => {
@@ -5840,6 +6709,61 @@ function ResumeBuilderWorkspace() {
       setCustomSections((prev) =>
         prev.map((sec) =>
           sec.id === id ? { ...sec, [field]: value } : sec
+        )
+      );
+    },
+    []
+  );
+
+  const handleAddCustomSectionLink = React.useCallback((sectionId: string) => {
+    setCustomSections((prev) =>
+      prev.map((sec) =>
+        sec.id === sectionId
+          ? {
+              ...sec,
+              links: [
+                ...(sec.links ?? []),
+                { id: `sec-link-${crypto.randomUUID()}`, label: "", url: "" },
+              ],
+            }
+          : sec
+      )
+    );
+  }, []);
+
+  const handleUpdateCustomSectionLink = React.useCallback(
+    (
+      sectionId: string,
+      linkId: string,
+      field: "label" | "url",
+      value: string
+    ) => {
+      setCustomSections((prev) =>
+        prev.map((sec) =>
+          sec.id === sectionId
+            ? {
+                ...sec,
+                links: (sec.links ?? []).map((l) =>
+                  l.id === linkId ? { ...l, [field]: value } : l
+                ),
+              }
+            : sec
+        )
+      );
+    },
+    []
+  );
+
+  const handleRemoveCustomSectionLink = React.useCallback(
+    (sectionId: string, linkId: string) => {
+      setCustomSections((prev) =>
+        prev.map((sec) =>
+          sec.id === sectionId
+            ? {
+                ...sec,
+                links: (sec.links ?? []).filter((l) => l.id !== linkId),
+              }
+            : sec
         )
       );
     },
@@ -6097,6 +7021,12 @@ function ResumeBuilderWorkspace() {
         url: item.url.trim(),
       }))
       .filter((item) => Boolean(item.url));
+    const validEducationLinks = educationLinks
+      .map((item) => ({
+        name: item.label.trim(),
+        url: item.url.trim(),
+      }))
+      .filter((item) => Boolean(item.url));
     const validProjectLinks = projectLinks
       .map((item) => ({
         name: item.label.trim(),
@@ -6104,11 +7034,19 @@ function ResumeBuilderWorkspace() {
       }))
       .filter((item) => Boolean(item.url));
     const validCustomSections = customSections
-      .map((section) => ({
-        id: section.id,
-        title: section.title.trim(),
-        content: section.content.trim(),
-      }))
+      .map((section) => {
+        const secLinks = (section.links ?? [])
+          .filter((l) => l.url.trim())
+          .map((l) => `- ${formatMarkdownLink(l.label.trim() || "Link", l.url)}`);
+        const combinedContent = [section.content.trim(), ...secLinks]
+          .filter(Boolean)
+          .join("\n");
+        return {
+          id: section.id,
+          title: section.title.trim(),
+          content: combinedContent,
+        };
+      })
       .filter((section) => Boolean(section.title || section.content));
     const resolvedSectionOrder = sectionOrder
       .filter((key) => {
@@ -6157,6 +7095,7 @@ function ResumeBuilderWorkspace() {
           experience.trim() ||
           projects.trim() ||
           validExperienceLinks.length > 0 ||
+          validEducationLinks.length > 0 ||
           validProjectLinks.length > 0 ||
           validCustomSections.length > 0 ||
           resolvedSectionOrder.length > 0
@@ -6177,6 +7116,11 @@ function ResumeBuilderWorkspace() {
               experienceLinks:
                 validExperienceLinks.length > 0
                   ? validExperienceLinks
+                  : undefined,
+              education: education.trim() || undefined,
+              educationLinks:
+                validEducationLinks.length > 0
+                  ? validEducationLinks
                   : undefined,
               projects: projects.trim() || undefined,
               projectLinks:
@@ -6240,6 +7184,7 @@ function ResumeBuilderWorkspace() {
               projects,
               projectLinks: validProjectLinks,
               education,
+              educationLinks: validEducationLinks,
               customSections: validCustomSections,
               sectionOrder: resolvedSectionOrder,
             },
@@ -6497,6 +7442,7 @@ function ResumeBuilderWorkspace() {
     projects,
     projectLinks,
     education,
+    educationLinks,
     customSections,
     sectionOrder,
     jobTitle,
@@ -6811,7 +7757,12 @@ function ResumeBuilderWorkspace() {
           portfolioUrl,
           extraLinks,
         },
-        [...experienceLinks, ...projectLinks]
+        [
+          ...experienceLinks,
+          ...educationLinks,
+          ...projectLinks,
+          ...customSections.flatMap((s) => s.links ?? []),
+        ]
       ),
     [
       resolvedTailoredResume,
@@ -6821,7 +7772,9 @@ function ResumeBuilderWorkspace() {
       portfolioUrl,
       extraLinks,
       experienceLinks,
+      educationLinks,
       projectLinks,
+      customSections,
     ]
   );
 
@@ -7006,6 +7959,16 @@ function ResumeBuilderWorkspace() {
             onDownload={handleDownload}
             onSaveToApplied={handleSaveToApplied}
             onPrintPdf={() => handlePrintAtsPdf()}
+            onUpdateGeneratedResume={(nextText) =>
+              setResult((prev) =>
+                prev ? { ...prev, tailored_resume: nextText } : prev
+              )
+            }
+            onUpdateGeneratedCoverLetter={(nextText) =>
+              setResult((prev) =>
+                prev ? { ...prev, cover_letter: nextText } : prev
+              )
+            }
           />
         ) : (
           <CreateFormPane
@@ -7043,6 +8006,10 @@ function ResumeBuilderWorkspace() {
             onRemoveExperienceLink={handleRemoveExperienceLink}
             education={education}
             onEducationChange={setEducation}
+            educationLinks={educationLinks}
+            onAddEducationLink={handleAddEducationLink}
+            onUpdateEducationLink={handleUpdateEducationLink}
+            onRemoveEducationLink={handleRemoveEducationLink}
             projects={projects}
             onProjectsChange={setProjects}
             projectLinks={projectLinks}
@@ -7052,6 +8019,9 @@ function ResumeBuilderWorkspace() {
             customSections={customSections}
             onAddCustomSection={handleAddCustomSection}
             onUpdateCustomSection={handleUpdateCustomSection}
+            onAddCustomSectionLink={handleAddCustomSectionLink}
+            onUpdateCustomSectionLink={handleUpdateCustomSectionLink}
+            onRemoveCustomSectionLink={handleRemoveCustomSectionLink}
             onRemoveCustomSection={handleRemoveCustomSection}
             sectionOrder={sectionOrder}
             onSectionOrderChange={setSectionOrder}

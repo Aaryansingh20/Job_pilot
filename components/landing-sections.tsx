@@ -925,7 +925,7 @@ const WORKFLOW_HIGHLIGHTS: readonly {
     title: "Search, tailor, and track together",
     icon: "applied",
     detail:
-      "Move from live job discovery to dual-gauge ATS diagnostics, tailored resume export, interview prep, and application tracking without tab sprawl.",
+      "Move from live job discovery to dual-gauge ATS diagnostics, tailored resume export, and application tracking without tab sprawl.",
   },
 ] as const;
 
@@ -1140,7 +1140,6 @@ const FOOTER_COLUMNS = [
       { label: "Jobs", href: "/jobs" },
       { label: "Features", href: "#features" },
       { label: "Salary Insights", href: "/salary-insights" },
-      { label: "Interview Prep", href: "/interview-prep" },
     ],
   },
   {

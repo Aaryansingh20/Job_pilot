@@ -12,7 +12,7 @@ export const NAV_ITEMS: NavItem[] = [
   {
     title: "AI Copilot",
     href: "/ai",
-    description: "Ask AI to find jobs, fill your profile, prep interviews & tailor resumes",
+    description: "Ask AI to find jobs, fill your profile & tailor resumes",
     iconName: "robot",
     group: "workspace",
   },
@@ -58,13 +58,6 @@ export const NAV_ITEMS: NavItem[] = [
     description: "Configure Gemini/Groq models, theme presets & display",
     iconName: "settings",
     group: "workspace",
-  },
-  {
-    title: "Interview Prep",
-    href: "/interview-prep",
-    description: "Practice STAR behavioral, technical & system design prompts",
-    iconName: "interview",
-    group: "tools",
   },
   {
     title: "ATS Scanner",

@@ -9,10 +9,10 @@ use axum::{
 use serde_json::{json, Value};
 
 use crate::ai::{
-    clamp_input_text, default_model_for, extract_links_from_pdf_bytes, extract_pdf_text_and_links,
-    generate_structured_json, normalize_provider, parse_uploaded_file, provider_used_from_model,
-    sanitize_line, sanitize_multiline, sanitize_string_array, truncate_chars, AiError,
-    InlineFile, RateLimitResult, UploadFile,
+    categorize_pdf_links, clamp_input_text, default_model_for, extract_links_from_pdf_bytes,
+    extract_pdf_text_and_links, generate_structured_json, normalize_provider, parse_uploaded_file,
+    provider_used_from_model, sanitize_line, sanitize_multiline, sanitize_string_array,
+    truncate_chars, AiError, InlineFile, RateLimitResult, UploadFile,
 };
 use crate::db::AppState;
 
@@ -1876,9 +1876,11 @@ pub async fn pdf_links(
         let (text, links) = tokio::task::spawn_blocking(move || extract_pdf_text_and_links(&bytes))
             .await
             .map_err(|_| AiError::new(500, "Failed to process PDF."))?;
+        let categorized_links = categorize_pdf_links(&links);
         let capped: String = text.chars().take(20_000).collect();
         Ok::<Value, AiError>(json!({
             "links": links,
+            "categorized_links": categorized_links,
             "text": capped,
             "textLength": capped.chars().count(),
             "textLengthUtf16": capped.encode_utf16().count(),

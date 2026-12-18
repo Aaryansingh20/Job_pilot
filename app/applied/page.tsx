@@ -256,15 +256,6 @@ export default function AppliedPage() {
     router.push("/resume-builder");
   };
 
-  const handlePrepInterview = (job: AppliedJob) => {
-    setWorkspaceDraft((prev) => ({
-      ...prev,
-      role: job.role,
-      company: job.company,
-    }));
-    router.push("/interview-prep");
-  };
-
   const handleCreateApplication = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newRole.trim() || !newCompany.trim()) return;
@@ -752,15 +743,6 @@ export default function AppliedPage() {
 
               <CardFooter className="flex-wrap justify-between gap-2.5">
                 <div className="flex flex-wrap gap-2">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className={`h-9 px-4 ${GLASS_PILL_BUTTON_CLASS}`}
-                    onClick={() => handlePrepInterview(selectedJob)}
-                  >
-                    <AppIcon name="interview" size={18} />
-                    Prep Interview
-                  </Button>
                   <Button
                     size="sm"
                     variant="outline"

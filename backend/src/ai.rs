@@ -356,6 +356,68 @@ pub fn parse_uploaded_file(file: &UploadFile) -> Result<ParsedUpload, AiError> {
 // PDF text + hyperlink extraction (port of lib/ai-server.ts)
 // ---------------------------------------------------------------------------
 
+fn map_winansi_byte(b: u8) -> &'static str {
+    match b {
+        0x80 => "€",
+        0x82 => ",",
+        0x83 => "ƒ",
+        0x84 => "\"",
+        0x85 => "...",
+        0x86 => "†",
+        0x87 => "‡",
+        0x88 => "^",
+        0x89 => "‰",
+        0x8A => "Š",
+        0x8B => "<",
+        0x8C => "Œ",
+        0x8E => "Ž",
+        0x91 => "'",
+        0x92 => "'",
+        0x93 => "\"",
+        0x94 => "\"",
+        0x95 => "•",
+        0x96 => "–",
+        0x97 => "—",
+        0x98 => "~",
+        0x99 => "™",
+        0x9A => "š",
+        0x9B => ">",
+        0x9C => "œ",
+        0x9E => "ž",
+        0x9F => "Ÿ",
+        0xA0 => " ",
+        0xB7 => "·",
+        _ => "",
+    }
+}
+
+fn push_winansi_code(out: &mut String, code: u32) {
+    if code < 9 {
+        return;
+    }
+    if code <= 0xFF {
+        let b = code as u8;
+        let mapped = map_winansi_byte(b);
+        if !mapped.is_empty() {
+            out.push_str(mapped);
+            return;
+        }
+        // Skip unmapped C1 control bytes (0x80..=0x9F) rather than emitting control chars.
+        if (0x80..=0x9F).contains(&b) {
+            return;
+        }
+        if b == 9 || b == 10 || b == 13 || b >= 0x20 {
+            out.push(b as char);
+        }
+        return;
+    }
+    if let Some(c) = char::from_u32(code) {
+        if c != '\u{FFFD}' {
+            out.push(c);
+        }
+    }
+}
+
 fn unescape_pdf_string(raw: &str) -> String {
     let chars: Vec<char> = raw.chars().collect();
     let mut out = String::new();
@@ -363,7 +425,7 @@ fn unescape_pdf_string(raw: &str) -> String {
     while i < chars.len() {
         let ch = chars[i];
         if ch != '\\' {
-            out.push(ch);
+            push_winansi_code(&mut out, ch as u32);
             i += 1;
             continue;
         }
@@ -398,14 +460,10 @@ fn unescape_pdf_string(raw: &str) -> String {
                     }
                 }
                 if let Ok(code) = u32::from_str_radix(&octal, 8) {
-                    if code >= 9 {
-                        if let Some(c) = char::from_u32(code) {
-                            out.push(c);
-                        }
-                    }
+                    push_winansi_code(&mut out, code);
                 }
             }
-            other => out.push(other),
+            other => push_winansi_code(&mut out, other as u32),
         }
     }
     out
@@ -441,20 +499,32 @@ fn decode_pdf_hex_string(raw: &str) -> String {
             let code = ((bytes[i] as u32) << 8) | bytes[i + 1] as u32;
             if code >= 9 {
                 if let Some(c) = char::from_u32(code) {
-                    out.push(c);
+                    if c != '\u{FFFD}' {
+                        out.push(c);
+                    }
                 }
             }
             i += 2;
         }
         return out;
     }
-    String::from_utf8_lossy(&bytes)
-        .chars()
-        .filter(|c| {
-            let u = *c as u32;
-            u == 9 || u == 10 || u == 13 || (0x20..=0x7E).contains(&u) || u >= 0xA0
-        })
-        .collect()
+    // If valid UTF-8 without C1 control bytes, preserve UTF-8; otherwise decode via WinAnsi.
+    if let Ok(utf8) = std::str::from_utf8(&bytes) {
+        if !utf8.chars().any(|c| (0x80..=0x9F).contains(&(c as u32))) {
+            return utf8
+                .chars()
+                .filter(|c| {
+                    let u = *c as u32;
+                    *c != '\u{FFFD}' && (u == 9 || u == 10 || u == 13 || (0x20..=0x7E).contains(&u) || u >= 0xA0)
+                })
+                .collect();
+        }
+    }
+    let mut out = String::with_capacity(bytes.len());
+    for b in bytes {
+        push_winansi_code(&mut out, b as u32);
+    }
+    out
 }
 
 fn read_pdf_literal(chars: &[char], mut i: usize) -> (String, usize) {
@@ -621,7 +691,34 @@ fn extract_pdf_operators_text(stream_text: &str) -> String {
             let prev = if i > 0 { chars[i - 1] } else { ' ' };
             let next = chars.get(i + 2).copied().unwrap_or(' ');
             if prev.is_whitespace() && (next.is_whitespace() || i + 2 >= len) {
-                chunks.push("\n".to_string());
+                let is_td = ch == 'T' && matches!(chars.get(i + 1), Some('d') | Some('D'));
+                if is_td {
+                    // Inspect preceding numeric operand (ty) in `tx ty Td` / `tx ty TD`.
+                    // Horizontal moves on the same line (ty == 0) should not shatter words onto new lines.
+                    let mut k = i;
+                    while k > 0 && chars[k - 1].is_whitespace() {
+                        k -= 1;
+                    }
+                    let num_end = k;
+                    while k > 0
+                        && (chars[k - 1].is_ascii_digit()
+                            || matches!(chars[k - 1], '.' | '-' | '+'))
+                    {
+                        k -= 1;
+                    }
+                    let ty_str: String = chars[k..num_end].iter().collect();
+                    let is_same_line = ty_str
+                        .parse::<f64>()
+                        .map(|ty| ty.abs() < 0.5)
+                        .unwrap_or(false);
+                    if is_same_line {
+                        chunks.push(" ".to_string());
+                    } else {
+                        chunks.push("\n".to_string());
+                    }
+                } else {
+                    chunks.push("\n".to_string());
+                }
             }
         }
 
@@ -773,6 +870,10 @@ fn collect_pdf_uri_matches(source: &str, out: &mut Vec<String>, seen: &mut HashS
     }
 }
 
+fn bytes_to_latin1_string(bytes: &[u8]) -> String {
+    bytes.iter().map(|&b| b as char).collect()
+}
+
 fn inflate_stream(raw: &[u8], remaining_budget: usize) -> Option<String> {
     if remaining_budget == 0 {
         return None;
@@ -782,20 +883,20 @@ fn inflate_stream(raw: &[u8], remaining_budget: usize) -> Option<String> {
     let mut zlib_buf = Vec::new();
     let mut zlib = ZlibDecoder::new(raw).take(limit);
     if zlib.read_to_end(&mut zlib_buf).is_ok() && !zlib_buf.is_empty() {
-        return Some(String::from_utf8_lossy(&zlib_buf).into_owned());
+        return Some(bytes_to_latin1_string(&zlib_buf));
     }
 
     let mut deflate_buf = Vec::new();
     let mut deflate = DeflateDecoder::new(raw).take(limit);
     if deflate.read_to_end(&mut deflate_buf).is_ok() && !deflate_buf.is_empty() {
-        return Some(String::from_utf8_lossy(&deflate_buf).into_owned());
+        return Some(bytes_to_latin1_string(&deflate_buf));
     }
 
-    // Raw deflate sometimes needs a fallback windowBits; bounded lossy fallback.
+    // Raw deflate sometimes needs a fallback windowBits; preserve WinAnsi bytes via Latin-1.
     let capped_raw = &raw[..raw.len().min(limit as usize)];
-    let lossy = String::from_utf8_lossy(capped_raw).to_string();
-    if lossy.contains('(') || lossy.contains("BT") {
-        Some(lossy)
+    let latin1 = bytes_to_latin1_string(capped_raw);
+    if latin1.contains('(') || latin1.contains("BT") {
+        Some(latin1)
     } else {
         None
     }
@@ -863,15 +964,293 @@ pub fn extract_pdf_text_and_links(bytes: &[u8]) -> (String, Vec<String>) {
     (if direct.is_empty() { String::new() } else { clamp_input_text(&direct) }, links)
 }
 
-fn normalize_pdf_text(input: &str) -> String {
+pub fn normalize_pdf_text(input: &str) -> String {
+    static RE_LINE_START_FFFD: OnceLock<Regex> = OnceLock::new();
+    static RE_INLINE_FFFD: OnceLock<Regex> = OnceLock::new();
+    static RE_HYPHEN_ISOLATED: OnceLock<Regex> = OnceLock::new();
+    static RE_HYPHEN_TRAILING: OnceLock<Regex> = OnceLock::new();
+    static RE_HYPHEN_LEADING: OnceLock<Regex> = OnceLock::new();
+    static RE_DASH_ISOLATED: OnceLock<Regex> = OnceLock::new();
+    static RE_DATE_SPLIT: OnceLock<Regex> = OnceLock::new();
     static RE_SPACES: OnceLock<Regex> = OnceLock::new();
     static RE_NEWLINES: OnceLock<Regex> = OnceLock::new();
-    let mut out = input.replace("\r\n", "\n").replace([' ', '\t'], " ");
+
+    let mut out = input
+        .replace("\r\n", "\n")
+        .replace('\r', "\n")
+        .replace('\u{00A0}', " ")
+        .replace([' ', '\t'], " ");
+
+    // Safely replace any stray Unicode replacement characters (U+FFFD).
+    let re_line_start_fffd =
+        RE_LINE_START_FFFD.get_or_init(|| Regex::new(r"(?m)^[ \t]*\u{FFFD}+[ \t]*").unwrap());
+    out = re_line_start_fffd.replace_all(&out, "• ").into_owned();
+
+    let re_inline_fffd =
+        RE_INLINE_FFFD.get_or_init(|| Regex::new(r"[ \t]*\u{FFFD}+[ \t]*").unwrap());
+    out = re_inline_fffd.replace_all(&out, " – ").into_owned();
+
+    // Rejoin hyphenated words shattered across lines (e.g. "Gen\n-\nAI" -> "Gen-AI", "Pillow\n-\nConnect" -> "Pillow-Connect").
+    let re_hyphen_isolated = RE_HYPHEN_ISOLATED
+        .get_or_init(|| Regex::new(r"([A-Za-z0-9])[ \t]*\n+[ \t]*-[ \t]*\n+[ \t]*([A-Za-z0-9])").unwrap());
+    out = re_hyphen_isolated.replace_all(&out, "$1-$2").into_owned();
+
+    let re_hyphen_trailing = RE_HYPHEN_TRAILING
+        .get_or_init(|| Regex::new(r"([A-Za-z0-9])-[ \t]*\n+[ \t]*([A-Za-z0-9])").unwrap());
+    out = re_hyphen_trailing.replace_all(&out, "$1-$2").into_owned();
+
+    let re_hyphen_leading = RE_HYPHEN_LEADING
+        .get_or_init(|| Regex::new(r"([A-Za-z0-9])[ \t]*\n+[ \t]*-([A-Za-z0-9])").unwrap());
+    out = re_hyphen_leading.replace_all(&out, "$1-$2").into_owned();
+
+    // Rejoin isolated en/em dashes between tokens/dates.
+    let re_dash_isolated = RE_DASH_ISOLATED
+        .get_or_init(|| Regex::new(r"(\S)[ \t]*\n+[ \t]*([–—])[ \t]*\n+[ \t]*(\S)").unwrap());
+    out = re_dash_isolated.replace_all(&out, "$1 $2 $3").into_owned();
+
+    // Rejoin split month-year date ranges (e.g. "Aug 2024\n\nDec 2024" -> "Aug 2024 – Dec 2024").
+    let re_date_split = RE_DATE_SPLIT.get_or_init(|| {
+        Regex::new(r"(?i)\b((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\.?\s+\d{4})[ \t]*\n{1,2}[ \t]*((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\.?\s+\d{4}|Present|Current)\b").unwrap()
+    });
+    out = re_date_split.replace_all(&out, "$1 – $2").into_owned();
+
     let re_spaces = RE_SPACES.get_or_init(|| Regex::new(r"[ \t]+").unwrap());
     out = re_spaces.replace_all(&out, " ").to_string();
     let re_newlines = RE_NEWLINES.get_or_init(|| Regex::new(r"\n{3,}").unwrap());
     out = re_newlines.replace_all(&out, "\n\n").to_string();
     out.trim().to_string()
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct CategorizedPdfLink {
+    pub url: String,
+    pub label: String,
+    pub category: &'static str,
+}
+
+fn prettify_slug(raw: &str) -> String {
+    let cleaned = raw
+        .trim_matches('/')
+        .trim_end_matches(".pdf")
+        .trim_end_matches(".html")
+        .replace(['_', '-'], " ");
+    let words: Vec<String> = cleaned
+        .split_whitespace()
+        .take(5)
+        .map(|w| {
+            let mut chars = w.chars();
+            match chars.next() {
+                Some(first) => first.to_uppercase().collect::<String>() + chars.as_str(),
+                None => String::new(),
+            }
+        })
+        .collect();
+    words.join(" ")
+}
+
+pub fn categorize_pdf_link(raw_url: &str) -> CategorizedPdfLink {
+    let Ok(parsed) = url::Url::parse(raw_url) else {
+        return CategorizedPdfLink {
+            url: raw_url.to_string(),
+            label: "Link".to_string(),
+            category: "profile",
+        };
+    };
+
+    if parsed.scheme() == "mailto" {
+        return CategorizedPdfLink {
+            url: raw_url.to_string(),
+            label: "Email".to_string(),
+            category: "profile",
+        };
+    }
+
+    let host = parsed.host_str().unwrap_or("").to_lowercase();
+    let bare_host = host.trim_start_matches("www.");
+    let path = parsed.path();
+    let path_lower = path.to_lowercase();
+    let segments: Vec<&str> = path.split('/').filter(|s| !s.is_empty()).collect();
+
+    // 1. Publications / Academic Papers
+    let publication_hosts = [
+        "ijsrem.com",
+        "arxiv.org",
+        "doi.org",
+        "ieee.org",
+        "ieeexplore.ieee.org",
+        "springer.com",
+        "link.springer.com",
+        "acm.org",
+        "dl.acm.org",
+        "researchgate.net",
+        "ssrn.com",
+        "medium.com",
+        "sciencedirect.com",
+        "nature.com",
+        "semanticscholar.org",
+        "openreview.net",
+        "aclanthology.org",
+        "biorxiv.org",
+        "medrxiv.org",
+        "pubmed.ncbi.nlm.nih.gov",
+    ];
+    let is_pub_host = publication_hosts
+        .iter()
+        .any(|h| bare_host == *h || bare_host.ends_with(&format!(".{h}")))
+        || bare_host.starts_with("scholar.google.");
+    let is_pub_path = path_lower.contains("/paper")
+        || path_lower.contains("/publication")
+        || path_lower.contains("/preprint")
+        || (path_lower.contains("/download/")
+            && segments.last().map(|s| s.len() >= 10 && s.contains('-')).unwrap_or(false));
+    if is_pub_host || is_pub_path {
+        let label = if bare_host.contains("arxiv") {
+            "arXiv Paper".to_string()
+        } else if bare_host.contains("ieee") {
+            "IEEE Publication".to_string()
+        } else if bare_host.contains("scholar.google") {
+            "Google Scholar".to_string()
+        } else if bare_host.contains("researchgate") {
+            "ResearchGate".to_string()
+        } else if bare_host.contains("ijsrem") {
+            "IJSREM Publication".to_string()
+        } else if let Some(last) = segments.last() {
+            let pretty = prettify_slug(last);
+            if pretty.is_empty() {
+                "Publication".to_string()
+            } else {
+                pretty
+            }
+        } else {
+            "Publication".to_string()
+        };
+        return CategorizedPdfLink {
+            url: raw_url.to_string(),
+            label,
+            category: "publication",
+        };
+    }
+
+    // 2. GitHub / GitLab / Bitbucket (1 segment = profile, >=2 segments = project repo)
+    if bare_host == "github.com" {
+        if segments.len() >= 2 {
+            return CategorizedPdfLink {
+                url: raw_url.to_string(),
+                label: format!("{} (GitHub)", segments[1]),
+                category: "project",
+            };
+        }
+        return CategorizedPdfLink {
+            url: raw_url.to_string(),
+            label: "GitHub".to_string(),
+            category: "profile",
+        };
+    }
+    if bare_host == "gitlab.com" || bare_host == "bitbucket.org" {
+        let platform = if bare_host == "gitlab.com" { "GitLab" } else { "Bitbucket" };
+        if segments.len() >= 2 {
+            return CategorizedPdfLink {
+                url: raw_url.to_string(),
+                label: format!("{} ({platform})", segments[1]),
+                category: "project",
+            };
+        }
+        return CategorizedPdfLink {
+            url: raw_url.to_string(),
+            label: platform.to_string(),
+            category: "profile",
+        };
+    }
+
+    // 3. Project demo / hosting platforms
+    let project_suffixes = [
+        ".streamlit.app",
+        ".vercel.app",
+        ".netlify.app",
+        ".onrender.com",
+        ".herokuapp.com",
+        ".fly.dev",
+        ".railway.app",
+        ".pages.dev",
+        ".web.app",
+        ".firebaseapp.com",
+        ".hf.space",
+    ];
+    if project_suffixes.iter().any(|s| bare_host.ends_with(s))
+        || (bare_host.ends_with(".github.io") && !segments.is_empty())
+        || (bare_host == "huggingface.co" && segments.first().copied() == Some("spaces"))
+    {
+        let subdomain = bare_host.split('.').next().unwrap_or("Project");
+        let name = if bare_host.ends_with(".github.io") && !segments.is_empty() {
+            segments[0].to_string()
+        } else {
+            subdomain.to_string()
+        };
+        return CategorizedPdfLink {
+            url: raw_url.to_string(),
+            label: format!("{name} (Live)"),
+            category: "project",
+        };
+    }
+
+    // 4. Personal profile platforms
+    if bare_host == "linkedin.com" || bare_host.ends_with(".linkedin.com") {
+        if path_lower.contains("/company/") {
+            return CategorizedPdfLink {
+                url: raw_url.to_string(),
+                label: segments
+                    .get(1)
+                    .map(|s| prettify_slug(s))
+                    .filter(|s| !s.is_empty())
+                    .unwrap_or_else(|| "Company".to_string()),
+                category: "experience",
+            };
+        }
+        return CategorizedPdfLink {
+            url: raw_url.to_string(),
+            label: "LinkedIn".to_string(),
+            category: "profile",
+        };
+    }
+    let profile_platforms: [(&str, &str); 9] = [
+        ("leetcode.com", "LeetCode"),
+        ("hackerrank.com", "HackerRank"),
+        ("codeforces.com", "Codeforces"),
+        ("kaggle.com", "Kaggle"),
+        ("x.com", "X"),
+        ("twitter.com", "Twitter"),
+        ("dribbble.com", "Dribbble"),
+        ("behance.net", "Behance"),
+        ("stackoverflow.com", "Stack Overflow"),
+    ];
+    for (domain, label) in profile_platforms {
+        if bare_host == domain || bare_host.ends_with(&format!(".{domain}")) {
+            return CategorizedPdfLink {
+                url: raw_url.to_string(),
+                label: label.to_string(),
+                category: "profile",
+            };
+        }
+    }
+
+    // 5. Personal root portfolio vs company/experience website
+    if segments.is_empty() || bare_host.ends_with(".github.io") {
+        return CategorizedPdfLink {
+            url: raw_url.to_string(),
+            label: "Portfolio".to_string(),
+            category: "profile",
+        };
+    }
+
+    CategorizedPdfLink {
+        url: raw_url.to_string(),
+        label: bare_host.to_string(),
+        category: "experience",
+    }
+}
+
+pub fn categorize_pdf_links(links: &[String]) -> Vec<CategorizedPdfLink> {
+    links.iter().map(|u| categorize_pdf_link(u)).collect()
 }
 
 pub fn extract_links_from_pdf_bytes(bytes: &[u8]) -> Vec<String> {
@@ -1413,5 +1792,55 @@ mod tests {
     fn rejects_unknown_model() {
         assert!(is_allowed_model("gemini", "gemini-3.8-flash"));
         assert!(!is_allowed_model("gemini", "gpt-4o"));
+    }
+
+    #[test]
+    fn decodes_winansi_bullets_and_dashes_without_replacement_char() {
+        // Raw WinAnsi bytes: 0x95 (bullet), 0x96 (en-dash), 0x97 (em-dash), 0x92 (right quote)
+        let mut pdf = Vec::new();
+        pdf.extend_from_slice(b"%PDF-1.4\n1 0 obj\nstream\nBT /F1 11 Tf (");
+        pdf.push(0x95);
+        pdf.extend_from_slice(b" Built Gen-AI app ");
+        pdf.push(0x96);
+        pdf.extend_from_slice(b" Aug 2024 ");
+        pdf.push(0x97);
+        pdf.extend_from_slice(b" Dec 2024) Tj ET\nendstream\nendobj\n%%EOF");
+
+        let (text, _) = extract_pdf_text_and_links(&pdf);
+        assert!(!text.contains('\u{FFFD}'), "must not contain U+FFFD: {text}");
+        assert!(text.contains("• Built Gen-AI app"), "bullet missing: {text}");
+        assert!(text.contains('–'), "en-dash missing: {text}");
+        assert!(text.contains('—'), "em-dash missing: {text}");
+    }
+
+    #[test]
+    fn rejoins_hyphenated_and_shattered_pdf_lines() {
+        let raw = "\u{FFFD} reviewed publication on Gen\n-\nAI document\nPillow\n-\nConnect\nreal\n-\ntime\nAug 2024\n\nDec 2024";
+        let cleaned = normalize_pdf_text(raw);
+        assert!(!cleaned.contains('\u{FFFD}'), "stray U+FFFD remained: {cleaned}");
+        assert!(cleaned.contains("• reviewed publication on Gen-AI document"), "got: {cleaned}");
+        assert!(cleaned.contains("Pillow-Connect"), "got: {cleaned}");
+        assert!(cleaned.contains("real-time"), "got: {cleaned}");
+        assert!(cleaned.contains("Aug 2024 – Dec 2024"), "got: {cleaned}");
+    }
+
+    #[test]
+    fn categorizes_profile_project_and_publication_links() {
+        let links = vec![
+            "https://linkedin.com/in/aryan".to_string(),
+            "https://github.com/aryan".to_string(),
+            "https://github.com/aryan/BuyME".to_string(),
+            "https://rag-chat-jiris.streamlit.app".to_string(),
+            "https://buyme-olive.vercel.app".to_string(),
+            "https://ijsrem.com/download/gen-ai-document-analysis/".to_string(),
+        ];
+        let cat = categorize_pdf_links(&links);
+        assert_eq!(cat[0].category, "profile");
+        assert_eq!(cat[1].category, "profile");
+        assert_eq!(cat[2].category, "project");
+        assert_eq!(cat[2].label, "BuyME (GitHub)");
+        assert_eq!(cat[3].category, "project");
+        assert_eq!(cat[4].category, "project");
+        assert_eq!(cat[5].category, "publication");
     }
 }
