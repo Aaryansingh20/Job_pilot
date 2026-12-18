@@ -657,8 +657,13 @@ fn build_entry_links_block(heading: &str, entries: &[Value], target_section: &st
     if lines.is_empty() {
         return String::new();
     }
+    let link_format_instruction = if target_section.eq_ignore_ascii_case("Project") {
+        "- For EVERY Project entry in \"tailored_resume\", NEVER wrap the project title itself as `[ProjectName](url)`. Instead, use a plain bold project title followed by separate clickable links: `**Project Name** | [Live](url) | [GitHub](url)` (omitting whichever link is not provided)."
+    } else {
+        "- Format each provided URL inline on its matching Experience entry line in \"tailored_resume\" as a clean markdown embedded link (e.g., [Company Name](https://...)), so the visible resume shows clean anchor words instead of raw long URLs."
+    };
     format!(
-        "{heading}:\n{}\n- Format each provided URL inline on its matching {target_section} entry line in \"tailored_resume\" as a clean markdown embedded link (e.g., [Company Name](https://...) for Experience or [Project Name](https://...) for Project), so the visible resume shows clean anchor words instead of raw long URLs.\n- Preserve the EXACT user-provided URLs inside (...) and include ONLY these provided URLs; never modify them or invent fake URLs.",
+        "{heading}:\n{}\n{link_format_instruction}\n- Preserve the EXACT user-provided URLs inside (...) and include ONLY these provided URLs; never modify them or invent fake URLs.",
         lines.join("\n")
     )
 }
@@ -846,7 +851,7 @@ pub async fn create_resume(
             "- STRICT SINGLE-PAGE A4 LENGTH DISCIPLINE:\n  * Target a strict single-page A4 resume (~380–560 words total) so it naturally fills one page cleanly without overflowing to page 2: use tight, high-impact 1–2 line bullets, at most 3 bullets per role/project, and concise 2-line categorized skills grouping.\n  * If the candidate has sparser real content (e.g., 1 role + 2 projects), craft thorough, well-structured, fact-grounded bullets using ONLY real details from the candidate's input (NEVER fabricating facts, metrics, or skills) so the single page looks balanced and substantial."
         };
         let template_block = format!(
-            "ATS TEMPLATE SPECIFICATION:\n- Template Name: {} ({}, benchmark ATS parseability: {})\n- Best For: {}\n- Required Section Order: {}\n- Formatting & ATS Rules:\n{}{}\n{}\n- Include ONLY the sections present in the requested section order. If Summary / Professional Summary is NOT in the section order (or is listed as excluded), DO NOT generate a Summary section — start directly with the first requested section (e.g., Experience).\n- Format EVERY project header consistently as `**Project Title** | [Live](url) | [GitHub](url)` (bolding the project name on EVERY project, including titles starting with digits like `**3D Product Showcase**`, omitting any link not provided).\n- Output clean ATS resume text inside \"tailored_resume\" (no Markdown code fences, no Markdown tables, no emojis, no ASCII art boxes). Use ALL CAPS section headers on their own line and clean \"• \" bullets so ATS parsers and single-column PDF printouts read every line cleanly.",
+            "ATS TEMPLATE SPECIFICATION:\n- Template Name: {} ({}, benchmark ATS parseability: {})\n- Best For: {}\n- Required Section Order: {}\n- Formatting & ATS Rules:\n{}{}\n{}\n- Include ONLY the sections present in the requested section order. If Summary / Professional Summary is NOT in the section order (or is listed as excluded), DO NOT generate a Summary section — start directly with the first requested section (e.g., Experience).\n- PROJECTS FORMAT: NEVER wrap the project title in `[ProjectName](url)`. Format EVERY project header cleanly as `**Project Name** | [Live](url) | [GitHub](url)` (plain bold project title on EVERY project—including digit-leading titles like `**3D Product Showcase**`—with separate clickable `[Live]` and `[GitHub]` links, omitting any link not provided).\n- EDUCATION FORMAT: Format EVERY education entry on a single clean line with bold degree & university followed by location and dates: `**Degree, University Name** | City, Country | Start – End` (so location/dates are never split onto an awkward separate line).\n- Output clean ATS resume text inside \"tailored_resume\" (no Markdown code fences, no Markdown tables, no emojis, no ASCII art boxes). Use ALL CAPS section headers on their own line and clean \"• \" bullets so ATS parsers and single-column PDF printouts read every line cleanly.",
             template.name,
             template.id,
             template.ats_score,

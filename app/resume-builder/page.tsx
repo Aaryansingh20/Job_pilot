@@ -748,13 +748,87 @@ function buildSafeHrefFromRawToken(rawCore: string): string | null {
   return isSafeHref(candidate) ? candidate : null;
 }
 
+const KNOWN_TECH_BARE_DOMAINS = new Set([
+  "fly.io",
+  "socket.io",
+  "draw.io",
+  "builder.io",
+  "prisma.io",
+  "strapi.io",
+  "cypress.io",
+  "sentry.io",
+  "supabase.io",
+  "redis.io",
+  "istio.io",
+  "traefik.io",
+  "temporal.io",
+  "dagger.io",
+  "astro.build",
+  "svelte.dev",
+  "expo.dev",
+  "next.js",
+  "node.js",
+  "react.js",
+  "vue.js",
+  "three.js",
+  "nuxt.js",
+  "express.js",
+  "nest.js",
+  "d3.js",
+  "chart.js",
+  "p5.js",
+  "pixi.js",
+  "babylon.js",
+  "alpine.js",
+  "solid.js",
+  "angular.js",
+  "linear.app",
+  "railway.app",
+  "vercel.app",
+  "netlify.app",
+]);
+
+const KNOWN_PROFILE_HOST_WITH_PATH_RE =
+  /^(?:linkedin\.com|github\.com|gitlab\.com|bitbucket\.org|scholar\.google\.com|huggingface\.co|kaggle\.com|arxiv\.org|orcid\.org|medium\.com|substack\.com|behance\.net|dribbble\.com|codepen\.io|stackoverflow\.com|x\.com|twitter\.com)\/\S+/i;
+
+function shouldAutoLinkBareToken(
+  rawCore: string,
+  allowBareDomains: boolean
+): boolean {
+  const lower = rawCore.trim().toLowerCase();
+  if (!lower) return false;
+  if (
+    lower.startsWith("http://") ||
+    lower.startsWith("https://") ||
+    lower.startsWith("www.") ||
+    lower.startsWith("mailto:")
+  ) {
+    return true;
+  }
+  if (lower.includes("@") && !lower.includes("/")) {
+    return true;
+  }
+  if (KNOWN_PROFILE_HOST_WITH_PATH_RE.test(lower)) {
+    return true;
+  }
+  if (KNOWN_TECH_BARE_DOMAINS.has(lower)) {
+    return false;
+  }
+  if (/\.(?:js|ts|jsx|tsx|py|rs|go|css|html|sql|md|json|yaml|yml)$/i.test(lower)) {
+    return false;
+  }
+  // Only auto-link bare personal domains (e.g. "alexrivera.dev") in contact headers
+  return allowBareDomains;
+}
+
 function tokenizeTextWithLinks(
   text: string,
-  options?: { compactUrlDisplay?: boolean }
+  options?: { compactUrlDisplay?: boolean; allowBareDomains?: boolean }
 ): TextLinkToken[] {
   if (!text) return [];
   const tokens: TextLinkToken[] = [];
   const compact = Boolean(options?.compactUrlDisplay);
+  const allowBareDomains = Boolean(options?.allowBareDomains ?? compact);
   const regex = new RegExp(
     `${MARKDOWN_LINK_PATTERN_SOURCE}|${LINK_SCANNER_PATTERN.source}`,
     "gi"
@@ -794,7 +868,7 @@ function tokenizeTextWithLinks(
     }
 
     const { core, trailing } = splitTrailingPunctuation(rawMatch);
-    if (!core) continue;
+    if (!core || !shouldAutoLinkBareToken(core, allowBareDomains)) continue;
 
     const href = buildSafeHrefFromRawToken(core);
     if (!href) continue;
@@ -850,10 +924,11 @@ function renderClickableText(
 
 function linkifyEscapedHtml(
   escaped: string,
-  options?: { compactUrlDisplay?: boolean }
+  options?: { compactUrlDisplay?: boolean; allowBareDomains?: boolean }
 ): string {
   if (!escaped) return "";
   const compact = Boolean(options?.compactUrlDisplay);
+  const allowBareDomains = Boolean(options?.allowBareDomains ?? compact);
   // Tokenize raw-equivalent text cleanly around HTML entities like &quot; / &lt; / &gt; / &#39;
   const bareEntitySafeSource =
     "(https?:\\/\\/(?:(?!&(?:lt|gt|quot|#39);)[^\\s<>\"'`])+|(?:mailto:)?[A-Za-z0-9._%+\\-]+@[A-Za-z0-9.\\-]+\\.[A-Za-z]{2,}|www\\.[A-Za-z0-9\\-]+(?:\\.[A-Za-z0-9\\-]+)+(?:\\/(?:(?!&(?:lt|gt|quot|#39);)[^\\s<>\"'`])*)?|(?:linkedin\\.com|github\\.com|gitlab\\.com|bitbucket\\.org|scholar\\.google\\.com|huggingface\\.co|kaggle\\.com|arxiv\\.org|orcid\\.org|medium\\.com|substack\\.com|behance\\.net|dribbble\\.com|codepen\\.io|stackoverflow\\.com|x\\.com|twitter\\.com)\\/(?:(?!&(?:lt|gt|quot|#39);)[A-Za-z0-9._~:/?#\\[\\]@!$&'()*+,;=%-])+|(?:[A-Za-z0-9\\-]+(?:\\.[A-Za-z0-9\\-]+)*\\.(?:dev|io|design|build|app|me|codes|studio|works)|[a-z0-9][a-z0-9\\-]{1,}\\.(?:com|org|net|co|edu|ai|xyz|tech|site|page))(?:\\/(?:(?!&(?:lt|gt|quot|#39);)[^\\s<>\"'`])*)?)";
@@ -897,6 +972,7 @@ function linkifyEscapedHtml(
     if (!core) continue;
 
     const decodedCore = unescapeBasicEntities(core);
+    if (!shouldAutoLinkBareToken(decodedCore, allowBareDomains)) continue;
     const href = buildSafeHrefFromRawToken(decodedCore);
     if (!href) continue;
 
@@ -1751,6 +1827,48 @@ function isSectionHeading(line: string): boolean {
   return trimmed === trimmed.toUpperCase() && !trimmed.endsWith(".");
 }
 
+function findDelimiterOutsideMarkdownLinks(
+  text: string,
+  delimiter: "|" | ":"
+): number {
+  const linkRanges: [number, number][] = [];
+  const mdLinkRe = new RegExp(MARKDOWN_LINK_PATTERN_SOURCE, "gi");
+  let m: RegExpExecArray | null;
+  while ((m = mdLinkRe.exec(text)) !== null) {
+    linkRanges.push([m.index, m.index + m[0].length]);
+  }
+  const inLink = (idx: number) =>
+    linkRanges.some(([s, e]) => idx >= s && idx < e);
+
+  for (let i = 0; i < text.length; i += 1) {
+    if (text[i] !== delimiter || inLink(i)) continue;
+    if (delimiter === ":") {
+      // Never split on protocol colons (http://, https://, mailto:)
+      if (text.slice(i, i + 3) === "://") continue;
+      if (/^(?:https?|mailto)$/i.test(text.slice(Math.max(0, i - 6), i))) {
+        continue;
+      }
+      // Require whitespace after colon for a title separator (e.g. "Title: Subtitle")
+      if (i + 1 < text.length && !/\s/.test(text[i + 1])) continue;
+    }
+    return i;
+  }
+  return -1;
+}
+
+function normalizeProjectRestLinks(rawRest: string): string {
+  return rawRest
+    .replace(/\*\*/g, "")
+    // Unwrap parenthesized markdown links like "([GitHub](url))" -> "| [GitHub](url)"
+    .replace(
+      /\s*\(\s*(\[[^\]\r\n]+\]\((?:https?:\/\/|mailto:)[^\s)]+\))\s*\)/gi,
+      " | $1"
+    )
+    .replace(/^[\s|:\-–—]+/, "")
+    .replace(/\s*\|\s*(?:\|\s*)+/g, " | ")
+    .trim();
+}
+
 function splitProjectHeaderLine(
   rawLine: string
 ): { title: string; separator: string; rest: string } | null {
@@ -1759,36 +1877,109 @@ function splitProjectHeaderLine(
 
   const stripBold = (s: string) => s.replace(/\*\*/g, "").trim();
 
-  // Case 1: Pipe-delimited project header (e.g. "**BuyME** | [Live](...) | [GitHub](...)" or "3D Product Showcase | Live | GitHub")
-  const pipeIdx = trimmed.indexOf("|");
+  // Case 0: Line starts with a markdown link like "[BuyME](https://...) ([GitHub](...))"
+  const leadingMdMatch =
+    /^(?:\*\*)?\[([^\]\r\n]+)\]\(((?:https?:\/\/)[^\s)]+)\)(?:\*\*)?(.*)$/i.exec(
+      trimmed
+    );
+  if (leadingMdMatch) {
+    const title = stripBold(leadingMdMatch[1]);
+    const leadUrl = leadingMdMatch[2].trim();
+    const leadLabel = isGitRepoHref(leadUrl) ? "GitHub" : "Live";
+    const trailing = normalizeProjectRestLinks(leadingMdMatch[3] ?? "");
+    const parts = [`[${leadLabel}](${leadUrl})`];
+    if (trailing) parts.push(trailing);
+    if (title && title.length <= 90) {
+      return { title, separator: " | ", rest: parts.join(" | ") };
+    }
+  }
+
+  // Case 1: Pipe-delimited project header outside markdown links
+  const pipeIdx = findDelimiterOutsideMarkdownLinks(trimmed, "|");
   if (pipeIdx > 0) {
-    const title = stripBold(trimmed.slice(0, pipeIdx));
-    const rest = stripBold(trimmed.slice(pipeIdx + 1));
-    if (title && title.length <= 90 && !/^https?:\/\//i.test(title)) {
+    const leftRaw = trimmed.slice(0, pipeIdx).trim();
+    const rightRaw = trimmed.slice(pipeIdx + 1).trim();
+    const title = stripBold(leftRaw);
+    const rest = normalizeProjectRestLinks(rightRaw);
+    if (
+      title &&
+      title.length <= 90 &&
+      !/^https?:\/\//i.test(title) &&
+      !/\[[^\]]+\]\([^)]+\)/.test(title)
+    ) {
       return { title, separator: " | ", rest };
     }
   }
 
-  // Case 2: Colon-delimited project header (e.g. "3D Product Showcase: Interactive WebGL Concept | [Live](...)")
-  const colonIdx = trimmed.indexOf(":");
+  // Case 2: Colon-delimited project header outside markdown links & URLs
+  const colonIdx = findDelimiterOutsideMarkdownLinks(trimmed, ":");
   if (colonIdx > 0 && !/^https?:\/\//i.test(trimmed)) {
     const title = stripBold(trimmed.slice(0, colonIdx));
-    const rest = stripBold(trimmed.slice(colonIdx + 1));
-    if (title && title.length <= 75) {
+    const rest = normalizeProjectRestLinks(trimmed.slice(colonIdx + 1));
+    if (
+      title &&
+      title.length <= 75 &&
+      !/\[[^\]]+\]\([^)]+\)/.test(title)
+    ) {
       return { title, separator: ": ", rest };
     }
   }
 
-  // Case 3: Short standalone project title line (not a full sentence)
+  // Case 3: Short standalone project title line (not a full sentence or raw link)
   const cleanTitle = stripBold(trimmed);
   const looksLikeSentence =
     cleanTitle.length > 80 ||
+    /\[[^\]]+\]\([^)]+\)/.test(cleanTitle) ||
+    /^https?:\/\//i.test(cleanTitle) ||
     (cleanTitle.endsWith(".") && !/\b(?:Inc|Corp|Ltd|Co)\.$/.test(cleanTitle));
   if (!looksLikeSentence && cleanTitle.length >= 2) {
     return { title: cleanTitle, separator: "", rest: "" };
   }
 
   return null;
+}
+
+const EDUCATION_DEGREE_OR_SCHOOL_RE =
+  /\b(?:Ph\.?D\.?|M\.?Sc\.?|M\.?S\.?|M\.?A\.?|M\.?Tech\.?|M\.?B\.?A\.?|B\.?Sc\.?|B\.?S\.?|B\.?A\.?|B\.?Tech\.?|B\.?E\.?|B\.?F\.?A\.?|Bachelor(?:'s)?|Master(?:'s)?|Doctorate|Diploma|Associate|University|College|Institute|School of|Academy|Polytechnic|ETH|MIT|IIT|NIT|TU\s+[A-Z]|UC\s+[A-Z]|RWTH|Hochschule)\b/i;
+
+function classifyEducationLine(
+  rawLine: string
+):
+  | { isBoldHeading: true; title: string; separator: string; rest: string }
+  | { isBoldHeading: false; text: string } {
+  const clean = rawLine.replace(/\*\*/g, "").trim();
+  if (!EDUCATION_DEGREE_OR_SCHOOL_RE.test(clean)) {
+    return { isBoldHeading: false, text: clean };
+  }
+
+  if (clean.includes("|")) {
+    const segments = clean
+      .split("|")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (segments.length >= 2) {
+      // Keep contiguous leading degree/institution segments bold, and location/dates/GPA regular
+      let boldCount = 0;
+      for (let i = 0; i < segments.length; i += 1) {
+        if (EDUCATION_DEGREE_OR_SCHOOL_RE.test(segments[i])) {
+          boldCount = i + 1;
+        } else if (boldCount > 0) {
+          break;
+        }
+      }
+      if (boldCount === 0) boldCount = 1;
+      const title = segments.slice(0, boldCount).join(" | ");
+      const rest = segments.slice(boldCount).join(" | ");
+      return {
+        isBoldHeading: true,
+        title,
+        separator: rest ? " | " : "",
+        rest,
+      };
+    }
+  }
+
+  return { isBoldHeading: true, title: clean, separator: "", rest: "" };
 }
 
 function buildPrintableResumeHtml(
@@ -1882,6 +2073,23 @@ function buildPrintableResumeHtml(
           );
           continue;
         }
+        const isEducationSection = /EDUCATION|ACADEMIC/i.test(currentSection);
+        if (isEducationSection) {
+          const edu = classifyEducationLine(trimmed);
+          if (edu.isBoldHeading) {
+            const restHtml = edu.rest
+              ? `<span class="project-sep">${escapeHtml(edu.separator)}</span>${linkifyEscapedHtml(escapeHtml(edu.rest))}`
+              : "";
+            blocks.push(
+              `<p class="project-line"><strong class="project-title">${escapeHtml(edu.title)}</strong>${restHtml}</p>`
+            );
+          } else {
+            blocks.push(
+              `<p class="body-line">${linkifyEscapedHtml(escapeHtml(edu.text))}</p>`
+            );
+          }
+          continue;
+        }
         const cleanLine = trimmed.replace(/\*\*/g, "");
         const looksLikeRoleLine =
           cleanLine.includes("|") ||
@@ -1904,7 +2112,7 @@ function buildPrintableResumeHtml(
         var sheet = document.querySelector(".sheet");
         if (!sheet) return;
         var root = document.documentElement;
-        var TARGET_MAX = 1045;
+        var TARGET_MAX = 985;
         var SPARSE_MIN = Math.round(TARGET_MAX * 0.78);
         var SPARSE_IDEAL = Math.round(TARGET_MAX * 0.91);
 
@@ -1946,7 +2154,7 @@ function buildPrintableResumeHtml(
             if (h <= TARGET_MAX) break;
           }
           if (h > TARGET_MAX) {
-            var scale = Math.max(0.76, Math.floor((1038 / h) * 1000) / 1000);
+            var scale = Math.max(0.76, Math.floor((978 / h) * 1000) / 1000);
             if ("zoom" in sheet.style) {
               sheet.style.zoom = String(scale);
             } else {
@@ -2016,7 +2224,7 @@ function buildPrintableResumeHtml(
   <title>${escapeHtml(title)}</title>
   <style>
     @page {
-      size: A4 portrait;
+      size: portrait;
       margin: 8mm 10mm;
     }
     :root {
@@ -2176,7 +2384,7 @@ function buildPrintableResumeHtml(
 </head>
 <body>
   <div class="toolbar">
-    <span>ATS Single-Column Sheet · ${escapeHtml(template.name)} (${escapeHtml(template.atsScore)})${shouldFitOnePage ? " · 1-Page A4 Portrait" : " · A4 Portrait"}</span>
+    <span>ATS Single-Column Sheet · ${escapeHtml(template.name)} (${escapeHtml(template.atsScore)}) · Tip: Pick "Save as PDF" (Portrait) to keep links clickable</span>
     <button onclick="window.print()">Print / Save as PDF</button>
   </div>
   <main class="sheet">
@@ -2276,6 +2484,25 @@ function parseResumeToBlocks(
         });
         continue;
       }
+    }
+
+    const isEducationSection = /EDUCATION|ACADEMIC/i.test(currentSection);
+    if (isEducationSection) {
+      const edu = classifyEducationLine(trimmed);
+      if (edu.isBoldHeading) {
+        blocks.push({
+          kind: "project-title",
+          title: edu.title,
+          separator: edu.separator,
+          rest: edu.rest,
+        });
+      } else {
+        blocks.push({
+          kind: "body",
+          text: edu.text,
+        });
+      }
+      continue;
     }
 
     const skillMatch = /^([A-Za-z][A-Za-z0-9 &/+\-]{1,32}):\s+(.+)$/.exec(
@@ -2380,16 +2607,14 @@ const WhitePdfPaperSheet = React.memo(function WhitePdfPaperSheet({
       const padY =
         (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
       const innerWidth = Math.max(220, sheetWidth - padX);
-      // A4 portrait ratio (210mm x 297mm); printable box (190mm x 281mm)
-      const a4FullHeight = Math.round(sheetWidth * (297 / 210));
-      sheetEl.style.minHeight = `${a4FullHeight}px`;
+      // Let the on-screen paper hug its content cleanly (no artificial blank gap at bottom);
+      // only compress if content would overflow 1 A4 Portrait printable page.
+      sheetEl.style.minHeight = "";
 
       const targetMax = Math.max(
         420,
         Math.round(innerWidth * (281 / 190)) - Math.round(padY * 0.15)
       );
-      const sparseMin = Math.round(targetMax * 0.78);
-      const sparseIdeal = Math.round(targetMax * 0.91);
 
       const setVars = (
         fontPx: number,
@@ -2442,37 +2667,6 @@ const WhitePdfPaperSheet = React.memo(function WhitePdfPaperSheet({
           );
           contentEl.style.zoom = String(scale);
         }
-      } else if (h > 140 && h < sparseMin) {
-        const steps = 8;
-        let lastGood = 0;
-        for (let j = 1; j <= steps; j++) {
-          const u = j / steps;
-          setVars(
-            12.5 + 1.3 * u,
-            1.42 + 0.16 * u,
-            16 + 8 * u,
-            6 + 4 * u,
-            3 + 3.5 * u,
-            20 + 2 * u,
-            12 + 1 * u
-          );
-          h = contentEl.scrollHeight;
-          if (h > targetMax) {
-            const back = lastGood / steps;
-            setVars(
-              12.5 + 1.3 * back,
-              1.42 + 0.16 * back,
-              16 + 8 * back,
-              6 + 4 * back,
-              3 + 3.5 * back,
-              20 + 2 * back,
-              12 + 1 * back
-            );
-            break;
-          }
-          lastGood = j;
-          if (h >= sparseIdeal) break;
-        }
       }
     };
 
@@ -2491,7 +2685,7 @@ const WhitePdfPaperSheet = React.memo(function WhitePdfPaperSheet({
     <div
       ref={sheetRef}
       data-testid="white-pdf-paper-sheet"
-      className="relative mx-auto w-full max-w-[760px] rounded-md p-4 shadow-[0_18px_45px_-16px_rgba(0,0,0,0.45)] sm:p-6"
+      className="relative mx-auto w-full max-w-[760px] rounded-md px-4 pt-4 pb-8 shadow-[0_18px_45px_-16px_rgba(0,0,0,0.45)] sm:px-6 sm:pt-6 sm:pb-10"
       style={{
         backgroundColor: "#ffffff",
         color: "#111827",
@@ -5912,12 +6106,6 @@ const CreateResultsPane = React.memo(function CreateResultsPane({
     [result?.tailored_resume]
   );
 
-  const handleEditSectionFromPreview = React.useCallback((heading: string) => {
-    setIsEditingResume(true);
-    setResumeEditorMode("sections");
-    setFocusedSectionTitle(heading);
-  }, []);
-
   const handleSectionChange = React.useCallback(
     (index: number, field: "title" | "content", value: string) => {
       const next = editableSections.map((sec, idx) =>
@@ -5935,19 +6123,6 @@ const CreateResultsPane = React.memo(function CreateResultsPane({
       setFocusedSectionTitle(null);
     },
     [editableSections, onUpdateGeneratedResume]
-  );
-
-  const handleDeleteSectionByTitle = React.useCallback(
-    (heading: string) => {
-      const target = heading.trim().toLowerCase();
-      const idx = editableSections.findIndex(
-        (sec) => !sec.isHeader && sec.title.trim().toLowerCase() === target
-      );
-      if (idx >= 0) {
-        handleDeleteSectionByIndex(idx);
-      }
-    },
-    [editableSections, handleDeleteSectionByIndex]
   );
 
   const diffSummary = React.useMemo(
@@ -6327,12 +6502,6 @@ const CreateResultsPane = React.memo(function CreateResultsPane({
                     template={sheetTemplate}
                     docKind="resume"
                     fitOnePage={fitOnePage}
-                    onEditSectionTitle={
-                      result ? handleEditSectionFromPreview : undefined
-                    }
-                    onDeleteSectionTitle={
-                      result ? handleDeleteSectionByTitle : undefined
-                    }
                   />
                 </div>
               )}
@@ -7186,9 +7355,17 @@ function ResumeBuilderWorkspace() {
   const [customSections, setCustomSections] = React.useState<
     CustomResumeSection[]
   >([]);
+  const customSectionsRef = React.useRef<CustomResumeSection[]>(customSections);
+  React.useEffect(() => {
+    customSectionsRef.current = customSections;
+  }, [customSections]);
   const [sectionOrder, setSectionOrder] = React.useState<string[]>(
     DEFAULT_SECTION_ORDER
   );
+  const [fitOnePage, setFitOnePage] = React.useState(true);
+  const handleToggleFitOnePage = React.useCallback(() => {
+    setFitOnePage((prev) => !prev);
+  }, []);
 
   // Profile links (persisted in localStorage + auto-extracted from resume text)
   const [linkedinUrl, setLinkedinUrl] = React.useState("");
@@ -7906,6 +8083,21 @@ function ResumeBuilderWorkspace() {
   const activeShowcaseTemplate =
     filteredTemplates[activeIndex] ?? selectedTemplate;
 
+  const applyTemplateSelection = React.useCallback((tplId: ResumeTemplateId) => {
+    setSelectedTemplateId(tplId);
+    const tpl = getResumeTemplateById(tplId);
+    setSectionOrder(buildSectionOrderForTemplate(tpl, customSectionsRef.current));
+    setResult((prev) => {
+      if (!prev || !prev.tailored_resume.trim()) return prev;
+      const reordered = reorderGeneratedResumeForTemplate(
+        prev.tailored_resume,
+        tpl
+      );
+      if (reordered === prev.tailored_resume) return prev;
+      return { ...prev, tailored_resume: reordered };
+    });
+  }, []);
+
   const stepTemplate = React.useCallback(
     (delta: -1 | 1) => {
       if (filteredTemplates.length <= 1) return;
@@ -7913,9 +8105,9 @@ function ResumeBuilderWorkspace() {
         (activeIndex + delta + filteredTemplates.length) %
         filteredTemplates.length;
       setSwipeDirection(delta > 0 ? "next" : "prev");
-      setSelectedTemplateId(filteredTemplates[nextIdx].id);
+      applyTemplateSelection(filteredTemplates[nextIdx].id);
     },
-    [activeIndex, filteredTemplates]
+    [activeIndex, applyTemplateSelection, filteredTemplates]
   );
 
   const handleSelectTemplateIndex = React.useCallback(
@@ -7923,9 +8115,9 @@ function ResumeBuilderWorkspace() {
       const targetTpl = filteredTemplates[targetIdx];
       if (!targetTpl) return;
       setSwipeDirection(targetIdx >= activeIndex ? "next" : "prev");
-      setSelectedTemplateId(targetTpl.id);
+      applyTemplateSelection(targetTpl.id);
     },
-    [activeIndex, filteredTemplates]
+    [activeIndex, applyTemplateSelection, filteredTemplates]
   );
 
   const handleCategoryChange = React.useCallback(
@@ -7940,10 +8132,10 @@ function ResumeBuilderWorkspace() {
         nextList.length > 0 &&
         !nextList.some((t) => t.id === selectedTemplateId)
       ) {
-        setSelectedTemplateId(nextList[0].id);
+        applyTemplateSelection(nextList[0].id);
       }
     },
-    [selectedTemplateId]
+    [applyTemplateSelection, selectedTemplateId]
   );
 
   const handleSelectBuildResume = React.useCallback(() => {
@@ -7969,20 +8161,6 @@ function ResumeBuilderWorkspace() {
       router.replace("/resume-builder?mode=templates", { scroll: false });
     }
   }, [modeParam, router]);
-
-  const applyTemplateSelection = React.useCallback((tplId: ResumeTemplateId) => {
-    setSelectedTemplateId(tplId);
-    const tpl = getResumeTemplateById(tplId);
-    const templateHasSummary = tpl.sectionOrder.some((label) =>
-      /summary|profile|objective/i.test(label)
-    );
-    if (!templateHasSummary) {
-      setSectionOrder((prev) => {
-        const filtered = prev.filter((k) => k !== "summary");
-        return filtered.length > 0 ? filtered : prev;
-      });
-    }
-  }, []);
 
   const handleUseSelectedTemplate = React.useCallback(() => {
     applyTemplateSelection(selectedTemplateId);
@@ -8748,7 +8926,8 @@ function ResumeBuilderWorkspace() {
         template.previewSkeleton.join("\n"),
         "resume",
         `ATS-Template-${template.id}`,
-        template
+        template,
+        true
       );
       openPrintableHtml(html);
     },
@@ -8786,7 +8965,8 @@ function ResumeBuilderWorkspace() {
         content,
         docKind,
         docTitle,
-        activeTemplate
+        activeTemplate,
+        isTemplatesView ? true : fitOnePage
       );
 
       openPrintableHtml(html);
@@ -8802,6 +8982,7 @@ function ResumeBuilderWorkspace() {
       liveDraft.text,
       company,
       jobTitle,
+      fitOnePage,
       openPrintableHtml,
     ]
   );
@@ -9041,6 +9222,8 @@ function ResumeBuilderWorkspace() {
             clickableLinks={clickableLinks}
             copiedKey={copiedKey}
             savedApplied={savedApplied}
+            fitOnePage={fitOnePage}
+            onToggleFitOnePage={handleToggleFitOnePage}
             activeExportLabel={activeExport.label}
             onBackToForm={() => setShowResultsView(false)}
             onCopy={handleCopy}
@@ -9164,6 +9347,8 @@ function ResumeBuilderWorkspace() {
         customSections={customSections}
         copiedKey={copiedKey}
         savedApplied={savedApplied}
+        fitOnePage={fitOnePage}
+        onToggleFitOnePage={handleToggleFitOnePage}
         onCopy={handleCopyForKind}
         onDownload={handleDownloadForKind}
         onSaveToApplied={handleSaveToApplied}
