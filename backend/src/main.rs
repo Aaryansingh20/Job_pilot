@@ -217,6 +217,7 @@ async fn main() {
         .layer(DefaultBodyLimit::max(MAX_PROFILE_JSON_BYTES));
 
     let app = Router::new()
+        .route("/", get(health))
         .route("/health", get(health))
         .route("/api/health", get(health))
         .route("/api/providers", get(get_providers))
